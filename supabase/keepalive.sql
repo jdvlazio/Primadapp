@@ -1,6 +1,6 @@
 -- Latido del keep-alive (nov 2026). Supabase pausó el proyecto aunque la Action leía cada 2 días
--- (lectura anónima con 200 el día anterior): leer no le bastó como "actividad". Ahora la Action ESCRIBE
--- un latido diario. La tabla no la ve ni la toca nadie más (RLS sin políticas); solo esta función
+-- (lectura anónima con 200 el día anterior): muy poca actividad (piden varias consultas por día). La Action ESCRIBE
+-- un latido cada 4 horas, además de leer. La tabla no la ve ni la toca nadie más (RLS sin políticas); solo esta función
 -- SECURITY DEFINER, que anon puede ejecutar y que únicamente actualiza una fila con la hora.
 -- Correr UNA vez en Supabase › SQL Editor. Es idempotente.
 create table if not exists public.keepalive (
