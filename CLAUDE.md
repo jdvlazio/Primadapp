@@ -98,6 +98,11 @@ en Supabase — NO se migra localStorage** (los datos de prueba no tienen valor 
 > (`keepalive_latido()`, `supabase/keepalive.sql`) y, si el proyecto está `INACTIVE`, lo reactiva con
 > `SUPABASE_ACCESS_TOKEN` y deja el job en rojo (**reactivación aún sin ejercer en una pausa real**). GitHub desactiva
 > los workflows programados tras 60 días sin commits: se reactiva desde Actions. Se prueba con "Run workflow".
+>
+> **DUEÑO DEL PROYECTO (16 dic 2026):** se transfirió de la organización Otrofestiv a la organización **La Primada**
+> (otra cuenta, plan Free) para liberar un cupo gratis. Misma URL, llaves, datos y usuarios. La cuenta de siempre quedó
+> como **Developer**: no puede cambiar ajustes del proyecto (Auth, plantillas, pausar). El secreto del keep-alive es un
+> token de la cuenta dueña, limitado a esa organización.
 
 **Stack.** **Supabase** (PostgreSQL + Auth + RLS), tier gratis. **SDK por CDN** (no npm en producción), igual que las fuentes.
 **GitHub Pages sigue sirviendo el frontend sin cambios.** Free tier durmiente es **aceptable**: La Primada se usa intensamente
