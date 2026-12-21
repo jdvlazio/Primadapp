@@ -145,9 +145,40 @@
   let ultimoSync = null;
   function refrescarSync() { if (View.renderSync) View.renderSync(ultimoSync, ui.view === 'detalle'); }
 
+  // Con el Balance abierto, el orden de la gente queda FIJO (ver View.ordenBalance); al cerrarlo o salir se suelta.
+  function fijarOrdenBalance() {
+    const p = ui.view === 'detalle' ? Store.select.activePrimada() : null;
+    if (!p || !View.balanceAbierto(p, ui)) { ui.balOrden = null; return; }
+    ui.balOrden = { id: p.id, pids: View.ordenBalance(p, ui.balOrden && ui.balOrden.id === p.id ? ui.balOrden.pids : null) };
+  }
+  // PRECIO DE LA ÚLTIMA VEZ: al escribir el nombre se llenan costo y venta, salvo que ya los hayan tocado a mano.
+  function proponerPrecio(t) {
+    const caja = t.closest('.wz-prodrow, .prod-new'); if (!caja) return;
+    const w = t.dataset.wz && ui.wizard ? ui.wizard.productos[Number(t.dataset.i)] : null, est = w || caja;   // el alta no se re-dibuja: guarda sus marcas en la caja
+    if (est.precioManual) return;
+    const costo = caja.querySelector('#pn-costo, [data-wz="costoNeto"]'), venta = caja.querySelector('#pn-venta, [data-wz="precioVenta"]'), ant0 = est.precioDe;
+    const ant = Store.select.precioAnterior(t.value);
+    if (!ant && !ant0) return;                      // nada propuesto antes: no se toca lo que haya
+    costo.value = ant ? ant.costoNeto : (w ? 0 : ''); venta.value = ant ? ant.precioVenta : (w ? 0 : '');
+    est.precioDe = ant ? 'Precio de la última vez · ' + (ant.primada.fecha ? Util.diaMes(ant.primada.fecha) : Util.monthName(ant.primada.mesContable)) : '';
+    notaPrecio(caja, w);
+  }
+  // En el wizard la nota va UNA vez al pie de la lista (repetida en cada fila era ruido); en el alta, con su fecha.
+  function notaPrecio(caja, w) {
+    const n = w ? document.querySelector('.wz-step .prod-prev') : caja.querySelector('.prod-prev'); if (!n) return;
+    n.textContent = w ? (ui.wizard.productos.some(x => x.precioDe) ? 'Precios de la última vez' : '') : (caja.precioDe || '');
+    n.hidden = !n.textContent;
+  }
+  function precioAMano(t) {
+    const caja = t.closest('.wz-prodrow, .prod-new'); if (!caja) return;
+    const w = t.dataset.wz && ui.wizard ? ui.wizard.productos[Number(t.dataset.i)] : null, est = w || caja;
+    est.precioManual = true; est.precioDe = '';
+    notaPrecio(caja, w);
+  }
   function rerender() {
     ui.sesion = sesionActiva;
     ui.authEstado = backendOn() ? (sesionActiva ? 'in' : 'out') : 'placeholder';
+    fijarOrdenBalance();
     View.render(Store.select.state(), ui);
     sincronizarVivo(); sincronizarPresencia(); refrescarSync();
   }
@@ -385,7 +416,7 @@
       case 'wz-como': {
         const w = ui.wizard; const ant = Store.select.primadaAnterior(); if (!w || !ant) return;
         wzSync();
-        w.productos = (ant.productos || []).map(x => ({ emoji: x.emoji, nombre: x.nombre, costoNeto: x.costoNeto, precioVenta: x.precioVenta, emojiManual: true }));
+        w.productos = (ant.productos || []).map(x => ({ emoji: x.emoji, nombre: x.nombre, costoNeto: x.costoNeto, precioVenta: x.precioVenta, emojiManual: true, precioManual: true }));
         w.candidatos = (ant.asistencias || []).map(a => a.personaId).filter(id => Store.select.persona(id));
         w.invitar = w.candidatos.slice(); w.coorg = [];
         w.paso = 'rev'; rerender(); return;
@@ -811,7 +842,9 @@
       return;
     }
     const esNombre = t.id === 'pn-nombre' || t.dataset.wz === 'nombre';
+    if (t.id === 'pn-costo' || t.id === 'pn-venta' || t.dataset.wz === 'costoNeto' || t.dataset.wz === 'precioVenta') { precioAMano(t); return; }
     if (esNombre) {
+      proponerPrecio(t);
       const emojiEl = (t.id === 'pn-nombre')
         ? document.getElementById('pn-emoji')
         : (t.closest('.prod-id') && t.closest('.prod-id').querySelector('[data-wz="emoji"]'));
@@ -839,6 +872,11 @@
 
   function init() {
     document.addEventListener('click', onClick);
+    // Tocar un precio lo selecciona: escribir lo REEMPLAZA (sobre un "3500" ya puesto, "4000" quedaba "35004000").
+    document.addEventListener('focusin', (ev) => {
+      const t = ev.target;
+      if (t && t.matches && t.matches('#pn-costo, #pn-venta, [data-wz="costoNeto"], [data-wz="precioVenta"]')) setTimeout(() => { if (document.activeElement === t) t.select(); }, 0);
+    });
     // ENTER del teclado = el botón principal de la hoja (antes no hacía nada: había que cerrar el teclado para
     // llegar al botón). Solo en los campos de alta, donde la acción es inequívoca.
     document.addEventListener('keydown', (ev) => {

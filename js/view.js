@@ -660,6 +660,7 @@
           <label class="prodrow-f"><span>costo</span><input class="ti num" id="pn-costo" type="number" min="0" step="500" inputmode="numeric" enterkeyhint="next" aria-label="Costo neto"></label>
           <label class="prodrow-f"><span>venta</span><input class="ti num" id="pn-venta" type="number" min="0" step="500" inputmode="numeric" enterkeyhint="done" aria-label="Precio de venta"></label>
         </div>
+        ${precioPrevio('')}
         <button class="btn" data-act="add-producto" data-pid="${pid || ''}">${icon('plus-circle')}${nom ? `Agregar y apuntar 1 a ${e(nom)}` : 'Agregar'}</button>
         <div class="alta-hint">Queda en los productos de esta primada para todos.</div>
       </div>
@@ -786,6 +787,8 @@
       </div>`;
   }
 
+  // De cuándo es el precio que se llenó solo. Vacío = no se propuso ninguno (o ya lo cambiaron a mano).
+  function precioPrevio(txt) { return `<div class="prod-prev"${txt ? '' : ' hidden'}>${e(txt || '')}</div>`; }
   function productosConfig(p, ui) {
     const cerrada = p.estado === 'cerrada';
     const filas = p.productos.map(prod => productoConfigRow(p, prod, ui)).join('');
@@ -796,6 +799,7 @@
         <label class="prodrow-f"><span>venta</span><input class="ti num" id="pn-venta" type="number" min="0" step="500" inputmode="numeric" enterkeyhint="done" aria-label="Precio de venta"></label>
         <button class="mini" data-act="add-producto">${icon('plus-circle')}Agregar</button>
       </div>
+      ${precioPrevio('')}
     </div>`;
     return `${p.productos.length ? `<div class="prow-list">${filas}</div>` : '<div class="empty-soft">Sin productos: agregá lo que se va a vender.</div>'}
       <div class="prow-foot">${alta}</div>`;
@@ -1198,6 +1202,15 @@
        2) UNA fila por persona: nombre · total · check de pago. Tocar el NOMBRE abre su recibo debajo.
        3) "Ganancia y reparto": una línea plegada con el resumen del Tesorero (reparto + composición).
      Mismos selectores → cifras idénticas; solo cambia el orden y qué está plegado. */
+  // Orden de la lista de cobro: por total, CONGELADO mientras el Balance está abierto (dic 2026). Si otro celular apunta
+  // algo, cambia la cifra pero nadie cambia de sitio: antes la persona de al lado quedaba bajo el dedo y se le marcaba el
+  // pago a quien no era. Quien aparece nuevo va al final; quien queda en $0 conserva su fila. `previo` = orden ya en pantalla.
+  function ordenBalance(p, previo) {
+    const tot = a => S().totalAsistencia(p, a), as = p.asistencias || [], antes = previo || [];
+    const siguen = antes.filter(id => as.some(a => a.personaId === id));
+    const nuevos = as.filter(a => tot(a) > 0 && !siguen.includes(a.personaId)).sort((x, y) => tot(y) - tot(x)).map(a => a.personaId);
+    return siguen.concat(nuevos);
+  }
   function balancePrimada(p, ui, enviar) {
     const sel = S();
     const inf = sel.informePrincipal(p);
@@ -1208,11 +1221,12 @@
     // ══ ORDEN ESTABLE (revisión de estabilidad táctil, sep 2026): UNA sola lista por TOTAL descendente —criterio
     // que NO depende de si pagó—. Agrupar por estado de pago hacía MIGRAR a la persona al chulearla: tres toques
     // en el mismo punto marcaron a TRES personas distintas. Pagar solo cambia la tinta. ══
+    const orden = (ui && ui.balOrden && ui.balOrden.id === p.id) ? ui.balOrden.pids : ordenBalance(p);
     const filas = (completa ? (p.asistencias || []) : [])
       .map(a => ({ a, total: sel.totalAsistencia(p, a), anf: sel.esPrincipal(p, a) }))
-      .filter(x => x.total > 0)
-      .sort((x, y) => y.total - x.total);
-    const terceros = filas.filter(x => !x.anf);
+      .filter(x => orden.includes(x.a.personaId))
+      .sort((x, y) => orden.indexOf(x.a.personaId) - orden.indexOf(y.a.personaId));
+    const terceros = filas.filter(x => !x.anf && x.total > 0);
     const pagaron = terceros.filter(x => x.a.pagado).length;
 
     let cobro = '';
@@ -1237,7 +1251,7 @@
       const lista = filas.map(({ a, total, anf }) => {
         const pid = a.personaId, nom = e(nombrePersona(pid));
         const saldada = anf || !!a.pagado, abierto = abiertos.has(pid);
-        const pay = anf
+        const pay = (anf || !(total > 0))
           ? '<span class="asis-pay-sp" aria-hidden="true"></span>'
           : `<button class="asis-pay bal-pay ${a.pagado ? 'on' : ''}" data-act="toggle-pagado" data-pid="${pid}" aria-pressed="${a.pagado ? 'true' : 'false'}" aria-label="${nom}: ${a.pagado ? 'pagado, tocar para deshacer' : 'marcar como pagado'}"><span class="circ">${a.pagado ? icon('check', 'sm') : ''}</span></button>`;
         return `<div class="bal-persona">
@@ -1445,6 +1459,7 @@
     </div>`).join('');
     return `<div class="wz-step">
       <div class="prodlist">${filas || '<div class="empty-soft">Sin productos: agregá lo que se va a vender.</div>'}</div>
+      ${precioPrevio(w.productos.some(x => x.precioDe) ? 'Precios de la última vez' : '')}
       <button class="mini ghost mt-3" data-act="wz-prod-add">${icon('plus-circle')}Agregar</button>
     </div>`;
   }
@@ -1874,6 +1889,6 @@
     return Math.round(n.getBoundingClientRect().top - topAntes);
   }
 
-  root.View = { enVivoDe, gananciaAbierta, anclarNodo, cache, render, showAppChrome, renderAuthButton, renderSync, balanceAbierto, asisAbierto, toast, shareInforme, informeTemplateHTML, acomodarInforme, flashConsumo, anclarFila, llaveDe };
+  root.View = { ordenBalance, enVivoDe, gananciaAbierta, anclarNodo, cache, render, showAppChrome, renderAuthButton, renderSync, balanceAbierto, asisAbierto, toast, shareInforme, informeTemplateHTML, acomodarInforme, flashConsumo, anclarFila, llaveDe };
   if (typeof module !== 'undefined' && module.exports) module.exports = { View: root.View };
 })(typeof window !== 'undefined' ? window : globalThis);

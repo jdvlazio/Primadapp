@@ -262,7 +262,8 @@ El JS vive en módulos separados. **Respetar la separación es la regla #1.**
     (`toggle-recibo`, `ui.recibos`), nunca marca. El anfitrión está auto-saldado: sin check, con la columna vacía reservada
     (`.asis-pay-sp`). Pago reversible de un toque, avisa con la cifra.
     ⚠️ **ORDEN ESTABLE:** UNA lista por **total DESCENDENTE**, que no depende de si pagó. Agrupar por estado de pago hacía
-    que tres toques en el mismo punto marcaran a TRES PERSONAS DISTINTAS. **Nunca volver a agrupar por pago.** Además
+    que tres toques en el mismo punto marcaran a TRES PERSONAS DISTINTAS. **Nunca volver a agrupar por pago.** Y mientras el Balance está ABIERTO el orden queda
+    CONGELADO (`ui.balOrden`, `View.ordenBalance`): un consumo de otro celular cambia la cifra, no el sitio; al cerrarlo se reordena. Además
     `View.anclarNodo` mantiene quieta la fila tocada y `bloqueoPagoHasta` (300 ms) descarta el toque siguiente si no se pudo.
     La sección de consumo se sigue llamando "Asistentes" en las dos fases. Bre-B va en Balance Y en el informe PNG, solo con
     deuda y llave (`pago.breB`, respaldo en la persona). Cerrar no detiene los pagos (INV#4). El auto-abono del principal
@@ -489,6 +490,8 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   mismo). Tolera tildes, plurales, tamaños y errores ("kosteñita x6"). Orden: lo que la familia eligió antes para ese producto → el propio
   de la marca → un relevo si está ocupado. **No** se recuerda un relevo ni un emoji que es el principal de otro producto. Marca nueva = una
   línea en `CATALOGO` (emojis hasta la versión 13; los tests avisan si pisa a otra). Los productos ya guardados no cambian.
+- **Precio de la última vez** (`precioAnterior`): al escribir un producto se proponen su costo y venta más recientes. Solo si es el MISMO
+  producto (`Emojis.mismoProducto`: Sprite y Coca-Cola comparten emoji, no precio) y nunca sobre lo puesto a mano.
 - Acciones nuevas van en `Store.actions`; selectores/derivados en `Store.select`. Nada de lógica en la Vista.
 - **Un solo término en toda la app para quien recibe la ganancia: "Tesorero".**
 - **El organizador principal se LLAMA "Anfitrión" en la UI** (etiquetas, badges, tooltips, wizard, toasts). El término

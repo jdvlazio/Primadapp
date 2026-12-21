@@ -540,6 +540,8 @@ Cuatro señales, todas **presentación pura** (los cálculos no cambian; `saldoD
   sugiere con `Store.select.emojiPara` ← `js/emojis.js` (reglas en su cabecera): lo que la familia eligió antes → el propio de la
   marca → un relevo si está ocupado (cervezas: 🟡 🟠 🟤 🔵…). Tolera errores ("kosteñita"). `data-auto`: `'1'` = se sigue sugiriendo;
   `'0'` = **puesto a mano** (en el wizard, `prod.emojiManual`). Borrar el campo lo devuelve a sugerido. El Store completa lo que llegue vacío.
+- **Precio de la última vez (dic 2026):** junto con el emoji se llenan costo y venta (`Store.select.precioAnterior`) y sale `.prod-prev`:
+  en el alta "Precio de la última vez · 19 nov"; en el wizard una sola línea al pie, "Precios de la última vez". Nunca pisa un precio puesto a mano (`precioManual`). Tocar un precio lo selecciona.
 - **Sin re-render:** la autosugerencia escribe **directo** el `value` del emoji hermano (listener `input` del
   controller) — **no** dispara render (no pierde foco), igual de seguro que `commitQuiet`. `wzSync`/`add-producto`
   leen ese `value` del DOM al confirmar.

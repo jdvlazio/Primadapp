@@ -555,6 +555,9 @@ section('Emojis: siempre hay uno, es estable y tolera cómo se escriba');
   eq('NO recuerda un relevo por estar ocupado', E.sugerir('Costeñita', [], [{ nombre: 'Costeñita', emoji: '🟡' }]), '🍺');
   eq('NO recuerda uno que es de otro producto', E.sugerir('Club Colombia', [], [{ nombre: 'Club', emoji: '🍺' }]), '🍻');
   eq('Recordado pero ocupado → otro', E.sugerir('Costeñita', ['🦜'], [{ nombre: 'Costeñita', emoji: '🦜' }]), '🍺');
+  const M = E.mismoProducto;
+  check('Mismo producto aunque se escriba distinto', M('kosteñita', 'Costeñita') && M('Club', 'Club Colombia') && M('papa', 'Papas') && M('aguila lait', 'Águila Light') && M('Old Par', 'Old Parr'));
+  check('Mismo emoji NO es mismo producto', !M('Sprite', 'Coca-Cola') && !M('Águila', 'Águila Light') && !M('Corona', 'Corona Cero') && !M('Club Colombia Roja', 'Club Colombia') && !M('Old Parr', "Buchanan's") && !M('Torta de Queso', 'Torta de Chocolate') && !M('Cerveza Artesanal', 'Cerveza'));
   eq('vacío / null → ""', E.sugerir('') + E.sugerir(null), '');
   // Util.horaCorta (auditoría C2): ISO → "HH:MM"; tolerante a null/basura.
   eq('horaCorta: null → —', Util.horaCorta(null), '—');
@@ -752,6 +755,18 @@ section('Registro histórico: cover propio de la primada + estadoEnEseMomento po
   // Cambiar el cover VIGENTE no toca la primada histórica.
   Store.actions.setCover({ ahorrador: 99000, invitado: 99000 });
   eq('Cambiar el cover vigente NO afecta la primada con cover propio', prm().cover.invitado, 9000);
+}
+
+section('Precio de la última vez');
+{
+  Store.actions.replaceState(defaultState());
+  const ana = Store.actions.addPersona({ nombre: 'Ana', estado: 'ahorrador' });
+  const id = Store.select.state().personas[0].id;
+  [['2020-03', 3000], ['2020-05', 4000], ['2020-04', 3500]].forEach(([mes, v]) => Store.actions.createPrimada({ principalId: id, organizadores: [id], mesContable: mes, productos: [{ nombre: 'Costeñita', emoji: '🍺', costoNeto: v - 1000, precioVenta: v }] }));
+  const pa = Store.select.precioAnterior('kosteñita');
+  check('Trae el de la primada más reciente por fecha, no la última creada', pa && pa.precioVenta === 4000 && pa.costoNeto === 3000);
+  eq('Producto nunca vendido → null', Store.select.precioAnterior('Tequila'), null);
+  eq('Vacío → null', Store.select.precioAnterior(''), null);
 }
 
 /* ============================================================ 12d. Emoji ÚNICO por producto (por primada) */

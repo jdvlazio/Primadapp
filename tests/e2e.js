@@ -976,6 +976,14 @@ click('[data-act="wz-prod-add"]');
 teclear('[data-wz="nombre"][data-i="1"]', 'Cerveza artesanal');
 check('Wizard: la segunda cerveza recibe otro emoji', (e => e && e !== '🍺')(q('[data-wz="emoji"][data-i="1"]').value));
 click('[data-act="wz-prod-remove"][data-i="1"]');
+const pv0 = () => q('[data-wz="precioVenta"][data-i="0"]').value, nota0 = () => q('.wz-step .prod-prev');
+teclear('[data-wz="nombre"][data-i="0"]', 'costenita');
+check('Wizard: propone el precio de la última vez y dice de cuándo es', Number(pv0()) === window.Store.select.precioAnterior('Costeñita').precioVenta && !nota0().hidden && /última vez/.test(nota0().textContent));
+teclear('[data-wz="nombre"][data-i="0"]', 'costenita limon');
+check('Wizard: si deja de ser ese producto, el precio propuesto se va', Number(pv0()) === 0 && nota0().hidden);
+teclear('[data-wz="precioVenta"][data-i="0"]', '7777');
+teclear('[data-wz="nombre"][data-i="0"]', 'costenita');
+check('Wizard: un precio puesto a mano no se pisa', pv0() === '7777' && nota0().hidden);
 setVal('[data-wz="nombre"][data-i="0"]', 'Cóctel');
 setVal('[data-wz="emoji"][data-i="0"]', '🍹');
 setVal('[data-wz="costoNeto"][data-i="0"]', '4000');
@@ -1373,6 +1381,25 @@ section('Apuntar una ronda: un producto para varios');
 }
 
 /* ---------- Cada quien ve lo suyo + nombre de la primada ---------- */
+section('Balance abierto: el orden no cambia aunque otro celular apunte');
+{
+  const S = window.Store.select, A = window.Store.actions, ui = window.Controller._ui, previo = JSON.parse(JSON.stringify(S.state()));
+  const ids = ['Uno', 'Dos', 'Tres', 'Cuatro'].map(n => { A.addPersona({ nombre: 'Orden ' + n, estado: 'invitado' }); return S.state().personas.find(x => x.nombre === 'Orden ' + n).id; });
+  const anf = S.state().personas.find(x => x.estado === 'ahorrador').id;
+  const pr = A.createPrimada({ principalId: anf, organizadores: [anf], asistentes: ids, productos: [{ nombre: 'Ron', emoji: '🥃', costoNeto: 1000, precioVenta: 5000 }] });
+  A.seleccionarPrimada(pr); const prod = S.activePrimada().productos[0].id;
+  ids.forEach((id, i) => { for (let k = 0; k < 4 - i; k++) A.changeItem(pr, id, prod, +1); });
+  Object.assign(ui, { view: 'detalle', overlay: null, balanceOpen: true, balOrden: null }); A.seleccionarPrimada(pr);
+  const orden = () => qa('.bal-linea [data-act="toggle-recibo"]').map(n => n.dataset.pid).join();
+  const antes = orden(), ultimo = ids[3];
+  const remoto = (op, i) => A.applyRemoteConsumo(pr, op === 'INSERT' ? { op, consumo: { id: 'rem' + i, personaId: ultimo, productoId: prod, cantidad: 1 } } : { op, id: 'rem' + i });
+  for (let i = 0; i < 9; i++) remoto('INSERT', i);
+  check('Un consumo de otro celular cambia la cifra pero no el orden', antes.split(',').length >= 4 && orden() === antes);
+  click('[data-act="toggle-balance-panel"]'); click('[data-act="toggle-balance-panel"]');
+  eq('Al cerrar y abrir el Balance se ordena por monto', orden().split(',')[0], ultimo);
+  Object.assign(ui, { view: 'home', balanceOpen: null, balOrden: null }); A.replaceState(previo);
+}
+
 section('Inicio: "¿Quién sos?" una vez, mi cuenta arriba; "Primada de …"');
 {
   Store.actions.replaceState(null);

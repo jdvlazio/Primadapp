@@ -64,6 +64,16 @@
     }));
     return Emojis.sugerir(nombre, usados, memoria);
   }
+  // Precio de la ÚLTIMA vez que se vendió ese producto (la primada más reciente donde está), o null. Solo se propone.
+  function precioAnterior(nombre) {
+    if (!String(nombre || '').trim()) return null;
+    const orden = p => p.fecha || (p.mesContable || '') + '-00';
+    for (const p of state.primadas.slice().sort((a, b) => orden(b).localeCompare(orden(a)))) {
+      const x = (p.productos || []).find(y => Number(y.precioVenta) > 0 && Emojis.mismoProducto(nombre, y.nombre));
+      if (x) return { costoNeto: Number(x.costoNeto) || 0, precioVenta: Number(x.precioVenta) || 0, primada: p };
+    }
+    return null;
+  }
   // Producto de la primada que YA usa este emoji (excluyendo `exceptId`). null si el emoji es "no real" o libre.
   function productoConEmoji(primada, emoji, exceptId) {
     const em = emojiReal(emoji); if (!em) return null;
@@ -407,7 +417,7 @@
 
   /* ---------- Selectores (lectura / derivados puros) ---------- */
   const select = {
-    emojiPara,
+    emojiPara, precioAnterior,
     state: () => state,
     activePrimada: () => (state ? state.primadas.find(p => p.id === state.activePrimadaId) || null : null),
     persona: (id) => (state ? state.personas.find(p => p.id === id) || null : null),

@@ -62,7 +62,8 @@
     ['miller lite|miller', '🌙', 'cerveza', 1],
     ['michelob ultra|michelob', '🏃', 'cerveza', 1],
     ['peroni', '🛵', 'cerveza', 1],
-    ['erdinger|paulaner|weihenstephaner', '🥨', 'cerveza', 1],
+    ['erdinger', '🥨', 'cerveza', 1],
+    ['paulaner', '⛲', 'cerveza', 1],
     ['guinness', '☘️', 'cerveza', 1],
     ['michelada|michelado|michelar', '🧂', 'cerveza', 2],
     ['cerveza|pola|birra|beer|cerveza artesanal|cerveza tienda', '🍺', 'cerveza'],
@@ -235,6 +236,22 @@
     const x = a.split('|'), y = b.split('|');
     return x.length === y.length && x.every((w, i) => w === y[i] || (w[0] !== '#' && y[i][0] !== '#' && parecido(w, y[i]) >= 1));
   }
+  // ¿Son el MISMO producto (no solo el mismo emoji)? Para proponer el precio de la última vez. "Sprite" y "Coca-Cola"
+  // comparten emoji pero no precio; "Club" y "Club Colombia" sí son lo mismo; "Corona" y "Corona Cero" no.
+  const VARIANTES = new Set(['light', 'lait', 'lite', 'cero', 'zero', 'ultra', 'bud']);
+  function mismoProducto(a, b) {
+    const x = palabras(a).filter(w => !RELLENO.has(w)), y = palabras(b).filter(w => !RELLENO.has(w));
+    if (!x.length || !y.length) return plano(a).trim() === plano(b).trim();
+    const van = l => l.filter(w => VARIANTES.has(w)).map(w => w[0]).sort().join();
+    if (van(x) !== van(y)) return false;
+    const fa = identidad(a), fb = identidad(b);
+    if (fa.f && fa.f === fb.f && fa.f.familia === 'cerveza' && fa.f.peso === 1) return fa.clave.replace(/\|lait/, '') === fb.clave.replace(/\|lait/, '');
+    const libres = y.slice();
+    return x.length === y.length && x.every(w => {
+      const i = libres.findIndex(k => { const s = parecido(w, k); return s === 1 || s >= 2.5; });
+      if (i < 0) return false; libres.splice(i, 1); return true;
+    });
+  }
   function limpio(e) { const x = String(e == null ? '' : e).trim(); return x === '•' ? '' : x; }
 
   function sugerir(nombre, usados, memoria) {
@@ -255,7 +272,7 @@
       || '';
   }
 
-  const Emojis = { sugerir, clave, conocido: n => !!reconocer(n), CATALOGO, FAMILIAS, RESERVA };
+  const Emojis = { sugerir, clave, mismoProducto, conocido: n => !!reconocer(n), CATALOGO, FAMILIAS, RESERVA };
   root.Emojis = Emojis;
   if (typeof module !== 'undefined' && module.exports) module.exports = { Emojis };
 })(typeof window !== 'undefined' ? window : globalThis);
