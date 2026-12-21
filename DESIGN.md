@@ -400,7 +400,8 @@ La app **arranca en el HOME** (`ui.view='home'`): la lista de primadas ES la pan
 (`new-primada`) es el **ÚNICO punto de creación** → wizard. El **⚙** abre Ajustes planos (§2.8.1).
 
 **Nombres:** `primadaDe(p)` → **"Primada de Sofía"** / "Primada de Ana y Beto" cuando el nombre son personas del directorio
-(un "Sofía" suelto parecía una persona); un nombre propio ("Año nuevo") se respeta.
+(un "Sofía" suelto parecía una persona). **Solo cuando va sola**: en una lista de primadas (Próximas, Pasadas, la cuenta con varias) el
+encabezado ya lo dice → `enLista(p)`, "Sofía"; y cada deudor dice la fecha (`19 nov`), no el nombre de la primada. Un nombre propio ("Año nuevo") se respeta.
 
 **Hero card de la ACTIVA** (`.hero-card`): nombre + **fecha exacta** + **dot** (`dotClase`). **Lo que se debe NO va acá** (ya lo dicen
 la cuenta de arriba o "Por cobrar"); solo el anfitrión ve `faltan $X` cuando toca cobrar. **Mi consumo** (`.hero-cons`, con identidad y SOLO

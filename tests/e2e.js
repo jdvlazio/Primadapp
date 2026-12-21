@@ -814,7 +814,7 @@ check('Cerrada: el pie del Balance ofrece "Reabrir la cuenta"',
   // UNA sola lista, por PERSONA (dic 2026): la deuda por primada se lee en la tarjeta/fila de la primada.
   check('Home: UNA lista de deudas, por persona (sin repetirla por primada)',
     qa('.cobrar-list').length === 1 && !!q(`.cobrar-fila[data-act="open-cuenta"][data-pid="${beto.id}"]`) && !q('.cobrar-fila[data-act="entrar-primada"]'));
-  check('Home: la fila de la persona dice de qué primada es la deuda', /Primada/.test(q(`.cobrar-fila[data-pid="${beto.id}"] .cobrar-quien`).textContent));
+  check('Home: la fila de la persona dice de cuándo es la deuda, sin repetir "Primada de"', (t => t.length > 0 && !/Primada de/.test(t))(q(`.cobrar-fila[data-pid="${beto.id}"] .cobrar-quien`).textContent));
   check('Home: la tarjeta activa no repite lo que ya dice "Por cobrar"', pend0 > 0 && !/faltan/.test(q('.hero-card').textContent));
   check('Home: la CERRADA con deuda lleva dot ÁMBAR (.dot.idle), no gris',
     !!q(`.hist-fila[data-id="${pid0}"] .dot.idle`) || !!q('.hero-row .dot.idle'));
@@ -1379,7 +1379,8 @@ section('Inicio: "¿Quién sos?" una vez, mi cuenta arriba; "Primada de …"');
   A.renombrarPrimada(p1, 'Año nuevo'); A.seleccionarPrimada(p3);
   irHome(); if (q('[data-act="yo-saltar"]')) click('[data-act="yo-saltar"]'); else { click('#topbar [data-act="open-ajustes"]'); click('[data-act="open-yo"]'); click(`[data-act="set-yo"][data-pid="${an}"]`); click('[data-act="open-yo"]'); click('#overlay [data-act="yo-saltar"]'); }
   check('"Ahora no": no se vuelve a preguntar y queda guardado', !q('.yo-card') && window.localStorage.getItem('laPrimada_yo') === '-');
-  check('Nombre de personas → "Primada de Caro"', /Primada de Caro/.test(q(`.hist-fila[data-id="${p2}"]`).textContent));
+  check('Lista de primadas: solo el nombre, sin repetir "Primada de"', q(`.hist-fila[data-id="${p2}"] .hist-name`).textContent === 'Caro' && !/Primada de/.test(q('.hist-list').textContent));
+  check('La activa, que va sola, sí: "Primada de Ana"', q('.hero-name').textContent === 'Primada de Ana');
   check('Nombre propio se respeta', q(`.hist-fila[data-id="${p1}"] .hist-name`).textContent === 'Año nuevo');
   const debe = Store.select.cuentaDe(be).reduce((t, x) => t + x.saldo, 0);
   click('#topbar [data-act="open-ajustes"]'); click('[data-act="open-yo"]'); click(`[data-act="set-yo"][data-pid="${be}"]`);

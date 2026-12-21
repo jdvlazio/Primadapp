@@ -38,14 +38,16 @@
   // Nombre de la primada como se dice en la familia: "Primada de Ana y Beto". En una lista donde también hay
   // personas, "Sofía" a secas no se sabía si era alguien o su primada. Solo si el nombre son personas del
   // directorio; un nombre propio ("Año nuevo") se muestra tal cual.
-  function primadaDe(p) {
+  // En una LISTA de primadas el encabezado ya dice que lo son: `enLista` da solo "Ana y Beto".
+  function enLista(p) { return primadaDe(p, true); }
+  function primadaDe(p, soloNombres) {
     const corto = nombreCorto(p && p.nombre);
     const partes = corto.replace(/^de\s+/i, '').split(/\s+\+\s+/).map(x => x.trim()).filter(Boolean);
     const k = x => String(x || '').trim().toLowerCase();
     const conocidos = new Set();
     (S().state().personas || []).forEach(x => { conocidos.add(k(x.nombre)); conocidos.add(k(x.nombre).split(/\s+/)[0]); });
     if (!partes.length || !partes.every(x => conocidos.has(k(x)))) return corto;
-    return 'Primada de ' + (partes.length === 1 ? partes[0] : partes.slice(0, -1).join(', ') + ' y ' + partes[partes.length - 1]);
+    return (soloNombres ? '' : 'Primada de ') + (partes.length === 1 ? partes[0] : partes.slice(0, -1).join(', ') + ' y ' + partes[partes.length - 1]);
   }
   // Lo que falta por cobrar en una primada (0 si no tiene anfitrión: no hay a quién pagarle).
   function faltanDe(p) { const i = S().informePrincipal(p); return i.incompleta ? 0 : Math.max(0, i.saldoPendiente); }
@@ -961,12 +963,11 @@
   // POR COBRAR — la plata que falta por entrar, de TODAS las primadas, en UNA sola lista: por PERSONA (a quien
   // se le cobra). Antes salía dos veces —por primada y por persona— y había que cruzarlas de cabeza. La deuda por
   // primada se lee ahora en su fila de Pasadas ("faltan $X"). Sin deuda no se pinta nada (la excepción, no la regla).
+  // Se dice con la FECHA: "Primada de Carolina" repetido en cada deudor no distinguía nada (dic 2026).
+  function cuandoDe(p) { return p.fecha ? Util.diaMes(p.fecha) : Util.monthName(p.mesContable); }
   function deQuePrimadas(pid) {
-    const et = S().cuentaDe(pid).map(x => primadaDe(x.primada));
-    const de = et.filter(x => /^Primada de /.test(x)).map(x => x.replace(/^Primada /, ''));
-    if (et.length === 1) return et[0];
-    if (et.length === 2 && de.length === 2 && de[0] !== de[1]) return `Primadas ${de[0]} y ${de[1]}`;
-    return `${et.length} primadas`;
+    const c = S().cuentaDe(pid).map(x => cuandoDe(x.primada));
+    return c.length > 2 ? `${c.length} primadas` : c.join(' y ');
   }
   function deudoresLista() {
     return `<div class="cobrar-list">${S().deudoresPorPersona().map(d => `<button class="cobrar-fila" data-act="open-cuenta" data-pid="${d.personaId}">
@@ -1056,7 +1057,7 @@
       const prin = nombrePersona(p.organizadorPrincipalId);
       const cuando = p.fecha ? Util.diaMes(p.fecha) : Util.monthName(p.mesContable);
       return `<div class="cuenta-prm">
-        <div class="bal-row cuenta-prm-head"><span><b>${e(primadaDe(p))}</b> <span class="hist-mes">${e(cuando)}</span></span>${filas.length > 1 ? `<b class="debe">${$peso(saldo)}</b>` : ''}</div>
+        <div class="bal-row cuenta-prm-head"><span><b>${e(filas.length > 1 ? enLista(p) : primadaDe(p))}</b> <span class="hist-mes">${e(cuando)}</span></span>${filas.length > 1 ? `<b class="debe">${$peso(saldo)}</b>` : ''}</div>
         ${desgloseHTML(p, a, 'bal-row', 'pagar-desglose')}
         ${llave ? `<div class="pagar-to">Bre-B de <b>${e(prin)}</b></div><div class="pagar-llave"><span class="pagar-llave-val breb-val">${e(llave)}</span>
             <button class="mini ghost" data-act="copiar-llave" data-llave="${e(llave)}">${icon('copy')}Copiar</button></div>`
@@ -1100,7 +1101,7 @@
     const falta = S().enCobro(p) ? faltanDe(p) : 0;
     return `<div class="hist-row">
       <button class="hist-fila" data-act="entrar-primada" data-id="${p.id}" aria-label="Abrir ${e(primadaDe(p))}">
-        <span class="dot ${dotClase(p)}"></span><span class="hist-id"><span class="hist-name">${e(primadaDe(p))}</span><span class="hist-sub"><span class="hist-mes">${e(p.fecha ? Util.diaMes(p.fecha) : Util.monthName(p.mesContable))}</span>${falta > 0 ? ` · <span class="faltan">faltan ${$peso(falta)}</span>` : ''}</span></span>
+        <span class="dot ${dotClase(p)}"></span><span class="hist-id"><span class="hist-name">${e(enLista(p))}</span><span class="hist-sub"><span class="hist-mes">${e(p.fecha ? Util.diaMes(p.fecha) : Util.monthName(p.mesContable))}</span>${falta > 0 ? ` · <span class="faltan">faltan ${$peso(falta)}</span>` : ''}</span></span>
         <span class="hist-gan">${$peso(S().ganancia(p))}</span>
       </button>
       ${rowMenuBtn(p)}
