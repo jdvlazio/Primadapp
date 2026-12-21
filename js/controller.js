@@ -180,34 +180,46 @@
     ui.authEstado = backendOn() ? (sesionActiva ? 'in' : 'out') : 'placeholder';
     fijarOrdenBalance();
     View.render(Store.select.state(), ui);
+    emparejarHistory();
     sincronizarVivo(); sincronizarPresencia(); refrescarSync();
   }
 
   /* ---------- Navegación list→detalle + back stack (history.pushState/popstate) ----------
      HOME = lista (ui.view='home', base del history). DETALLE = operación de una primada (un push encima).
-     Entrar empuja UNA entrada; el ← (volver-home) hace history.back() → popstate devuelve a home. Sin esto,
+     Sin esto,
      el back del sistema (Android hardware / iOS gesture) sacaría al usuario de la PWA. */
   function entrarDetalle(id) {
     if (id) Store.actions.seleccionarPrimada(id);
     if (!Store.select.activePrimada()) return;   // id inválido → quedate en home
     resetBalancePanel();
     ui.view = 'detalle'; ui.overlay = null;
-    try {
-      const st = root.history && root.history.state;
-      if (!st || st.lp !== 'detalle') root.history.pushState({ lp: 'detalle' }, '');
-    } catch (_) {}
     rerender();
   }
-  function volverHome() {
-    ui.view = 'home'; ui.overlay = null;
-    // Mantener el history consistente: si estamos en una entrada de detalle, retroceder (onPopstate hará un
-    // render idempotente a home). Renderizamos YA para ser deterministas (UX + jsdom donde back es no-fiable).
-    try { if (root.history && root.history.state && root.history.state.lp === 'detalle') root.history.back(); } catch (_) {}
-    rerender();
+  function volverHome() { ui.view = 'home'; ui.overlay = null; rerender(); }
+  /* "Atrás" del teléfono = UN paso: sección de Configurar → Configurar → la primada → inicio. El history lleva una
+     entrada por nivel (`lp` = profundidad) y se empareja en cada render: abrir empuja, cerrar con la X retrocede.
+     Las entradas se empujan con el toque que abre: Chrome se salta las que se crean sin un gesto. */
+  function nivelUi() {
+    if (ui.view !== 'detalle' || !Store.select.activePrimada()) return 0;
+    return 1 + (ui.overlay ? 1 : 0) + (ui.overlay === 'config-primada' && ui.configSub ? 1 : 0);
+  }
+  let nivelNav = null;   // dónde quedó (o va a quedar) el history: `go` es asíncrono
+  function emparejarHistory() {
+    const h = root.history; if (!h || !h.pushState) return;
+    try {
+      if (nivelNav == null) nivelNav = (h.state && Number(h.state.lp)) || 0;
+      const n = nivelUi();
+      if (n < nivelNav) { const d = nivelNav - n; nivelNav = n; h.go(-d); }
+      while (nivelNav < n) { nivelNav++; h.pushState({ lp: nivelNav }, ''); }
+    } catch (_) {}
   }
   function onPopstate(ev) {
-    ui.view = (ev && ev.state && ev.state.lp === 'detalle') ? 'detalle' : 'home';
-    ui.overlay = null;
+    nivelNav = (ev && ev.state && Number(ev.state.lp)) || 0;
+    while (nivelUi() > nivelNav) {
+      if (ui.overlay === 'config-primada' && ui.configSub) ui.configSub = null;
+      else if (ui.overlay) ui.overlay = null;
+      else ui.view = 'home';
+    }
     rerender();
   }
 
@@ -358,7 +370,21 @@
       }
 
       // ----- navegación list→detalle (IA Tricount) -----
-      case 'entrar-primada':  entrarDetalle(id); return;     // tap en hero/historial del home → abre el detalle
+      case 'entrar-primada': {   // hero/historial del home → abre el detalle
+        // La tarjeta en curso muestra TU consumo → abre tu ficha, lista para apuntar. El anfitrión apunta a todos: ve la lista.
+        const pr = b.classList.contains('hero-card') ? Store.select.state().primadas.find(x => x.id === id) : null, mia = pr && View.enVivoDe(pr, ui);
+        const directo = mia && pr.estado === 'abierta' && !Store.select.esPrincipal(pr, mia);
+        if (directo) ui.activaPid = mia.personaId;
+        entrarDetalle(id);
+        if (directo) { View.mostrarFicha(mia.personaId); bloqueoConsumoHasta = Date.now() + 300; }
+        return;
+      }
+      case 'usar-nombre': {
+        const inp = b.closest('.wz-prodrow, .prod-new').querySelector('#pn-nombre, [data-wz="nombre"]');
+        inp.value = b.querySelector('b').textContent;
+        inp.focus(); inp.dispatchEvent(new Event('input', { bubbles: true }));
+        return;
+      }
       case 'volver-home':     volverHome(); return;          // ← Inicio en la topbar del detalle
       case 'open-config-primada': ui.overlay = 'config-primada'; ui.configSub = null; rerender(); return;  // nombre de la primada en la topbar del detalle
 
@@ -845,6 +871,8 @@
     if (t.id === 'pn-costo' || t.id === 'pn-venta' || t.dataset.wz === 'costoNeto' || t.dataset.wz === 'precioVenta') { precioAMano(t); return; }
     if (esNombre) {
       proponerPrecio(t);
+      const caja = t.closest('.wz-prodrow, .prod-new'), prop = caja && caja.querySelector('.nom-prop');
+      if (prop) { const bien = root.Emojis.bienEscrito(t.value); prop.hidden = !bien; prop.querySelector('b').textContent = bien ? Util.titleCase(bien) : ''; }
       const emojiEl = (t.id === 'pn-nombre')
         ? document.getElementById('pn-emoji')
         : (t.closest('.prod-id') && t.closest('.prod-id').querySelector('[data-wz="emoji"]'));

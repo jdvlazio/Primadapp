@@ -558,6 +558,9 @@ section('Emojis: siempre hay uno, es estable y tolera cómo se escriba');
   const M = E.mismoProducto;
   check('Mismo producto aunque se escriba distinto', M('kosteñita', 'Costeñita') && M('Club', 'Club Colombia') && M('papa', 'Papas') && M('aguila lait', 'Águila Light') && M('Old Par', 'Old Parr'));
   check('Mismo emoji NO es mismo producto', !M('Sprite', 'Coca-Cola') && !M('Águila', 'Águila Light') && !M('Corona', 'Corona Cero') && !M('Club Colombia Roja', 'Club Colombia') && !M('Old Parr', "Buchanan's") && !M('Torta de Queso', 'Torta de Chocolate') && !M('Cerveza Artesanal', 'Cerveza'));
+  const B = E.bienEscrito;
+  eq('Propone el nombre bien escrito', ['pocker', 'costenita', 'aguila lait', 'Jaineken', 'clud colombia', 'pocker x6'].map(B).join(), 'poker,costeñita,águila light,heineken,club colombia,poker x6');
+  check('Bien escrito, a medio escribir o desconocido → no opina', ['Poker', 'Águila', 'Papas', 'Club', 'agu', 'heinek', 'coste', 'Cereza', 'Mora', "Buchanan's", 'xyz', '', null].every(n => B(n) === ''));
   eq('vacío / null → ""', E.sugerir('') + E.sugerir(null), '');
   // Util.horaCorta (auditoría C2): ISO → "HH:MM"; tolerante a null/basura.
   eq('horaCorta: null → —', Util.horaCorta(null), '—');

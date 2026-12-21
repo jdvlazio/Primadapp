@@ -898,7 +898,7 @@ check('Home: hero de la activa + sin tab bar (#tabbar eliminado)', !!q('.hero-ca
 check('Home: la topbar ofrece "+" y ⚙ (Ajustes)', !!q('#topbar [data-act="new-primada"]') && !!q('#topbar [data-act="open-ajustes"]'));
 entrarDetalle();
 check('Entrar: vista detalle (← Inicio + Lista viva + chip de Balance)', enDetalle() && !!q('[data-act="toggle-balance-panel"]'));
-check('Back stack: pushState dejó una entrada de detalle (history.state.lp)', !!(window.history.state && window.history.state.lp === 'detalle'));
+check('Back stack: pushState dejó una entrada de detalle (history.state.lp)', !!(window.history.state && window.history.state.lp === 1));
 // popstate (back del sistema): vuelve al home, NO sale de la PWA.
 window.dispatchEvent(new window.PopStateEvent('popstate', { state: null }));
 check('popstate (back del sistema) → vuelve al home', !enDetalle() && !!q('.hero-card'));
@@ -981,6 +981,10 @@ teclear('[data-wz="nombre"][data-i="0"]', 'costenita');
 check('Wizard: propone el precio de la última vez y dice de cuándo es', Number(pv0()) === window.Store.select.precioAnterior('Costeñita').precioVenta && !nota0().hidden && /última vez/.test(nota0().textContent));
 teclear('[data-wz="nombre"][data-i="0"]', 'costenita limon');
 check('Wizard: si deja de ser ese producto, el precio propuesto se va', Number(pv0()) === 0 && nota0().hidden);
+teclear('[data-wz="nombre"][data-i="0"]', 'pocker');
+check('Wizard: mal escrito → propone el nombre bien', !q('.nom-prop').hidden && /Poker/.test(q('.nom-prop').textContent));
+click('[data-act="usar-nombre"]');
+check('Wizard: tocarlo lo corrige y la propuesta se va', q('[data-wz="nombre"][data-i="0"]').value === 'Poker' && q('.nom-prop').hidden);
 teclear('[data-wz="precioVenta"][data-i="0"]', '7777');
 teclear('[data-wz="nombre"][data-i="0"]', 'costenita');
 check('Wizard: un precio puesto a mano no se pisa', pv0() === '7777' && nota0().hidden);
@@ -1381,6 +1385,30 @@ section('Apuntar una ronda: un producto para varios');
 }
 
 /* ---------- Cada quien ve lo suyo + nombre de la primada ---------- */
+section('"Atrás" del teléfono: un paso a la vez');
+{
+  const ui = window.Controller._ui, A = window.Store.actions, S = window.Store.select, atras = lp => window.dispatchEvent(new window.PopStateEvent('popstate', { state: lp ? { lp } : null }));
+  const donde = () => [ui.view, ui.overlay, ui.overlay && ui.configSub].filter(Boolean).join('>');
+  Object.assign(ui, { view: 'detalle', overlay: 'config-primada', configSub: 'productos' }); A.seleccionarPrimada(S.state().primadas[0].id);
+  const pasos = [donde()]; [2, 1, 0].forEach(lp => { atras(lp); pasos.push(donde()); });
+  eq('Productos → Configurar → la primada → inicio', pasos.join(' | '), 'detalle>config-primada>productos | detalle>config-primada | detalle | home');
+}
+
+section('Durante la primada, la tarjeta del inicio abre tu ficha');
+{
+  const S = window.Store.select, A = window.Store.actions, ui = window.Controller._ui, previo = JSON.parse(JSON.stringify(S.state())), yoAntes = ui.yo;
+  A.addPersona({ nombre: 'Yo Mismo', estado: 'invitado' });
+  const yo = S.state().personas.find(x => x.nombre === 'Yo Mismo').id, anf = S.state().personas.find(x => x.estado === 'ahorrador').id;
+  const hoy = window.Util.diaDeFiesta();
+  const pr = A.createPrimada({ principalId: anf, organizadores: [anf], asistentes: [yo], fecha: hoy, mesContable: hoy.slice(0, 7), productos: [{ nombre: 'Ron', emoji: '🥃', costoNeto: 1000, precioVenta: 5000 }] });
+  const abrir = quien => { Object.assign(ui, { view: 'home', overlay: null, activaPid: null, yo: quien }); A.seleccionarPrimada(pr); click('.hero-card'); return ui.activaPid; };
+  eq('Asistente: abre directo su ficha', abrir(yo), yo);
+  check('…con sus productos listos para apuntar', !!q('.asis.on [data-act="item-plus"]'));
+  eq('Anfitrión: ve la lista, sin ficha abierta', abrir(anf), null);
+  eq('Sin identidad: igual que siempre', abrir(null), null);
+  Object.assign(ui, { view: 'home', activaPid: null, yo: yoAntes }); A.replaceState(previo);
+}
+
 section('Balance abierto: el orden no cambia aunque otro celular apunte');
 {
   const S = window.Store.select, A = window.Store.actions, ui = window.Controller._ui, previo = JSON.parse(JSON.stringify(S.state()));

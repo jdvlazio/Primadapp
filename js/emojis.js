@@ -194,6 +194,7 @@
 
   const FICHAS = CATALOGO.map(([nombres, emojis, familia, peso], i) => ({
     i, emojis: emojis.split(' '), familia, peso: peso || 0,
+    escrito: nombres.split('|').map(n => n.split(/\s+/).filter(w => !RELLENO.has(plano(w)) || n.split(' ').length === 1)),   // igual que alias, con ñ y tildes
     alias: nombres.split('|').map(n => plano(n).split(/\s+/).filter(w => !RELLENO.has(w) || n.split(' ').length === 1)),
   }));
   const PRINCIPAL = {};   // emoji → fichas que lo tienen de principal
@@ -202,7 +203,7 @@
   function reconocer(nombre) {
     const ws = palabras(nombre);
     let mejor = null;
-    FICHAS.forEach(f => f.alias.forEach(al => {
+    FICHAS.forEach(f => f.alias.forEach((al, na) => {
       let suma = 0, pos = 99, min = 3; const idx = [];
       for (const k of al) {
         let q = 0, en = -1;
@@ -212,9 +213,32 @@
       }
       // Lo escrito tal cual manda sobre lo parecido; después la marca, el número de palabras y la que va primero.
       const pts = (min >= 2.5 ? 1000 : 0) + f.peso * 300 + al.length * 350 + suma / al.length * 10 - pos;
-      if (!mejor || pts > mejor.pts) mejor = { f, idx, pts };
+      if (!mejor || pts > mejor.pts) mejor = { f, idx, pts, na };
     }));
-    return mejor && { f: mejor.f, resto: ws.filter((w, i) => !mejor.idx.includes(i)) };
+    return mejor && { f: mejor.f, na: mejor.na, idx: mejor.idx, resto: ws.filter((w, i) => !mejor.idx.includes(i)) };
+  }
+
+  // NOMBRE BIEN ESCRITO: "pocker" → "poker", "aguila lait" → "águila light". '' = no hay nada que corregir. Solo toca las
+  // palabras que el catálogo reconoce y deja el resto igual; a medio escribir no opina. Siempre se PROPONE, nunca se impone.
+  const TILDES = {};
+  ('águila apóstol bogotá cajicá té café maní limón plátano patacón chicharrón ají camarón sandía maíz canción cóctel medellín bombón ponqué '
+    + 'salpicón número fútbol almojábana josé néctar aromática jägermeister pavé').split(' ').forEach(w => { TILDES[plano(w)] = w; });
+  Object.assign(TILDES, { buchanans: "buchanan's", redds: "redd's" });
+  // Alias que existen solo para reconocer un error, con lo que quisieron escribir.
+  const MAL = { heiniken: 'heineken', jaineken: 'heineken', estela: 'stella', budwaiser: 'budweiser', clud: 'club', clu: 'club', cub: 'club',
+    guisqui: 'whisky', yeguer: 'jägermeister', chitos: 'cheetos', bonbonbum: 'bon bon bum', sanduche: 'sándwich', lait: 'light' };
+  function bienEscrito(nombre) {
+    const r = reconocer(nombre), toks = String(nombre || '').trim().split(/\s+/), ws = palabras(nombre);
+    if (!r) return '';
+    const cambios = {};
+    r.idx.forEach((i, j) => {
+      const w = ws[i], k = r.f.alias[r.na][j], q = parecido(w, k);
+      if (w !== 'cereza' && (w === k || q === 2.5 || q === 1)) cambios[w] = MAL[k] || TILDES[k] || r.f.escrito[r.na][j];
+    });
+    ws.forEach(w => { if (MAL[w] && !cambios[w]) cambios[w] = MAL[w]; });
+    const sale = toks.map(t => { const p = palabras(t); return p.length === 1 && cambios[p[0]] ? cambios[p[0]] : t; }).join(' ');
+    const llano = s => String(s).toLowerCase().normalize('NFC').replace(/[’`]/g, "'").trim();
+    return llano(sale) === llano(toks.join(' ')) ? '' : sale;
   }
 
   const GENERICAS = new Set(['cerveza', 'pola', 'birra'].map(suena));
@@ -272,7 +296,7 @@
       || '';
   }
 
-  const Emojis = { sugerir, clave, mismoProducto, conocido: n => !!reconocer(n), CATALOGO, FAMILIAS, RESERVA };
+  const Emojis = { sugerir, clave, mismoProducto, bienEscrito, conocido: n => !!reconocer(n), CATALOGO, FAMILIAS, RESERVA };
   root.Emojis = Emojis;
   if (typeof module !== 'undefined' && module.exports) module.exports = { Emojis };
 })(typeof window !== 'undefined' ? window : globalThis);

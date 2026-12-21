@@ -656,6 +656,7 @@
     return `<div class="sheet">${head}
       <div class="sheet-body prod-new">
         ${prodIdInput('', '', 'id="pn-emoji"', 'id="pn-nombre"', false)}
+        ${nombreProp('')}
         <div class="prod-new-bot">
           <label class="prodrow-f"><span>costo</span><input class="ti num" id="pn-costo" type="number" min="0" step="500" inputmode="numeric" enterkeyhint="next" aria-label="Costo neto"></label>
           <label class="prodrow-f"><span>venta</span><input class="ti num" id="pn-venta" type="number" min="0" step="500" inputmode="numeric" enterkeyhint="done" aria-label="Precio de venta"></label>
@@ -788,12 +789,18 @@
   }
 
   // De cuándo es el precio que se llenó solo. Vacío = no se propuso ninguno (o ya lo cambiaron a mano).
+  // "¿Quisiste decir Poker?" — aparece MIENTRAS se escribe (al salir del campo movería lo que se va a tocar).
+  function nombreProp(nombre) {
+    const n = root.Emojis.bienEscrito(nombre || '');
+    return `<button type="button" class="add-link al-ras nom-prop" data-act="usar-nombre"${n ? '' : ' hidden'}><span>¿Quisiste decir <b>${e(n ? Util.titleCase(n) : '')}</b>?</span></button>`;
+  }
   function precioPrevio(txt) { return `<div class="prod-prev"${txt ? '' : ' hidden'}>${e(txt || '')}</div>`; }
   function productosConfig(p, ui) {
     const cerrada = p.estado === 'cerrada';
     const filas = p.productos.map(prod => productoConfigRow(p, prod, ui)).join('');
     const alta = cerrada ? '' : `<div class="prod-new">
       ${prodIdInput('', '', 'id="pn-emoji"', 'id="pn-nombre"', false)}
+      ${nombreProp('')}
       <div class="prod-new-bot">
         <label class="prodrow-f"><span>costo</span><input class="ti num" id="pn-costo" type="number" min="0" step="500" inputmode="numeric" enterkeyhint="next" aria-label="Costo neto"></label>
         <label class="prodrow-f"><span>venta</span><input class="ti num" id="pn-venta" type="number" min="0" step="500" inputmode="numeric" enterkeyhint="done" aria-label="Precio de venta"></label>
@@ -1451,6 +1458,7 @@
     // Evita apretar 5 controles en una sola línea en el ancho angosto del sheet.
     const filas = w.productos.map((prod, i) => `<div class="wz-prodrow">
       ${prodIdInput(prod.emoji, prod.nombre, `data-wz="emoji" data-i="${i}"`, `data-wz="nombre" data-i="${i}"`, !!prod.emojiManual)}
+      ${nombreProp(prod.nombre)}
       <div class="wz-prodrow-bot">
         <label class="prodrow-f"><span>costo</span><input class="ti num" type="number" min="0" step="500" inputmode="numeric" value="${prod.costoNeto}" data-wz="costoNeto" data-i="${i}"></label>
         <label class="prodrow-f"><span>venta</span><input class="ti num" type="number" min="0" step="500" inputmode="numeric" value="${prod.precioVenta}" data-wz="precioVenta" data-i="${i}"></label>
@@ -1879,6 +1887,13 @@
     return residual;
   }
 
+  // Deja a la vista la ficha de una persona al entrar; si ya cabe entera, no mueve nada.
+  function mostrarFicha(personaId) {
+    const sc = document.querySelector('.app-scroll'), fila = document.querySelector(`.asis-fila[data-pid="${personaId}"]`);
+    if (!sc || !fila) return;
+    const caja = fila.closest('.asis-item') || fila.parentElement, r = sc.getBoundingClientRect();
+    if (caja.getBoundingClientRect().bottom > r.bottom) sc.scrollTop += fila.getBoundingClientRect().top - r.top - 8;
+  }
   // Tras un cambio que altera lo de ARRIBA, devuelve el nodo tocado a donde estaba bajo el dedo. Devuelve lo que
   // no se pudo compensar (sin scroll disponible) para que el controller descarte un segundo toque accidental.
   function anclarNodo(selector, topAntes) {
@@ -1889,6 +1904,6 @@
     return Math.round(n.getBoundingClientRect().top - topAntes);
   }
 
-  root.View = { ordenBalance, enVivoDe, gananciaAbierta, anclarNodo, cache, render, showAppChrome, renderAuthButton, renderSync, balanceAbierto, asisAbierto, toast, shareInforme, informeTemplateHTML, acomodarInforme, flashConsumo, anclarFila, llaveDe };
+  root.View = { ordenBalance, enVivoDe, gananciaAbierta, anclarNodo, cache, render, showAppChrome, renderAuthButton, renderSync, balanceAbierto, asisAbierto, toast, shareInforme, informeTemplateHTML, acomodarInforme, flashConsumo, anclarFila, mostrarFicha, llaveDe };
   if (typeof module !== 'undefined' && module.exports) module.exports = { View: root.View };
 })(typeof window !== 'undefined' ? window : globalThis);

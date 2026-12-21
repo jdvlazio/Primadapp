@@ -235,11 +235,13 @@ El JS vive en módulos separados. **Respetar la separación es la regla #1.**
 > **Refactor estructural (IA list→detalle).** Se ELIMINÓ el tab bar inferior y el selector-overlay. La app es ahora
 > **una lista (HOME) y un detalle (la primada)**, con `ui.view ∈ {'home','detalle'}` (reemplaza al viejo `ui.tab`).
 > `render()` bifurca por `ui.view`; la **topbar es dinámica** por vista. Back stack con `history.pushState`/`popstate`
-> (el back del sistema en el detalle vuelve al home, no sale de la PWA).
+> (el back del sistema en el detalle retrocede UN paso, no sale de la PWA: sección de Configurar → Configurar → primada →
+> home; una entrada de history por nivel, `emparejarHistory`).
 
 - **HOME = lista de primadas (pantalla de inicio).** Reemplaza al tab bar y al selector-overlay.
   - **Hero card** de la primada **activa**: nombre + **fecha EXACTA** (`Util.fechaCompleta` → "Sáb, 6 jun 2026",
     cae a `monthYear(mesContable)` si no hay `fecha`) + dot (derivado de actividad, `dotClase`). **SIN monto**.
+  - **Tu ficha en un toque:** primada en curso + elegiste quién sos → la tarjeta abre tu ficha (`mostrarFicha`). El anfitrión ve la lista.
   - **Historial**: filas compactas (nombre + **día/mes** `Util.diaMes` → "10 jul" + **GANANCIA**, `ganancia(p)`), agrupadas en **Próximas / Pasadas**
     relativas a la activa (determinista, no por reloj). Tap en hero/fila = **entrar al detalle** (`entrar-primada`).
   - **Topbar del home:** **"+" Nueva primada** (ÚNICO punto de creación → wizard) · **⚙ Ajustes** (pantalla plana) · **👤 Cuenta**.
@@ -492,6 +494,8 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   línea en `CATALOGO` (emojis hasta la versión 13; los tests avisan si pisa a otra). Los productos ya guardados no cambian.
 - **Precio de la última vez** (`precioAnterior`): al escribir un producto se proponen su costo y venta más recientes. Solo si es el MISMO
   producto (`Emojis.mismoProducto`: Sprite y Coca-Cola comparten emoji, no precio) y nunca sobre lo puesto a mano.
+- **Nombre bien escrito** (`Emojis.bienEscrito`): "pocker" → "¿Quisiste decir Poker?". Se PROPONE mientras se escribe (`.nom-prop`), nunca se
+  cambia solo; solo opina sobre palabras del catálogo.
 - Acciones nuevas van en `Store.actions`; selectores/derivados en `Store.select`. Nada de lógica en la Vista.
 - **Un solo término en toda la app para quien recibe la ganancia: "Tesorero".**
 - **El organizador principal se LLAMA "Anfitrión" en la UI** (etiquetas, badges, tooltips, wizard, toasts). El término
