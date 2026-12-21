@@ -17,7 +17,7 @@
 <meta name="apple-mobile-web-app-title" content="Primadapp">
 <!-- build de ESTE HTML (sellado por scripts/stamp-sw.js). Verdad de tierra de qué versión corre:
      el check de versión compara version.json contra ESTO (no contra localStorage, que podía mentir). -->
-<meta name="build" content="20261221-173736-633804f">
+<meta name="build" content="20261221-180612-8b30fa9">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -173,8 +173,6 @@
   .asis-toggle:active{opacity:.7}
   .asis-toggle>.icon,.balance-toggle>.icon{margin-left:auto;color:var(--ink-soft)}   /* la flecha cierra la columna derecha */
   .asis-toggle .icon{width:18px;height:18px}
-  .asis-toggle-ok{display:inline-flex;align-items:center;color:var(--accent)}
-  .asis-toggle-ok .icon{width:16px;height:16px}
   .asis-ronda{display:flex}
   .asis-add{display:flex;margin-bottom:var(--space-4)}
   /* enlace de acción en texto (sin caja): teal, con su ícono */
@@ -262,9 +260,13 @@
   .hero-card .hero-dot{flex:none;width:12px;height:12px}
   .hero-id{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
   .hero-name{font-weight:800;font-size:22px;letter-spacing:-.02em;line-height:1.1}   /* envuelve: el nombre nunca se corta */
-  .hero-mio{color:var(--ink)}
-  .faltan,.hero-mio.faltan{color:var(--amber);font-weight:600}
+  .faltan{color:var(--amber);font-weight:600}
   .hero-mes{font-size:13px;font-weight:600;color:var(--ink-soft)}
+  .hero-cons{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:var(--space-1) var(--space-3);margin-top:var(--space-2);font-size:15px;font-weight:500;color:var(--ink);font-variant-numeric:tabular-nums}
+  .hero-qs{display:flex;flex-wrap:wrap;gap:var(--space-1) var(--space-3)}
+  .hero-q{white-space:nowrap}
+  .hero-tot{display:inline-flex;align-items:center;gap:var(--space-1);margin-left:auto}
+  .hero-tot .icon{color:var(--accent)}
   .hist-list{display:flex;flex-direction:column}
   .hist-fila{display:flex;align-items:center;gap:var(--space-3);min-height:var(--tap-row);width:100%;background:transparent;border:none;cursor:pointer;color:var(--ink);font-family:inherit;text-align:left;padding:var(--space-2) var(--space-1) var(--space-2) 0}
   .hist-fila:last-child{border-bottom:none}
@@ -280,14 +282,16 @@
   .cobrar-fila>.icon{flex:none;color:var(--ink-soft)}
   /* CADA QUIEN VE LO SUYO: tarjeta personal arriba del inicio. */
   .yo-card{background:var(--paper-2);border:2px solid transparent;border-radius:var(--radius-xl);padding:var(--space-4);margin-bottom:var(--space-2)}
-  .yo-top{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3)}
   .yo-hola{font-size:17px;font-weight:800;letter-spacing:-.01em}
-  .yo-cambiar{flex:none;min-height:var(--tap-input);margin:-12px 0;padding:0 0 0 var(--space-3);background:transparent;border:none;cursor:pointer;font-family:inherit;font-size:13px;color:var(--ink-soft)}
-  .yo-lbl{margin-top:var(--space-3);font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-soft)}
-  .yo-monto{font-size:48px;font-weight:700;line-height:1;letter-spacing:-.035em;color:var(--amber);font-variant-numeric:tabular-nums;margin-top:var(--space-1)}
+  .yo-monto{font-size:48px;font-weight:700;line-height:1;letter-spacing:-.035em;color:var(--amber);font-variant-numeric:tabular-nums}
   .yo-sub{font-size:13px;color:var(--ink-soft);margin-top:var(--space-2)}
-  .yo-pagar{width:100%;margin-top:var(--space-3)}
-  .yo-aldia{display:flex;align-items:center;gap:var(--space-2);margin-top:var(--space-2);color:var(--accent);font-weight:700;font-size:14px}
+  .yo-pago{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--space-3);margin-top:var(--space-3)}
+  .yo-pagar{flex:1 0 auto;padding-left:var(--space-4);padding-right:var(--space-4)}   /* llena lo que deja el monto; si no cabe, baja a todo el ancho */
+  .yo-linea{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0 var(--space-3)}
+  .home>.yo-linea{margin-bottom:var(--space-3)}
+  .yo-linea .yo-hola{min-width:0;overflow-wrap:anywhere}
+  .yo-linea .yo-sub{flex:none;margin:0}
+  .yo-aldia{flex:none;display:inline-flex;align-items:center;gap:var(--space-1);color:var(--accent);font-weight:500;font-size:14px}
   .yo-acc{display:flex;gap:var(--space-2);margin-top:var(--space-3)}
   .yo-acc .mini{min-height:var(--tap-input)}
   .home-det{padding-left:var(--space-3)}
@@ -479,7 +483,7 @@
   .bal-desglose .q{opacity:.65}
   .bal-cobro-ok{display:inline-flex;align-items:center;gap:var(--space-1);color:var(--accent);font-weight:800;font-size:20px}
   /* Llave 🔑 Bre-B para los deudores (cómo pagan): etiqueta tenue + VALOR en teal (.breb-val). Solo si hay deuda. */
-  .bal-breb.hueco{visibility:hidden}   /* sin deuda no se muestra, pero su alto queda: la lista no sube bajo el dedo */
+  .bal-breb.hueco,.bal-note.hueco{visibility:hidden}   /* sin deuda no se muestra, pero su alto queda: la lista no sube bajo el dedo */
   .bal-breb{padding:var(--space-3) 0 0;font-size:13px;color:var(--ink-soft);display:flex;align-items:baseline;gap:var(--space-2);flex-wrap:wrap;word-break:break-all}
 
   /* ---------- INFORME COMPARTIBLE (PNG vía html2canvas) ----------
@@ -540,6 +544,9 @@
   .informe-cons{flex:none;display:flex;align-items:center;gap:12px;font-size:22px;font-weight:500;color:var(--ink-soft);white-space:nowrap}
   .informe-q{display:flex;align-items:center;white-space:nowrap}
   .informe-emo{font-size:24px;margin-right:4px;line-height:1}
+  .informe-asis.dos{flex-wrap:wrap;row-gap:4px;align-content:center}
+  .informe-asis.dos .informe-cons{order:9;flex:0 0 100%;flex-wrap:wrap;row-gap:4px}
+  .informe-asis.dos .informe-nombre{flex:1 1 0}
   .informe-ck{flex:none;display:flex;align-items:center}
   .informe-total{flex:0 0 104px;text-align:right;font-size:25px;font-weight:500;line-height:1.2;white-space:nowrap;font-variant-numeric:tabular-nums}
   .informe-total.pend{color:var(--amber)}
@@ -963,13 +970,13 @@
   <!-- ?v=__BUILD__ lo estampa scripts/stamp-sw.js (hook pre-commit), sincronizado con CACHE_VERSION.
        En iOS WKWebView el HTML recarga fresco pero el .js puede servirse del HTTP cache si la URL no
        cambia; el ?v= fuerza una URL distinta por build → cada deploy trae el código nuevo. -->
-  <script src="js/config.js?v=20261221-173736-633804f"></script>
-  <script src="js/util.js?v=20261221-173736-633804f"></script>
-  <script src="js/api.js?v=20261221-173736-633804f"></script>
-  <script src="js/auth.js?v=20261221-173736-633804f"></script>
-  <script src="js/store.js?v=20261221-173736-633804f"></script>
-  <script src="js/view.js?v=20261221-173736-633804f"></script>
-  <script src="js/controller.js?v=20261221-173736-633804f"></script>
+  <script src="js/config.js?v=20261221-180612-8b30fa9"></script>
+  <script src="js/util.js?v=20261221-180612-8b30fa9"></script>
+  <script src="js/api.js?v=20261221-180612-8b30fa9"></script>
+  <script src="js/auth.js?v=20261221-180612-8b30fa9"></script>
+  <script src="js/store.js?v=20261221-180612-8b30fa9"></script>
+  <script src="js/view.js?v=20261221-180612-8b30fa9"></script>
+  <script src="js/controller.js?v=20261221-180612-8b30fa9"></script>
 
   <!-- PWA + propagación de versión (modelo de Otrofestiv) — fuerza la versión nueva en iOS SIN
        depender solo del SW (WKWebView lo termina entre sesiones, su controllerchange es flaky).

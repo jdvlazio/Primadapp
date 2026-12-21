@@ -394,7 +394,8 @@ Orden: título + fecha (a la derecha "Corte: {momento}", solo abierta) → panel
 / **Invitados**, una línea por persona (nombre · emoji×N · ✓ si pagó · monto) → leyenda única → panel de la
 cuenta: izquierda **Total recogido · Reembolso anfitrión · Queda en el fondo** (si > 0), derecha **Ganancia al
 Tesorero** + "Cover $X · Margen $Y". Copy revisado por redactor UX. Ahorradores/Invitados innegociable; emoji
-único por primada (sin emoji real → nombre); "sin cover" nunca en el anfitrión; nombres no se truncan; marca
+único por primada (sin emoji real → nombre); "sin cover" nunca en el anfitrión; nombres no se truncan ni se tapan (si a alguien no le cabe
+el consumo al lado, baja a un segundo renglón en TODAS las filas: `acomodarInforme`, medido antes de rasterizar); marca
 intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy-bank`, `user`, `hand-coins`, `key-round`, `ticket-x`, `check`) con color en atributo
 (`iconInf`): html2canvas pierde `currentColor`. La hoja Pagar y el Balance **siguen** con el recibo por partidas.
 
@@ -665,7 +666,12 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   - **UNA lista de deudas en el inicio, por PERSONA** (revierte la fila por primada de `porCobrarCard`): la deuda por
     primada se lee en la fila de la primada ("faltan $77.500"). `primadaDe(p)` → "Primada de Sofía".
   - **Cada quien ve lo suyo:** `ui.yo` en `localStorage` `laPrimada_yo` (preferencia del celular, NO dominio, NO permiso;
-    `'-'` = "Ahora no"). Con identidad, "Hola, X" + su cuenta arriba y lo de todos plegado. Se elige o cambia en Ajustes.
+    `'-'` = "Ahora no"). Con identidad y sin deuda, UNA línea ("Hola, X" + "✓ Al día"); con deuda, su cuenta con "Pagar". Lo de todos,
+    plegado. **Cambiar vive solo en Ajustes** (PM, dic 2026: se hace una vez; en el inicio era fricción).
+  - **NADA SE DICE DOS VECES (auditoría de duplicados, dic 2026):** la tarjeta de la primada no repite lo que se debe; todos
+    pagaron lo dice SOLO el Balance; un solo nombre, "Cerrar la cuenta", y un solo botón a la vez (al pie del
+    Balance; arriba solo si está plegado y todos pagaron, así marcar el último pago no mueve la lista); la cuenta de una sola deuda no repite el monto. **Mi consumo en vivo** (`View.enVivoDe`/`miConsumo`) sale en la tarjeta de
+    la primada en curso y por eso el inicio se suscribe a los consumos (`sincronizarVivo`) mientras se muestra.
   - **Configurar sin riesgo:** lista de filas; nada destructivo en la primera pantalla (`config-sub`, `config-persona`).
   - **GUARDIÁN DE DOBLE TOQUE (`toqueCaidoEnOtro`, controller):** descarta un toque en el MISMO punto (<24px, <350 ms) si el
     control ya es OTRO (hoja que se cerró o cambió bajo el dedo). Medido sin él: el segundo toque de "Apuntar" cambiaba el pago
@@ -680,7 +686,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   hoja dicen la misma cifra, y no se ofrece "Ya pagué" sobre una cuenta que sigue creciendo. Solo INFORMA y
   autosirve al deudor; marcar pagos como anfitrión sigue siendo en el Balance.
 - **CERRAR LA CUENTA SE PUEDE SIEMPRE, DESDE EL DETALLE (auditoría de producto, sep 2026).** El único cerrar
-  del detalle era el banner verde **"Todos pagaron · Cerrar primada"**, que exige `saldoPendiente === 0` → **con
+  del detalle era el banner verde **"Todos pagaron · Cerrar primada"** (hoy solo "Cerrar la cuenta"), que exige `saldoPendiente === 0` → **con
   deuda no había forma de cerrar sin volver al home**. El caso real del anfitrión a la 1 a.m. es el CONTRARIO
   (la fiesta se acabó, falta plata por cobrar, quiere congelar para que nadie apunte más) y la **INVARIANTE #4**
   lo soporta. Hoy el pie del **panel de Balance** lleva `.cerrar-link` → **"Cerrar la cuenta"** (o **"Reabrir la

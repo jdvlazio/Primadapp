@@ -214,8 +214,9 @@
   let vivoUnsub = null, vivoPrmId = null;
   function sincronizarVivo() {
     if (!(root.Api && root.Api.subscribeConsumos)) return;
-    // Sync en vivo solo mientras se OPERA (detalle); en el home se desuscribe (se re-suscribe al entrar).
-    const p = (ui.view === 'detalle') ? Store.select.activePrimada() : null;
+    // En el detalle siempre; en el inicio SOLO si muestra mi consumo de la primada en curso (si no, sería una cifra vieja).
+    const act = Store.select.activePrimada();
+    const p = (ui.view === 'detalle' || View.enVivoDe(act, ui)) ? act : null;
     const id = p ? p.id : null;
     if (id === vivoPrmId) return;                 // misma primada activa → nada que re-suscribir
     if (vivoUnsub) { try { vivoUnsub(); } catch (e) {} vivoUnsub = null; }
@@ -238,7 +239,7 @@
   // El panel de Balance del detalle arranca con su DEFAULT por estado (null → la Vista deriva: cerrada =
   // abierto, abierta = colapsado). Se resetea al entrar a una primada y al cerrar/reabrir, para que el
   // cambio de estado re-derive el default (p. ej. al cerrar, el Balance se despliega solo).
-  function resetBalancePanel() { ui.balanceOpen = null; ui.asisOpen = null; ui.gananciaOpen = null; ui.recibos = new Set(); }   // ambos acordeones: default por estado
+  function resetBalancePanel() { ui.balanceOpen = null; ui.asisOpen = null; ui.gananciaOpen = null; ui.recibos = new Set(); ui.pagoReciente = false; }   // ambos acordeones: default por estado
 
   /* ---------- Clicks (delegados en document) ---------- */
   function onClick(ev) {
@@ -623,6 +624,7 @@
       // porque necesita la llave). Este es el gesto del ANFITRIÓN chuleando quién pagó. Mismo cierre simétrico
       // que "Ya pagué" cuando se salda al ÚLTIMO deudor: colapsa Asistentes y despliega el Balance.
       case 'toggle-pagado': {
+        ui.pagoReciente = true;   // reserva el alto de lo que se oculta al cobrar al último
         const ap = Store.select.activePrimada();
         const asis = ap && (ap.asistencias || []).find(x => x.personaId === pid);
         if (!asis) return;

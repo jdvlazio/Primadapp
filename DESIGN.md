@@ -402,8 +402,10 @@ La app **arranca en el HOME** (`ui.view='home'`): la lista de primadas ES la pan
 **Nombres:** `primadaDe(p)` → **"Primada de Sofía"** / "Primada de Ana y Beto" cuando el nombre son personas del directorio
 (un "Sofía" suelto parecía una persona); un nombre propio ("Año nuevo") se respeta.
 
-**Hero card de la ACTIVA** (`.hero-card`): nombre + **fecha exacta** + **dot** (`dotClase`). Con identidad, `.hero-mio`
-("llevás $40.000, pagado"); sin ella, `.faltan` si ya toca cobrar. Tap = entrar. En la esquina, **"···"**.
+**Hero card de la ACTIVA** (`.hero-card`): nombre + **fecha exacta** + **dot** (`dotClase`). **Lo que se debe NO va acá** (ya lo dicen
+la cuenta de arriba o "Por cobrar"); solo el anfitrión ve `faltan $X` cuando toca cobrar. **Mi consumo** (`.hero-cons`, con identidad y SOLO
+en curso): `🍺 ×3  🌭 ×1` y a la derecha el total; más de 3 productos → los 2 mayores y `+N`; "Solo cover" en cero (el renglón
+ya está, nada se mueve al apuntar). Es el único sitio del inicio con esa cifra. Tap = entrar. En la esquina, **"···"**.
 
 **Por cobrar — UNA sola lista, por PERSONA** (`porCobrarCard`): total y una fila por deudor con el subtexto de qué primada es;
 tap → su cuenta (`open-cuenta`). *(Antes la misma plata salía dos veces: por primada y por persona.)* La primada con deuda lo dice
@@ -413,7 +415,8 @@ en su propia fila: `19 nov · faltan $77.500`.
 RELATIVAS a la activa** (por mes contable, no al reloj).
 
 **Identidad del celular** (`laPrimada_yo`, solo local): la tarjeta **"¿Quién sos?"** se muestra una vez; "Ahora no" no vuelve a
-preguntar. Con identidad el inicio abre con **"Hola, X · Tu cuenta · $X · Ver y pagar"** (o "Estás al día"), y lo de todos queda
+preguntar. Con identidad: sin deuda, UNA línea (`.yo-linea`: "Hola, X" + "✓ Al día"); con deuda, tarjeta
+compacta (saludo · "Debés en 2 primadas" / "Debés · Primada de Sofía" · monto a 48px + **Pagar**). Cambiar de persona vive en **Ajustes** ("Soy X · Cambiar"), y lo de todos queda
 plegado bajo **TODOS** (Por cobrar · Primadas pasadas). No es login ni permiso: solo ordena la pantalla.
 
 **"···" por primada** (`primada-menu` → `primadaMenuSheet`): **Reabrir** (si cerrada) / **Eliminar** (confirmación,
@@ -488,7 +491,7 @@ hover se queda pegado y un chip sin marcar parecía marcado.
   | Elemento | Canónico |
   |---|---|
   | `.pagar-amount` | monto que debe, **800/34px** (lo primero que se ve) |
-  | `.pagar-to` | "Transfiere por Bre-B a **{Principal}**" |
+  | `.pagar-to` | "Llave Bre-B" (a quién ya lo dice el título) |
   | `.pagar-llave` | la **llave Bre-B** del principal (`pago.breB`, fallback a la vigente), monoespaciada + **"Copiar"** (`copiar-llave`). Si no hay llave: nota + enlace a Personas |
   | `.btn` "Ya pagué" | `marcar-pagado` → marca `pagado`, cierra la hoja, toast |
 

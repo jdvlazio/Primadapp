@@ -608,7 +608,7 @@ click(`[data-act="open-pagar"][data-pid="${beto.id}"]`);
 click(`[data-act="marcar-pagado"][data-pid="${beto.id}"]`);   // paga el ÚLTIMO → saldo 0
 eq('Saldo pendiente = 0 tras pagar al último', Store.select.informePrincipal(prm()).saldoPendiente, 0);
 check('Auto: Asistentes se COLAPSÓ (lista oculta, ficha sin "Pagar")', !asisVisible() && !q(`[data-act="open-pagar"][data-pid="${beto.id}"]`));
-check('Auto: el toggle de Asistentes muestra solo el chulo ✓ teal (.asis-toggle-ok), sin el hint de texto viejo', !!q('.asis-toggle-ok') && !q('.asis-hint'));
+check('Auto: el toggle de Asistentes no repite que todos pagaron (lo dice el Balance)', !q('.asis-toggle-ok') && !q('.asis-hint'));
 check('Auto: el Balance se DESPLEGÓ solo (panel visible)', balanceVisible());
 // restaurar para el resto del flujo: Beto vuelve a deber, ambos acordeones a estado de operación
 Store.actions.setPagado(prm().id, beto.id, false);
@@ -785,7 +785,7 @@ cerrarBalance();   // re-render de la operación
 eq('Reabierta para probar el CTA', prm().estado, 'abierta');
 check('Todos saldados (saldo pendiente 0)', Store.select.informePrincipal(prm()).saldoPendiente === 0);
 const cta = q('[data-act="cerrar-primada"]');
-check('CTA "Cerrar" presente cuando todos pagaron', !!cta && /Todos pagaron/.test(cta.textContent));
+check('CTA "Cerrar" presente cuando todos pagaron', !!cta && cta.classList.contains('cerrar-cta') && /Cerrar la cuenta/.test(cta.textContent) && qa('[data-act="cerrar-primada"]').length === 1);
 click(cta);                                                      // cerrar por el CTA real
 eq('Primada cerrada vía CTA', prm().estado, 'cerrada');
 // PANEL por estado (IA list→detalle): al cerrar, el panel de Balance se DESPLIEGA solo (documento final);
@@ -815,7 +815,7 @@ check('Cerrada: el pie del Balance ofrece "Reabrir la cuenta"',
   check('Home: UNA lista de deudas, por persona (sin repetirla por primada)',
     qa('.cobrar-list').length === 1 && !!q(`.cobrar-fila[data-act="open-cuenta"][data-pid="${beto.id}"]`) && !q('.cobrar-fila[data-act="entrar-primada"]'));
   check('Home: la fila de la persona dice de qué primada es la deuda', /Primada/.test(q(`.cobrar-fila[data-pid="${beto.id}"] .cobrar-quien`).textContent));
-  check('Home: la primada dice cuánto le falta', new RegExp('faltan ' + window.Util.peso(pend0).replace(/[$.]/g, '\\$&')).test(home));
+  check('Home: la tarjeta activa no repite lo que ya dice "Por cobrar"', pend0 > 0 && !/faltan/.test(q('.hero-card').textContent));
   check('Home: la CERRADA con deuda lleva dot ÁMBAR (.dot.idle), no gris',
     !!q(`.hist-fila[data-id="${pid0}"] .dot.idle`) || !!q('.hero-row .dot.idle'));
   Store.actions.setPagado(pid0, beto.id, true);           // restaurar: sin deuda
@@ -1205,9 +1205,9 @@ check('Héroe "Ganancia"; SIN "Recaudado"/"Repartido"/"familia"/"Fondo acumulado
   && !/Repartido/.test(stHTML) && !/familia/.test(stHTML) && !/Fondo acumulado/.test(stHTML));
 // Lista PLANA: PROMEDIOS (no nombran) + RECONOCIMIENTO: "Quien más consumió" (ganador claro) y "Núcleo fiel"
 // (quienes fueron a TODAS; reemplaza a "quien más asistió", un máximo poco informativo en datos concentrados).
-check('2026: promedios — Más vendido + Más rentable + "Cada ahorrador recibe" + "Consumo por persona" + "en prom."',
+check('2026: promedios — Más vendido + Más rentable + "Cada ahorrador recibe" + "Consumo por persona" + subtítulo único',
   /2 primadas/.test(stHTML) && /Más vendido/.test(stHTML) && /Más rentable/.test(stHTML)
-  && /Cada ahorrador recibe/.test(stHTML) && /Consumo por persona/.test(stHTML) && /en prom\./.test(stHTML));
+  && /Cada ahorrador recibe/.test(stHTML) && /Consumo por persona/.test(stHTML) && /Promedio por primada/.test(stHTML) && !/en prom\./.test(stHTML));
 check('2026: reconocimiento — "Quien más consumió" (Cris) + "Núcleo fiel" (Ana, fue a las 2); sin "Quien más asistió"/"Mayor consumo"',
   /Quien más consumió/.test(stHTML) && /Cris/.test(stHTML)
   && /Núcleo fiel/.test(stHTML) && /Ana/.test(stHTML)
@@ -1323,7 +1323,7 @@ section('Al otro día de la primada (abierta) se abre en Balance, no en Asistent
   check('…y Asistentes plegado', !asisVisible());
   irHome();
   { const falta = Store.select.informePrincipal(Store.select.activePrimada()).saldoPendiente;
-    if (falta > 0) check('…y el inicio ya la cuenta como deuda', /faltan/.test(q('.hero-card').textContent) && Store.select.deudasPendientes().some(x => x.primada.id === pa.id)); }
+    if (falta > 0) check('…y el inicio ya la cuenta como deuda', Store.select.deudasPendientes().some(x => x.primada.id === pa.id)); }
   entrarDetalle(pa.id);
   Store.actions.setFecha(pa.id, hoy);
   irHome(); entrarDetalle(pa.id);
@@ -1384,7 +1384,15 @@ section('Inicio: "¿Quién sos?" una vez, mi cuenta arriba; "Primada de …"');
   const debe = Store.select.cuentaDe(be).reduce((t, x) => t + x.saldo, 0);
   click('#topbar [data-act="open-ajustes"]'); click('[data-act="open-yo"]'); click(`[data-act="set-yo"][data-pid="${be}"]`);
   check('Con identidad: mi cuenta arriba, con el total', /Hola, Beto/.test(q('.yo-card').textContent) && q('.yo-monto').textContent === window.Util.peso(debe));
-  check('La activa dice lo que llevo', /llevás \$.*sin pagar/.test(q('.hero-mio').textContent));
+  check('Sin día y con consumos: la tarjeta muestra mi consumo y mi total, sin hablar de deuda',
+    /🍺 ×1/.test(q('.hero-cons').textContent) && q('.hero-tot').textContent === window.Util.peso(Store.select.totalAsistencia(prm(), prm().asistencias.find(a => a.personaId === be))) && !/sin pagar|llevás/.test(q('.hero-card').textContent));
+  { const hoy = window.Util.diaDeFiesta(), mas = n => { const d = new Date(hoy + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+    const f0 = prm().fecha;
+    A.setFecha(p3, mas(-1)); A.seleccionarPrimada(p3); check('Al otro día: el consumo se va (manda lo que se debe)', !q('.hero-cons'));
+    A.setFecha(p3, hoy); A.seleccionarPrimada(p3); check('El mismo día: el consumo está', !!q('.hero-cons'));
+    const c0 = prm().consumos.slice(); A.replaceConsumos(p3, []); check('El mismo día sin consumos: el renglón ya está (nada se mueve después)', !!q('.hero-cons'));
+    A.setFecha(p3, mas(7)); A.seleccionarPrimada(p3); check('Una semana antes, sin consumos: no aparece', !q('.hero-cons'));
+    A.replaceConsumos(p3, c0); A.setFecha(p3, f0); A.seleccionarPrimada(p3); }
   check('Lo de todos queda plegado', !q('.cobrar-list') && !q('.hist-fila') && !!q('[data-act="toggle-home-cobrar"]'));
   click('[data-act="toggle-home-cobrar"]'); click('[data-act="toggle-home-pasadas"]');
   check('…y se despliega', !!q('.cobrar-list') && qa('.hist-fila').length === 2);
@@ -1392,12 +1400,15 @@ section('Inicio: "¿Quién sos?" una vez, mi cuenta arriba; "Primada de …"');
   check('"Ver y pagar" abre mi cuenta, sin botón de cobrarme a mí', /Tu cuenta/.test(q('#overlay').textContent) && !!q('[data-act="cuenta-pagado"]') && !q('[data-act="enviar-cuenta"]'));
   qa('[data-act="cuenta-pagado"]').forEach(() => click('[data-act="cuenta-pagado"]'));
   if (!q('#overlay').hidden) click('[data-act="close-overlay"]');
-  check('Debe la de hoy: NO dice "Estás al día" (se contradecía con "sin pagar")',
-    !/Estás al día/.test(q('.yo-card').textContent) && /sin pagar/.test(q('.hero-mio').textContent));
+  check('Debe la de hoy: solo el saludo, sin "Al día" (se contradecía con "sin pagar")',
+    !q('.yo-card') && /Hola, Beto/.test(q('.yo-linea').textContent) && !q('.yo-aldia') && !!q('.hero-cons'));
   A.setPagado(p3, be, true);
-  check('Todo pagado → "Estás al día"', /Estás al día/.test(q('.yo-card').textContent));
+  check('Todo pagado → una línea: saludo + "Al día"', !q('.yo-card') && /Hola, Beto.*Al día/.test(q('.yo-linea').textContent));
+  check('Cambiar de persona NO está en el inicio', !q('[data-act="open-yo"]'));
+  click('#topbar [data-act="open-ajustes"]');
+  check('…está en Ajustes: "Soy Beto · Cambiar"', /Soy Beto · Cambiar/.test(q('#overlay [data-act="open-yo"]').textContent));
   click('[data-act="open-yo"]'); click('#overlay [data-act="yo-saltar"]');
-  check('"No mostrar mi cuenta" la quita', !q('.yo-card'));
+  check('"No mostrar mi cuenta" la quita', !q('.yo-card') && !q('.yo-linea'));
 }
 
 /* ---------- Resumen ---------- */
