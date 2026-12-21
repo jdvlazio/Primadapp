@@ -1039,6 +1039,26 @@ section('deudoresPorPersona / cuentaDe / primadaAnterior / createPrimada({asiste
   check('Ronda: cuenta cerrada → nada (INV#4)', A.apuntarRonda(id, pr, [a, b, c]) === 0 && p().consumos.length === 2);
 }
 
+/* EN COBRO: abierta con su día ya pasado cuenta como deuda, la mire quien la mire */
+{
+  Store.actions.replaceState(null);
+  const A = Store.actions, hoy = Util.diaDeFiesta(), ayer = Util.diaDeFiesta(new Date(Date.now() - 86400000));
+  const a = A.addPersona({ nombre: 'Ana', estado: 'ahorrador' }), b = A.addPersona({ nombre: 'Beto', estado: 'invitado' });
+  const id = A.createPrimada({ principalId: a, organizadores: [a], mesContable: hoy.slice(0, 7), fecha: hoy, asistentes: [b] });
+  const otra = A.createPrimada({ principalId: a, organizadores: [a], mesContable: '2020-01' });
+  const debe = () => Store.select.cuentaDe(b).length;
+  A.seleccionarPrimada(id);
+  check('El mismo día, abierta: no es deuda', debe() === 0 && Store.select.deudaTotal() === 0);
+  A.seleccionarPrimada(otra);
+  check('El mismo día no depende de cuál primada se miró última', debe() === 0);
+  A.setFecha(id, ayer); A.seleccionarPrimada(id);
+  check('Al otro día, abierta y activa: ya es deuda, y home y cuenta dicen lo mismo',
+    debe() === 1 && Store.select.deudaTotal() === Store.select.cuentaDe(b)[0].saldo && Store.select.deudaTotal() > 0);
+  A.setPagado(id, b, true);
+  check('Al pagar sale de la deuda', debe() === 0 && Store.select.deudaTotal() === 0);
+  check('El día termina a las 6 a. m.', Util.diaDeFiesta(new Date(2026, 11, 20, 1, 0)) === '2026-12-19' && Util.diaDeFiesta(new Date(2026, 11, 20, 6, 0)) === '2026-12-20');
+}
+
 /* Cover de un mes pasado: tocar un valor no cambia el otro */
 {
   Store.actions.replaceState(null);

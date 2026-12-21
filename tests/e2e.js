@@ -1313,13 +1313,17 @@ section('Detalle: el nombre de la primada configura; el engranaje es solo de Aju
 
 section('Al otro día de la primada (abierta) se abre en Balance, no en Asistentes');
 {
-  const hoy = window.Util.currentDate();
+  const hoy = window.Util.diaDeFiesta();
   const ayer = (() => { const d = new Date(hoy + 'T12:00:00'); d.setDate(d.getDate() - 1); return d.toISOString().slice(0, 10); })();
   const pa = Store.select.activePrimada();
   Store.actions.setFecha(pa.id, ayer);
   irHome(); entrarDetalle(pa.id);
   check('Día pasado y abierta: Balance desplegado', balanceVisible());
   check('…y Asistentes plegado', !asisVisible());
+  irHome();
+  { const falta = Store.select.informePrincipal(Store.select.activePrimada()).saldoPendiente;
+    if (falta > 0) check('…y el inicio ya la cuenta como deuda', /faltan/.test(q('.hero-card').textContent) && Store.select.deudasPendientes().some(x => x.primada.id === pa.id)); }
+  entrarDetalle(pa.id);
   Store.actions.setFecha(pa.id, hoy);
   irHome(); entrarDetalle(pa.id);
   check('El mismo día: Asistentes desplegado, Balance plegado', asisVisible() && !balanceVisible());

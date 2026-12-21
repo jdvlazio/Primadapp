@@ -332,8 +332,9 @@ Consumo   { id, personaId, productoId, cantidad:1, apuntadoPor, createdAt }   //
   `deudores`, `recaudado`, `primadaIncompleta`, `nombreSugerido`, `anioContable`, `primadasPorAnio`,
   **`deudasPendientes()`** / **`deudaTotal()`** (la plata que falta por entrar en TODAS las primadas; una fila
   por primada con saldo > 0, de la más reciente a la más vieja; excluye las **incompletas** —sin anfitrión no
-  hay a quién pagarle— y la **ACTIVA mientras esté ABIERTA** —la fiesta corriendo no es "por cobrar": la cifra
-  cambia a cada rato y su chip de Balance ya la muestra; al CERRARLA sí entra),
+  hay a quién pagarle— y las que **no están en cobro** (`enCobro`). **En cobro** = cerrada, o abierta con su **día ya
+  pasado** (Juan, 21 dic 2026: se paga en los días siguientes y casi nunca se cierra esa noche). El día termina a las
+  **6 a. m.** (`Util.diaDeFiesta`): de madrugada la fiesta sigue. Sin día puesto: cuenta salvo que sea la activa),
   `aniosEstadisticas`, `estadisticas(anio)` (agregado ANUAL del HOME: **Ganancia** + promedio, asistencia promedio,
   "Más vendido"/"Más rentable" (producto) y "Mayor consumo" (persona) — sin encabezados "estrella" (revisión UX) —
   **solo primadas CERRADAS del año**; `anio` opcional = todas;
@@ -679,7 +680,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
 - **LA CUENTA DE CADA PERSONA (oct 2026).** "Por cobrar" del home es la lista **por persona**
   (`deudoresPorPersona`) → hoja `cuenta` (`cuentaDe`): lo que debe en cada primada, la llave Bre-B del anfitrión de
   CADA una, "Ya pagué" por primada y "Enviar cuenta de cobro" con un link `?cuenta=<id>` que abre esa hoja (el
-  parámetro se limpia al aplicarlo). Mismo universo que `deudasPendientes` (sin la activa abierta) → la fila y la
+  parámetro se limpia al aplicarlo). Mismo universo que `deudasPendientes` (solo las que están en cobro) → la fila y la
   hoja dicen la misma cifra, y no se ofrece "Ya pagué" sobre una cuenta que sigue creciendo. Solo INFORMA y
   autosirve al deudor; marcar pagos como anfitrión sigue siendo en el Balance.
 - **CERRAR LA CUENTA SE PUEDE SIEMPRE, DESDE EL DETALLE (auditoría de producto, sep 2026).** El único cerrar

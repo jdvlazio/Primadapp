@@ -28,6 +28,11 @@
       const d = new Date();
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     },
+    // El "día" de una primada termina a las 6 a. m.: a la 1 a. m. la fiesta del 19 sigue siendo la del 19.
+    diaDeFiesta(ahora) {
+      const d = new Date((ahora || new Date()).getTime() - 6 * 3600 * 1000);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    },
     // Extrae 'YYYY-MM' de una fecha 'YYYY-MM-DD' (o 'YYYY-MM'); fallback al mes actual.
     mesDeFecha(f) { const m = String(f || '').match(/^(\d{4}-\d{2})/); return m ? m[1] : Util.currentMonth(); },
 

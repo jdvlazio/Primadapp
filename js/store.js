@@ -519,6 +519,13 @@
         saldoPendiente: recaudadoTeorico - recaudadoReal,   // = Σ saldos de los terceros
       };
     },
+    // La fiesta terminó: cerrada, o con su día ya pasado. Con día puesto no depende de cuál primada se miró última.
+    faseCobro(p) {
+      if (!p) return false;
+      return p.estado === 'cerrada' || (/^\d{4}-\d{2}-\d{2}$/.test(String(p.fecha || '')) && p.fecha < Util.diaDeFiesta());
+    },
+    // ¿Su saldo cuenta como deuda? Las que NO tienen día no se pueden ubicar en el tiempo: cuentan salvo que sea la activa.
+    enCobro(p) { return select.faseCobro(p) || (!!p && !p.fecha && p.id !== state.activePrimadaId); },
     deudores(primada) {
       return (primada.asistencias || [])
         .map(a => ({ personaId: a.personaId, saldo: select.saldoDe(primada, a) }))
@@ -531,14 +538,11 @@
     // (auditoría de producto, sep 2026). Cerrar NO cobra (INVARIANTE #4), así que esa deuda tiene que vivir
     // en algún lado. Devuelve una fila por primada con saldo > 0, de la más reciente a la más vieja.
     // Las INCOMPLETAS (sin anfitrión) se excluyen: sin principal no hay cobro que reclamar.
-    // Y se excluye la ACTIVA mientras esté ABIERTA: la fiesta está corriendo, todo el mundo "debe" y la cifra
-    // cambia a cada rato — ahí no es plata por cobrar, es la cuenta en curso (y su chip de Balance ya la
-    // muestra, a un toque del hero). Al CERRARLA la cuenta queda congelada: esa deuda sí es real y olvidable,
-    // y entonces sí entra, aunque siga siendo la activa.
+    // Solo entran las que están EN COBRO (enCobro): cerradas, o abiertas con su día ya pasado — se paga en los días
+    // siguientes y casi nunca se cierra esa noche. La fiesta corriendo no es plata por cobrar: su cifra cambia a cada rato.
     deudasPendientes() {
       return (state.primadas || [])
-        .filter(p => !select.primadaIncompleta(p))
-        .filter(p => !(p.id === state.activePrimadaId && p.estado === 'abierta'))
+        .filter(p => !select.primadaIncompleta(p) && select.enCobro(p))
         .map(p => ({ primada: p, saldo: select.informePrincipal(p).saldoPendiente, deudores: select.deudores(p).filter(d => d.personaId !== p.organizadorPrincipalId) }))
         .filter(x => x.saldo > 0)
         .sort((a, b) => String(mesAncla(b.primada)).localeCompare(String(mesAncla(a.primada))));
@@ -555,12 +559,12 @@
       return Object.keys(acc).map(k => acc[k]).sort((a, b) => b.total - a.total);
     },
     // LA CUENTA DE UNA PERSONA: lo que debe en cada primada (con su anfitrión). Mismo universo que
-    // deudasPendientes (sin la activa ABIERTA): así la fila del home y la hoja dicen la misma cifra, y no se
+    // deudasPendientes (solo las que están en cobro): así la fila del home y la hoja dicen la misma cifra, y no se
     // ofrece "Ya pagué" sobre una cuenta que sigue creciendo (pago binario: escondería lo apuntado después).
     cuentaDe(personaId) {
       return (state.primadas || [])
         .filter(p => !select.primadaIncompleta(p) && p.organizadorPrincipalId !== personaId)
-        .filter(p => !(p.id === state.activePrimadaId && p.estado === 'abierta'))
+        .filter(p => select.enCobro(p))
         .map(p => {
           const a = (p.asistencias || []).find(x => x.personaId === personaId);
           return a ? { primada: p, asistencia: a, saldo: select.saldoDe(p, a) } : null;

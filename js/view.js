@@ -721,9 +721,7 @@
   // Fase de COBRO: cerrada, o abierta pero su día YA PASÓ (casi nunca se cierra esa noche; al otro día lo que
   // toca es cobrar, oct 2026). Sin día o el mismo día = fiesta en curso. Solo decide qué acordeón se despliega.
   function faseCobro(p) {
-    if (!p) return false;
-    if (p.estado === 'cerrada') return true;
-    return /^\d{4}-\d{2}-\d{2}$/.test(String(p.fecha || '')) && p.fecha < Util.currentDate();
+    return S().faseCobro(p);
   }
   function asisAbierto(p, ui) {
     if (ui && ui.asisOpen != null) return !!ui.asisOpen;
@@ -1023,7 +1021,7 @@
     const t = S().totalAsistencia(p, a);
     if (!(t > 0)) return '';
     const pago = a.pagado ? 'pagado' : '<span class="faltan">sin pagar</span>';
-    return p.estado === 'cerrada' ? `tu cuenta ${$peso(t)}, ${pago}` : `llevás ${$peso(t)}, ${pago}`;
+    return S().faseCobro(p) ? `tu cuenta ${$peso(t)}, ${pago}` : `llevás ${$peso(t)}, ${pago}`;
   }
   function yoSheet(state, ui) {
     const yo = yoId(ui);
@@ -1078,7 +1076,7 @@
 
   // Hero card de la primada activa: nombre + mes + dot de estado. SIN monto (decisión de producto). "···" en la esquina.
   function heroCard(p, ui) {
-    const mio = yoEnPrimada(p, ui), falta = p.estado === 'cerrada' ? faltanDe(p) : 0;
+    const mio = yoEnPrimada(p, ui), falta = !mio && S().faseCobro(p) ? faltanDe(p) : 0;   // con lo mío a la vista, el total vive en "Por cobrar"
     return `<div class="hero-row">
       <button class="hero-card" data-act="entrar-primada" data-id="${p.id}" aria-label="Abrir ${e(primadaDe(p))}">
         <span class="hero-dot dot ${dotClase(p)}"></span>
@@ -1093,7 +1091,7 @@
 
   // Fila compacta de historial: dot + nombre + mes + GANANCIA + "···". Sin chevron (el tap entra).
   function historialFila(p) {
-    const falta = faltanDe(p);
+    const falta = S().enCobro(p) ? faltanDe(p) : 0;
     return `<div class="hist-row">
       <button class="hist-fila" data-act="entrar-primada" data-id="${p.id}" aria-label="Abrir ${e(primadaDe(p))}">
         <span class="dot ${dotClase(p)}"></span><span class="hist-id"><span class="hist-name">${e(primadaDe(p))}</span><span class="hist-sub"><span class="hist-mes">${e(p.fecha ? Util.diaMes(p.fecha) : Util.monthName(p.mesContable))}</span>${falta > 0 ? ` · <span class="faltan">faltan ${$peso(falta)}</span>` : ''}</span></span>
