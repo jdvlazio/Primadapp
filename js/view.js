@@ -1219,8 +1219,10 @@
             : `<div class="bal-cobro-ok">${icon('check')}Todo cobrado</div>`}
           ${terceros.length ? `<div class="bal-note">${pagaron} de ${terceros.length} ya ${pagaron === 1 ? 'pagó' : 'pagaron'}</div>` : ''}
         </div>`;
-      const breBLine = (debe && breB)
-        ? `<div class="bal-breb">🔑 Bre-B <span class="breb-val">${e(breB)}</span></div>` : '';
+      // Al cobrar al último la llave deja de verse, pero su alto se RESERVA: si no, la lista subía y el dedo quedaba
+      // sobre otra persona (pasaba en la cerrada, sin scroll para compensar).
+      const breBLine = (breB && (debe || terceros.length))
+        ? `<div class="bal-breb${debe ? '' : ' hueco'}"${debe ? '' : ' aria-hidden="true"'}>🔑 Bre-B <span class="breb-val">${e(breB)}</span></div>` : '';
       // Dos controles por fila, sin anidar: el NOMBRE abre el recibo; el CÍRCULO marca el pago. El anfitrión está
       // auto-saldado → columna vacía, para que los montos no se descuadren.
       const lista = filas.map(({ a, total, anf }) => {

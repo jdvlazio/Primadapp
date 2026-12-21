@@ -459,7 +459,8 @@ la topbar del detalle → el panel **no repite cabecera**.
 1. **TITULAR** `.bal-hero`: "Por cobrar" + `.bal-amount.por-cobrar` (ámbar) + `.bal-note` "5 de 15 ya pagaron"; sin deuda,
    `.bal-cobro-ok` "Todo cobrado" (teal).
 2. **Enviar cuenta** (`.cobro-cta`): dentro del panel cuando está abierto, bajo el chip cuando está plegado. Siempre UNO.
-3. **Llave Bre-B** (`.bal-breb`), solo con deuda y llave cargada.
+3. **Llave Bre-B** (`.bal-breb`), visible solo con deuda y llave cargada; sin deuda su alto queda reservado (`.hueco`) para que la
+   lista no suba al marcar el último pago.
 4. **Una fila por persona** (`.bal-lista > .bal-persona > .bal-linea`): nombre + monto (`toggle-recibo` abre SU recibo
    `.bal-desglose`) y, a la derecha, el check de pago (`toggle-pagado`; el anfitrión reserva la columna vacía). Son **dos blancos
    distintos**: mirar nunca marca un pago. Orden por total descendente, **estable**.

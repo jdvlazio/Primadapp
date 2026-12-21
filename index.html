@@ -17,7 +17,7 @@
 <meta name="apple-mobile-web-app-title" content="Primadapp">
 <!-- build de ESTE HTML (sellado por scripts/stamp-sw.js). Verdad de tierra de qué versión corre:
      el check de versión compara version.json contra ESTO (no contra localStorage, que podía mentir). -->
-<meta name="build" content="20261221-173355-243ee77">
+<meta name="build" content="20261221-173736-633804f">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -115,7 +115,8 @@
   @supports (padding-top: env(safe-area-inset-top)){
     .topbar{padding-top:calc(var(--space-2) + env(safe-area-inset-top))}
   }
-  .brand h1{font-family:"Instrument Sans",sans-serif;font-weight:800;font-size:34px;line-height:.95;letter-spacing:-.02em;color:var(--ink)}
+  /* 34px, y en teléfonos de menos de ~377px cede lo justo para que quepan los tres botones (202 = márgenes + botones + aires). */
+  .brand h1{font-family:"Instrument Sans",sans-serif;font-weight:800;font-size:clamp(22px,calc((100vw - 202px) / 5.15),34px);line-height:.95;letter-spacing:-.02em;color:var(--ink)}
   .brand h1 .accent{color:var(--accent)}
   /* tagline: subtítulo que cabe EXACTO bajo el wordmark (no lo sobrepasa). Tamaño y tracking
      ajustados para igualar el ancho de "Primadapp" (~174px); mayúsculas con tracking leve. */
@@ -478,6 +479,7 @@
   .bal-desglose .q{opacity:.65}
   .bal-cobro-ok{display:inline-flex;align-items:center;gap:var(--space-1);color:var(--accent);font-weight:800;font-size:20px}
   /* Llave 🔑 Bre-B para los deudores (cómo pagan): etiqueta tenue + VALOR en teal (.breb-val). Solo si hay deuda. */
+  .bal-breb.hueco{visibility:hidden}   /* sin deuda no se muestra, pero su alto queda: la lista no sube bajo el dedo */
   .bal-breb{padding:var(--space-3) 0 0;font-size:13px;color:var(--ink-soft);display:flex;align-items:baseline;gap:var(--space-2);flex-wrap:wrap;word-break:break-all}
 
   /* ---------- INFORME COMPARTIBLE (PNG vía html2canvas) ----------
@@ -961,13 +963,13 @@
   <!-- ?v=__BUILD__ lo estampa scripts/stamp-sw.js (hook pre-commit), sincronizado con CACHE_VERSION.
        En iOS WKWebView el HTML recarga fresco pero el .js puede servirse del HTTP cache si la URL no
        cambia; el ?v= fuerza una URL distinta por build → cada deploy trae el código nuevo. -->
-  <script src="js/config.js?v=20261221-173355-243ee77"></script>
-  <script src="js/util.js?v=20261221-173355-243ee77"></script>
-  <script src="js/api.js?v=20261221-173355-243ee77"></script>
-  <script src="js/auth.js?v=20261221-173355-243ee77"></script>
-  <script src="js/store.js?v=20261221-173355-243ee77"></script>
-  <script src="js/view.js?v=20261221-173355-243ee77"></script>
-  <script src="js/controller.js?v=20261221-173355-243ee77"></script>
+  <script src="js/config.js?v=20261221-173736-633804f"></script>
+  <script src="js/util.js?v=20261221-173736-633804f"></script>
+  <script src="js/api.js?v=20261221-173736-633804f"></script>
+  <script src="js/auth.js?v=20261221-173736-633804f"></script>
+  <script src="js/store.js?v=20261221-173736-633804f"></script>
+  <script src="js/view.js?v=20261221-173736-633804f"></script>
+  <script src="js/controller.js?v=20261221-173736-633804f"></script>
 
   <!-- PWA + propagación de versión (modelo de Otrofestiv) — fuerza la versión nueva en iOS SIN
        depender solo del SW (WKWebView lo termina entre sesiones, su controllerchange es flaky).

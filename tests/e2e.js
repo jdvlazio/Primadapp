@@ -744,7 +744,8 @@ check('Balance: nadie debe → cabecera "✓ Todo cobrado", sin "Por cobrar"',
   /bal-cobro-ok/.test(tras) && /Todo cobrado/.test(tras) && !/Por cobrar/.test(tras));
 check('Balance: SIN deudor pendiente (Beto ya pagó, no .pend)',
   !new RegExp(beto.nombre + '</span><b class="pend"').test(tras));
-check('Balance: 🔑 Bre-B OCULTA cuando todo está cobrado (nadie debe → no hace falta)', !/Bre-B/.test(tras));
+check('Balance: 🔑 Bre-B OCULTA cuando todo está cobrado (nadie debe → no hace falta); si había llave, queda solo su hueco',
+  [...document.querySelectorAll('.balance-panel .bal-breb')].every(n => n.classList.contains('hueco') && n.getAttribute('aria-hidden') === 'true'));
 // El saldado SE CONSERVA: Beto con .bal-row.saldada (check teal + nombre) y su monto pagado ($7.000, teal).
 check('Balance: Beto saldado presente (.bal-row.saldada nombre en teal)',
   !!q(`.bal-row.saldada[data-pid="${beto.id}"]`));
