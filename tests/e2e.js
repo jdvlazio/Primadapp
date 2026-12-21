@@ -444,7 +444,7 @@ check('Enviar cuenta: con deuda dice "Enviar cuenta de cobro" (sin repetir el mo
   click('[data-act="guardar-llave-enviar"]');
   check('Guardar y enviar: la llave queda en la primada y la hoja se cierra',
     prm().pago.breB === '3001234567' && q('#overlay').hidden);
-  check('…y el informe ya sale con esa llave', /informe-breb-val">3001234567/.test(window.View.informeTemplateHTML(prm())));
+  check('…y el informe ya sale con esa llave', /llave">3001234567/.test(window.View.informeTemplateHTML(prm())));
   prm().pago.breB = prevPago || null; Store.actions.setBreBPersona(ana.id, prevPer || '');
   if (window.View.llaveDe(prm())) {
     click('.cobro-cta');
@@ -454,12 +454,12 @@ check('Enviar cuenta: con deuda dice "Enviar cuenta de cobro" (sin repetir el mo
 check('Cerrar la cuenta: separado y explicado (.cerrar-zona con su frase)',
   !!q('.balance-panel .cerrar-zona .cerrar-hint') && /Cerrar congela los consumos/.test(q('.cerrar-zona').textContent));
 check('Informe ABIERTA: la nota dice "Cuenta al …" (ya no "Provisional")',
-  /informe-nota">Cuenta al /.test(window.View.informeTemplateHTML(prm())) && !/Provisional/.test(window.View.informeTemplateHTML(prm())));
+  /informe-nota">Corte: /.test(window.View.informeTemplateHTML(prm())) && !/Provisional/.test(window.View.informeTemplateHTML(prm())));
 check('Trigger ya NO está en la topbar', !q('#topbar [data-act="compartir-informe"]'));
 const informe = window.View.informeTemplateHTML(prm());
 // El PERÍODO se deriva del mesContable de la primada (NO se hardcodea un mes: el test corría verde solo
 // mientras el reloj estuviera en ese mes — era una bomba de tiempo que estalló al cambiar de mes).
-check('Informe: UNA marca wordmark "Primad"+"app" (acento) + período', /informe-brand">Primad<span class="informe-brand-ac">app/.test(informe) && informe.includes('informe-period">' + (prm().fecha ? window.Util.fechaCompleta(prm().fecha) : window.Util.monthYear(prm().mesContable))));
+check('Informe: UNA marca wordmark "Primad"+"app" (acento) + período', /informe-brand">Primad<span class="informe-brand-ac">app/.test(informe) && informe.includes('</svg><span>' + (prm().fecha ? window.Util.fechaCompleta(prm().fecha) : window.Util.monthYear(prm().mesContable))));
 // DESGLOSE por persona (cover + ítems con subtotal, UNA línea atenuada bajo el nombre): cada quien sabe QUÉ se
 // le cobra y la suma cuadra a ojo con el total de la derecha. No reemplaza nada; el nombre y el total siguen mandando.
 // Cada fila de Cobro lleva su MINI RECIBO: partidas en filas (.informe-desglose > .informe-kv) con el NOMBRE del
@@ -482,11 +482,10 @@ Store.actions.renombrarPrimada(prm().id, nombreOrig);   // restaurar para el res
 check('Informe: SIN listado de consumos (informe-prods); el nombre del producto solo en la leyenda',
   !informe.includes('informe-prods') && /informe-leyenda[^]*Costeñita/.test(informe));
 // LA CUENTA al pie: Recaudo − Reembolso = Ganancia al Tesorero (teal), y de qué está hecha.
-check('Informe v14: la cuenta al pie (Recaudo − Reembolso = Ganancia al Tesorero)',
-  informe.includes('informe-gan-v">' + window.Util.peso(Store.select.ganancia(prm())))
-  && informe.includes('<span>Recaudo</span><b>' + window.Util.peso(Store.select.informePrincipal(prm()).recaudadoTeorico))
-  && informe.includes('informe-tes">al Tesorero'));
-// REPARTO: "Cada uno recibe $X" en la cabecera del grupo Ahorradores (el grupo ES el padrón; §0 el monto UNA vez).
+check('Informe: la cuenta al pie (Total recogido − Reembolso anfitrión → Ganancia al Tesorero)',
+  informe.includes('acc xl">' + window.Util.peso(Store.select.ganancia(prm())))
+  && informe.includes('<span>Total recogido</span><b>' + window.Util.peso(Store.select.informePrincipal(prm()).recaudadoTeorico))
+  && informe.includes('Ganancia al Tesorero'));
 check('Informe v14: "Cada uno recibe" va en la cabecera del grupo Ahorradores',
   new RegExp('informe-grupo-t">Ahorradores[^]*?Cada uno recibe</span><span class="informe-recibe-v">' + window.Util.peso(Store.select.parteIgual(prm())).replace(/[$.]/g, '\\$&')).test(informe)
   && !/informe-grupo-t">Invitados[^]*Cada uno recibe/.test(informe));
@@ -504,14 +503,13 @@ check('Informe: grupo con todos exonerados NO anuncia Cover (y la fila dice "sin
 // consumo), que antes desaparecía del documento.
 check('Informe: el anfitrión aparece en el grupo de Ahorradores aunque no haya consumido',
   new RegExp('informe-nom">' + ana.nombre + '</span><span class="informe-anf">Anfitrión').test(informe));
-check('Informe: la cuenta desglosa Cover · Margen y nombra el Reembolso a Ana',
-  /informe-brk[^]*<span>Cover<\/span>[^]*<span>Margen<\/span>/.test(informe)
-  && /<span>− Reembolso a Ana<\/span>/.test(informe));
+check('Informe: la cuenta desglosa Cover · Margen y lleva el Reembolso anfitrión',
+  /informe-comp">Cover \$[^<]* · Margen \$/.test(informe) && /<span>Reembolso anfitrión<\/span>/.test(informe));
 check('Informe: Beto pendiente $7.000 en ámbar (.pend)',
   new RegExp('informe-asis pend">[^]*?informe-nom">' + beto.nombre + '[^]*?informe-total pend">\\$7\\.000<').test(informe));
 check('Informe: "Por cobrar $X" (= saldo pendiente) ARRIBA, antes de las personas',
-  informe.includes('informe-big pend">' + window.Util.peso(Store.select.informePrincipal(prm()).saldoPendiente))
-  && informe.indexOf('informe-big pend') < informe.indexOf('informe-asis'));
+  informe.includes('pend xl">' + window.Util.peso(Store.select.informePrincipal(prm()).saldoPendiente))
+  && informe.indexOf('pend xl') < informe.indexOf('informe-asis'));
 // ABIERTA con deuda: el héroe sigue diciendo "Provisional", NO la nota ámbar (esa es de la cerrada).
 check('Informe ABIERTA: sin nota "aún por cobrar" en el héroe', !/aún por cobrar/.test(informe));
 // SIN footer "Generado con Primadapp" (se quitó: la marca aparecía de más). El wordmark de arriba basta.
@@ -524,16 +522,16 @@ prm().pago.breB = 'ana@bre-b';
 const conSnap = window.View.informeTemplateHTML(prm());
 check('Informe: con deuda y llave, el informe SÍ muestra la Bre-B del anfitrión',
   Store.select.informePrincipal(prm()).saldoPendiente > 0
-  && /informe-breb/.test(conSnap)
-  && new RegExp('informe-breb-k">Bre-B de ' + ana.nombre).test(conSnap)
-  && /informe-breb-val">ana@bre-b/.test(conSnap));
+  && /key-round|llave">/.test(conSnap)
+  && new RegExp('<span>Pagale a ' + ana.nombre).test(conSnap)
+  && /llave">ana@bre-b/.test(conSnap));
 // Sin llave en NINGÚN lado (ni el snapshot de la primada ni la persona vigente, que es el respaldo) no se
 // pinta el bloque: nada de un 🔑 vacío en el documento.
 prm().pago.breB = '';
 const prevBreBPersona = Store.select.persona(ana.id).breB;
 Store.actions.setBreBPersona(ana.id, '');
 check('Informe: sin llave en ningún lado, no se pinta el bloque (ni 🔑 vacío)',
-  !/informe-breb/.test(window.View.informeTemplateHTML(prm())));
+  !/llave">/.test(window.View.informeTemplateHTML(prm())));
 Store.actions.setBreBPersona(ana.id, prevBreBPersona || '');
 prm().pago.breB = prevBreB || null;   // restaurar el snapshot
 // View.shareInforme existe y es invocable (la captura/share real se prueba en navegador, no en jsdom).
@@ -577,7 +575,7 @@ const infPagado = window.View.informeTemplateHTML(prm());
 check('Informe: pagado lleva ✓ + total teal (.informe-total ok)',
   /informe-ck"><svg/.test(infPagado) && infPagado.includes('informe-total ok'));
 check('Informe: sin deuda → cobro-tot "✓ Todo cobrado" (.ok), sin "Por cobrar"',
-  infPagado.includes('informe-big ok">✓ Todo cobrado') && !infPagado.includes('informe-big pend') && !/informe-breb/.test(infPagado));
+  infPagado.includes('acc xl">Todos pagaron') && !infPagado.includes('pend xl') && !/llave">/.test(infPagado));
 Store.actions.setPagado(prm().id, beto.id, false);   // restaurar (Beto debe) para el resto del flujo
 check('Orden es presentación: Ana volvió a total 0 tras restaurar', Store.select.totalAsistencia(prm(), anaAsis()) === 0);
 
@@ -829,14 +827,14 @@ Store.actions.setPagado(prm().id, beto.id, false);
     html.includes('bal-note pend">' + pend + ' aún por cobrar') && !/[Pp]rovisional/.test(html));
   const infC = window.View.informeTemplateHTML(prm());
   check('Cerrada con deuda: el informe abre con "Por cobrar $X" en ámbar y la Ganancia va "al Tesorero"',
-    infC.includes('informe-big pend">' + pend) && infC.includes('informe-tes">al Tesorero'));
+    infC.includes('pend xl">' + pend) && infC.includes('Ganancia al Tesorero'));
   // Cabecera = fecha EXACTA si hay día ("Sáb, 12 sept 2026"); si no, el mes. Se prueba con ambas ramas.
   check('Informe: sin día → el mes en la cabecera',
-    !prm().fecha && infC.includes('informe-period">' + window.Util.monthYear(prm().mesContable)));
+    !prm().fecha && infC.includes('</svg><span>' + window.Util.monthYear(prm().mesContable)));
   const conDia = Object.assign({}, prm(), { fecha: prm().mesContable + '-12' });
   check('Informe: con día → fecha EXACTA en la cabecera (Util.fechaCompleta)',
-    window.View.informeTemplateHTML(conDia).includes('informe-period">' + window.Util.fechaCompleta(conDia.fecha)));
-  check('Cerrada con deuda: "Por cobrar" va antes de los grupos', infC.indexOf('Por cobrar') < infC.indexOf('informe-grupo'));
+    window.View.informeTemplateHTML(conDia).includes('</svg><span>' + window.Util.fechaCompleta(conDia.fecha)));
+  check('Cerrada con deuda: "Por cobrar" va antes de los grupos', infC.indexOf('Falta por pagar') < infC.indexOf('informe-grupo'));
 }
 Store.actions.setPagado(prm().id, beto.id, true);   // restaurar
 check('Cerrada sin deuda: la nota ámbar desaparece del héroe', !/aún por cobrar/.test(q('#screen').innerHTML));

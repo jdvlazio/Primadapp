@@ -17,7 +17,7 @@
 <meta name="apple-mobile-web-app-title" content="Primadapp">
 <!-- build de ESTE HTML (sellado por scripts/stamp-sw.js). Verdad de tierra de qué versión corre:
      el check de versión compara version.json contra ESTO (no contra localStorage, que podía mentir). -->
-<meta name="build" content="20261221-105841-21d8501">
+<meta name="build" content="20261221-112352-261f3ee">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -437,65 +437,63 @@
   .informe-card{width:940px;box-sizing:border-box;padding:34px 30px 26px;
     background:linear-gradient(165deg,#173a31 0%,#102019 52%,#0b1412 100%);color:var(--ink);
     font-family:"Instrument Sans",system-ui,-apple-system,"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
-  /* INFORME v14 (dic 2026): una línea por persona, grupos Ahorradores/Invitados, leyenda única y la cuenta al pie.
-     Nada por debajo de 22px; espaciado en múltiplos de 8; sin divisores salvo la raya de la operación del pie.
-     Íconos con color/tamaño en atributos (html2canvas pierde currentColor dentro de un <svg>). */
-  .informe-card{padding:48px 56px 52px}
+  /* INFORME — RETÍCULA (v17, dic 2026). UNA sola retícula para todo el documento:
+     · Márgenes 88px → área viva 88–852 (764px). Dos columnas de 362px con medianil de 40: A = 88–450, B = 490–852.
+     · Todo TEXTO arranca en x=88 o x=490. Toda CIFRA de lista termina en x=450 o x=852 (alineada a la derecha).
+     · Las cifras HÉROE (Por cobrar, Al Tesorero) van a la izquierda, bajo su etiqueta.
+     · Los paneles sobresalen 32px a cada lado (margen −32) para que su CONTENIDO caiga en la retícula.
+     · Espacios ×8: secciones 48 · bloques internos 24 · etiqueta→cifra 12 · filas 48 de alto + 16.
+     · Tipografía: 56 héroe · 44 título · 32 cifra clave · 25 cuerpo · 22 etiqueta/dato secundario.
+     · Íconos 22px (24 en cabeceras de grupo), a 10px del texto, del color del texto que acompañan.
+     html2canvas pierde currentColor en <svg>: el color va en atributo (iconInf). */
+  .informe-card{padding:48px 88px}
   .informe-ic{flex:none;display:block}
-  .informe-head{display:flex;align-items:baseline;justify-content:space-between;gap:24px}
-  .informe-title{font-weight:800;font-size:48px;line-height:1.04;letter-spacing:-.02em;color:var(--ink);min-width:0}
-  .informe-brand{font-weight:800;font-size:30px;letter-spacing:-.01em;color:var(--ink);flex:none}
+  .informe-head{display:flex;align-items:center;justify-content:space-between;gap:24px}
+  .informe-title{font-weight:800;font-size:44px;line-height:1;letter-spacing:-.02em;color:var(--ink);min-width:0}
+  .informe-brand{font-weight:800;font-size:26px;letter-spacing:-.01em;color:var(--ink);flex:none}
   .informe-brand-ac{color:var(--accent)}
-  .informe-period{font-size:24px;font-weight:700;color:var(--ink-soft);margin-top:10px}
-  .informe-nota{font-size:22px;font-weight:500;color:var(--ink-soft);opacity:.6;margin-top:4px}
-  .informe-lbl{font-size:20px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#a9c2bf}
-  .informe-top{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;margin-top:32px}
-  .informe-due{min-width:0}
-  .informe-big{font-size:64px;font-weight:800;letter-spacing:-.02em;line-height:1.05;font-variant-numeric:tabular-nums;margin-top:4px}
-  .informe-big.pend{color:var(--amber)}
-  .informe-big.ok{color:var(--accent);font-size:48px}
-  .informe-breb{display:flex;align-items:center;gap:10px;margin-bottom:4px;font-size:24px;color:var(--ink-soft);min-width:0}
-  .informe-breb-k{white-space:nowrap}
-  .informe-breb-val{color:var(--accent);font-weight:700;min-width:0;word-break:break-all}
-  .informe-grupo{margin-top:64px}
-  .informe-top+.informe-grupo{margin-top:72px}
-  .informe-grupo-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:24px}
-  .informe-grupo-l{display:flex;align-items:center;gap:16px;min-width:0}
-  .informe-grupo-t{font-size:27px;font-weight:600;color:var(--ink)}
-  .informe-grupo-sub{font-size:22px;font-weight:600;color:var(--ink-soft);opacity:.8;white-space:nowrap}
-  .informe-recibe{display:flex;align-items:center;gap:8px;flex:none}
+  .informe-period{display:flex;align-items:center;gap:10px;margin-top:16px;font-size:22px;font-weight:600;line-height:1;color:var(--ink-soft)}
+  .informe-nota{margin-left:auto;font-weight:500;opacity:.7}
+  .informe-panel{background:rgba(255,255,255,.045);border-radius:24px;padding:32px;margin:0 -32px}
+  .informe-top{display:grid;grid-template-columns:362px 362px;column-gap:40px;margin-top:32px}
+  .informe-top>.informe-cell+.informe-cell{position:relative}
+  .informe-top>.informe-cell+.informe-cell::before{content:"";position:absolute;left:-21px;top:0;bottom:0;width:2px;background:rgba(255,255,255,.07)}
+  .informe-cell{min-width:0;display:flex;flex-direction:column;gap:12px}
+  .informe-cell-k{display:flex;align-items:center;gap:10px;font-size:22px;font-weight:600;line-height:1;color:var(--ink-soft);white-space:nowrap}
+  .informe-cell-v{font-size:32px;font-weight:700;line-height:1;color:var(--ink);word-break:break-all;margin-top:auto}
+  .informe-cell-v.xl{font-size:56px;font-weight:800;letter-spacing:-.02em}
+  .informe-cell-v.pend{color:var(--amber)}
+  .informe-cell-v.acc{color:var(--accent)}
+  .informe-grupo{margin-top:48px}
+  .informe-grupo-head{display:flex;align-items:center;justify-content:space-between;gap:16px;height:48px;margin-bottom:16px}
+  .informe-grupo-l,.informe-recibe{display:flex;align-items:baseline;gap:10px;min-width:0}
+  .informe-grupo-l .informe-ic,.informe-recibe .informe-ic{width:24px;height:24px;align-self:center}
+  .informe-grupo-t{font-size:26px;font-weight:700;color:var(--ink)}
+  .informe-grupo-sub{font-size:22px;font-weight:500;color:var(--ink-soft);white-space:nowrap}
+  .informe-recibe{flex:none}
   .informe-recibe-k{font-size:22px;font-weight:600;color:var(--accent);white-space:nowrap}
-  .informe-recibe-v{font-size:32px;font-weight:800;color:var(--accent);font-variant-numeric:tabular-nums;margin-left:4px}
-  /* Rejilla de DOS columnas de 394px (comparte la x de la tarjeta de la cuenta). Cada fila:
-     [nombre ··· ][consumos][✓ 24px][monto 116px], alto fijo 44px. */
-  .informe-grid{display:flex;flex-wrap:wrap;column-gap:40px;row-gap:22px}
-  .informe-asis{width:394px;min-width:0;min-height:44px;display:flex;align-items:center;gap:8px}
-  .informe-nombre{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;font-size:25px;font-weight:500;color:var(--ink);line-height:1.15}
-  .informe-nom{display:flex;align-items:center;gap:8px}
-  .informe-nom>.informe-ic{margin-top:2px}
-  .informe-anf{font-size:22px;color:var(--ink-soft);opacity:.65;white-space:nowrap}
-  .informe-cons{flex:none;display:flex;align-items:center;justify-content:flex-end;gap:12px;font-size:22px;color:var(--ink-soft);white-space:nowrap}
+  .informe-recibe-v{font-size:32px;font-weight:700;color:var(--accent);margin-left:2px}
+  .informe-grid{display:grid;grid-template-columns:362px 362px;column-gap:40px;row-gap:16px}
+  .informe-asis{min-width:0;min-height:48px;display:flex;align-items:center;gap:8px}
+  .informe-nombre{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;font-size:25px;font-weight:500;line-height:1.2;color:var(--ink)}
+  .informe-nom{display:flex;align-items:center;gap:10px}
+  .informe-anf{font-size:22px;color:var(--ink-soft)}
+  .informe-cons{flex:none;display:flex;align-items:center;gap:12px;font-size:22px;font-weight:500;color:var(--ink-soft);white-space:nowrap}
   .informe-q{display:flex;align-items:center;white-space:nowrap}
-  .informe-emo{font-size:28px;margin-right:2px}
-  .informe-ck{flex:0 0 24px;display:flex;align-items:center;justify-content:center}
-  .informe-total{flex:0 0 116px;text-align:right;font-size:25px;font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .informe-emo{font-size:24px;margin-right:4px;line-height:1}
+  .informe-ck{flex:none;display:flex;align-items:center}
+  .informe-total{flex:0 0 104px;text-align:right;font-size:25px;font-weight:500;line-height:1.2;white-space:nowrap;font-variant-numeric:tabular-nums}
   .informe-total.pend{color:var(--amber)}
   .informe-total.ok{color:var(--accent)}
   .informe-total.cero{color:var(--ink-soft)}
-  .informe-leyenda{display:flex;flex-wrap:wrap;align-items:center;column-gap:28px;row-gap:8px;margin-top:24px;font-size:22px;color:var(--ink-soft);opacity:.6}
-  .informe-ley-i{display:flex;align-items:center;gap:6px;white-space:nowrap}
-  /* LA CUENTA: tarjeta compacta de 394px alineada con la 2ª columna. */
-  .informe-cuenta{width:394px;margin:48px 0 0 auto}
-  .informe-kv{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:6px 0;font-size:24px;color:var(--ink-soft)}
-  .informe-kv>span{min-width:0}
-  .informe-kv b{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
-  .informe-gan{margin-top:10px;padding-top:14px;border-top:2px solid rgba(255,255,255,.07)}
-  .informe-gan.sola{margin-top:0;padding-top:0;border-top:0}
-  .informe-gan-l{display:flex;align-items:baseline;gap:12px}
-  .informe-tes{font-size:22px;color:var(--ink-soft)}
-  .informe-gan-v{font-size:60px;font-weight:800;color:var(--accent);letter-spacing:-.02em;text-align:right;line-height:1.1}
-  .informe-brk{margin-top:12px;opacity:.75;font-size:22px;color:var(--ink-soft)}
-  .informe-brk>div{display:flex;justify-content:space-between;line-height:28px}
+  .informe-leyenda{display:flex;flex-wrap:wrap;align-items:center;column-gap:32px;row-gap:8px;margin-top:24px;font-size:22px;line-height:24px;color:var(--ink-soft)}
+  .informe-ley-i{display:flex;align-items:center;gap:10px;white-space:nowrap}
+  .informe-cuenta{display:grid;grid-template-columns:362px 362px;column-gap:40px;margin-top:48px}
+  .informe-col{min-width:0;display:flex;flex-direction:column}
+  .informe-lin{display:flex;justify-content:space-between;align-items:baseline;gap:16px;height:44px;font-size:22px;color:var(--ink-soft)}
+  .informe-lin b{font-size:25px;font-weight:600;color:var(--ink);white-space:nowrap}
+  .informe-ops>.informe-lin:first-child{margin-top:-11px}
+  .informe-comp{margin-top:12px;white-space:nowrap;font-size:22px;line-height:28px;color:var(--ink-soft)}
   /* Balance consolidado: divisor entre lo ACCIONABLE (Cobro) y las CUENTAS de referencia; y fila "dim"
      (atenuada) para el Reembolso = costo, NO ingreso (puede ser > ganancia y confundir si va a peso full). */
   .bal-sep{height:var(--space-3)}   /* separación por AIRE (sin línea): composición | cobro */
@@ -932,13 +930,13 @@
   <!-- ?v=__BUILD__ lo estampa scripts/stamp-sw.js (hook pre-commit), sincronizado con CACHE_VERSION.
        En iOS WKWebView el HTML recarga fresco pero el .js puede servirse del HTTP cache si la URL no
        cambia; el ?v= fuerza una URL distinta por build → cada deploy trae el código nuevo. -->
-  <script src="js/config.js?v=20261221-105841-21d8501"></script>
-  <script src="js/util.js?v=20261221-105841-21d8501"></script>
-  <script src="js/api.js?v=20261221-105841-21d8501"></script>
-  <script src="js/auth.js?v=20261221-105841-21d8501"></script>
-  <script src="js/store.js?v=20261221-105841-21d8501"></script>
-  <script src="js/view.js?v=20261221-105841-21d8501"></script>
-  <script src="js/controller.js?v=20261221-105841-21d8501"></script>
+  <script src="js/config.js?v=20261221-112352-261f3ee"></script>
+  <script src="js/util.js?v=20261221-112352-261f3ee"></script>
+  <script src="js/api.js?v=20261221-112352-261f3ee"></script>
+  <script src="js/auth.js?v=20261221-112352-261f3ee"></script>
+  <script src="js/store.js?v=20261221-112352-261f3ee"></script>
+  <script src="js/view.js?v=20261221-112352-261f3ee"></script>
+  <script src="js/controller.js?v=20261221-112352-261f3ee"></script>
 
   <!-- PWA + propagación de versión (modelo de Otrofestiv) — fuerza la versión nueva en iOS SIN
        depender solo del SW (WKWebView lo termina entre sesiones, su controllerchange es flaky).

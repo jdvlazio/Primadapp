@@ -415,20 +415,17 @@ ajustaba la imagen **por ALTO** (se veía a 166pt en una pantalla de 390pt → z
 recortaba la cabecera); **por debajo de ~2,1:1 el ajuste pasa a ser por ANCHO**. Detalle, medidas y las dos
 trampas de html2canvas (`min-width:0` en los hijos flex · texto suelto en flex con `letter-spacing`) en
 `DESIGN.md` §5.
-**Diseño v14 (aprobado por el PM, dic 2026; rediseño en 14 rondas).** Orden = las preguntas de quien lo abre en
-el chat: **título + fecha + "Cuenta al {momento}"** (marca arriba a la derecha) → **"Por cobrar $X"** ámbar con la
-**llave Bre-B** al lado (solo si alguien debe; si no, **"✓ Todo cobrado"**) → **grupos Ahorradores / Invitados**
-(ícono + `N · cover $X`; el de Ahorradores lleva **"Cada uno recibe $X"** en teal: invita a ahorrar) con **UNA
-línea por persona** en 2 columnas: nombre · `emoji×N` · ✓ (si pagó) · monto → **UNA leyenda** (`🍺 Club Colombia
-$3.500 · … · [ícono] sin cover`) → **la cuenta** al pie, alineada con la 2.ª columna: `Recaudo − Reembolso a
-{Anfitrión} = GANANCIA al Tesorero` y debajo Cover · Margen · Sobrante (si > 0).
-**Reglas:** la distinción **Ahorradores / Invitados es innegociable** (PM). Productos solo como emoji×N porque el
-**emoji es único por primada**; el nombre y precio van una vez en la leyenda. Los ahorradores con total 0 se
-listan (son el padrón del reparto). El cover del grupo solo se anuncia si alguien lo paga. El ícono de "sin
-cover" marca la excepción y **nunca va en el anfitrión** (no paga por rol). Nombres de persona **no se
-truncan**. Identidad de marca **intacta** (degradado oscuro, Instrument Sans, teal/ámbar): el PM rechazó una
-versión "corporativa" clara y los filetes de color. Sin divisores salvo la raya de la operación. Nada < 22px.
-Íconos Lucide (`piggy-bank`, `user`, `hand-coins`, `key-round`, `ticket-x`, `check`) con color en atributo
+**Diseño v18 (aprobado por el PM, dic 2026).** UNA RETÍCULA para todo: márgenes 88px, dos columnas de 362px
+con medianil de 40 (A = 88–450, B = 490–852). Todo texto arranca en 88 o 490; las cifras de LISTA terminan en
+450 u 852; las cifras HÉROE van a la izquierda bajo su etiqueta. Los paneles sobresalen 32px para que su
+contenido caiga en la retícula. Espacios ×8; tipografía de 5 tamaños (56·44·32·25·22); íconos 22/24 a 10px.
+Orden: título + fecha (a la derecha "Corte: {momento}", solo abierta) → panel **"Falta por pagar $X"** |
+**"Pagale a {Anfitrión} · Bre-B"** (sin deuda: "Todos pagaron") → grupos **Ahorradores** ("Cada uno recibe $X")
+/ **Invitados**, una línea por persona (nombre · emoji×N · ✓ si pagó · monto) → leyenda única → panel de la
+cuenta: izquierda **Total recogido · Reembolso anfitrión · Queda en el fondo** (si > 0), derecha **Ganancia al
+Tesorero** + "Cover $X · Margen $Y". Copy revisado por redactor UX. Ahorradores/Invitados innegociable; emoji
+único por primada (sin emoji real → nombre); "sin cover" nunca en el anfitrión; nombres no se truncan; marca
+intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy-bank`, `user`, `hand-coins`, `key-round`, `ticket-x`, `check`) con color en atributo
 (`iconInf`): html2canvas pierde `currentColor`. La hoja Pagar y el Balance **siguen** con el recibo por partidas.
 
 ## Feedback al usuario — el TOAST (registros y posición)

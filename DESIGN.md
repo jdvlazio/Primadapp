@@ -545,15 +545,13 @@ Cuatro señales, todas **presentación pura** (los cálculos no cambian; `saldoD
 | **Lista de cobro completa** | Recaudo (Balance), acorde "Debe" | **nadie desaparece**: PENDIENTES (`saldo>0`) arriba con monto que falta en **ámbar** (`.kv b.pend`); SALDADAS (terceros `pagado`, `saldo 0`) al **final**, `.kv.saldada` = check teal + nombre **gris** (`--ink-soft`) + **el monto que pagó** (su total) en **teal** (`.kv b.pagado`, `--accent` = saldado, NO ámbar). El **valor nunca desaparece**: se lee cuánto debe / cuánto aportó cada quien. Jerarquía pendiente→saldado |
 | **Check en el PNG** | `informeTemplateHTML` | pendientes (saldo>0) primero; saldadas (saldo 0) al **final** con `✓` (`.informe-check`, teal) delante del nombre. El total sigue teal. El documento refleja el estado COMPLETO del cobro |
 
-> **ESTRUCTURA DEL INFORME COMPARTIDO — v14 (dic 2026, reemplaza la de sep 2026).** Tarjeta de **940px**
-> (padding 48/56/52, ver §5). De arriba abajo: **título 48px** + wordmark a la derecha (misma línea base) · fecha
-> (24px) · "Cuenta al …" (22px, tenue) · 32px · **"POR COBRAR" + $X ámbar 64px** con la llave Bre-B (ícono +
-> texto, **sin caja**) alineada a la derecha · **grupos** con cabecera de una línea (ícono 30px + título 27/600 +
-> `N · cover $X`; a la derecha "Cada uno recibe $X" teal solo en Ahorradores) · **rejilla 2×394px** (gap 40px),
-> filas de 44px: `[nombre][emoji×N][✓ 24px][monto 116px]` · leyenda única (22px, tenue) · **tarjeta de la
-> cuenta 394px** alineada con la 2.ª columna: Recaudo / − Reembolso / raya / GANANCIA al Tesorero / **$X teal
-> 60px** / Cover · Margen · Sobrante (22px, línea 28px). Espaciado en múltiplos de 8; nada por debajo de 22px;
-> la única raya es la de la operación. Sin filetes de color, sin tarjetas con degradado, sin discos ni puntos.
+> **ESTRUCTURA DEL INFORME COMPARTIDO — v18 (dic 2026).** Retícula única (ver el comentario `INFORME —
+> RETÍCULA` en `index.html`): 940px, márgenes 88, dos columnas de 362 + medianil 40. Texto al borde izquierdo de
+> columna; cifras de lista al borde derecho; cifras héroe a la izquierda bajo su etiqueta. Paneles con margen −32
+> (el contenido queda en la retícula). Espacios ×8 (secciones 48, internos 24, etiqueta→cifra 12, filas 48+16).
+> Tipografía 56/44/32/25/22. Íconos Lucide 22 (24 en cabeceras de grupo) a 10px, color del texto que acompañan.
+> Sin divisores salvo la raya vertical del panel superior (pseudo-elemento). Copy: Falta por pagar · Pagale a X ·
+> Bre-B · Cada uno recibe · Total recogido · Reembolso anfitrión · Queda en el fondo · Ganancia al Tesorero · Corte.
 > ⚠️ html2canvas: `tabular-nums` en cifras grandes abría un hueco ("$1 78.000") → solo en los montos de fila.
 
 - El check usa el mismo criterio en app y PNG: `saldoDe === 0 && total > 0` (incluye al **principal**, auto-saldado).

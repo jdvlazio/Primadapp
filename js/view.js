@@ -159,12 +159,11 @@
     const sinEmoji = pr => !String(pr.emoji || '').trim() || String(pr.emoji).trim() === '•';
 
     // ARRIBA: lo accionable. Con deuda, "Por cobrar" (ámbar) y la llave para pagar; sin deuda, "Todo cobrado".
-    const breBHTML = (pend > 0 && breB)
-      ? `<div class="informe-breb">${iconInf('key-round', INF_ACC, 26)}<span class="informe-breb-k">Bre-B de ${e(anf)}</span><span class="informe-breb-val">${e(breB)}</span></div>`
-      : '';
+    // ARRIBA: UN panel con dos celdas (lo que falta · a quién pagarle), separadas por una raya vertical.
+    const celda = (ic, k, v, cls) => `<div class="informe-cell"><div class="informe-cell-k">${ic}<span>${k}</span></div><div class="informe-cell-v ${cls}">${v}</div></div>`;
     const top = !completa ? '' : (pend > 0
-      ? `<div class="informe-top"><div class="informe-due"><div class="informe-lbl"><span>Por cobrar</span></div><div class="informe-big pend">${$peso(pend)}</div></div>${breBHTML}</div>`
-      : `<div class="informe-top"><div class="informe-due"><div class="informe-big ok">✓ Todo cobrado</div></div></div>`);
+      ? `<div class="informe-panel informe-top">${celda(iconInf('wallet', '#e0b341', 26), 'Falta por pagar', $peso(pend), 'pend xl')}${breB ? `${celda(iconInf('key-round', INF_ACC, 26), `Pagale a ${e(anf)} · Bre-B`, e(breB), 'acc llave')}` : ''}</div>`
+      : `<div class="informe-panel informe-top">${celda(iconInf('check', INF_ACC, 26), 'Cobro', 'Todos pagaron', 'acc xl')}</div>`);
 
     // PERSONAS: primero los que deben (de mayor a menor), después el resto por total. Todas las asistencias
     // (el grupo de Ahorradores es el PADRÓN del reparto: incluye a quien no consumió).
@@ -187,7 +186,7 @@
       return `<div class="informe-asis ${cls}">
           <div class="informe-nombre"><span class="informe-nom">${e(nombrePersona(a.personaId))}${sinCoverDe(a) ? ticketX : ''}</span>${sel.esPrincipal(p, a) ? '<span class="informe-anf">Anfitrión</span>' : ''}</div>
           <div class="informe-cons">${cons}</div>
-          <div class="informe-ck">${cls === 'ok' ? iconInf('check', INF_ACC, 22) : ''}</div>
+          ${cls === 'ok' ? `<div class="informe-ck">${iconInf('check', INF_ACC, 22)}</div>` : ''}
           <div class="informe-total ${cls}">${$peso(monto)}</div>
         </div>`;
     };
@@ -216,25 +215,26 @@
     if (entradas.some(sinCoverDe)) ley.push(`<span class="informe-ley-i">${ticketX}sin cover</span>`);
     const leyenda = ley.length ? `<div class="informe-leyenda">${ley.join('')}</div>` : '';
 
-    // LA CUENTA: Recaudo − Reembolso(s) = Ganancia al Tesorero; debajo, de qué está hecha la ganancia.
-    const rec = inf.recuperaPrincipal || 0;
-    const otros = sel.costoNetoTotal(p) - rec;   // costo que frontó alguien distinto del anfitrión
-    const cuenta = `<div class="informe-cuenta">
-        ${completa ? `<div class="informe-kv"><span>Recaudo</span><b>${$peso(inf.recaudadoTeorico)}</b></div>
-        <div class="informe-kv"><span>− Reembolso a ${e(anf)}</span><b>${$peso(rec)}</b></div>
-        ${otros > 0 ? `<div class="informe-kv"><span>− Otros reembolsos</span><b>${$peso(otros)}</b></div>` : ''}` : ''}
-        <div class="informe-gan${completa ? '' : ' sola'}"><div class="informe-gan-l"><span class="informe-lbl"><span>Ganancia</span></span><span class="informe-tes">al Tesorero</span></div><div class="informe-gan-v">${$peso(gan)}</div></div>
-        <div class="informe-brk">
-          <div><span>Cover</span><span>${$peso(sel.coverCobrado(p))}</span></div>
-          <div><span>Margen</span><span>${$peso(sel.margenTotal(p))}</span></div>
-          ${sob > 0 ? `<div><span>Sobrante al fondo</span><span>${$peso(sob)}</span></div>` : ''}
+    // LA CUENTA en las MISMAS dos columnas de la retícula: a la izquierda la operación como lista
+    // (etiqueta a la izquierda, cifra al borde derecho, igual que las filas de personas); a la derecha
+    // el resultado como héroe (etiqueta y cifra alineadas a la izquierda, igual que "Por cobrar").
+    const rec = Math.max(inf.recuperaPrincipal || 0, sel.costoNetoTotal(p));
+    const lin = (k, v, cls) => `<div class="informe-lin ${cls || ''}"><span>${k}</span><b>${v}</b></div>`;
+    const comp = [`Cover ${$peso(sel.coverCobrado(p))}`, `Margen ${$peso(sel.margenTotal(p))}`];
+    const cuenta = `<div class="informe-panel informe-cuenta">
+        <div class="informe-col informe-ops">
+          ${completa ? lin('Total recogido', $peso(inf.recaudadoTeorico)) + lin('Reembolso anfitrión', '−' + $peso(rec)) : ''}
+          ${sob > 0 ? lin('Queda en el fondo', $peso(sob)) : ''}
+        </div>
+        <div class="informe-col">
+          ${celda(iconInf('landmark', INF_ACC, 22), 'Ganancia al Tesorero', $peso(gan), 'acc xl')}
+          <div class="informe-comp">${comp.join(' · ')}</div>
         </div>
       </div>`;
 
     return `<div class="informe-card">
         <div class="informe-head"><div class="informe-title">${e(nombreCorto(p.nombre))}</div><span class="informe-brand">Primad<span class="informe-brand-ac">app</span></span></div>
-        <div class="informe-period">${e(p.fecha ? Util.fechaCompleta(p.fecha) : Util.monthYear(p.mesContable))}</div>
-        ${p.estado === 'cerrada' ? '' : `<div class="informe-nota">Cuenta al ${e(cuentaAhora())}</div>`}
+        <div class="informe-period">${iconInf('calendar', INF_SOFT, 24)}<span>${e(p.fecha ? Util.fechaCompleta(p.fecha) : Util.monthYear(p.mesContable))}</span>${p.estado === 'cerrada' ? '' : `<span class="informe-nota">Corte: ${e(cuentaAhora())}</span>`}</div>
         ${top}
         ${grupos}
         ${leyenda}
@@ -268,6 +268,11 @@
     'key-round':  '<path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5"/>',
     'ticket-x':   '<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="m9.5 14.5 5-5"/><path d="m9.5 9.5 5 5"/>',
     'hand-coins': '<path d="M11 15h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 17"/><path d="m7 21 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9"/><path d="m2 16 6 6"/><circle cx="16" cy="9" r="2.9"/><circle cx="6" cy="5" r="3"/>',
+    'wallet':     '<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>',
+    'landmark':   '<line x1="3" x2="21" y1="22" y2="22"/><line x1="6" x2="6" y1="18" y2="11"/><line x1="10" x2="10" y1="18" y2="11"/><line x1="14" x2="14" y1="18" y2="11"/><line x1="18" x2="18" y1="18" y2="11"/><polygon points="12 2 20 7 4 7"/>',
+    'coins':      '<circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/>',
+    'calendar':   '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
+    'package':    '<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><path d="m3.3 7 7.703 4.734a2 2 0 0 0 2.094 0L20.7 7"/>',
     'share-2':    '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/>',
   };
   // icon(name, cls?) → <svg> inline. La clase .icon dimensiona; cls extra opcional.
