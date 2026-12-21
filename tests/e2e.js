@@ -294,8 +294,11 @@ check('View.anclarFila existe y tolera datos faltantes (no rompe sin scroller)',
   typeof window.View.anclarFila === 'function'
   && (window.View.anclarFila('no-existe', 100), window.View.anclarFila(beto.id, null), true));
 // Stepper [− 🍺×N +]: − a la izquierda, + EXPLÍCITO a la derecha (gesto universal), + cuerpo tappable.
-check('Chip consumido: + explícito a la derecha (.chip-add) y − a la izquierda (.chip-minus)',
+check('Chip consumido: + explícito a la derecha (.chip-add) y − a su izquierda (.chip-minus)',
   !!q('.chip.has .chip-add') && !!q('.chip.has .chip-minus'));
+check('Chip consumido: columnas fijas [nombre][−][×N +] y el hueco del − en cero no suma',
+  [...document.querySelectorAll('.chip.has')].every(r => [...r.children].map(b => b.className).join() === 'chip-plus,chip-minus,chip-add'
+    && r.children[1].dataset.act === 'item-minus'));
 // El NOMBRE del producto NO desaparece al pasar de disponible a consumido: antes quedaba solo el emoji
 // (🍺 ×1) y confundía al apuntar, sobre todo con un producto recién creado cuyo emoji aún no se reconoce.
 const nomCz = prm().productos.find(x => x.id === 'cerveza').nombre;
@@ -723,18 +726,15 @@ check('Consumos: la fila NO lleva check de pago (cobrar no se hace acá)',
   !q(`[data-act="toggle-pagado"][data-pid="${beto.id}"]`) && !q('.asis-list [data-act="toggle-pagado"]'));
 check('Consumos: el saldado SÍ se ve, con chulo inline (.asis-check)',
   /asis-check/.test(q('#screen').querySelector(`[data-act="activar-asis"][data-pid="${beto.id}"]`).innerHTML));
-check('Consumos: la fila saldada lleva el nombre en teal (.asis-fila-id.saldado)',
+check('Consumos: la fila saldada lleva .asis-fila-id.saldado con ✓',
   !!q('#screen').querySelector(`.asis-fila[data-pid="${beto.id}"] .asis-fila-id.saldado`));
-// PESO INVERTIDO: el ÁMBAR marca a quien DEBE (no a quien ya pagó). Beto está saldado → su monto NO lleva
-// .debe; al des-marcarlo vuelve el ámbar. Antes la lista solo coloreaba a los saldados y el ojo iba al revés.
-const amtDe = pid => q('#screen').querySelector(`.asis-fila[data-pid="${pid}"] .acc-amt`);
-check('Consumos: el saldado NO lleva el monto en ámbar (.acc-amt.debe)',
-  !!amtDe(beto.id) && !amtDe(beto.id).classList.contains('debe'));
+// UNA CIFRA MANDA (dic 2026): quien pagó se ATENÚA (.saldada); quien debe va en tinta plena, sin ámbar por fila.
+const filaDe = pid => q('#screen').querySelector(`.asis-fila[data-pid="${pid}"]`);
+check('Consumos: la fila de quien pagó va atenuada (.saldada)', filaDe(beto.id).classList.contains('saldada'));
 Store.actions.setPagado(prm().id, beto.id, false);
-check('Consumos: el que DEBE lleva el monto en ámbar (.acc-amt.debe)',
-  !!amtDe(beto.id) && amtDe(beto.id).classList.contains('debe'));
-check('Consumos: el anfitrión (auto-saldado) nunca va en ámbar',
-  !!amtDe(ana.id) && !amtDe(ana.id).classList.contains('debe'));
+check('Consumos: la fila de quien DEBE va en tinta plena (sin .saldada) y sin ámbar',
+  !filaDe(beto.id).classList.contains('saldada') && !q('#screen').querySelector('.acc-amt.debe'));
+check('Consumos: el anfitrión (auto-saldado) va atenuado', filaDe(ana.id).classList.contains('saldada'));
 Store.actions.setPagado(prm().id, beto.id, true);   // restaurar el estado que espera el resto del flujo
 // Balance: nadie debe → cobro = "✓ Todo cobrado" (sin "Por cobrar"); PERO el saldado NO desaparece —
 // aparece con check teal + el monto que pagó, SIN rótulo (solo el color y el check lo dicen).

@@ -249,14 +249,14 @@ El JS vive en módulos separados. **Respetar la separación es la regla #1.**
     idéntico al de Ajustes de la app en el home y no se distinguían. Patrón "Info del grupo" de WhatsApp: lo que es
     de algo se abre tocando ese algo. El engranaje vive SOLO en el home = Ajustes de la app.)*
   - **Cuerpo:** **Lista viva** (Consumos, Modelo 3) **+ panel de Balance** debajo (mismo scroll, subordinado). Un chip
-    **"Balance ▲/▼"** lo despliega/colapsa (`toggle-balance-panel`, `ui.balanceOpen`). Default por FASE (`faseCobro`): en curso =
+    **"Balance ›/⌄"** lo despliega/colapsa (`toggle-balance-panel`, `ui.balanceOpen`). Default por FASE (`faseCobro`): en curso =
     colapsado; CERRADA **o abierta con su día YA PASADO** = desplegado y Asistentes plegado (oct 2026: casi nunca se
     cierra esa noche y al otro día lo que toca es cobrar; sin día o el mismo día sigue siendo fiesta en curso). Reusa `balancePrimada()` (resumen ejecutivo, state-aware).
   - **Balance = EL COBRO PRIMERO (DESIGN.md §2.11.1.a; dic 2026, revierte "héroe Ganancia"):** titular **Por cobrar $X** +
     "5 de 15 ya pagaron" · Enviar cuenta · 🔑 Bre-B (solo con deuda) · **una fila por persona** · **"Ganancia y reparto"**
     en una línea plegada (Cover · Margen · Reembolso a {Anfitrión} · Sobrante · quiénes reciben, anfitrión marcado). Solo se
     abre sola en la **cerrada sin deuda**. Motivo medido: el primer check de pago estaba a 869px y el panel medía 3.380px.
-    **Es EL ÚNICO SITIO DONDE SE COBRA**: el check `toggle-pagado` (aro ámbar = debe / teal ✓ = pagó) vive acá y no en la
+    **Es EL ÚNICO SITIO DONDE SE COBRA**: el check `toggle-pagado` (aro vacío = debe / ✓ teal = pagó) vive acá y no en la
     lista viva, que solo INFORMA (pagar es otro momento que consumir). Tocar el **nombre** abre el recibo
     (`toggle-recibo`, `ui.recibos`), nunca marca. El anfitrión está auto-saldado: sin check, con la columna vacía reservada
     (`.asis-pay-sp`). Pago reversible de un toque, avisa con la cifra.
@@ -452,23 +452,19 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
 - **CONFIRMACIÓN IMPLÍCITA al apuntar:** `View.flashConsumo(pid, prodId)` — destello corto (`transform`, no
   toca layout) sobre la cifra que cambió y sobre el total de la persona. Apuntar **no avisaba NADA** (ni toast
   ni animación) y un consumo fantasma quedaba con aspecto de dato legítimo. Es **quirúrgico** (la Vista dibuja
-  → MVC intacto, igual que `anclarFila`). ⚠️ El keyframe anima el color hacia **`--ink`**, NO hacia el
-  acento: el `×N` ya es teal en reposo, así que animar al acento no se veía. Lo llama el controller **justo después** de la acción
+  → MVC intacto, igual que `anclarFila`). El keyframe anima el color hacia el acento (el `×N` es `--ink` en reposo). Lo llama el controller **justo después** de la acción
   —cuando el commit ya re-renderizó— y así no mete estado de animación en el Store. Respeta
   `prefers-reduced-motion`. **NO se usó toast con "Deshacer"** (descartado: dispararía en cada cerveza y tapa
   justo la zona donde se apunta).
-- **LISTA VIVA — el stepper de consumo es una FILA de columnas fijas, no un pill (auditoría visual, sep 2026):**
-  `[−] [emoji nombre … ×N] [+]` a **ancho completo**. Antes era `inline-flex` y su ancho lo fijaba el largo del
-  nombre → el `+` **derivaba hasta 118px** (30% de la pantalla) entre fila y fila y el anfitrión tenía que
-  re-apuntar el pulgar en cada producto. Ahora el `+` queda **anclado al borde derecho (deriva 0px)** y ambos
-  controles miden **44px** (`--tap-input`, antes 36px). El **borde del chip es gris**: el **teal queda SOLO en el
-  `+`** (cinco cajas teal por pantalla diluían el acento). El nombre va en `.chip-nom` (se elide con "…"), y
-  `.chip.has.ro` (cerrada, solo lectura) vuelve a pill compacto porque no hay nada que tocar.
-- **ESCALERA DE COLOR EN LA LISTA — el ámbar marca a quien DEBE, el teal a quien ya pagó.** Antes el saldado
-  gritaba (disco teal RELLENO + nombre teal) y el pendiente no tenía color (aro gris, contraste 1,63:1): el ojo
-  iba **al revés** de la única pregunta de esa pantalla ("¿quién falta por pagar?"). Hoy: **pendiente** = aro
-  **ámbar** + **monto ámbar** (`.acc-amt.debe`); **saldado** = aro teal con ✓ **sin relleno** + nombre teal.
-  Mismo registro que el Balance y el informe. El **anfitrión** está auto-saldado → **nunca** va en ámbar.
+- **TRES DECISIONES VISUALES DEL PM (dic 2026; detalle en DESIGN.md §2.1.2 y §2.11):**
+  - **Un solo margen:** `.wrap` 20px y todo arranca ahí. En el detalle, "‹ Inicio" arriba y el nombre como título (28px, `.topbar.det`);
+    "Asistentes"/"Balance"/"Estadísticas" son títulos a la izquierda con la flecha a la derecha. Cero líneas divisorias.
+  - **Consumo sin recuadros:** fila `[emoji nombre][−][×N +]` de columnas fijas; el `+` teal clavado en el borde derecho. El nombre va en
+    `.chip-nom` (se elide). En cero el `−` es invisible y su hueco NO suma. Cerrada (`.chip.has.ro`): la misma fila sin controles.
+  - **Una cifra manda:** el total a 48px es lo único en ámbar. Quien debe = tinta plena + aro vacío; quien pagó = atenuado + ✓ teal.
+    (Reemplaza la escalera anterior de montos y aros ámbar por fila y nombres en teal.)
+  - ⚠️ **RECHAZADO, no volver a proponer:** quitar los recuadros de los íconos de la cabecera, la tarjeta de la primada activa, o el
+    marco de las hojas. "Le quitan estilo": son parte de la identidad.
 - **IDENTIDAD DE LA FILA EN DOS LÍNEAS (idea del PM, sep 2026):** **nombre** arriba (`.asis-fila-id`, lleva
   `.saldado`), **rol / Anfitrión** como **subtexto** debajo (`.asis-sub`), ambos en `.asis-fila-stack`. Con el
   rol en la MISMA línea, un nombre de tres palabras se comía el ancho y envolvía; bajándolo, el nombre dispone

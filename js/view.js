@@ -461,11 +461,11 @@
   // CERRADA: chips de solo lectura (sin +/−); si no consumió, "Sin consumo".
   function chipsConsumoViva(p, a, ui) {
     const cerrada = p.estado === 'cerrada';
-    // CERRADA: solo lo consumido, de solo lectura (no hay nada que tocar → pill compacto, más denso).
+    // CERRADA: solo lo consumido, de solo lectura (la misma fila, sin controles).
     if (cerrada) {
       const cons = S().consumidosDe(p, a);
       const ro = cons.map(prod =>
-        `<span class="chip has ro">${e(prod.emoji)} ${e(prod.nombre)} <b class="chip-q">×${S().cantidadDe(p, a, prod)}</b></span>`).join('');
+        `<span class="chip has ro"><span class="chip-nom">${e(prod.emoji)} ${e(prod.nombre)}</span> <b class="chip-q">×${S().cantidadDe(p, a, prod)}</b></span>`).join('');
       const vacioRO = cons.length ? '' : '<div class="muted small consumo-vacio">Sin consumo</div>';
       const auditOpenRO = ui && ui.auditPid === a.personaId;
       const auditBtnRO = cons.length
@@ -481,16 +481,16 @@
     // $64.000, uno de ellos la botella de aguardiente). La causa NO era "un toque = +1" —que es lo mejor del
     // patrón, y se conserva— sino el REFLOW. Hoy nada se mueve nunca: consumir solo cambia el ×N.
     // (Es lo que hacen Square y Toast: rejilla de productos FIJA + el ticket aparte.)
-    // La fila mide igual con 0 que con N (mismas 3 columnas): a 0 muestra el PRECIO y el − va inerte; a N≥1
+    // La fila mide igual con 0 que con N (mismas columnas): a 0 muestra el PRECIO y el − va inerte; a N≥1
     // muestra ×N y el − corrige. Así tampoco hay salto al pasar de 0 a 1.
     const filas = (p.productos || []).map(prod => {
       const q = S().cantidadDe(p, a, prod);   // v6: cantidad = Σ filas de consumo
       const cero = q === 0;
       const lbl = e(prod.nombre);
       return `<span class="chip has${cero ? ' cero' : ''}">
+          <button class="chip-plus" data-act="item-plus" data-pid="${a.personaId}" data-prod="${prod.id}" aria-label="${lbl}: más"><span class="chip-nom">${e(prod.emoji)} ${lbl}</span></button>
           <button class="chip-minus" data-act="item-minus" data-pid="${a.personaId}" data-prod="${prod.id}" aria-label="${lbl}: menos"${cero ? ' disabled aria-hidden="true"' : ''}>−</button>
-          <button class="chip-plus" data-act="item-plus" data-pid="${a.personaId}" data-prod="${prod.id}" aria-label="${lbl}: más"><span class="chip-nom">${e(prod.emoji)} ${lbl}</span> ${cero ? `<i class="chip-precio">${$peso(prod.precioVenta)}</i>` : `<b class="chip-q">×${q}</b>`}</button>
-          <button class="chip-add" data-act="item-plus" data-pid="${a.personaId}" data-prod="${prod.id}" aria-label="${lbl}: más">+</button>
+          <button class="chip-add" data-act="item-plus" data-pid="${a.personaId}" data-prod="${prod.id}" aria-label="${lbl}: más">${cero ? `<i class="chip-precio">${$peso(prod.precioVenta)}</i>` : `<b class="chip-q">×${q}</b>`}<span class="chip-mas">+</span></button>
         </span>`;
     }).join('');
     const chipsCons = filas, chipsDisp = '', vacio = '';
@@ -526,7 +526,7 @@
   // MODELO 3 — Lista viva: la fila del asistente está SIEMPRE visible (nombre + total), sin chevron ni
   // acordeón. Tap en la fila = ACTIVAR (única activa a la vez, `ui.activaPid`); al activarse, sus productos
   // aparecen INLINE debajo como chips (apuntar en 1 tap) + el bloque de PAGO como footer. El resto de la
-  // lista sigue visible. SALDADA: check teal + NOMBRE en teal (escalera de color: teal = resuelto).
+  // lista sigue visible. SALDADA: nombre y monto atenuados + ✓ teal.
   function asistenteFilaViva(p, a, ui) {
     const total = S().totalAsistencia(p, a);
     const esPrin = S().esPrincipal(p, a);
@@ -535,16 +535,15 @@
     // AQUÍ NO SE COBRA (decisión del PM, sep 2026): esta lista es para APUNTAR el consumo. El check de pago
     // vivía también en la fila y quedaba DUPLICADO con el del Balance; se quitó de acá. Pagar es un momento
     // distinto del consumo —pasa mirando el Balance, casi siempre al día siguiente— y ahí vive su control.
-    // La fila SÍ sigue DICIENDO quién saldó (nombre en teal + chulo inline) y quién debe (monto en ámbar):
+    // La fila SÍ sigue DICIENDO quién saldó (atenuado, con ✓) y quién debe (en tinta plena):
     // informar es lectura, cobrar es acción, y son dos trabajos distintos.
-    const debe = !esPrin && total > 0 && !a.pagado;
     const checkInline = saldado ? ` <span class="asis-check" title="Saldado">${icon('check', 'sm')}</span>` : '';
-    const fila = `<button class="asis-fila ${activa ? 'on' : ''}" data-act="activar-asis" data-pid="${a.personaId}" aria-expanded="${activa ? 'true' : 'false'}">
+    const fila = `<button class="asis-fila ${activa ? 'on' : ''}${S().saldoDe(p, a) === 0 ? ' saldada' : ''}" data-act="activar-asis" data-pid="${a.personaId}" aria-expanded="${activa ? 'true' : 'false'}">
           <span class="asis-fila-stack">
             <span class="asis-fila-id ${saldado ? 'saldado' : ''}"><b>${e(nombrePersona(a.personaId))}</b>${checkInline}</span>
             <span class="asis-sub">${rolTag(a.estadoEnEseMomento)}${esPrin ? '<span class="dot prin"></span><span class="rol-tag">Anfitrión</span>' : ''}</span>
           </span>
-          <span class="acc-amt${debe ? ' debe' : ''}">${$peso(total)}</span>
+          <span class="acc-amt">${$peso(total)}</span>
         </button>`;
     if (!activa) return `<div class="asis">${fila}</div>`;
     // REVEAL de la persona activa: chips (apuntar) ARRIBA, PAGO abajo (saldar = menos frecuente). El rol,
@@ -735,13 +734,13 @@
     const cerrarCTA = (p.estado === 'abierta' && !inf.incompleta && inf.recaudadoTeorico > 0 && inf.saldoPendiente === 0)
       ? `<button class="cerrar-cta" data-act="cerrar-primada" data-id="${p.id}">${icon('check')}Todos pagaron · Cerrar primada</button>`
       : '';
-    // ASISTENTES = acordeón SIMÉTRICO al Balance: toggle CENTRADO, teal al abrir (.on), mismo dock. Cuando
+    // ASISTENTES = acordeón SIMÉTRICO al Balance: título a la izquierda, flecha a la derecha. Cuando
     // hubo plata y TODOS saldaron → solo el chulo ✓ teal (minimalista, sin texto). El "+ Agregar" vive en el cuerpo.
     const abierto = asisAbierto(p, ui);
     const cobrado = !inf.incompleta && inf.recaudadoTeorico > 0 && inf.saldoPendiente === 0;
     const ok = cobrado ? `<span class="asis-toggle-ok" title="Todos pagaron">${icon('check', 'sm')}</span>` : '';
     const chip = `<button class="asis-toggle ${abierto ? 'on' : ''}" data-act="toggle-asis-panel" aria-expanded="${abierto ? 'true' : 'false'}">
-        <span>Asistentes ${p.asistencias.length}</span>${ok}${icon(abierto ? 'chevron-down' : 'chevron-up')}
+        <span>Asistentes ${p.asistencias.length}</span>${ok}${icon(abierto ? 'chevron-down' : 'chevron-right')}
       </button>`;
     const picker = pickerAsistentes(p, ui);
     const body = abierto
@@ -852,8 +851,7 @@
     if (!p) return topbarHome(state, ui);
     const inc = S().primadaIncompleta(p) ? ' ' + badge('sin anfitrión', 'warn') : '';
     return `<button class="topbar-back" data-act="volver-home" aria-label="Volver a inicio">${icon('chevron-left')}<span>Inicio</span></button>
-      <button class="topbar-name topbar-name-btn" data-act="open-config-primada" aria-label="Configurar ${e(nombreCorto(p.nombre))}${inc ? ', sin anfitrión' : ''}"><span class="topbar-name-row"><span class="topbar-name-txt">${e(nombreCorto(p.nombre))}</span>${icon('chevron-right', 'sm')}</span>${inc}</button>
-      <span class="topbar-sp" aria-hidden="true"></span>`;
+      <button class="topbar-name topbar-name-btn" data-act="open-config-primada" aria-label="Configurar ${e(nombreCorto(p.nombre))}${inc ? ', sin anfitrión' : ''}"><span class="topbar-name-row"><span class="topbar-name-txt">${e(nombreCorto(p.nombre))}</span>${icon('chevron-right', 'sm')}</span>${inc}</button>`;
   }
 
   /* ============================================================
@@ -863,7 +861,7 @@
      activa (Próximas/Pasadas) para no meter una primada futura en "Pasadas" (determinista, no por reloj).
      ============================================================ */
   // ESTADÍSTICAS ANUALES (home) = tarjeta COLAPSABLE AL PIE del home (mismo lugar y dock que el Balance).
-  // Toggle CENTRADO/teal + selector de AÑO (‹ 2026 ›). Solo aparece si hay primadas CERRADAS. Jerarquía (reusa
+  // Toggle (título + flecha) + selector de AÑO (‹ 2026 ›). Solo aparece si hay primadas CERRADAS. Jerarquía (reusa
   // los componentes del Balance): HÉROE Ganancia del año → lista PLANA. Los PROMEDIOS no nombran a nadie; el
   // marcador es la palabra "en prom." (no hay símbolo universal de promedio); "por primada" NO se repite
   // (redundante). Las filas de TOTAL del año (Ganancia, Más rentable) van SIN "en prom." para distinguirlas del
@@ -920,7 +918,7 @@
     let anio = ui && ui.statsAnio != null ? String(ui.statsAnio) : '';
     if (anios.indexOf(anio) < 0) anio = anios[anios.length - 1];
     const open = !!(ui && ui.statsOpen);
-    const toggle = `<button class="balance-toggle ${open ? 'on' : ''}" data-act="toggle-stats" aria-expanded="${open ? 'true' : 'false'}"><span>Estadísticas</span>${icon(open ? 'chevron-down' : 'chevron-up')}</button>`;
+    const toggle = `<button class="balance-toggle ${open ? 'on' : ''}" data-act="toggle-stats" aria-expanded="${open ? 'true' : 'false'}"><span>Estadísticas</span>${icon(open ? 'chevron-down' : 'chevron-right')}</button>`;
     const panel = open
       ? `<div class="stats-panel">${anios.length > 1 ? statsAnioNav(anios, anio) : `<div class="stats-anio"><span class="stats-anio-lbl">${e(anio)}</span></div>`}${estadisticasBody(sel.estadisticas(anio))}</div>`
       : '';
@@ -1147,7 +1145,7 @@
     }
     if (abierto) kv = '';   // desplegado, el dato clave ya es el titular del panel: no se dice dos veces
     const chip = `<button class="balance-toggle ${abierto ? 'on' : ''}" data-act="toggle-balance-panel" aria-expanded="${abierto ? 'true' : 'false'}">
-      <span>Balance</span>${kv}${icon(abierto ? 'chevron-down' : 'chevron-up')}</button>`;
+      <span>Balance</span>${kv}${icon(abierto ? 'chevron-down' : 'chevron-right')}</button>`;
     // ENVIAR LA CUENTA (fricción en una primada real, oct 2026). "Compartir informe" vivía al FONDO del panel de
     // Balance —que en una abierta arranca COLAPSADO— y junto a "Cerrar la cuenta", con el mismo aspecto: en
     // plena fiesta nadie lo encontraba, ni entendía que sirve ANTES de cerrar. Ahora es un botón primario
@@ -1237,7 +1235,6 @@
         </div>`;
       }).join('');
       cobro = `${head}${enviar || ''}${breBLine}
-        <div class="bal-hint">Tocá un nombre para ver qué consumió.</div>
         <div class="bal-lista">${lista}</div>`;
     }
     return `<div class="bal-cuerpo">${cobro}${gananciaReparto(p, ui, inf)}</div>`;
@@ -1563,6 +1560,7 @@
     const enDetalle = ui.view === 'detalle' && !!(state && S().activePrimada());
 
     // 1) Topbar dinámica.
+    if (els.topbar) els.topbar.classList.toggle('det', !!(state && enDetalle));   // detalle: el nombre va como título
     if (els.topbar) els.topbar.innerHTML = !state ? '' : (enDetalle ? topbarDetalle(state, ui) : topbarHome(state, ui));
 
     // 2) Contenido: HOME (lista) o DETALLE (operación de la activa).
@@ -1812,7 +1810,7 @@
   // Store ni forzar un segundo render. El controller lo llama JUSTO DESPUÉS de la acción, cuando el commit ya
   // re-renderizó y los nodos están frescos.
   function flashConsumo(personaId, prodId) {
-    const cuerpo = document.querySelector(`.chip-plus[data-pid="${personaId}"][data-prod="${prodId}"]`);
+    const cuerpo = document.querySelector(`.chip-add[data-pid="${personaId}"][data-prod="${prodId}"]`);
     const cifra = cuerpo && cuerpo.querySelector('.chip-q, .chip-precio');
     const total = document.querySelector(`.asis-fila[data-pid="${personaId}"] .acc-amt`);
     [cifra, total].forEach(el => {

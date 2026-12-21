@@ -17,7 +17,7 @@
 <meta name="apple-mobile-web-app-title" content="Primadapp">
 <!-- build de ESTE HTML (sellado por scripts/stamp-sw.js). Verdad de tierra de qué versión corre:
      el check de versión compara version.json contra ESTO (no contra localStorage, que podía mentir). -->
-<meta name="build" content="20261221-171522-b9e75ac">
+<meta name="build" content="20261221-173355-243ee77">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -67,7 +67,7 @@
      innerHeight, que daban corto). Columna flex con .app-scroll como único hijo (IA list→detalle, sin tab bar). */
   .app{height:100vh;display:flex;flex-direction:column;background:var(--paper)}
   .app-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-bottom:var(--space-4)}
-  .wrap{max-width:var(--content-max);margin:0 auto;padding:var(--space-3)}
+  .wrap{max-width:var(--content-max);margin:0 auto;padding:var(--space-3) var(--space-4)}   /* EL margen: todo arranca acá */
 
   /* ---------- SPLASH (wordmark animado al arrancar) ----------
      CLAVE de robustez (iOS/WebKit): la opacidad final NO se anima — vive en la regla estática
@@ -107,7 +107,9 @@
   }
 
   /* ---------- Encabezado ---------- */
-  .topbar{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);padding:var(--space-2) var(--space-1) var(--space-3);margin-bottom:var(--space-4)}
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);padding:var(--space-2) 0 var(--space-3);margin-bottom:var(--space-4)}
+  /* Detalle: "‹ Inicio" arriba y el nombre de la primada como TÍTULO debajo, a la izquierda. */
+  .topbar.det{flex-wrap:wrap;gap:var(--space-2);margin-bottom:var(--space-3)}
   /* Header bajo el Dynamic Island: suma el safe-area-inset-top SOLO donde el inset existe
      (PWA standalone / nativo). El @supports evita agregar espacio de más en Safari normal. */
   @supports (padding-top: env(safe-area-inset-top)){
@@ -164,18 +166,18 @@
   .h2 .muted{margin-left:var(--space-1)}
   /* cabecera de sección: título + acción de texto en la misma línea, con aire arriba */
   .sec-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);margin-bottom:var(--space-3)}
-  /* Asistentes = acordeón SIMÉTRICO al Balance: toggle CENTRADO, mayúsculas, teal al abrir (.on).
+  /* Asistentes = acordeón SIMÉTRICO al Balance: TÍTULO a la izquierda, flecha a la derecha.
      MISMO patrón que .balance-toggle (sistema de diseño). Solo el chulo ✓ teal cuando todos pagaron. */
-  .asis-toggle{display:flex;align-items:center;justify-content:center;gap:var(--space-2);width:100%;min-height:var(--tap-row);background:transparent;border:none;cursor:pointer;color:var(--ink-soft);font-family:inherit;font-weight:800;font-size:13px;letter-spacing:.04em;text-transform:uppercase;padding:var(--space-3)}
+  .asis-toggle{display:flex;align-items:center;gap:var(--space-2);width:100%;min-height:var(--tap-row);background:transparent;border:none;cursor:pointer;color:var(--ink);font-family:inherit;font-weight:700;font-size:18px;letter-spacing:-.01em;text-align:left;padding:var(--space-3) 0}
   .asis-toggle:active{opacity:.7}
-  .asis-toggle.on{color:var(--accent)}
+  .asis-toggle>.icon,.balance-toggle>.icon{margin-left:auto;color:var(--ink-soft)}   /* la flecha cierra la columna derecha */
   .asis-toggle .icon{width:18px;height:18px}
   .asis-toggle-ok{display:inline-flex;align-items:center;color:var(--accent)}
   .asis-toggle-ok .icon{width:16px;height:16px}
-  .asis-ronda{display:flex;justify-content:center}
-  .asis-add{display:flex;justify-content:center;margin-bottom:var(--space-4)}
+  .asis-ronda{display:flex}
+  .asis-add{display:flex;margin-bottom:var(--space-4)}
   /* enlace de acción en texto (sin caja): teal, con su ícono */
-  /* POR COBRAR (home) — la deuda viva de TODAS las primadas. Ámbar (pendiente) y una fila por primada;
+  /* POR COBRAR (home) — la deuda viva de TODAS las primadas. Ámbar (pendiente) y una fila por persona;
      si no hay deuda no se pinta (muestra la excepción, no la regla). */
   .cobrar-card{margin-top:var(--space-5)}
   .cobrar-head{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-3)}
@@ -187,7 +189,7 @@
   .cobrar-id{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
   .cobrar-name{font-size:14px;font-weight:700}
   .cobrar-quien{font-size:12px;color:var(--ink-soft)}
-  .cobrar-monto{flex:none;min-width:84px;text-align:right;font-weight:700;font-size:14px;color:var(--amber);font-variant-numeric:tabular-nums}
+  .cobrar-monto{flex:none;min-width:84px;text-align:right;font-weight:500;font-size:14px;color:var(--ink);font-variant-numeric:tabular-nums}   /* el ámbar es del total */
   .cobrar-sub{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft);margin-top:var(--space-3)}
   /* Cuenta de una persona (home › Por persona, y el link ?cuenta=) */
   .cuenta-tot{display:flex;flex-direction:column;gap:2px;margin-bottom:var(--space-4)}
@@ -206,6 +208,7 @@
   .wz-prods{line-height:1.6}
   .wz-chips .chip .icon{width:14px;height:14px}
   .add-link{display:inline-flex;align-items:center;gap:var(--space-1);min-height:var(--tap-input);background:transparent;border:none;cursor:pointer;color:var(--accent);font-family:inherit;font-weight:700;font-size:14px;padding:var(--space-1) var(--space-2)}
+  .asis-ronda .add-link,.asis-add .add-link,.add-prod{padding-left:0}
   .add-link:active{opacity:.6}
   /* punto de estado discreto (sin badge con borde) */
   .dot{display:inline-block;width:var(--space-2);height:var(--space-2);border-radius:50%;background:var(--pos);margin-right:var(--space-1);vertical-align:middle}
@@ -234,19 +237,18 @@
      safe-area empuja los tabs sobre la barra de gestos; fondo = var(--paper) (= contenido), border
      superior tenue. */
   /* IA list→detalle: ya no hay tab bar. Topbar del DETALLE = ← Inicio · nombre · acciones. */
-  .topbar-back{flex:none;display:flex;align-items:center;gap:2px;background:transparent;border:none;cursor:pointer;color:var(--accent);font-family:inherit;font-weight:700;font-size:14px;padding:var(--space-1) var(--space-1) var(--space-1) 0;margin-left:-2px;min-height:var(--tap-input)}   /* medía 28px: es lo que más se toca para salir */
+  .topbar-back{flex:none;display:flex;align-items:center;gap:2px;background:transparent;border:none;cursor:pointer;color:var(--accent);font-family:inherit;font-weight:700;font-size:14px;padding:var(--space-1) var(--space-1) var(--space-1) 0;margin-left:-5px;min-height:var(--tap-input)}   /* medía 28px: es lo que más se toca para salir */
   .topbar-back:active{opacity:.6}
   .topbar-back .icon{width:20px;height:20px}
   .topbar-name{flex:1;min-width:0;font-weight:800;font-size:17px;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;color:var(--ink)}
-  /* Nombre = botón de configurar. Envuelve a 2 líneas (la elipsis escondía lo que distingue "Juan Carlos");
+  /* Nombre = botón de configurar. Envuelve hasta 3 líneas (la elipsis escondía lo que distingue "Juan Carlos");
      el badge "sin anfitrión" va DEBAJO, no en la línea (corría el nombre −52px y el › lo señalaba a él). */
-  .topbar-name-btn{flex:0 1 auto;margin:0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:var(--tap-input);padding:2px var(--space-2);background:transparent;border:none;border-radius:var(--radius-md);font-family:inherit;cursor:pointer;white-space:normal;line-height:1.15}
-  .topbar-name-btn:active{background:var(--paper-2)}
-  .topbar-name-row{display:flex;align-items:center;justify-content:center;gap:2px;min-width:0;max-width:100%}
-  .topbar-name-txt{min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:15px}
+  .topbar-name-btn{flex:0 0 100%;display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-1);justify-content:center;min-height:var(--tap-input);padding:0;background:transparent;border:none;font-family:inherit;cursor:pointer;white-space:normal;text-align:left;line-height:1.15}
+  .topbar-name-btn:active{opacity:.7}
+  .topbar-name-row{display:flex;align-items:center;gap:var(--space-1);min-width:0;max-width:100%}
+  .topbar-name-txt{min-width:0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:28px;letter-spacing:-.02em}
   .topbar-name-btn .icon{flex:none;color:var(--ink-soft)}
   .topbar-name-btn .badge{flex:none;white-space:nowrap;font-size:10px;padding:1px 6px}
-  .topbar-sp{flex:none;width:62px}   /* contrapeso del "‹ Inicio" (mide ~62px) para centrar el nombre */
 
   /* HOME — hero card de la activa + historial compacto (Próximas/Pasadas). */
   .home{display:flex;flex-direction:column;gap:var(--space-2)}
@@ -281,8 +283,8 @@
   .yo-hola{font-size:17px;font-weight:800;letter-spacing:-.01em}
   .yo-cambiar{flex:none;min-height:var(--tap-input);margin:-12px 0;padding:0 0 0 var(--space-3);background:transparent;border:none;cursor:pointer;font-family:inherit;font-size:13px;color:var(--ink-soft)}
   .yo-lbl{margin-top:var(--space-3);font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-soft)}
-  .yo-monto{font-size:34px;font-weight:800;line-height:1.05;letter-spacing:-.02em;color:var(--amber);font-variant-numeric:tabular-nums;margin-top:2px}
-  .yo-sub{font-size:13px;color:var(--ink-soft);margin-top:var(--space-1)}
+  .yo-monto{font-size:48px;font-weight:700;line-height:1;letter-spacing:-.035em;color:var(--amber);font-variant-numeric:tabular-nums;margin-top:var(--space-1)}
+  .yo-sub{font-size:13px;color:var(--ink-soft);margin-top:var(--space-2)}
   .yo-pagar{width:100%;margin-top:var(--space-3)}
   .yo-aldia{display:flex;align-items:center;gap:var(--space-2);margin-top:var(--space-2);color:var(--accent);font-weight:700;font-size:14px}
   .yo-acc{display:flex;gap:var(--space-2);margin-top:var(--space-3)}
@@ -419,26 +421,25 @@
   .card.dark .sub{color:var(--ink-soft)}
   .card-title{font-family:"Instrument Sans",sans-serif;font-weight:700;font-size:16px;margin-bottom:var(--space-2)}
   /* Balance — bloque HÉROE: el número protagonista (Ganancia) arriba de la card. Reusa tokens
-     existentes (sin tokens nuevos); la escala grande iguala a la del wordmark (34px/800). */
+     existentes (sin tokens nuevos); 48px/700, la cifra más grande de la app. */
   /* Alto mínimo fijo: al cobrar al último, "Por cobrar $X" pasa a "Todo cobrado" y la lista no debe subir. */
-  .bal-hero{padding:var(--space-3) 0 var(--space-1);min-height:86px}
+  .bal-hero{padding:var(--space-1) 0 0;min-height:108px}
   .bal-hero.solo{min-height:0}   /* nadie más que el anfitrión: no hay lista que cuidar */
   /* La card de Estadísticas (home) sí lleva caja: conserva su relleno. */
   .bal-card{padding:0;overflow:hidden}
   .bal-card .bal-hero{padding:var(--space-4) var(--space-4) var(--space-3);min-height:0}
   .bal-card .bal-group{padding:var(--space-3) var(--space-4) var(--space-4)}
-  .bal-label{font-size:12px;color:var(--ink-soft);display:flex;align-items:center}
-  .bal-amount{font-family:"Instrument Sans",sans-serif;font-weight:800;font-size:34px;line-height:1.05;letter-spacing:-.02em;margin-top:2px}
+  .bal-label{font-size:13px;color:var(--ink-soft);display:flex;align-items:center}
+  .bal-amount{font-family:"Instrument Sans",sans-serif;font-weight:700;font-size:48px;line-height:1;letter-spacing:-.035em;margin-top:var(--space-2)}
+  .bal-card .bal-amount{font-size:34px;letter-spacing:-.02em}   /* estadísticas: dentro de su tarjeta */
   /* Tonos state-aware del HÉROE del Recaudo (reusa tokens existentes, sin nuevos):
      'por-cobrar' = ámbar (proceso en curso, NO alarma); 'entregado' = teal/--accent (definitivo). */
   .bal-amount.por-cobrar{color:var(--amber)}
   .bal-amount.entregado{color:var(--accent)}
-  .bal-note{margin-top:var(--space-1);font-size:12px;color:var(--ink-soft)}
-  .bal-note.pend{color:var(--amber);font-weight:700}
+  .bal-note{margin-top:var(--space-2);font-size:13px;color:var(--ink-soft)}
   /* COBRAR PRIMERO: filas directas sobre la página (sin card); nombre · monto (columna fija) · check. */
   .bal-vacio{padding:var(--space-4) 0;font-size:13px;color:var(--ink-soft)}
-  .bal-hint{margin-top:var(--space-5);font-size:12px;color:var(--ink-soft)}
-  .bal-lista{display:flex;flex-direction:column;margin-top:var(--space-1)}
+  .bal-lista{display:flex;flex-direction:column;margin-top:var(--space-4)}
   /* "Ganancia y reparto": una línea, plegada; mismas columnas que la lista (el caret cae en la del check). */
   .bal-gan{display:flex;align-items:center;gap:var(--space-2);width:100%;min-height:var(--tap-row);margin-top:var(--space-5);padding:var(--space-2) 0;background:transparent;border:none;cursor:pointer;font-family:inherit;color:var(--ink);text-align:left}
   .bal-gan:active{opacity:.7}
@@ -450,15 +451,13 @@
   .bal-gan-det{padding-right:calc(var(--tap-row) + var(--space-2))}
   .bal-rep-list{padding:var(--space-2) 0 var(--space-3);display:flex;flex-direction:column;gap:var(--space-2)}
   .bal-rep{font-size:13px;font-weight:700;color:var(--ink)}
-  .bal-rep-anf{font-size:10px;font-weight:700;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.05em}
+  .bal-rep-anf{font-size:12px;font-weight:400;color:var(--ink-soft)}
   /* Grupo de filas SIN línea por fila: el espacio agrupa (DESIGN.md §0 "el espacio organiza, no las cajas") */
   .bal-group{padding:var(--space-3) 0 var(--space-4);display:flex;flex-direction:column;gap:var(--space-2)}
   .bal-row{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-3);font-size:13px}
   .bal-row span{color:var(--ink-soft)}
   .bal-row b{font-weight:700;color:var(--ink)}
   .bal-row.dim span,.bal-row.dim b{color:var(--ink-soft);font-weight:400}
-  .bal-row b.pend{color:var(--amber)}                        /* lo que falta cobrar — ámbar */
-  .bal-row b.pagado{color:var(--accent)}                     /* lo que ya pagó (saldado) — teal */
   /* MINI RECIBO en el cobro del Balance: nombre + total como cabecera, partidas indentadas debajo. */
   .bal-row b{font-variant-numeric:tabular-nums}
   .bal-persona{display:flex;flex-direction:column}
@@ -466,11 +465,11 @@
   .bal-linea{display:flex;align-items:center;gap:var(--space-2)}
   .bal-linea .asis-pay{justify-content:flex-end}   /* el círculo cierra la columna derecha; el toque sigue de 48px */
   .bal-linea>.bal-row{flex:1;min-width:0}
-  .bal-linea>.bal-row{align-items:center;min-height:var(--tap-row);padding:var(--space-1) 0;background:transparent;border:none;cursor:pointer;font-family:inherit;font-size:14px;text-align:left}
+  .bal-linea>.bal-row{align-items:center;min-height:var(--tap-row);padding:var(--space-1) 0;background:transparent;border:none;cursor:pointer;font-family:inherit;font-size:16px;text-align:left}
   .bal-linea>.bal-row:active{opacity:.7}
-  .bal-linea>.bal-row>b{flex:none;min-width:84px;text-align:right}
-  .bal-linea>.bal-row>span{color:var(--ink);font-weight:600}   /* cabecera por POSICIÓN (el marcado de la fila queda idéntico) */
-  .bal-linea>.bal-row.saldada>span{color:var(--accent)}      /* ya pagó: nombre en teal */
+  .bal-linea>.bal-row>b{flex:none;min-width:84px;text-align:right;font-weight:500;color:var(--ink)}
+  .bal-linea>.bal-row>span{color:var(--ink);font-weight:500}   /* debe = tinta plena: es a quien hay que mirar */
+  .bal-linea>.bal-row.saldada>span,.bal-linea>.bal-row.saldada>b{color:var(--ink-soft);font-weight:400}   /* pagó: se atenúa; lo dice el ✓ */
   /* El check es el MISMO de la lista (.asis-pay, --tap-row) — no se re-dimensiona acá: mismo control, mismo
      tamaño de toque. El recibo reserva ESA MISMA columna; si no, sus cifras quedan fuera de la del encabezado. */
   .bal-desglose{display:flex;flex-direction:column;gap:2px;padding:0 calc(var(--tap-row) + var(--space-2)) var(--space-3) 12px}
@@ -589,7 +588,8 @@
      ($208.000 = 66,9px vs $181.000 = 60,2px) y el monto más alto se salía 48px de la columna cuando el nombre
      era largo. Un documento de plata se lee confiable cuando los números forman columna. */
   .acc-amt{flex:none;font-weight:700;font-size:14px;display:flex;flex-direction:column;align-items:flex-end;line-height:1.15;min-width:84px;text-align:right;font-variant-numeric:tabular-nums}
-  .acc-amt.debe{color:var(--amber)}
+  .asis-fila .acc-amt{font-size:16px;font-weight:500}
+  .asis-fila.saldada .acc-amt{color:var(--ink-soft);font-weight:400}
   .acc-amt i{font-style:normal;font-weight:400;font-size:11px}
   .acc-body{padding:0 var(--space-3) var(--space-3);animation:accIn .18s ease}
   @keyframes accIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
@@ -599,9 +599,8 @@
   .cover{font-size:12px;color:var(--ink-soft);display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap;margin-bottom:var(--space-2)}
   .cover b{color:var(--ink)}
   /* MODELO 3 — Lista viva (tab Consumos). Fila SIEMPRE visible, SIN caret; tap = activar (reveal inline). */
-  .asis-fila{display:flex;align-items:center;gap:var(--space-3);min-height:var(--tap-row);width:100%;background:transparent;border:none;cursor:pointer;color:var(--ink);font-family:inherit;text-align:left;padding:var(--space-3)}
-  .asis-fila.on{background:var(--paper-2)}
-  .asis-fila:active{background:var(--paper-2)}
+  .asis-fila{display:flex;align-items:center;gap:var(--space-3);min-height:var(--tap-row);width:100%;background:transparent;border:none;cursor:pointer;color:var(--ink);font-family:inherit;text-align:left;padding:var(--space-3) 0}
+  .asis-fila:active{opacity:.7}
   /* NOMBRE DE PERSONA: NUNCA se corta. Se intentó elidirlo con "…" para que la fila no creciera a dos
      líneas; es INACEPTABLE en esta familia, donde muchos comparten el primer nombre ("Juan David",
      "Juan Carlos", "Juan Pablo"): truncar deja "Juan C…" y dos personas distintas se ven IGUAL. El nombre
@@ -611,75 +610,58 @@
      Con el rol en la misma línea, un nombre de tres palabras se comía el ancho y envolvía; bajándolo, el
      nombre dispone de la fila entera y casi nunca necesita dos líneas. Mismo patrón que .acc-id-stack. */
   .asis-fila-stack{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
-  .asis-fila-id{min-width:0;font-size:15px;display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap}
-  .asis-fila-id>b{min-width:0;overflow-wrap:anywhere}
+  .asis-fila-id{min-width:0;font-size:16px;display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap}
+  .asis-fila-id>b{font-weight:500;min-width:0;overflow-wrap:anywhere}
   .asis-fila-id .asis-check{flex:none}
   .asis-sub{font-size:12px;color:var(--ink-soft);display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap}
   .asis-sub .rol-tag,.asis-sub .dot{flex:none}
-  .asis-fila-id.saldado b{color:var(--accent)}            /* saldada: nombre en teal (resuelto) + check */
+  .asis-fila-id.saldado>b{color:var(--ink-soft);font-weight:400}   /* saldada: se atenúa, con ✓ teal */
   /* CHECK de pago (patrón "marcar completado"): círculo vacío = debe, relleno teal con ✓ = pagó. */
   .asis-pay{flex:none;display:inline-flex;align-items:center;justify-content:center;width:var(--tap-row);min-height:var(--tap-row);background:transparent;border:none;cursor:pointer;padding:0;color:var(--accent-ink)}
-  /* PESO INVERTIDO (auditoría visual, sep 2026): antes el SALDADO gritaba (disco teal RELLENO + nombre teal)
-     y el que DEBE no tenía color — el aro gris contrastaba 1,63:1, casi invisible. El ojo iba al revés de la
-     única pregunta de esta pantalla ("¿quién falta por pagar?"). Ahora: pendiente = aro ÁMBAR (DESIGN.md §1)
-     + monto ámbar; saldado = aro teal con ✓ (sin relleno). Mismo registro que el Balance y el informe. */
-  .asis-pay .circ{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;border:2px solid var(--amber);background:transparent}
+  /* UNA CIFRA MANDA (PM, dic 2026): el ámbar queda solo en el total. Quien debe va en tinta plena con aro vacío;
+     quien pagó se atenúa y lleva ✓ teal. */
+  .asis-pay .circ{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;border:1.5px solid var(--ink-soft);background:transparent}
   .asis-pay.on{color:var(--accent)}
-  .asis-pay.on .circ{background:transparent;border-color:var(--accent)}
+  .asis-pay.on .circ{border-color:transparent}
   .asis-pay .circ .icon{width:14px;height:14px}
+  .asis-pay.on .circ .icon{width:20px;height:20px}
   .asis-pay:active{transform:scale(.9)}
   /* Columna vacía (anfitrión / quien no debe): reserva el MISMO ancho Y el mismo alto que el check real, si
      no la fila queda de 21px contra 48px de las demás y el ritmo de la lista se rompe. */
   .asis-pay-sp{flex:none;width:var(--tap-row);min-height:var(--tap-row)}
   /* REVEAL de la persona activa: chips (apuntar) ARRIBA + pago (footer). */
-  .asis-reveal{padding:0 var(--space-3) var(--space-3);animation:accIn .18s ease}
-  .chips-viva{display:flex;flex-wrap:wrap;gap:var(--space-2)}
-  /* chip CONSUMIDO = stepper a ANCHO COMPLETO con columnas FIJAS: [−] [nombre … ×N] [+].
-     Antes era un pill `inline-flex` cuyo ancho lo fijaba el largo del nombre → el `+` DERIVABA hasta 118px
-     (30% de la pantalla) entre fila y fila, y el anfitrión tenía que re-apuntar el pulgar en cada producto
-     (auditoría visual, sep 2026). Ahora el `+` queda anclado al borde derecho: el gesto más repetido de la
-     app se hace en el mismo sitio, a ciegas. Los dos controles suben de 36px a 44px (--tap-input): se apunta
-     de noche, con una mano, en una fiesta. El BORDE vuelve a gris: el teal queda SOLO en el `+`, que es lo
-     que significa algo. (Desde sep 2026 el acento vive en el ×N, no en el `+`: ver DESIGN.md §2.1.2.) */
-  .chip.has{padding:0;overflow:hidden;border-color:var(--line);display:flex;width:100%;min-height:var(--tap-input)}
-  .chip.has .chip-plus{display:inline-flex;align-items:center;gap:var(--space-1);flex:1;min-width:0;min-height:var(--tap-input);background:transparent;border:none;cursor:pointer;color:var(--ink);font-family:inherit;font-size:13px;font-weight:700;padding:var(--space-2) var(--space-3);text-align:left}
+  .asis-reveal{padding:0 0 var(--space-4);animation:accIn .18s ease}
+  .chips-viva{display:flex;flex-direction:column}
+  /* PRODUCTO = una FILA sin recuadro, columnas FIJAS: [emoji nombre][−][×N +] (PM, dic 2026: "consumo sin recuadros").
+     El `+` queda clavado en el borde derecho y nada deriva: el gesto más repetido se hace a ciegas. Lo consumido se
+     lee por TINTA (nombre en --ink/700 y ×N); lo que está en cero, atenuado y con su precio.
+     El hueco del − se RESERVA en la fila en cero, sin acción: si ahí hubiera +1, el segundo toque caería en el −
+     que acaba de aparecer y desharía el primero. */
+  .chip.has{display:flex;align-items:center;gap:0;width:100%;min-height:var(--tap-row);padding:0;border:none;border-radius:0;background:transparent;font-size:15px;cursor:default}
+  .chip.has:active{transform:none}
+  .chip.has>button{align-self:stretch;display:flex;align-items:center;background:transparent;border:none;padding:0;cursor:pointer;font-family:inherit;color:var(--ink)}
+  .chip.has .chip-plus{flex:1;min-width:0;font-size:15px;font-weight:700;text-align:left}
   .chip-nom{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .chip.has .chip-minus{display:inline-flex;align-items:center;justify-content:center;flex:0 0 var(--tap-input);width:var(--tap-input);min-height:var(--tap-input);background:transparent;border:none;border-right:1px solid var(--line);cursor:pointer;color:var(--ink-soft);font-size:17px;line-height:1}
-  /* + EXPLÍCITO a la derecha: el gesto universal de agregar. YA NO va en teal (antes había 11 `+` teal por
-     pantalla y el acento quedaba diluido): el acento se mudó al DATO, el ×N. Ver DESIGN.md §2.1.2. */
-  .chip.has .chip-add{display:inline-flex;align-items:center;justify-content:center;flex:0 0 var(--tap-input);width:var(--tap-input);min-height:var(--tap-input);background:transparent;border:none;border-left:1px solid var(--line);cursor:pointer;color:var(--ink-soft);font-size:18px;font-weight:400;line-height:1}
-  .chip.has .chip-minus:active,.chip.has .chip-plus:active,.chip.has .chip-add:active{transform:scale(.9)}
+  .chip.has .chip-minus{flex:none;width:var(--tap-input);justify-content:center;color:var(--ink-soft);font-size:20px;line-height:1}
+  .chip.has .chip-add{flex:none;justify-content:flex-end}
+  .chip-mas{width:var(--tap-input);text-align:right;color:var(--accent);font-size:20px;font-weight:400;line-height:1}
+  .chip.has>button:active{opacity:.6}
   .chip-q{font-variant-numeric:tabular-nums;flex:none}
-  /* TINTA INVERTIDA — el cero deja de gritar (auditoría de densidad, sep 2026). La fila en CERO conserva
-     EXACTAMENTE la misma caja y las mismas 3 columnas que una con N (0→1 no mueve ni un píxel: solo cambia
-     el peso de la tinta). Antes el nombre se pintaba idéntico en los dos estados —mismo color, tamaño y peso
-     700, 14,09:1 los dos— así que con 9 de 11 filas en cero, lo consumido se PERDÍA entre lo demás. Ahora la
-     fila en cero pierde borde y fondo y baja a `--ink-soft` (6,8:1 sobre --paper: atenúa sin volverse
-     ilegible de noche), y el `−` va inerte. Se atenúa con `border-color:transparent`, NUNCA `border:none`:
-     el borde sigue ocupando su píxel y la altura no cambia. */
-  .chip.has.cero{border-color:transparent;background:transparent}
+  .chip.has .chip-q,.chip .chip-precio{min-width:60px;text-align:right;font-variant-numeric:tabular-nums}
+  .chip.has .chip-q{font-size:17px;font-weight:700;color:var(--ink)}
+  .chip .chip-precio{flex:none;font-style:normal;font-weight:400;font-size:13px;color:var(--ink-soft)}
   .chip.has.cero .chip-plus{color:var(--ink-soft);font-weight:400}
-  .chip.has.cero .chip-minus{opacity:.25;pointer-events:none;border-right-color:transparent}
-  /* El `+` de la fila en cero va ATENUADO como todo lo demás de la fila: es el mockup que aprobó el PM y su
-     criterio manda. (Una revisión visual propuso devolverle `--ink` por affordance; con eso el `+` de una fila
-     VACÍA quedaba más brillante que el de una con consumo — al revés de la jerarquía. Si en uso real cuesta
-     descubrir el toque, se revisa entonces, no antes.) */
-  .chip.has.cero .chip-add{border-left-color:transparent}
-  .chip.has:not(.cero):not(.ro) .chip-q{font-size:16px;color:var(--accent)}   /* .ro = cerrada, solo lectura: no crece ni se tiñe */
-  /* `.chip-precio` es un <i> dentro de `.chip`, así que `.chip i` (más específica) le ganaba y lo pintaba a
-     11px en vez de los 12 declarados. Se sube la especificidad para que mande la regla propia. */
-  .chip .chip-precio{flex:none;font-style:normal;font-weight:400;font-size:12px;color:var(--ink-soft);font-variant-numeric:tabular-nums}
+  .chip.has.cero .chip-minus{opacity:0;pointer-events:none}
   /* DESTELLO de confirmación: apuntar no avisaba nada. Corto y sin desplazar nada (transform, no layout).
-     Va HACIA --ink (no hacia el acento): el ×N ya es teal en reposo, así que animar al acento no se veía
-     —medido: mismo color en reposo y en pleno flash, quedaba solo la escala—. */
-  @keyframes flashNum{0%{transform:scale(1)}35%{transform:scale(1.22);color:var(--ink)}100%{transform:scale(1)}}
+     Va HACIA el acento: el ×N es --ink en reposo, así que el cambio de color se ve. */
+  @keyframes flashNum{0%{transform:scale(1)}35%{transform:scale(1.22);color:var(--accent)}100%{transform:scale(1)}}
   .chip-q.flash,.chip-precio.flash,.acc-amt.flash{animation:flashNum .35s ease-out}
   @media (prefers-reduced-motion: reduce){ .chip-q.flash,.chip-precio.flash,.acc-amt.flash{animation:none} }
-  /* cerrada = solo lectura: nada que tocar → vuelve a pill compacto (más denso, sin controles). */
-  .chip.has.ro{display:inline-flex;width:auto;min-height:var(--tap-sec);padding:var(--space-2) var(--space-3);border-color:var(--line)}
+  /* cerrada = solo lectura: la misma fila, más densa y sin controles. */
+  .chip.has.ro{min-height:var(--tap-sec);font-weight:400}
   .consumo-vacio{padding:var(--space-1) 0}
   /* Auditoría (C2): botón ⓘ discreto + panel colapsado (hora · producto · quién apuntó). */
-  .aud-btn{margin-top:var(--space-2);color:var(--ink-soft);display:inline-flex;align-items:center;justify-content:center;min-height:var(--tap-sec);min-width:var(--tap-sec)}   /* target ≥36px (medía 24×25) */
+  .aud-btn{margin-top:var(--space-2);color:var(--ink-soft);display:inline-flex;align-items:center;justify-content:flex-start;min-height:var(--tap-input);min-width:var(--tap-input)}   /* target 44px (medía 24×25) */
   .aud-btn.on{color:var(--accent)}
   .aud-panel{margin-top:var(--space-2);padding-top:var(--space-2);display:flex;flex-direction:column;gap:var(--space-1)}
   .aud-head{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-soft);margin-bottom:var(--space-1)}
@@ -740,18 +722,18 @@
 
   /* PANEL de Balance del DETALLE (IA list→detalle): subordinado a la Lista viva, mismo scroll. Un chip lo
      despliega/colapsa; el panel aparece debajo. Default por estado (abierta colapsado, cerrada desplegado). */
-  .balance-dock{margin-top:var(--space-5);border-top:1px solid var(--line)}
-  .balance-toggle{display:flex;align-items:center;justify-content:center;gap:var(--space-2);width:100%;min-height:var(--tap-row);background:transparent;border:none;cursor:pointer;color:var(--ink-soft);font-family:inherit;font-weight:800;font-size:13px;letter-spacing:.04em;text-transform:uppercase;padding:var(--space-3)}
+  .balance-dock{margin-top:var(--space-3)}
+  .balance-toggle{display:flex;align-items:center;gap:var(--space-2);width:100%;min-height:var(--tap-row);background:transparent;border:none;cursor:pointer;color:var(--ink);font-family:inherit;font-weight:700;font-size:18px;letter-spacing:-.01em;text-align:left;padding:var(--space-3) 0}
   .balance-toggle:active{opacity:.7}
-  .balance-toggle.on{color:var(--accent)}
+  .balance-toggle .bt-kv{font-size:14px}
   .balance-toggle .icon{width:18px;height:18px}
   .balance-toggle .bt-kv{font-variant-numeric:tabular-nums}          /* dato clave del chip: "· Por cobrar $X" / "· Ganancia $X" */
   .balance-toggle .bt-kv.pend{color:var(--amber)}                       /* falta cobrar → ámbar (aun con el chip .on) */
   .balance-toggle .bt-kv.ok{color:var(--accent)}                        /* resuelto → teal */
   .balance-panel{padding-top:var(--space-2)}
   /* ESTADÍSTICAS (home): tarjeta colapsable AL PIE del home, IDÉNTICA al dock del Balance (mismo patrón del
-     sistema): borde superior + margin-top que la separan del historial. Reusa .balance-toggle y las card .bal-*. */
-  .stats-dock{margin-top:var(--space-5);border-top:1px solid var(--line)}
+     sistema): la separa el AIRE, sin línea. Reusa .balance-toggle y las card .bal-*. */
+  .stats-dock{margin-top:var(--space-5)}
   .stats-panel{padding-top:var(--space-2)}
   /* Selector de año ‹ 2026 › de las estadísticas: centrado, flechas teal (gris/atenuado en los extremos). */
   .stats-anio{display:flex;align-items:center;justify-content:center;gap:var(--space-4);margin-bottom:var(--space-3)}
@@ -768,7 +750,7 @@
   .cobro-cta .icon{width:18px;height:18px}
   /* Cerrar / reabrir: separado por AIRE (DESIGN.md §1, sin líneas) y explicado. */
   .cerrar-zona{margin-top:var(--space-6)}
-  .cerrar-hint{font-size:12px;color:var(--ink-soft);text-align:center;margin-bottom:var(--space-2)}
+  .cerrar-hint{font-size:12px;color:var(--ink-soft);margin-bottom:var(--space-2)}
   .cerrar-link{display:flex;align-items:center;justify-content:center;gap:var(--space-2);width:100%;min-height:var(--tap-row);margin-top:var(--space-2);background:transparent;border:1px solid var(--line);border-radius:var(--radius-md);cursor:pointer;color:var(--ink-soft);font-family:inherit;font-weight:700;font-size:14px}
   .cerrar-link:active{opacity:.7}
   .cerrar-link .icon{width:18px;height:18px}
@@ -979,13 +961,13 @@
   <!-- ?v=__BUILD__ lo estampa scripts/stamp-sw.js (hook pre-commit), sincronizado con CACHE_VERSION.
        En iOS WKWebView el HTML recarga fresco pero el .js puede servirse del HTTP cache si la URL no
        cambia; el ?v= fuerza una URL distinta por build → cada deploy trae el código nuevo. -->
-  <script src="js/config.js?v=20261221-171522-b9e75ac"></script>
-  <script src="js/util.js?v=20261221-171522-b9e75ac"></script>
-  <script src="js/api.js?v=20261221-171522-b9e75ac"></script>
-  <script src="js/auth.js?v=20261221-171522-b9e75ac"></script>
-  <script src="js/store.js?v=20261221-171522-b9e75ac"></script>
-  <script src="js/view.js?v=20261221-171522-b9e75ac"></script>
-  <script src="js/controller.js?v=20261221-171522-b9e75ac"></script>
+  <script src="js/config.js?v=20261221-173355-243ee77"></script>
+  <script src="js/util.js?v=20261221-173355-243ee77"></script>
+  <script src="js/api.js?v=20261221-173355-243ee77"></script>
+  <script src="js/auth.js?v=20261221-173355-243ee77"></script>
+  <script src="js/store.js?v=20261221-173355-243ee77"></script>
+  <script src="js/view.js?v=20261221-173355-243ee77"></script>
+  <script src="js/controller.js?v=20261221-173355-243ee77"></script>
 
   <!-- PWA + propagación de versión (modelo de Otrofestiv) — fuerza la versión nueva en iOS SIN
        depender solo del SW (WKWebView lo termina entre sesiones, su controllerchange es flaky).

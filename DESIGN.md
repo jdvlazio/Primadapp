@@ -56,13 +56,12 @@ Valores resueltos, extraídos de `:root` en `index.html`. **Son la única fuente
 ### Color — líneas
 | Token | Valor | Uso |
 |---|---|---|
-| `--line` | `#25403d` | Borde de **controles** (input `.ti`, select `.sel`, chip, botón borde) **y** la línea de arriba de los dos docks (`.balance-dock`, `.stats-dock`). **No** para separar filas/secciones |
+| `--line` | `#25403d` | Borde de **controles** (input `.ti`, select `.sel`, chip, botón borde). **No** para separar filas/secciones |
 | `--line-soft` | línea tenue | **LEGADO.** Antes separaba filas; **ya no se usa como divisor** (ver regla de abajo) |
 
 > **REGLA — CERO líneas divisorias (decisión del PO).** La app **no** lleva separadores de filas ni de secciones:
-> la separación es por **AIRE** (espacio/padding), nunca por hairline. **Únicas líneas que quedan:** el `border-top`
-> de **`.balance-dock`** (arriba del Balance, en el detalle) y de **`.stats-dock`** (arriba de Estadísticas, en el
-> home). Los bordes de **controles** (inputs/selects) no son divisores. (Las menciones a "separación por línea tenue"
+> la separación es por **AIRE** (espacio/padding), nunca por hairline. Tampoco en los docks de Balance y
+> Estadísticas (dic 2026). Los bordes de **controles** (inputs/selects) no son divisores. (Las menciones a "separación por línea tenue"
 > en §2 son históricas — el canónico es **sin línea**.)
 
 ### Color — acento y semántica de estado
@@ -85,9 +84,9 @@ salmón). El **copy** debe coincidir con el registro del color (ver "Voz y tono"
 
 | Registro | Token | Significado | Lo usa | Tono del copy |
 |---|---|---|---|---|
-| **Resuelto / definitivo** | `--accent` (teal) | cerrado, primario, valor logrado | Ganancia, "Entregado", activo, principal, acción primaria, **monto ya pagado** (`.pagado`) | afirmativo, en pasado/presente |
+| **Resuelto / definitivo** | `--accent` (teal) | cerrado, primario, valor logrado | Ganancia, "Entregado", activo, principal, acción primaria, el **✓** de quien pagó | afirmativo, en pasado/presente |
 | **Éxito puntual** | `--pos` (verde) | confirmación de una acción que acaba de salir bien | check de pago, toast "✓ saldado" | celebratorio, breve |
-| **Pendiente / en proceso** | `--amber` (ámbar) | algo abierto que **falta resolver** — **normal y esperado**, NI error NI urgencia | **Por cobrar** (héroe), **los que deben** (`.pend`), **abierta sin actividad** (`.dot.idle`), **incompleta / "Próximamente"** (`.badge.warn`) | **neutral y prospectivo** ("Por cobrar", "Falta principal") — **nunca** alarmista |
+| **Pendiente / en proceso** | `--amber` (ámbar) | algo abierto que **falta resolver** — **normal y esperado**, NI error NI urgencia | **Por cobrar** (héroe), **abierta sin actividad** (`.dot.idle`), **incompleta / "Próximamente"** (`.badge.warn`) | **neutral y prospectivo** ("Por cobrar", "Falta principal") — **nunca** alarmista |
 | **Destructivo / error** | `--alert` (salmón) | acción irreversible o fallo real — **STOP** | Borrar (`.mini.danger`, `.danger-sub`), error de sync (`.sync-indicator.err`) | de advertencia, confirmación explícita |
 
 **Por qué la deuda es ÁMBAR y no salmón** (decisión ratificada): cobrar es un **proceso normal en curso**, no un
@@ -96,7 +95,7 @@ error ni una emergencia. Pintar "los que deben" en salmón leería como alarma/c
 no puede deshacer (borrar) o lo que está roto (sync). El `--alert` **no** colorea montos de deuda.
 
 > ⚠️ **Anti-patrón (corregido):** existía un `.owe{color:var(--alert)}` (saldo deudor en salmón) que quedó como
-> **CSS muerto** al mover la deuda a ámbar — eliminado. Si vuelve a hacer falta un "número de deuda", va en ámbar (`.pend`).
+> **CSS muerto** al mover la deuda a ámbar — eliminado. Si vuelve a hacer falta un "número de deuda", el TOTAL va en ámbar; los montos por persona, en tinta (§2.11.1.a).
 
 ### Espaciado (escala fija) — REGLA: ceñido al contenido
 **Principio (global, no negociable):** la app es **compacta y minimalista**. Márgenes, paddings y
@@ -216,16 +215,16 @@ productos aparecen **inline** como chips + el bloque de **pago** debajo.
 
 | Elemento | Canónico |
 |---|---|
-| **Fila** (`.asis-fila`) | flex, `min-height:var(--tap-row)`, **sin caret**; tap = `activar-asis`. Activa: `.asis-fila.on` (fondo `--paper-2`) |
-| **Identidad** (`.asis-fila-id`) | igual que §2.1 (nombre primario, rol tenue, dot+palabra del principal). **SALDADA**: `.saldado` → **nombre en teal** (`--accent`) + check (`.asis-check`) — refuerzo del registro "resuelto" (§1) |
+| **Fila** (`.asis-fila`) | flex, `min-height:var(--tap-row)`, **sin caret** ni fondo, alineada al margen; tap = `activar-asis` |
+| **Identidad** (`.asis-fila-id`) | igual que §2.1 (nombre primario, rol tenue, dot+palabra del principal). **SALDADA**: nombre y monto atenuados (`--ink-soft`/400) + ✓ teal (`.asis-check`) |
 | **Total** (`.acc-amt`) | a la derecha, siempre visible; se actualiza EN VIVO al apuntar |
 | **Reveal** (`.asis-reveal`) | solo en la activa: chips (arriba, apuntar = frecuente) + pago (footer, saldar = menos frecuente). Entra con `accIn` |
-| **Fila de producto** (`.chip.has`) | stepper a **ancho completo**, columnas FIJAS `[− | emoji nombre ×N | +]` de 44px: el `+` de la derecha (`.chip-add`) y el cuerpo (`.chip-plus`) suman **+1**; el `−` de la izquierda (`.chip-minus`) resta. Todos `item-plus`/`item-minus` |
+| **Fila de producto** (`.chip.has`) | **Sin recuadro** (PM, dic 2026), 48px, columnas FIJAS `[emoji nombre \| − \| ×N +]`: el nombre (`.chip-plus`) y el bloque `×N +` (`.chip-add`, `+` teal al borde derecho) suman **+1**; el `−` (`.chip-minus`, 44px) resta. Todos `item-plus`/`item-minus` |
 | **ORDEN ESTABLE** (sep 2026) | Se dibuja **una fila por CADA producto del catálogo, SIEMPRE, en orden de catálogo**. Ya **no** hay dos grupos (consumidos / disponibles) ni chip "disponible" suelto: al saltar de grupo, el producto **se movía bajo el dedo** y el punto recién tocado pasaba a ser el `+1` de otro (error medido de $64.000 en un triple toque). ⚠️ **Nunca reordenar ni agrupar esta lista.** |
-| **Fila en CERO** (`.chip.has.cero`) | Misma caja y mismas columnas que una con N —**0→1 no mueve ni un píxel**— pero **atenuada**: sin borde ni fondo (`border-color:transparent`, nunca `border:none`), nombre `--ink-soft`/400 (6,8:1), **precio** en vez de `×N`, `−` inerte. El **`+` conserva `--ink`**: es el único glifo accionable de la fila. |
-| **El acento vive en el DATO, no en el control** | El `×N` de una fila consumida va **teal a 16px**; el `+` es `--ink-soft`/400. *(Antes el `+` era teal: con 11 productos quedaban 11 controles teal por pantalla y el acento se diluía —contra §1, donde teal = **valor logrado**—. Lo que cambia entre filas es la cantidad, y era lo único sin jerarquía propia.)* |
-| **Confirmación al apuntar** | Destello corto (`flashNum`, `transform` + color hacia `--ink`) sobre el `×N` y sobre el total de la persona. Respeta `prefers-reduced-motion`. |
-| **Cerrada** | chips de **solo lectura** (`.chip.has.ro`, sin +/−, pill compacto, **sin** el `×N` teal de 16px); el pago SIGUE activo (INVARIANTE #4) pero **se marca desde el Balance**, no desde acá |
+| **Fila en CERO** (`.chip.has.cero`) | Mismas columnas que una con N —**0→1 no mueve ni un píxel**— pero atenuada: nombre `--ink-soft`/400, **precio** en vez de `×N`. El `−` es invisible y **su hueco no suma**: si sumara, el segundo toque caería en el `−` recién aparecido y desharía el primero |
+| **Lo consumido se lee por TINTA** | Nombre `--ink`/700 y `×N` 17px/700 en `--ink`; el teal queda en el `+` |
+| **Confirmación al apuntar** | Destello corto (`flashNum`, `transform` + color hacia `--accent`) sobre el `×N` y sobre el total de la persona. Respeta `prefers-reduced-motion`. |
+| **Cerrada** | la misma fila sin controles (`.chip.has.ro`, `×N` al borde derecho); el pago SIGUE activo (INVARIANTE #4) pero **se marca desde el Balance** |
 | **Auditoría** (ⓘ) | `toggle-auditoria` dentro del reveal (igual que antes) |
 
 **Orden:** por mayor consumo (`asistenciasPorConsumo`, DESC). **Decisión:** se **acepta el re-orden en vivo** — al
@@ -441,8 +440,8 @@ en el **mismo scroll**, **subordinado** a operar. Un chip **"Balance ▲/▼"** 
 
 | Elemento | Canónico |
 |---|---|
-| `.balance-dock` | contenedor al pie de la Lista viva, separado por `border-top` |
-| `.balance-toggle` | chip a ancho completo: "Balance" + caret (▲ colapsado / ▼ desplegado). `.on` = acento cuando abierto |
+| `.balance-dock` | contenedor al pie de la Lista viva, separado por AIRE (sin línea) |
+| `.balance-toggle` / `.asis-toggle` | título 18px/700 a la izquierda + flecha a la derecha (› plegado / ⌄ desplegado) |
 | acción | `data-act="toggle-balance-panel"` — **navegación, NO escritura** (un viewer sin sesión despliega y VE el Balance) |
 
 **Default por ESTADO** (`balanceAbierto`, `ui.balanceOpen=null` = derivar): **abierta → colapsado** (Consumos es lo
@@ -455,6 +454,8 @@ la topbar del detalle → el panel **no repite cabecera**.
 > *(Antes abría con la Ganancia, el reparto y la composición; para marcar el primer pago había que bajar una pantalla entera y el
 > panel medía ~3.400px. Se invirtió: al Balance se entra a cobrar.)* Una card `.bal-cuerpo`, en este orden:
 
+0. **UNA CIFRA MANDA** (PM, dic 2026): el titular va a **48px/700** y es lo ÚNICO en ámbar. En las filas, quien debe va en `--ink`/500 con aro
+   vacío `--ink-soft`; quien pagó, atenuado con ✓ teal. Lo mismo en Asistentes, "Tu cuenta" y "Por cobrar" del inicio.
 1. **TITULAR** `.bal-hero`: "Por cobrar" + `.bal-amount.por-cobrar` (ámbar) + `.bal-note` "5 de 15 ya pagaron"; sin deuda,
    `.bal-cobro-ok` "Todo cobrado" (teal).
 2. **Enviar cuenta** (`.cobro-cta`): dentro del panel cuando está abierto, bajo el chip cuando está plegado. Siempre UNO.
