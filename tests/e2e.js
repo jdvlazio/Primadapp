@@ -100,12 +100,14 @@ function entrarDetalle(id) {
   if (!f) throw new Error('entrarDetalle: no hay hero/fila para ' + id);
   click(f);
 }
-// Config del EVENTO activo = "···" en la topbar del detalle → hoja config-primada (Asistentes | Productos).
-function abrirConfig() {
+// Config del EVENTO activo = nombre en la topbar → hoja config-primada: una lista; cada cosa se edita un toque adentro.
+function abrirConfig(sub) {
   if (!enDetalle()) entrarDetalle();
   if (!q('#overlay') || q('#overlay').hidden) click('[data-act="open-config-primada"]');
-  const at = q('[data-act="config-tab"][data-ctab="asistentes"]'); if (at) click(at);   // asegura Asistentes
+  const atras = q('.back-link[data-act="config-sub"]'); if (atras) click(atras);   // siempre desde la lista
+  if (sub) click(`[data-act="config-sub"][data-sub="${sub}"]`);
 }
+function abrirConfigPersona(pid) { abrirConfig(); click(`[data-act="config-persona"][data-pid="${pid}"]`); }
 // Panel de Balance del detalle (IA list→detalle): debajo de la Lista viva, mismo scroll. Un chip lo
 // despliega/colapsa. balanceVisible() = el panel (con Ganancia/Recaudo) está renderizado.
 function balanceVisible() { return /class="balance-panel"/.test(q('#screen').innerHTML); }
@@ -208,20 +210,29 @@ section('Asignar principal — fix mínimo en Configurar › Asistentes (primada
 // El ROL se fija al crear; el ÚNICO caso editable es asignar el principal de una primada INCOMPLETA
 // (lista compacta agrupada). La config vive en el gear › tab Primada (Asistentes por defecto).
 abrirConfig();
-check('··· del detalle: hoja config-primada (Asistentes, lista agrupada)',
-  /data-act="config-tab" data-ctab="asistentes"/.test(q('#overlay').innerHTML) && /Ahorradores/.test(q('#overlay').innerHTML));
+check('Configurar: lista de filas (nombre y fecha, anfitrión, productos) + personas agrupadas',
+  ['nombre', 'anfitrion', 'productos'].every(k => q(`[data-act="config-sub"][data-sub="${k}"]`)) && /Ahorradores/.test(q('#overlay').innerHTML));
+check('Configurar: nada destructivo ni "Hacer anfitrión" a la vista en la lista',
+  !q('#overlay [data-act="remove-asistencia"]') && !q('#overlay [data-act="hacer-principal"]'));
 check('Config-primada = SOLO config del evento (sin Calendario ni "Nueva primada")',
   !/data-act="new-primada"/.test(q('#overlay').innerHTML) && !/data-act="overlay-tab"/.test(q('#overlay').innerHTML));
 check('Aviso "falta anfitrión" visible (incompleta)', /falta anfitrión/.test(q('#overlay').innerHTML));
 // Beto es INVITADO → la UI NO le ofrece "Hacer principal" (INVARIANTE #2 por construcción).
+abrirConfig('anfitrion');
 check('Beto (invitado) también puede ser anfitrión', !!q(`[data-act="hacer-principal"][data-pid="${beto.id}"]`));
 // Ana es ahorrador → sí se le ofrece. Click la hace principal.
 click(`[data-act="hacer-principal"][data-pid="${ana.id}"]`);
 eq('Ana es el principal', prm().organizadorPrincipalId, ana.id);
 check('Ya no está incompleta', !Store.select.primadaIncompleta(prm()));
 check('Snapshot de la llave Bre-B del principal en pago', 'breB' in prm().pago);
-// Completa → ya no hay botones "Hacer principal" (rol fijo tras asignar).
+check('Elegir anfitrión vuelve a la lista, que ya lo nombra', !q('.back-link[data-act="config-sub"]') && /Ana/.test(q('[data-sub="anfitrion"]').textContent));
+abrirConfig('anfitrion');
 check('Completa: se puede CAMBIAR de anfitrión (Beto lo ofrece, Ana no)', !!q(`[data-act="hacer-principal"][data-pid="${beto.id}"]`) && !q(`[data-act="hacer-principal"][data-pid="${ana.id}"]`));
+// La persona: corregir su estado y quitarla, con su nombre a la vista. El anfitrión no se puede quitar sin reemplazo.
+abrirConfigPersona(beto.id);
+check('Config › persona: estado en esta primada + quitar', !!q(`[data-act="set-estado-momento"][data-pid="${beto.id}"]`) && !!q(`[data-act="remove-asistencia"][data-pid="${beto.id}"]`));
+abrirConfigPersona(ana.id);
+check('Config › anfitrión: no se puede quitar, explica qué hacer', !q('[data-act="remove-asistencia"]') && /primero elegí otro anfitrión/.test(q('#overlay').textContent));
 click('[data-act="close-overlay"]');
 
 /* ---------- 5. Consumos ± (Lista viva: chips inline) ---------- */
@@ -325,11 +336,14 @@ abrirBalance();
 check('Balance visible al desplegar el panel (héroe Ganancia)', /Ganancia/.test(q('#screen').innerHTML));
 // El resumen se ve COMPLETO al abrir (SIN acordeón interno, sin segundo toque): héroe + KPI + composición.
 check('Balance: cifra héroe (.bal-amount) visible', !!q('.bal-amount'));
-check('Balance: resumen directo (Margen en .bal-row, sin segundo toque)', /<span>Margen<\/span>/.test(q('#screen').innerHTML));
-check('Balance: REPARTO a ahorradores (.bal-stat) visible', !!q('.bal-stat') && /Reparto a ahorradores/.test(q('#screen').innerHTML));
-// STATE-AWARE: primada ABIERTA → nota provisional bajo el héroe.
-check('Balance ABIERTA: nota "Cuenta en curso" bajo el héroe (ya no "Provisional")', /Cuenta en curso/.test(q('#screen').innerHTML) && !/Provisional/.test(q('#screen').innerHTML));
-check('Resumen NO repite "Ganancia" como línea (vive solo en el héroe)', !/<span>Ganancia<\/span>/.test(q('#screen').innerHTML));
+check('Balance ABRE con el cobro: el primer número es "Por cobrar", no la ganancia',
+  /Por cobrar/.test(q('.bal-hero .bal-label').textContent) && !!q('.bal-hero .bal-amount.por-cobrar'));
+check('Balance: "Ganancia y reparto" plegada en una línea, con el monto a la vista',
+  q('.bal-gan').getAttribute('aria-expanded') === 'false' && q('.bal-gan-v').textContent === window.Util.peso(Store.select.ganancia(prm()))
+  && !/<span>Margen<\/span>/.test(q('#screen').innerHTML));
+click('[data-act="toggle-ganancia"]');
+check('Ganancia y reparto: se despliega con Margen y la nota "Cuenta en curso"',
+  /<span>Margen<\/span>/.test(q('#screen').innerHTML) && /Cuenta en curso/.test(q('.bal-gan-det').textContent));
 // LOTE B · CERRAR DESDE EL DETALLE CON DEUDA (auditoría de producto, sep 2026). Antes el único cerrar del
 // detalle era el banner verde "Todos pagaron", que exige saldoPendiente 0 → con deuda había que volver al
 // home. El caso real es el contrario (fiesta terminada, falta plata) e INV#4 lo permite: cerrar congela la
@@ -385,31 +399,24 @@ eq('Sobrante indivisible = 0', Store.select.sobranteFondo(prm()), 0);
 Store.actions.setBreBPersona(ana.id, 'ana@bre-b');   // el anfitrión tiene llave → los deudores la verán en el cobro
 abrirBalance();
 const cuerpo = q('#screen').innerHTML;
-// UN solo héroe = Ganancia (ya NO hay un 2º héroe "Por cobrar"/"Entregado"). Sin nombre ni rol.
-check('Balance: un solo héroe "Ganancia" (sin 2ª cifra "Entregado"/principal)',
-  /class="bal-label">[^]*?Ganancia/.test(cuerpo) && !/Entregado al Tesorero/.test(cuerpo) && !/Principal — Ana/.test(cuerpo));
-// REPARTO: a QUIÉNES se distribuye. El Anfitrión (Ana) DEBE aparecer en la lista, marcado. §0: el monto
-// (parteIgual) se dice UNA vez en la cabecera (.bal-stat-v) y NO se repite por fila (no hay .bal-rep-v).
-check('Balance: REPARTO nombra a los ahorradores, Anfitrión (Ana) incluido; monto solo en cabecera',
-  /class="bal-stat"/.test(cuerpo) && /bal-stat-k">Reparto a ahorradores/.test(cuerpo) && /ahorrador/.test(cuerpo)
-  && /class="bal-rep-list"/.test(cuerpo)
-  && new RegExp('bal-rep">' + ana.nombre + ' <span class="bal-rep-anf">Anfitrión').test(cuerpo)
-  && new RegExp('bal-stat-v">' + window.Util.peso(Store.select.parteIgual(prm())).replace(/[$.]/g, '\\$&')).test(cuerpo)
-  && !/bal-rep-v/.test(cuerpo));
-// COMPOSICIÓN sin líneas por fila (.bal-group): Cover · Margen · Reembolso (atenuado .bal-row.dim).
-check('Composición: Cover · Margen · Reembolso atenuado (.bal-row.dim)',
+// COBRO PRIMERO (dic 2026): titular = Por cobrar $7.000 · cuántos pagaron · llave · una fila por persona.
+check('Cobro: titular "Por cobrar" $7.000 en ámbar + "0 de 1 ya pagaron"',
+  q('.bal-hero .bal-amount.por-cobrar').textContent === '$7.000' && /0 de 1 ya pagaron/.test(q('.bal-hero').textContent));
+check('Cobro: llave Bre-B del anfitrión (hay deuda)', /class="bal-breb">🔑 Bre-B <span class="breb-val">ana@bre-b<\/span>/.test(cuerpo));
+check('Balance: el cobro va ANTES que la ganancia', cuerpo.indexOf('bal-lista') < cuerpo.indexOf('bal-gan'));
+check('Recibo plegado: no hay desglose hasta tocar el nombre', !q('.bal-desglose'));
+click(`[data-act="toggle-recibo"][data-pid="${beto.id}"]`);
+check('Tocar el nombre abre SU recibo (con nombre de producto) y no marca pago',
+  !!q('.bal-desglose') && /×2/.test(q('.bal-desglose').textContent) && betoAsis().pagado === false);
+click(`[data-act="toggle-recibo"][data-pid="${beto.id}"]`);
+check('Tocarlo de nuevo lo cierra', !q('.bal-desglose'));
+// REPARTO: a QUIÉNES. El Anfitrión (Ana) aparece marcado; el monto se dice una vez, no por fila.
+check('Ganancia y reparto: resumen "1 ahorrador · $X c/u" y Ana marcada Anfitrión',
+  q('.bal-gan-sub').textContent === '1 ahorrador · ' + window.Util.peso(Store.select.parteIgual(prm())) + ' c/u'
+  && new RegExp('bal-rep">' + ana.nombre + ' <span class="bal-rep-anf">Anfitrión').test(cuerpo));
+check('Composición: Cover · Margen · Reembolso a Ana $5.000 atenuado (.bal-row.dim)',
   /<span>Cover<\/span>/.test(cuerpo) && /<span>Margen<\/span>/.test(cuerpo)
-  && /class="bal-row dim"><span>Reembolso a Ana <span class="bal-rep-anf">Anfitrión<\/span><\/span>/.test(cuerpo));
-// Reembolso ($5.000 = 2×2.500) puede ser > Ganancia ($2.000): por eso va ATENUADO (.bal-row.dim), NO como ingreso.
-check('Reembolso a Ana (nombra al destinatario) = $5.000, atenuado (.bal-row.dim)',
-  /class="bal-row dim"><span>Reembolso a Ana <span class="bal-rep-anf">Anfitrión<\/span><\/span><b>\$5\.000/.test(cuerpo));
-// COBRO: cabecera "Por cobrar $7.000" (ámbar) + 🔑 Bre-B del anfitrión (cómo pagan los deudores) + el deudor (Beto).
-check('Cobro: cabecera "Por cobrar $7.000" + 🔑 Bre-B (teal) + deudor Beto',
-  /class="bal-cobro-head">Por cobrar <b class="pend">\$7\.000/.test(cuerpo)
-  && /class="bal-breb">🔑 Bre-B <span class="breb-val">ana@bre-b<\/span>/.test(cuerpo)
-  && new RegExp(beto.nombre).test(cuerpo));
-// UN solo divisor (.bal-sep) entre composición y cobro (resumen, no fragmentado).
-check('Balance: UN solo divisor .bal-sep (composición | cobro)', (cuerpo.match(/class="bal-sep"/g) || []).length === 1);
+  && /class="bal-row dim"><span>Reembolso a Ana <span class="bal-rep-anf">Anfitrión<\/span><\/span><b>\$5\.000/.test(cuerpo));
 // "Ganancia" NO se repite como línea (solo el héroe); sin la plomería del auto-abono ni el reparto repetido.
 check('Resumen sin "Ganancia" repetida, sin "Recaudo teórico/de terceros/del principal"',
   !/<span>Ganancia<\/span>/.test(cuerpo) && !/Recaudo teórico/.test(cuerpo)
@@ -425,9 +432,12 @@ section('Compartir informe: trigger AL PIE del panel de Balance + template HTML 
 // Hay datos (Beto consumió) → aparece al desplegar el Balance. NO debe estar en la topbar.
 abrirBalance();
 // ENVIAR LA CUENTA: botón primario bajo el chip de Balance, FUERA del panel (visible con el panel colapsado),
-// con el texto según el momento. Ya no vive al pie del panel junto a "Cerrar la cuenta" (fricción, oct 2026).
-check('Enviar cuenta: botón primario bajo el chip de Balance, fuera del panel',
-  !!q('.balance-dock > .cobro-cta[data-act="compartir-informe"]') && !q('.balance-panel [data-act="compartir-informe"]'));
+// Con el panel abierto va bajo el total (dic 2026); plegado, bajo el chip. UNO solo siempre.
+check('Enviar cuenta: con el panel abierto, bajo el total y antes de la lista',
+  qa('[data-act="compartir-informe"]').length === 1 && !!q('.balance-panel .bal-hero + .cobro-cta[data-act="compartir-informe"]'));
+cerrarBalance();
+check('Enviar cuenta: con el panel plegado sigue a la vista, bajo el chip', !!q('.balance-dock > .cobro-cta[data-act="compartir-informe"]'));
+abrirBalance();
 check('Enviar cuenta: con deuda dice "Enviar cuenta de cobro" (sin repetir el monto del chip)',
   /Enviar cuenta de cobro/.test(q('.cobro-cta').textContent) && !/\$/.test(q('.cobro-cta').textContent));
 // PEDIR LA LLAVE ANTES DE ENVIAR: con deuda y sin llave Bre-B en ningún lado, "Enviar cuenta de cobro" primero
@@ -609,11 +619,11 @@ section('Cerrar cuenta (INVARIANTE #4): "Cerrar" salió de Config; congela consu
 check('CTA "Cerrar" ausente mientras Beto debe', !q('[data-act="cerrar-primada"]'));
 abrirConfig();
 check('Config-primada: 2 sub-tabs (Asistentes | Productos)',
-  !q('#overlay').hidden && !!q('[data-act="config-tab"][data-ctab="asistentes"]') && !!q('[data-act="config-tab"][data-ctab="productos"]'));
+  !q('#overlay').hidden && !!q('[data-sub="anfitrion"]') && !!q('[data-sub="productos"]'));
 check('La config NO ofrece "Cerrar" (CTA contextual de la operación) ni "Eliminar"',
   !/data-act="cerrar-primada"/.test(q('#overlay').innerHTML) && !/data-act="borrar-primada"/.test(q('#overlay').innerHTML));
 // EDITAR el NOMBRE de un producto SIN borrarlo (data-ch="nombre-producto", commitQuiet; consumos van por id).
-click('[data-act="config-tab"][data-ctab="productos"]');
+abrirConfig('productos');
 click('[data-act="toggle-cfg-prod"][data-id="cerveza"]');     // expandir la fila del producto
 const czProd = () => prm().productos.find(x => x.id === 'cerveza');
 const inpProd = q('[data-ch="nombre-producto"][data-id="cerveza"]');
@@ -692,6 +702,7 @@ check('Pagar al último también colapsa la ficha (incluso cerrada): "Deshacer" 
   !q(`[data-act="set-no-pagado"][data-pid="${beto.id}"]`));
 // El Balance se abrió solo al saldar al último: la fila de Beto trae su MINI RECIBO (.bal-desglose), el mismo
 // bloque del informe y de la hoja Pagar — nombre de producto y ×N, sin salir del Balance.
+click(`[data-act="toggle-recibo"][data-pid="${beto.id}"]`);
 const balDesg = q('.balance-panel .bal-persona .bal-desglose');
 check('Balance › Cobro: la persona lleva su mini recibo (.bal-desglose) con nombre de producto y ×N',
   !!balDesg && balDesg.textContent.includes(prm().productos.find(x => x.id === 'cerveza').nombre) && /×2/.test(balDesg.textContent));
@@ -735,10 +746,10 @@ check('Balance: SIN deudor pendiente (Beto ya pagó, no .pend)',
   !new RegExp(beto.nombre + '</span><b class="pend"').test(tras));
 check('Balance: 🔑 Bre-B OCULTA cuando todo está cobrado (nadie debe → no hace falta)', !/Bre-B/.test(tras));
 // El saldado SE CONSERVA: Beto con .bal-row.saldada (check teal + nombre) y su monto pagado ($7.000, teal).
-check('Balance: Beto saldado presente (.bal-row.saldada con check + nombre)',
-  /bal-row saldada/.test(tras) && new RegExp('bal-row saldada[^]*asis-check[^]*' + beto.nombre).test(tras));
+check('Balance: Beto saldado presente (.bal-row.saldada nombre en teal)',
+  !!q(`.bal-row.saldada[data-pid="${beto.id}"]`));
 check('Balance: el saldado conserva su monto ($7.000) en teal (.pagado)',
-  new RegExp('bal-row saldada"><span>[^]*' + beto.nombre + '</span><b class="pagado">\\$7\\.000').test(tras));
+  q(`.bal-row.saldada[data-pid="${beto.id}"] b.pagado`).textContent === '$7.000');
 /* ---------- 8b·1c. CHULEAR EL PAGO DESDE EL BALANCE (decisión del PM, sep 2026) ---------- */
 // El Balance era de SOLO LECTURA: se veía quién debe y su desglose, pero para marcar que pagó había que SUBIR,
 // desplegar Asistentes y buscar a la persona. Al día siguiente (primada cerrada, alguien transfiere) el Balance
@@ -755,7 +766,7 @@ check('Un toque en el Balance DES-marca el pago (vuelve a deber)',
   prm().asistencias.find(x => x.personaId === beto.id).pagado === false
   && Store.select.informePrincipal(prm()).saldoPendiente > 0);
 check('La cabecera de Cobro pasa a "Por cobrar $X" sin salir del Balance',
-  /bal-cobro-head">Por cobrar/.test(q('#screen').innerHTML));
+  /Por cobrar/.test(q('.bal-hero').textContent) && !!q('.bal-hero .por-cobrar'));
 check('Y el check queda vacío (pendiente)', !!payBal(beto.id) && !payBal(beto.id).classList.contains('on'));
 // Volver a marcar DESDE el Balance: saldado otra vez.
 click(payBal(beto.id));
@@ -799,8 +810,11 @@ check('Cerrada: el pie del Balance ofrece "Reabrir la cuenta"',
   const pend0 = Store.select.informePrincipal(prm()).saldoPendiente;
   check('Home: aparece el bloque "Por cobrar" con el total en ámbar',
     !!q('.cobrar-card') && /Por cobrar/.test(home) && home.includes('cobrar-tot">' + window.Util.peso(Store.select.deudaTotal())));
-  check('Home: una fila por primada que entra a cobrar', !!q(`.cobrar-fila[data-act="entrar-primada"][data-id="${pid0}"]`));
-  check('Home: la fila nombra a quien debe', new RegExp('cobrar-quien">[^<]*' + beto.nombre).test(home));
+  // UNA sola lista, por PERSONA (dic 2026): la deuda por primada se lee en la tarjeta/fila de la primada.
+  check('Home: UNA lista de deudas, por persona (sin repetirla por primada)',
+    qa('.cobrar-list').length === 1 && !!q(`.cobrar-fila[data-act="open-cuenta"][data-pid="${beto.id}"]`) && !q('.cobrar-fila[data-act="entrar-primada"]'));
+  check('Home: la fila de la persona dice de qué primada es la deuda', /Primada/.test(q(`.cobrar-fila[data-pid="${beto.id}"] .cobrar-quien`).textContent));
+  check('Home: la primada dice cuánto le falta', new RegExp('faltan ' + window.Util.peso(pend0).replace(/[$.]/g, '\\$&')).test(home));
   check('Home: la CERRADA con deuda lleva dot ÁMBAR (.dot.idle), no gris',
     !!q(`.hist-fila[data-id="${pid0}"] .dot.idle`) || !!q('.hero-row .dot.idle'));
   Store.actions.setPagado(pid0, beto.id, true);           // restaurar: sin deuda
@@ -809,11 +823,8 @@ check('Cerrada: el pie del Balance ofrece "Reabrir la cuenta"',
   click(`[data-act="entrar-primada"][data-id="${pid0}"]`);
   abrirBalance();
 }
-check('Cerrada: héroe "Ganancia · al Tesorero" (sin "Por cobrar" ni "Entregado al Tesorero" como 2º héroe)',
-  /class="bal-label">[^]*?Ganancia · al Tesorero/.test(q('#screen').innerHTML) && !/Por cobrar/.test(q('#screen').innerHTML)
-  && !/Entregado al Tesorero/.test(q('#screen').innerHTML));
-check('Cerrada: héroe Ganancia en teal (.bal-amount.entregado — regla global de la Ganancia)',
-  /class="bal-amount entregado"/.test(q('#screen').innerHTML));
+check('Cerrada y cobrada: "Ganancia y reparto" se abre sola y dice que se entrega al Tesorero',
+  q('.bal-gan').getAttribute('aria-expanded') === 'true' && /se entrega al Tesorero/.test(q('.bal-gan-det').textContent));
 check('Cerrada saldada: cobro "✓ Todo cobrado", sin "Por cobrar"/"Falta cobrar"',
   /Todo cobrado/.test(q('#screen').innerHTML) && !/Por cobrar/.test(q('#screen').innerHTML) && !/Falta cobrar/.test(q('#screen').innerHTML));
 // ACTA DE CIERRE con deuda (INV#4: cerrada sigue aceptando pagos → también puede "des-pagarse"): el héroe deja
@@ -823,8 +834,8 @@ Store.actions.setPagado(prm().id, beto.id, false);
 {
   const html = q('#screen').innerHTML;
   const pend = window.Util.peso(Store.select.informePrincipal(prm()).saldoPendiente);
-  check('Cerrada con deuda: héroe del Balance lleva nota ámbar "$X aún por cobrar" (.bal-note.pend)',
-    html.includes('bal-note pend">' + pend + ' aún por cobrar') && !/[Pp]rovisional/.test(html));
+  check('Cerrada con deuda: el Balance abre con "Por cobrar $X" en ámbar',
+    html.includes('bal-amount por-cobrar">' + pend) && !/[Pp]rovisional/.test(html));
   const infC = window.View.informeTemplateHTML(prm());
   check('Cerrada con deuda: el informe abre con "Por cobrar $X" en ámbar y la Ganancia va "al Tesorero"',
     infC.includes('pend xl">' + pend) && infC.includes('Ganancia al Tesorero'));
@@ -1088,7 +1099,7 @@ eq('Primada con 3 organizadores muestra los 3 en el nombre',
   st().primadas.find(p => p.id === id3).nombre, 'Primada Ana + Beto + Caro');
 // Editar el nombre desde Configurar (campo data-ch="rename-primada" → renombrarPrimada, commitQuiet).
 entrarDetalle(id3);
-click('[data-act="open-config-primada"]');
+abrirConfig('nombre');
 const inpNombre = q('[data-ch="rename-primada"]');
 check('Configurar tiene el campo Nombre editable', !!inpNombre && inpNombre.value === 'Primada Ana + Beto + Caro');
 setVal(inpNombre, 'Cumple de Caro');
@@ -1107,7 +1118,7 @@ Store.actions.seleccionarPrimada(idF); irHome();
 check('Home sin día: el hero muestra el MES (no un día)', new RegExp(reEsc(window.Util.monthYear('2026-09'))).test(q('#screen').innerHTML));
 // Configurar: el editor de fecha (Mes + Día opcional).
 entrarDetalle(idF);
-click('[data-act="open-config-primada"]');
+abrirConfig('nombre');
 check('Configurar: campos Mes + Día presentes', !!q(`[data-ch="mes-primada"][data-id="${idF}"]`) && !!q(`[data-ch="dia-primada"][data-id="${idF}"]`));
 setVal(`[data-ch="dia-primada"][data-id="${idF}"]`, '12');
 eq('Agregar el día 12 → fecha = mes + día', st().primadas.find(p => p.id === idF).fecha, '2026-09-12');
@@ -1212,7 +1223,7 @@ click('[data-act="toggle-stats"]');
 check('Estadísticas se colapsa de nuevo', !q('.stats-panel'));
 
 /* ---------- 19. Registro de primadas PASADAS (v7): "Cómo fue en su momento" ---------- */
-section('Configurar › "Cómo fue en su momento": aparece con fecha pasada; cover propio + estado de entonces');
+section('Configurar › primada pasada: cover de ese mes + estado de entonces');
 irHome();
 Store.actions.replaceState(null);
 Store.actions.setCover({ ahorrador: 15000, invitado: 10000 });   // cover VIGENTE
@@ -1222,52 +1233,35 @@ const past = Store.actions.createPrimada({ principalId: hAna, organizadores: [hA
 Store.actions.addAsistencia(past, hMarta);
 Store.actions.seleccionarPrimada(past);
 entrarDetalle(past);
-abrirConfig();
 const martaAsis = () => st().primadas.find(p => p.id === past).asistencias.find(a => a.personaId === hMarta);
 const prmPast = () => st().primadas.find(p => p.id === past);
-check('Primada pasada: aparece "Cómo fue en su momento" (.cfg-hist)', !!q('.cfg-hist') && /Cómo fue en su momento/.test(q('#overlay').innerHTML));
+abrirConfigPersona(hAna);
+check('Anfitrión: también puede marcarse invitado (INV#2 dic 2026)', !q(`[data-act="set-estado-momento"][data-pid="${hAna}"][data-estado="invitado"]`).disabled);
+abrirConfigPersona(hMarta);
 eq('Marta entra con el estado de HOY (ahorrador)', martaAsis().estadoEnEseMomento, 'ahorrador');
-check('Anfitrión: su botón "Invitado" está habilitado (INV#2 dic 2026)',
-  !!q(`[data-act="set-estado-momento"][data-pid="${hAna}"][data-estado="invitado"]`) && !q(`[data-act="set-estado-momento"][data-pid="${hAna}"][data-estado="invitado"]`).disabled);
 click(`[data-act="set-estado-momento"][data-pid="${hMarta}"][data-estado="invitado"]`);   // corrige el snapshot histórico
 eq('Estado histórico de Marta → invitado', martaAsis().estadoEnEseMomento, 'invitado');
+check('El botón "invitado" queda activo', q(`[data-act="set-estado-momento"][data-pid="${hMarta}"][data-estado="invitado"]`).classList.contains('on'));
 eq('El DIRECTORIO no cambia: Marta sigue ahorradora hoy (INV#1)', Store.select.persona(hMarta).estado, 'ahorrador');
 check('Marta sale del reparto (era invitada)', !Store.select.asistenciasAhorradoras(prmPast()).some(a => a.personaId === hMarta));
-// REGRESIÓN (bug Android del toggle): editar el cover por `change` (blur) NO debe RECONSTRUIR el overlay.
-// Si lo hiciera, al tocar el toggle Ahorrador/Invitado con el cover enfocado, el blur del cover re-renderiza y
-// DESTRUYE el toggle antes de que su tap registre → el tap se pierde. Capturo un nodo toggle ANTES del change.
-const toggleAntes = q(`[data-act="set-estado-momento"][data-pid="${hMarta}"][data-estado="ahorrador"]`);
-setVal(`[data-ch="cover-primada-invitado"][data-id="${past}"]`, '7000');   // cover propio (distinto del vigente 10.000)
-eq('Cover propio activado', prmPast().coverPropio, true);
-eq('coverDe de Marta usa el cover PROPIO (7.000), no el vigente (10.000)', Store.select.coverDe(prmPast(), martaAsis()), 7000);
-// El cover se REFLEJA (header de grupo Invitados = "Cover $7.000") vía actualización QUIRÚRGICA, no re-render.
-check('El cover ajustado se REFLEJA en pantalla (grupo Invitados = "Cover $7.000")', /Cover \$7\.000/.test(q('#overlay').innerHTML));
-check('Ya NO muestra el cover vigente viejo ($10.000) en el grupo Invitados', !/Invitados[^]*Cover \$10\.000/.test(q('#overlay').innerHTML));
-check('change del cover NO reconstruye el overlay (el nodo del toggle SOBREVIVE → su tap no se pierde)',
-  q(`[data-act="set-estado-momento"][data-pid="${hMarta}"][data-estado="ahorrador"]`) === toggleAntes);
-// Y el toggle SIGUE funcionando tras editar el cover: tap → refleja inmediato (modelo + DOM `on`).
-click(`[data-act="set-estado-momento"][data-pid="${hMarta}"][data-estado="ahorrador"]`);
-eq('Toggle tras editar cover: Marta → ahorrador (modelo)', martaAsis().estadoEnEseMomento, 'ahorrador');
-check('Toggle tras editar cover: el botón "ahorrador" queda activo (DOM `on`)',
-  q(`[data-act="set-estado-momento"][data-pid="${hMarta}"][data-estado="ahorrador"]`).classList.contains('on'));
-// dejar a Marta como invitada otra vez (el resto de la sección lo asume)
-click(`[data-act="set-estado-momento"][data-pid="${hMarta}"][data-estado="invitado"]`);
-// EN VIVO (evento `input`, el fix de Android): el modelo se commitea POR TECLA —no espera al `change`/blur que
-// en el dispositivo se PERDÍA— y el header "Cover $X" de arriba se refresca QUIRÚRGICO (sin reconstruir el
-// overlay → no pierde foco ni suelta teclas). El mismo nodo input sobrevive (no hubo re-render).
-const inpInvVivo = q(`[data-ch="cover-primada-invitado"][data-id="${past}"]`);
+abrirConfig('cover');
+// EN VIVO (evento `input`, el fix de Android): el modelo se commitea POR TECLA, sin esperar al change/blur que en el
+// dispositivo se PERDÍA, y sin reconstruir el input (conserva foco).
+const selInv = `[data-ch="cover-primada-invitado"][data-id="${past}"]`;
+const inpInvVivo = q(selInv);
 inpInvVivo.value = '6000';
 inpInvVivo.dispatchEvent(new window.Event('input', { bubbles: true }));
-eq('input (vivo): el modelo se actualiza SIN esperar al change (cover propio invitado = 6.000)', prmPast().cover.invitado, 6000);
+eq('input (vivo): el modelo se actualiza SIN esperar al change (6.000)', prmPast().cover.invitado, 6000);
 eq('input (vivo): coverPropio queda fijado aunque el change nunca dispare', prmPast().coverPropio, true);
-const grpInvVivo = q('.grp-cover[data-cover-grp="invitado"]');
-check('input (vivo): el header "Cover" de arriba se refresca quirúrgico a $6.000', !!grpInvVivo && /\$6\.000/.test(grpInvVivo.textContent));
-check('input (vivo): NO se reconstruyó el overlay (el mismo nodo input sobrevive → conserva foco)', q(`[data-ch="cover-primada-invitado"][data-id="${past}"]`) === inpInvVivo);
+check('input (vivo): el mismo nodo input sobrevive', q(selInv) === inpInvVivo);
+setVal(selInv, '7000');
+eq('coverDe de Marta usa el cover PROPIO (7.000), no el vigente (10.000)', Store.select.coverDe(prmPast(), martaAsis()), 7000);
+abrirConfig();
+check('Al volver, el grupo Invitados dice "Cover $7.000"', /Invitados[^]*Cover \$7\.000/.test(q('#overlay').innerHTML));
 click('[data-act="close-overlay"]');
-// Una primada FUTURA no muestra la sección histórica.
 const fut = Store.actions.createPrimada({ principalId: hAna, organizadores: [hAna], mesContable: '2099-01' });
 Store.actions.seleccionarPrimada(fut); entrarDetalle(fut); abrirConfig();
-check('Primada futura: NO aparece la sección histórica', !q('.cfg-hist'));
+check('Primada futura: NO ofrece "Cover de ese mes"', !q('[data-sub="cover"]'));
 click('[data-act="close-overlay"]');
 
 /* ---------- "Como la anterior" + la cuenta de cada persona ---------- */
@@ -1330,6 +1324,75 @@ section('Al otro día de la primada (abierta) se abre en Balance, no en Asistent
   irHome(); entrarDetalle(pa.id);
   check('El mismo día: Asistentes desplegado, Balance plegado', asisVisible() && !balanceVisible());
   irHome();
+}
+
+/* ---------- Apuntar una ronda ---------- */
+section('Apuntar una ronda: un producto para varios');
+{
+  Store.actions.replaceState(null);
+  const A = Store.actions, mk = (nombre, estado) => A.addPersona({ nombre, estado });
+  const an = mk('Ana', 'ahorrador'), be = mk('Beto', 'invitado'), ca = mk('Caro', 'ahorrador');
+  const id = A.createPrimada({ principalId: an, organizadores: [an], mesContable: window.Util.currentMonth(),
+    productos: [{ nombre: 'Cerveza', emoji: '🍺', costoNeto: 2000, precioVenta: 3000 }, { nombre: 'Ron', emoji: '🥃', costoNeto: 4000, precioVenta: 7000 }] });
+  A.addAsistencia(id, be); A.addAsistencia(id, ca);
+  irHome(); entrarDetalle(id); abrirAsis();
+  const p = () => st().primadas.find(x => x.id === id), pr = p().productos[0].id;
+  click('[data-act="open-ronda"]');
+  check('Ronda: nada viene marcado y el botón está apagado', !q('.ronda .chip.on') && q('[data-act="apuntar-ronda"]').disabled);
+  click(`[data-act="ronda-prod"][data-prod="${pr}"]`);
+  check('Ronda: con el producto solo, pide para quiénes', q('[data-act="apuntar-ronda"]').disabled && /para quiénes/.test(q('[data-act="apuntar-ronda"]').textContent));
+  [an, be, ca].forEach(x => click(`[data-act="ronda-quien"][data-pid="${x}"]`));
+  click(`[data-act="ronda-quien"][data-pid="${ca}"]`);   // se arrepiente
+  check('Ronda: el botón dice exactamente qué se apunta', q('[data-act="apuntar-ronda"]').textContent === 'Apuntar 2 Cerveza');
+  click('[data-act="apuntar-ronda"]');
+  check('Ronda: quedó 1 a Ana y 1 a Beto, nada a Caro', p().consumos.length === 2 && p().consumos.every(k => k.productoId === pr && k.personaId !== ca));
+  check('Ronda: cierra la hoja y avisa', q('#overlay').hidden && /Cerveza ×2/.test(q('#toast').textContent));
+  A.setPagado(id, be, true); click('[data-act="open-ronda"]');
+  click(`[data-act="ronda-prod"][data-prod="${pr}"]`); click(`[data-act="ronda-quien"][data-pid="${be}"]`); click('[data-act="apuntar-ronda"]');
+  check('Ronda a quien ya pagó: el aviso lo nombra', /Ya había pagado: Beto/.test(q('#toast').textContent));
+  // Cambiar de anfitrión confirma con los dos nombres; cancelar no toca nada.
+  { const orig = window.confirm; let txt = ''; window.confirm = m => { txt = m; return false; };
+    abrirConfig('anfitrion'); click(`[data-act="hacer-principal"][data-pid="${ca}"]`); window.confirm = orig;
+    check('Cambiar anfitrión: confirma nombrando a los dos, y cancelar lo deja igual', /de Ana a Caro/.test(txt) && p().organizadorPrincipalId === an);
+    click('[data-act="close-overlay"]'); }
+  A.cerrarPrimada(id); irHome(); entrarDetalle(id); abrirAsis();
+  check('Ronda: en la cerrada no se ofrece', !q('[data-act="open-ronda"]'));
+}
+
+/* ---------- Cada quien ve lo suyo + nombre de la primada ---------- */
+section('Inicio: "¿Quién sos?" una vez, mi cuenta arriba; "Primada de …"');
+{
+  Store.actions.replaceState(null);
+  window.localStorage.removeItem('laPrimada_yo');
+  const A = Store.actions, mk = (nombre, estado) => A.addPersona({ nombre, estado });
+  const an = mk('Ana', 'ahorrador'), be = mk('Beto', 'invitado'), ca = mk('Caro Ruiz', 'ahorrador');
+  const base = { productos: [{ nombre: 'Cerveza', emoji: '🍺', costoNeto: 2000, precioVenta: 3000 }] };
+  const crear = (h, mes) => { const id = A.createPrimada({ ...base, principalId: h, organizadores: [h], mesContable: mes });
+    A.addAsistencia(id, be); A.changeItem(id, be, st().primadas.find(x => x.id === id).productos[0].id, 1); return id; };
+  const p1 = crear(an, '2020-01'), p2 = crear(ca, '2020-02'); A.cerrarPrimada(p1); A.cerrarPrimada(p2);
+  const p3 = crear(an, '2020-03');
+  A.renombrarPrimada(p1, 'Año nuevo'); A.seleccionarPrimada(p3);
+  irHome(); if (q('[data-act="yo-saltar"]')) click('[data-act="yo-saltar"]'); else { click('#topbar [data-act="open-ajustes"]'); click('[data-act="open-yo"]'); click(`[data-act="set-yo"][data-pid="${an}"]`); click('[data-act="open-yo"]'); click('#overlay [data-act="yo-saltar"]'); }
+  check('"Ahora no": no se vuelve a preguntar y queda guardado', !q('.yo-card') && window.localStorage.getItem('laPrimada_yo') === '-');
+  check('Nombre de personas → "Primada de Caro"', /Primada de Caro/.test(q(`.hist-fila[data-id="${p2}"]`).textContent));
+  check('Nombre propio se respeta', q(`.hist-fila[data-id="${p1}"] .hist-name`).textContent === 'Año nuevo');
+  const debe = Store.select.cuentaDe(be).reduce((t, x) => t + x.saldo, 0);
+  click('#topbar [data-act="open-ajustes"]'); click('[data-act="open-yo"]'); click(`[data-act="set-yo"][data-pid="${be}"]`);
+  check('Con identidad: mi cuenta arriba, con el total', /Hola, Beto/.test(q('.yo-card').textContent) && q('.yo-monto').textContent === window.Util.peso(debe));
+  check('La activa dice lo que llevo', /llevás \$.*sin pagar/.test(q('.hero-mio').textContent));
+  check('Lo de todos queda plegado', !q('.cobrar-list') && !q('.hist-fila') && !!q('[data-act="toggle-home-cobrar"]'));
+  click('[data-act="toggle-home-cobrar"]'); click('[data-act="toggle-home-pasadas"]');
+  check('…y se despliega', !!q('.cobrar-list') && qa('.hist-fila').length === 2);
+  click('.yo-pagar');
+  check('"Ver y pagar" abre mi cuenta, sin botón de cobrarme a mí', /Tu cuenta/.test(q('#overlay').textContent) && !!q('[data-act="cuenta-pagado"]') && !q('[data-act="enviar-cuenta"]'));
+  qa('[data-act="cuenta-pagado"]').forEach(() => click('[data-act="cuenta-pagado"]'));
+  if (!q('#overlay').hidden) click('[data-act="close-overlay"]');
+  check('Debe la de hoy: NO dice "Estás al día" (se contradecía con "sin pagar")',
+    !/Estás al día/.test(q('.yo-card').textContent) && /sin pagar/.test(q('.hero-mio').textContent));
+  A.setPagado(p3, be, true);
+  check('Todo pagado → "Estás al día"', /Estás al día/.test(q('.yo-card').textContent));
+  click('[data-act="open-yo"]'); click('#overlay [data-act="yo-saltar"]');
+  check('"No mostrar mi cuenta" la quita', !q('.yo-card'));
 }
 
 /* ---------- Resumen ---------- */

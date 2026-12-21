@@ -84,8 +84,11 @@ async function crearPrimada(page, principalNombre = 'Ana') {
       if (opt) { sel.value = opt.value; sel.dispatchEvent(new Event('change', { bubbles: true })); }
     }, principalNombre);
   });
+  await page.waitForTimeout(360);   // ritmo humano: el guardián de doble toque descarta otro control en el mismo punto
   await page.click(SEL.wzSiguiente);   // paso 1 → 2 (productos)
+  await page.waitForTimeout(360);   // ritmo humano: el guardián de doble toque descarta otro control en el mismo punto
   await page.click(SEL.wzSiguiente);   // paso 2 → 3 (fecha/mes)
+  await page.waitForTimeout(360);   // ritmo humano: el guardián de doble toque descarta otro control en el mismo punto
   await page.click(SEL.wzCrear);       // crear
   await page.waitForSelector(SEL.wizard, { state: 'detached', timeout: 5000 });
 }

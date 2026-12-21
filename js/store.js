@@ -930,7 +930,7 @@
     // `coverPropio=true` deja el modelo correcto AUNQUE el `change` nunca llegue a dispararse en el dispositivo.
     setCoverPrimada(primadaId, { ahorrador, invitado } = {}, opts = {}) {
       const p = findPrimada(primadaId); if (!p || p.estado === 'cerrada') return;
-      const c = normCover(p.cover);
+      const c = normCover(p.coverPropio ? p.cover : state.settings.cover);   // sin cover propio rige el vigente: tocar uno no cambia el otro
       if (ahorrador != null) c.ahorrador = Number(ahorrador) || 0;
       if (invitado != null) c.invitado = Number(invitado) || 0;
       p.cover = c;
@@ -966,6 +966,16 @@
         if (idx < 0) break;
         const id = p.consumos[idx].id; p.consumos.splice(idx, 1); commit({ kind: 'consumo', op: 'delete', id, primadaId });
       }
+    },
+
+    // Una ronda: 1 unidad de `prodId` a cada persona. Mismo camino que +1 (una fila por consumo). Todo lo que no
+    // corresponda —cuenta cerrada, producto ajeno, alguien que no asiste, repetidos— se ignora. Devuelve cuántas apuntó.
+    apuntarRonda(primadaId, prodId, personaIds) {
+      const p = findPrimada(primadaId); if (!p || p.estado === 'cerrada') return 0;
+      if (!p.productos.some(x => x.id === prodId)) return 0;
+      const ids = [...new Set(personaIds || [])].filter(pid => p.asistencias.some(a => a.personaId === pid));
+      ids.forEach(pid => actions.changeItem(primadaId, pid, prodId, +1));
+      return ids.length;
     },
 
     // ----- pago (BINARIO; INVARIANTE #4: permitido AUNQUE la primada esté cerrada: los pagos llegan

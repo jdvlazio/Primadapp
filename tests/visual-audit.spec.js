@@ -229,7 +229,7 @@ test.describe('Ajustes: productos en Configurar + tabbar fija', () => {
     await crearPrimada(page, 'Ana');
     await abrirConfig(page);
     await expect(page.locator('.overlay')).toBeVisible();
-    await page.click('.overlay [data-act="config-tab"][data-ctab="productos"]'); // tab Productos
+    await page.click('.overlay [data-act="config-sub"][data-sub="productos"]');
     // Filas de producto = mismas clases que Personas (.prow + .acc-head). Colapsadas: sin inputs.
     expect(await page.locator('.overlay .prow').count()).toBeGreaterThan(0);
     expect(await page.locator('.overlay [data-ch="costo-producto"]').count()).toBe(0); // colapsado
@@ -244,11 +244,12 @@ test.describe('Ajustes: productos en Configurar + tabbar fija', () => {
     await sembrarPersonas(page, [{ nombre: 'Ana', estado: 'ahorrador' }]);
     await crearPrimada(page, 'Ana');
     await abrirConfig(page);
-    // Tab ASISTENTES (default): lista COMPACTA agrupada, SIN acordeón de asistente.
-    expect(await page.locator('.overlay .asis-compact').count()).toBeGreaterThan(0);
+    // Una lista de filas: la persona se abre un toque adentro; nada destructivo a la vista.
+    expect(await page.locator('.overlay [data-act="config-persona"]').count()).toBeGreaterThan(0);
+    expect(await page.locator('.overlay [data-act="remove-asistencia"]').count()).toBe(0);
     expect(await page.locator('.overlay [data-act="toggle-cfg-asis"]').count()).toBe(0);
     // Tab PRODUCTOS: filas .prow + .acc-head (clon de Personas).
-    await page.click('.overlay [data-act="config-tab"][data-ctab="productos"]');
+    await page.click('.overlay [data-act="config-sub"][data-sub="productos"]');
     expect(await page.locator('.overlay .prow .acc-head').count()).toBeGreaterThan(0);
     expect(await page.locator('.overlay [data-act="toggle-cfg-prod"]').count()).toBeGreaterThan(0);
     await page.click('[data-act="close-overlay"]');
@@ -313,11 +314,44 @@ test.describe('Ajustes: productos en Configurar + tabbar fija', () => {
       st.personas.forEach(per => { if (per.id !== p.organizadorPrincipalId) S.actions.addAsistencia(p.id, per.id); });
     });
     await abrirConfig(page);       // tab Asistentes (default)
-    const rows = page.locator('.overlay .asis-compact');        // filas compactas de asistente
+    const rows = page.locator('.overlay [data-act="config-persona"]');
     const before = await rows.count();
     expect(before).toBeGreaterThan(1);
-    await page.locator('.overlay [data-act="remove-asistencia"]').last().click(); // [✕] directo en la fila
+    await rows.last().click();                                      // la persona, un toque adentro
+    await page.locator('.overlay [data-act="remove-asistencia"]').click();
     await expect(rows).toHaveCount(before - 1);
+  });
+
+  test('E6b — doble toque: el segundo no cae en el control que quedó debajo; repetir sobre el mismo sí cuenta', async ({ page }) => {
+    await appConPrimadaAbierta(page);
+    await page.evaluate(() => {
+      const S = window.Store, p = S.select.activePrimada();
+      for (let i = 0; i < 14; i++) S.actions.addAsistencia(p.id, S.actions.addPersona({ nombre: 'Prima ' + i, estado: 'ahorrador' }));
+    });
+    const estados = () => page.evaluate(() => window.Store.select.activePrimada().asistencias.map(a => a.estadoEnEseMomento).join());
+    const antes = await estados();
+    await abrirConfig(page);
+    const n = await page.locator('.overlay [data-act="config-persona"]').count();
+    let probadas = 0;
+    for (let i = 0; i < n; i++) {
+      const c = await page.locator('.overlay [data-act="config-persona"]').nth(i).boundingBox();
+      if (!c || c.y + c.height > 830) continue;
+      await page.mouse.click(c.x + 60, c.y + 20); await page.waitForTimeout(80); await page.mouse.click(c.x + 60, c.y + 20);
+      probadas++;
+      await page.waitForTimeout(360);
+      const atras = page.locator('.overlay .back-link'); if (await atras.count()) await atras.click();
+      await page.waitForTimeout(360);
+    }
+    expect(probadas).toBeGreaterThan(3);
+    expect(await estados()).toBe(antes);
+    // +1 +1 rápido sobre el MISMO producto cuenta dos veces.
+    await page.click('[data-act="close-overlay"]'); await page.waitForTimeout(360);
+    if (!await page.locator('[data-act="item-plus"]').count()) { await page.locator('[data-act="activar-asis"]').first().click(); await page.waitForTimeout(360); }
+    const mas = await page.locator('[data-act="item-plus"]').first().boundingBox();
+    const cuenta = () => page.evaluate(() => window.Store.select.activePrimada().consumos.length);
+    const c0 = await cuenta();
+    await page.mouse.click(mas.x + mas.width / 2, mas.y + mas.height / 2); await page.mouse.click(mas.x + mas.width / 2, mas.y + mas.height / 2);
+    expect(await cuenta()).toBe(c0 + 2);
   });
 
   test('E7 — editar persona ENFOCADO (drill-in) en el tab Personas', async ({ page }) => {
@@ -327,6 +361,7 @@ test.describe('Ajustes: productos en Configurar + tabbar fija', () => {
     await abrirAjustesSec(page, 'per-ahorrador');                                     // expandir el acordeón
     await expect(page.locator('.overlay .persona-fila')).toBeVisible();              // lista compacta
     expect(await page.locator('.overlay [data-ch="rename-persona"]').count()).toBe(0); // lista: sin editor inline
+    await page.waitForTimeout(360);
     await page.locator('.overlay [data-act="editar-persona"]').first().click();      // drill-in al detalle
     const inp = page.locator('.overlay [data-ch="rename-persona"]');
     await expect(inp).toBeVisible();
@@ -376,7 +411,7 @@ test.describe('Home lista→detalle + nombre automático', () => {
     await expect(page.locator('#screen .primada-vacia')).toHaveCount(0);
   });
 
-  test('F2 — hero del home: NOMBRE corto (sin "Primada") + mes; "+" en la topbar', async ({ page }) => {
+  test('F2 — hero del home: "Primada de {organizador}" + mes; "+" en la topbar', async ({ page }) => {
     await abrirApp(page);
     await sembrarPersonas(page, [{ nombre: 'Ana', estado: 'ahorrador' }]);
     await crearPrimada(page, 'Ana');
@@ -385,7 +420,7 @@ test.describe('Home lista→detalle + nombre automático', () => {
     const mes = page.locator('#screen .hero-mes').first();
     await expect(name).toBeVisible();
     await expect(name).toContainText('Ana');              // el organizador identifica la primada
-    await expect(name).not.toContainText('Primada');      // SIN la palabra "Primada" (reducido)
+    await expect(name).toHaveText('Primada de Ana');      // dic 2026: el nombre solo parecía una persona
     await expect(mes).toBeVisible();                       // mes/año como guía secundaria
     // crear vive en la topbar del home → "+".
     await page.click('#topbar [data-act="new-primada"]');
@@ -429,8 +464,11 @@ test.describe('Home lista→detalle + nombre automático', () => {
       sel.value = opt.value; sel.dispatchEvent(new Event('change', { bubbles: true }));
     }, 'Ana');
     await page.click(`[data-act="wz-toggle-coorg"][data-pid="${await page.evaluate(() => window.Store.select.state().personas.find(p => p.nombre === 'Beto').id)}"]`);
+    await page.waitForTimeout(360);
     await page.click('[data-act="wz-siguiente"]');   // 1→2
+    await page.waitForTimeout(360);
     await page.click('[data-act="wz-siguiente"]');   // 2→3
+    await page.waitForTimeout(360);
     await page.click('[data-act="wz-crear"]');
     await page.waitForSelector('.wz', { state: 'detached' });
     const nombre = await page.evaluate(() => window.Store.select.activePrimada().nombre);

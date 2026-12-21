@@ -314,36 +314,26 @@ Estado de una primada = **punto de color** (`.dot` / `.dot.closed`) + texto (`.e
 **No** un badge con borde. Abierta → `--pos`; cerrada → `--ink-soft`. Mismo patrón en el
 detalle (`.prm-meta`) y en el historial (`.estado-tag`).
 
-### 2.8 · Configurar el evento activo = Asistentes · Productos (✅ CANÓNICO)
+### 2.8 · Configurar el evento activo = UNA LISTA de filas (✅ CANÓNICO · dic 2026)
 
-La config del **evento activo** vive en el **"···" de la topbar del detalle** (`open-config-primada` →
-`configPrimadaSheet`, §2.8.1). No hay engranaje sobre el detalle ni calendario embebido.
-- **Cuerpo de config** (`configPrimadaBody`): campo **Nombre** (editable, `rename-primada`) + **dos sub-tabs** sobre
-  el evento activo — **Asistentes** (participación) · **Productos** (precios). Sin acciones administrativas (Reabrir/
-  Eliminar viven en el "···" del home, §2.11). seg-nav interno (`data-act="config-tab"` + `data-ctab`; el `data-ctab`
-  evita colisionar con cualquier `data-tab` histórico). `ui.configTab` = pestaña activa (default `asistentes`).
+Se abre tocando el **nombre** de la primada en la topbar del detalle (`open-config-primada` → `configPrimadaSheet`).
+> *(Reemplaza las pestañas Asistentes | Productos, la `[✕]` y el "Hacer anfitrión" repetidos en cada fila: 15 acciones
+> destructivas a la vista y a un toque de distancia. Se eliminaron `config-tab`, `.asis-compact`, `.cfg-seg`,
+> `.cfg-hist`, `.cfg-aviso`, `.hacer-prin`.)*
 
-**Tab ASISTENTES — lista COMPACTA agrupada (NO acordeón).** Principio **"muestra la excepción, no la regla":**
-el cover común al grupo va UNA vez en el encabezado; la fila solo marca lo que DIFIERE.
-- Grupos por `estadoEnEseMomento`: `Ahorradores · Cover $X` / `Invitados · Cover $X` (`.grp-head` = título +
-  `coverDe` del grupo, una cifra). Fila `.asis-compact` = `● Nombre [✕]`. El **principal** lleva `dot.prin` (teal);
-  el resto `dot.neutral` (gris).
-- **Excepción `Sin cover`** (`.sin-cover`, chip tenue) SOLO si `coverDe(p,a) === 0` con cover de grupo > 0 — cubre
-  de forma coherente al **exonerado** Y a **organizadores/principal** (cover-free por rol). No se edita aquí.
-- **Rol = solo al crear** (wizard/programar). El ÚNICO caso editable es el **fix mínimo**: si la primada está
-  **incompleta** (sin principal), aparece un aviso (`.cfg-aviso` + `badge('falta principal','warn')`) y un botón
-  **"Hacer principal"** (`.hacer-prin`, `data-act="hacer-principal"`) en cada fila de **ahorrador** (INVARIANTE #2).
-- `[✕]` = `remove-asistencia` (quita de la primada, no del directorio; confirmación). `+ Agregar asistente`
-  (`.add-link`, `open-add-asis`). **Cerrada**: lista visible, acciones deshabilitadas.
+**Regla: la primera pantalla INFORMA; se cambia un toque adentro.** Nada destructivo en la lista.
+- `configLista`: filas `.cfg-fila` (`config-sub`): **Nombre y fecha · Anfitrión · Productos** · **Cover de ese mes** (solo mes
+  pasado), cada una con su valor actual. Debajo, **Ahorradores** e **Invitados** con `Cover $X` una vez por grupo y una
+  fila por persona (`config-persona`); solo la excepción lleva marca (`Anfitrión`, `sin cover`).
+- Adentro, back `.back-link` y UNA tarea: `configNombre` (nombre, mes, día) · `configAnfitrion` (elegir; vuelve sola a la
+  lista) · Productos · `configCover` · `configPersona` (estado en esta primada + quitar). El **anfitrión no se quita**:
+  primero se elige otro, y la pantalla lo dice.
+- Al pie: `+ Agregar asistente` · `+ Exonerar cover`. **Cerrada**: anfitrión y personas son filas sin toque.
 
-**Exoneración = se decide al AGREGAR** (`addAsisSheet`): cada fila ofrece add normal **o** **"Sin cover"**
-(`.cortesia`, `add-asistencia-cortesia` → agrega + exonera). La lista compacta solo la MUESTRA. *(Quitar la
-cortesía a alguien ya agregado: hoy = quitar y re-agregar; deuda técnica menor.)*
-
-**Tab PRODUCTOS — CLON del componente de Personas (§2.9), SIN cambios.** Las filas de producto usan EXACTAMENTE
+**PRODUCTOS — CLON del componente de Personas (§2.9), SIN cambios.** Las filas de producto usan EXACTAMENTE
 las mismas clases que la fila de Personas — mismo componente acordeón.
 
-| Clase (compartida con Personas §2.9) | Uso en el tab Productos |
+| Clase (compartida con Personas §2.9) | Uso en Productos |
 |---|---|
 | `.prow-list` / `.prow` | contenedor + fila acordeón (sin caja; separación por línea tenue `border-bottom`) |
 | `.acc-head` + `.acc-caret` + `.acc-id-stack` (`.acc-id` + `.acc-sub`) | cabecera colapsada: emoji+nombre · `Venta $X · margen $Y` (tenue) |
@@ -360,9 +350,7 @@ solo **dónde** se editan (rol → creación; exoneración → Agregar; identida
 > *(El gear de 4 tabs `overlaySheet` — Primada | Calendario | Personas | Ajustes, context-aware `#gearBtn` — se
 > ELIMINÓ con la IA list→detalle. Su config se repartió en dos lugares según el alcance.)*
 
-**Config del EVENTO activo = "···" del detalle.** En la topbar del detalle, el **···** (`open-config-primada`) abre
-`configPrimadaSheet`: campo **Nombre** (editable, `rename-primada`) + seg-nav interno **Asistentes | Productos**
-(`configPrimadaBody`, §2.8). Solo config del evento; nada global.
+**Config del EVENTO activo = el nombre en la topbar del detalle** → `configPrimadaSheet` (§2.8). Nada global.
 
 **Config GLOBAL = ⚙ del home → pantalla PLANA** (`ajustesSheet`, sin tabs). Secciones como **acordeones con (v)**,
 COLAPSADAS por defecto (la primera pantalla queda corta; "+ Agregar persona" a la mano): **Ahorradores · Invitados**
@@ -412,14 +400,22 @@ La app **arranca en el HOME** (`ui.view='home'`): la lista de primadas ES la pan
 **Topbar del home:** marca **Primadapp** + acciones `[+ Nueva primada] [⚙ Ajustes] [👤 Cuenta]`. El **"+"**
 (`new-primada`) es el **ÚNICO punto de creación** → wizard. El **⚙** abre Ajustes planos (§2.8.1).
 
-**Hero card de la ACTIVA** (`.hero-card`): nombre corto (`nombreCorto`, identidad) + **fecha exacta**
-(`Util.fechaCompleta(p.fecha)` → "Sáb, 6 jun 2026"; cae a `monthYear(mesContable)` sin fecha) + **dot** de estado
-(`dotClase`). **SIN monto.** Tap = entrar al detalle (`entrar-primada`). En la esquina, **"···"** (`rowMenuBtn`).
+**Nombres:** `primadaDe(p)` → **"Primada de Sofía"** / "Primada de Ana y Beto" cuando el nombre son personas del directorio
+(un "Sofía" suelto parecía una persona); un nombre propio ("Año nuevo") se respeta.
 
-**Historial** (`.hist-fila`): filas compactas = dot + nombre + **día/mes** (`Util.diaMes` → "10 jul") + **GANANCIA**
-(`ganancia(p)`) + **"···"**. Sin chevron (el tap entra). Agrupadas en **Próximas / Pasadas RELATIVAS a la activa**
-(por mes contable, NO al reloj → determinista): una primada de mes **posterior** a la activa es "próxima"
-(`primadasProximas`), una **anterior** es "pasada" (por año). Una futura (Julio con Mayo activa) NO cae en "Pasadas".
+**Hero card de la ACTIVA** (`.hero-card`): nombre + **fecha exacta** + **dot** (`dotClase`). Con identidad, `.hero-mio`
+("llevás $40.000, pagado"); sin ella, `.faltan` si ya toca cobrar. Tap = entrar. En la esquina, **"···"**.
+
+**Por cobrar — UNA sola lista, por PERSONA** (`porCobrarCard`): total y una fila por deudor con el subtexto de qué primada es;
+tap → su cuenta (`open-cuenta`). *(Antes la misma plata salía dos veces: por primada y por persona.)* La primada con deuda lo dice
+en su propia fila: `19 nov · faltan $77.500`.
+
+**Historial** (`.hist-fila`): dos líneas (nombre / `.hist-sub` día-mes + faltan) + **GANANCIA** + "···". **Próximas / Pasadas
+RELATIVAS a la activa** (por mes contable, no al reloj).
+
+**Identidad del celular** (`laPrimada_yo`, solo local): la tarjeta **"¿Quién sos?"** se muestra una vez; "Ahora no" no vuelve a
+preguntar. Con identidad el inicio abre con **"Hola, X · Tu cuenta · $X · Ver y pagar"** (o "Estás al día"), y lo de todos queda
+plegado bajo **TODOS** (Por cobrar · Primadas pasadas). No es login ni permiso: solo ordena la pantalla.
 
 **"···" por primada** (`primada-menu` → `primadaMenuSheet`): **Reabrir** (si cerrada) / **Eliminar** (confirmación,
 sin swipe).
@@ -454,62 +450,31 @@ que importa); **cerrada → desplegado** (su documento final). Se resetea (`rese
 reabrir. El **cálculo no cambia**: es el mismo `reparto` + `informe` (state-aware). La identidad (nombre/fecha) la da
 la topbar del detalle → el panel **no repite cabecera**.
 
-#### 2.11.1.a · El panel BALANCE — RESUMEN EJECUTIVO para el Tesorero (✅ CANÓNICO)
+#### 2.11.1.a · El panel BALANCE — el COBRO primero (✅ CANÓNICO · dic 2026)
 
-> *(Evolución: antes eran dos cards `reparto`+`informe`, luego una card consolidada con **acordeón interno**
-> (`toggle-balance`/`ui.balance`). Ese acordeón interno se **ELIMINÓ**: al abrir el panel se ve TODO el resumen
-> de una. También se quitaron la **llave Bre-B** del Balance (su lugar es la hoja Pagar) y los **divisores por
-> fila**. Aprobado por el Product Owner: "resumen ejecutivo, más sólido, mayor valor visual, menos divisores".)*
+> *(Antes abría con la Ganancia, el reparto y la composición; para marcar el primer pago había que bajar una pantalla entera y el
+> panel medía ~3.400px. Se invirtió: al Balance se entra a cobrar.)* Una card `.bal-cuerpo`, en este orden:
 
-`balancePrimada` es **UNA card** (`.bal-card`) que, al desplegar el panel (chip "Balance ▼"), muestra el
-**resumen ejecutivo completo** — sin segundo toque. Orden por relevancia para el Tesorero:
+1. **TITULAR** `.bal-hero`: "Por cobrar" + `.bal-amount.por-cobrar` (ámbar) + `.bal-note` "5 de 15 ya pagaron"; sin deuda,
+   `.bal-cobro-ok` "Todo cobrado" (teal).
+2. **Enviar cuenta** (`.cobro-cta`): dentro del panel cuando está abierto, bajo el chip cuando está plegado. Siempre UNO.
+3. **Llave Bre-B** (`.bal-breb`), solo con deuda y llave cargada.
+4. **Una fila por persona** (`.bal-lista > .bal-persona > .bal-linea`): nombre + monto (`toggle-recibo` abre SU recibo
+   `.bal-desglose`) y, a la derecha, el check de pago (`toggle-pagado`; el anfitrión reserva la columna vacía). Son **dos blancos
+   distintos**: mirar nunca marca un pago. Orden por total descendente, **estable**.
+5. **Ganancia y reparto** (`.bal-gan`, `toggle-ganancia`): una línea plegada con el total en teal y "10 ahorradores · $X c/u". Al abrir:
+   nota, Cover · Margen · Reembolso (atenuado) · Sobrante, y los nombres que reciben (anfitrión marcado, el monto una sola
+   vez). Se abre sola únicamente en la **cerrada sin deuda**: ahí el cobro terminó y toca repartir.
 
-1. **HÉROE — Ganancia** (`.bal-hero` → `.bal-label` + `.bal-amount.entregado`): lo que entra al fondo / se
-   entrega al Tesorero (`= entregaTesorero`). **SIEMPRE teal** (`.entregado`, regla global de la Ganancia),
-   abierta y cerrada. Cerrada: etiqueta **"Ganancia · al Tesorero"** + `.dot.closed`. Abierta: **"Ganancia"** +
-   nota `.bal-note` **"Provisional — se confirma al cerrar"** (la única condición que añade; no repite el héroe).
-2. **REPARTO — a QUIÉNES distribuye el Tesorero** (`.bal-stat` cabecera "Reparto a ahorradores · N" + `.bal-stat-v`
-   "$X c/u" teal + `.bal-rep-list`): la lista **nombrada de los ahorradores** que reciben `parteIgual`. El **ANFITRIÓN
-   va en la lista, marcado `.bal-rep-anf` "Anfitrión"** (siempre es ahorrador → también recibe); los **invitados NO**
-   (generan ganancia, no la cobran). Es **distinto del COBRO** (quién paga): esto es quién COBRA del fondo.
-   **§0 — el monto va UNA vez en la cabecera** (`$X c/u`), **NO por fila** (es igual para todos: la lista solo aporta
-   los NOMBRES, el dato nuevo). Sin nombrar a los beneficiarios, el Tesorero no sabría a quién entregarle.
-3. **COMPOSICIÓN** (`.bal-group` con `.bal-row`, **SIN línea por fila** — el espacio agrupa, §0): **Cover ·
-   Margen** (cómo se arma la ganancia) · **Reembolso de productos** (`.bal-row.dim`, atenuado: passthrough del
-   costo, **NO ingreso**, puede ser > ganancia) · **Sobrante al fondo** (solo si > 0).
-4. **COBRO** (tras **UN** `.bal-sep`): cabecera `.bal-cobro-head` = **"Por cobrar $X"** (ámbar) mientras alguien
-   deba, o **"✓ Todo cobrado"** (`.bal-cobro-ok`, teal). Debajo, la **llave 🔑 Bre-B del anfitrión** (`.bal-breb`,
-   valor teal `.breb-val`) **SOLO si hay saldo pendiente** (los deudores la miran para pagar; abierta o cerrada —
-   cubre pagos tardíos; se **oculta** cuando todo está cobrado). Lista (`.bal-group`) = **registro TRANSPARENTE del
-   consumo de cada quien** (no solo "quién debe"): **deudores** (`.bal-row` + `b.pend` ámbar, mayor→menor) y **saldados**
-   (`.bal-row.saldada` = check teal + nombre + `b.pagado` teal, mayor→menor). El **ANFITRIÓN aparece SIEMPRE como
-   saldado** (su consumo está en mano, auto-saldado), marcado `.bal-rep-anf` "Anfitrión" → **su total se ve, igual que
-   el de todos** (transparencia; el cruce de cuentas ya está en Reembolso + Margen, no se oculta nada). Si la primada es
-   incompleta → "Asigná un anfitrión".
-   > **Bre-B: Balance SÍ, informe PNG TAMBIÉN** *(revertido sep 2026: el PNG es lo que circula por el chat y el
-   > deudor lo abre JUSTO para pagar; sin la llave tenía que entrar a la app. En el informe va bajo la cabecera de
-   > Cobro, en caja teal `.informe-breb`, y como en el Balance **solo si hay saldo pendiente**).* El **Balance in-app es operativo** → muestra la llave para que el deudor
-   > pague. El **informe compartible** (§5, `informeTemplateHTML`) es el **resumen financiero del evento para todos**
-   > → SIN llave (no es un medio de cobro, es el documento de cierre).
+Se ancla el scroll al marcar un pago (`View.anclarNodo`) y, si la fila no pudo quedar quieta, los toques de pago se
+descartan 300 ms. Las identidades del modelo no cambian: solo cambió qué se muestra primero.
 
-| Elemento | Canónico |
-|---|---|
-| `.bal-card` | la card (sin padding; cada bloque pone el suyo). Sin acordeón interno: el resumen se ve completo al abrir el panel |
-| `.bal-hero` / `.bal-amount.entregado` | héroe Ganancia, cifra `34px/800` (iguala al wordmark), **teal** (`--accent`) siempre. `.bal-amount.por-cobrar` (ámbar) quedó **sin uso** (no hay 2º héroe de cobro) |
-| `.bal-stat` | cabecera del REPARTO: `.bal-stat-k` "Reparto a ahorradores" + `.bal-stat-sub` "N ahorradores" + `.bal-stat-v` "$X c/u" (teal, el monto UNA vez). Borde-top tenue lo separa del héroe |
-| `.bal-rep-list` / `.bal-rep` | lista nombrada de beneficiarios (ahorradores): **solo el nombre** (anfitrión + `.bal-rep-anf` "Anfitrión" teal). **Sin monto por fila** (§0: ya está en la cabecera). Anfitrión primero, luego por nombre |
-| `.bal-group` / `.bal-row` | grupo de filas SIN línea por fila (espacio = agrupación). `.bal-row.dim` atenúa (reembolso); `b.pend` (ámbar) / `b.pagado` (teal); `.bal-row.saldada` = check + gris |
-| `.bal-cobro-head` | cabecera del bloque de cobro: "Por cobrar $X" (`.pend` ámbar) / "✓ Todo cobrado" (`.bal-cobro-ok` teal) |
-| `.bal-breb` | llave 🔑 Bre-B del anfitrión (etiqueta tenue + valor teal `.breb-val`). Se pinta **solo si `saldoPendiente > 0`** (hay quién pague); oculta al estar todo cobrado |
-| divisores | **UNO solo** (`.bal-sep`) entre composición y cobro. Se eliminaron los hairlines por fila (`.kv` border-top) del Balance |
+### 2.11.2 · Apuntar una ronda (✅ CANÓNICO · dic 2026)
 
-> **Cero números repetidos (§0):** "Ganancia" vive **solo** en el héroe (no como línea); `entregaTesorero` =
-> Ganancia (no se duplica como fila); el auto-abono del principal sigue en el **modelo** (mantiene las identidades)
-> pero **no se pinta**. El panel **MUESTRA lo accionable**; el motor calcula todo.
-
-**State-aware por `p.estado`** (pura vista):
-- **ABIERTA** = en vivo → héroe Ganancia teal con nota **"Provisional"**; cobro **"Por cobrar $X"** (ámbar) si alguien debe; `.dot` verde.
-- **CERRADA** = documento final → **sin** "provisional"; etiqueta "Ganancia · al Tesorero"; `.dot.closed` (gris). El panel se despliega solo (default por estado).
+Link sobre la lista de asistentes (`open-ronda` → `rondaSheet`): **un producto + varias personas**. Nada viene marcado; el botón fijo al
+pie dice exactamente lo que va a pasar ("Apuntar 5 Club Colombia") y está apagado hasta tener ambos. La ficha por persona no cambia.
+Los productos van en el orden del catálogo. Los `:hover` de chips viven bajo `@media(hover:hover)`: en táctil el
+hover se queda pegado y un chip sin marcar parecía marcado.
 
 ### 2.12 · Pago BINARIO — "Pagar" + hoja con la llave Bre-B (✅ CANÓNICO)
 

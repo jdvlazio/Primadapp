@@ -17,7 +17,7 @@
 <meta name="apple-mobile-web-app-title" content="Primadapp">
 <!-- build de ESTE HTML (sellado por scripts/stamp-sw.js). Verdad de tierra de qué versión corre:
      el check de versión compara version.json contra ESTO (no contra localStorage, que podía mentir). -->
-<meta name="build" content="20261221-141746-88ef418">
+<meta name="build" content="20261221-170240-febab1b">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -119,7 +119,7 @@
      ajustados para igualar el ancho de "Primadapp" (~174px); mayúsculas con tracking leve. */
   .brand .tagline{margin-top:var(--space-1);font-weight:400;font-size:10px;letter-spacing:.3px;color:var(--ink-soft);white-space:nowrap}
   .header-actions{display:flex;gap:var(--space-2)}
-  .gear{display:flex;align-items:center;justify-content:center;background:var(--paper-2);border:2px solid var(--line);border-radius:var(--radius-md);width:44px;height:44px;font-size:20px;cursor:pointer;color:var(--accent)}
+  .gear{flex:none;display:flex;align-items:center;justify-content:center;background:var(--paper-2);border:2px solid var(--line);border-radius:var(--radius-md);width:44px;height:44px;font-size:20px;cursor:pointer;color:var(--accent)}
   .gear:active{transform:scale(.94)}
   .gear:hover{border-color:var(--accent)}
 
@@ -172,6 +172,7 @@
   .asis-toggle .icon{width:18px;height:18px}
   .asis-toggle-ok{display:inline-flex;align-items:center;color:var(--accent)}
   .asis-toggle-ok .icon{width:16px;height:16px}
+  .asis-ronda{display:flex;justify-content:center}
   .asis-add{display:flex;justify-content:center;margin-bottom:var(--space-4)}
   /* enlace de acción en texto (sin caja): teal, con su ícono */
   /* POR COBRAR (home) — la deuda viva de TODAS las primadas. Ámbar (pendiente) y una fila por primada;
@@ -192,7 +193,7 @@
   .cuenta-tot{display:flex;flex-direction:column;gap:2px;margin-bottom:var(--space-4)}
   .cuenta-tot .home-sub{margin:0}
   .cuenta-tot b{font-size:28px;font-weight:800;color:var(--amber);font-variant-numeric:tabular-nums}
-  .cuenta-prm{display:flex;flex-direction:column;gap:var(--space-2);padding:var(--space-3) 0;border-top:1px solid var(--line)}
+  .cuenta-prm{display:flex;flex-direction:column;gap:var(--space-2);padding:var(--space-4) 0}
   .cuenta-prm-head b.debe{color:var(--amber);font-variant-numeric:tabular-nums}
   .cuenta-prm > .mini{align-self:flex-start;min-height:var(--tap-input)}
   .cuenta-ok{display:flex;align-items:center;gap:var(--space-2);color:var(--accent);font-weight:700;padding:var(--space-4) 0}
@@ -251,24 +252,72 @@
   .home{display:flex;flex-direction:column;gap:var(--space-2)}
   .home-sub{margin:var(--space-4) 0 var(--space-1);font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-soft)}
   .home-anio{margin:var(--space-3) 0 var(--space-1);font-size:12px;font-weight:700;color:var(--ink-soft)}
+  .home-sub+.home-anio{margin-top:0}
+  .home-linea .acc-caret .icon{width:16px;height:16px}
   .hero-card{display:flex;align-items:center;gap:var(--space-3);width:100%;background:var(--paper-2);border:2px solid var(--line);border-radius:var(--radius-xl);padding:var(--space-4);cursor:pointer;text-align:left;color:var(--ink);font-family:inherit}
   .hero-card:active{opacity:.8}
   .hero-card .hero-dot{flex:none;width:12px;height:12px}
   .hero-id{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-  .hero-name{font-weight:800;font-size:22px;letter-spacing:-.02em;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .hero-mes{font-size:13px;font-weight:600;color:var(--ink-soft);text-transform:capitalize}
+  .hero-name{font-weight:800;font-size:22px;letter-spacing:-.02em;line-height:1.1}   /* envuelve: el nombre nunca se corta */
+  .hero-mio{color:var(--ink)}
+  .faltan,.hero-mio.faltan{color:var(--amber);font-weight:600}
+  .hero-mes{font-size:13px;font-weight:600;color:var(--ink-soft)}
   .hist-list{display:flex;flex-direction:column}
-  .hist-fila{display:flex;align-items:center;gap:var(--space-3);min-height:var(--tap-row);width:100%;background:transparent;border:none;cursor:pointer;color:var(--ink);font-family:inherit;text-align:left;padding:var(--space-2) var(--space-1)}
+  .hist-fila{display:flex;align-items:center;gap:var(--space-3);min-height:var(--tap-row);width:100%;background:transparent;border:none;cursor:pointer;color:var(--ink);font-family:inherit;text-align:left;padding:var(--space-2) var(--space-1) var(--space-2) 0}
   .hist-fila:last-child{border-bottom:none}
   .hist-fila:active{background:var(--paper-2)}
-  .hist-id{flex:1;min-width:0;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hist-fila>.dot{flex:none;margin:0}
+  .hist-id{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;font-size:14px}
+  .hist-sub{font-size:12px;color:var(--ink-soft);font-variant-numeric:tabular-nums}
+  .hist-sub .hist-mes{font-size:12px}
   .hist-name{font-weight:700}
-  .hist-mes{color:var(--ink-soft);font-size:13px;text-transform:capitalize}
-  .hist-gan{flex:none;font-size:14px;font-weight:800;color:var(--ink)}
+  .hist-mes{color:var(--ink-soft);font-size:13px;display:inline-block}
+  .hist-mes::first-letter{text-transform:uppercase}
+  .hist-gan{flex:none;min-width:84px;text-align:right;font-size:14px;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
+  .cobrar-fila>.icon{flex:none;color:var(--ink-soft)}
+  /* CADA QUIEN VE LO SUYO: tarjeta personal arriba del inicio. */
+  .yo-card{background:var(--paper-2);border:2px solid transparent;border-radius:var(--radius-xl);padding:var(--space-4);margin-bottom:var(--space-2)}
+  .yo-top{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3)}
+  .yo-hola{font-size:17px;font-weight:800;letter-spacing:-.01em}
+  .yo-cambiar{flex:none;min-height:var(--tap-input);margin:-12px 0;padding:0 0 0 var(--space-3);background:transparent;border:none;cursor:pointer;font-family:inherit;font-size:13px;color:var(--ink-soft)}
+  .yo-lbl{margin-top:var(--space-3);font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-soft)}
+  .yo-monto{font-size:34px;font-weight:800;line-height:1.05;letter-spacing:-.02em;color:var(--amber);font-variant-numeric:tabular-nums;margin-top:2px}
+  .yo-sub{font-size:13px;color:var(--ink-soft);margin-top:var(--space-1)}
+  .yo-pagar{width:100%;margin-top:var(--space-3)}
+  .yo-aldia{display:flex;align-items:center;gap:var(--space-2);margin-top:var(--space-2);color:var(--accent);font-weight:700;font-size:14px}
+  .yo-acc{display:flex;gap:var(--space-2);margin-top:var(--space-3)}
+  .yo-acc .mini{min-height:var(--tap-input)}
+  .home-det{padding-left:var(--space-3)}
+  /* Filas de Configurar / elegir persona: texto · valor · ›, sin controles sueltos. */
+  .cfg-hint{font-size:12px;color:var(--ink-soft);margin-bottom:var(--space-2);line-height:1.45}
+  .cfg-lista{display:flex;flex-direction:column}
+  .cfg-fila{display:flex;align-items:center;gap:var(--space-2);width:100%;min-height:var(--tap-row);padding:var(--space-2) 0;background:transparent;border:none;cursor:pointer;font-family:inherit;color:var(--ink);text-align:left}
+  button.cfg-fila:active{opacity:.7}
+  div.cfg-fila{cursor:default;line-height:normal}
+  .cfg-id{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+  .cfg-t{font-size:14px;font-weight:700}
+  .cfg-s{font-size:12px;color:var(--ink-soft)}
+  .cfg-v{flex:none;max-width:50%;text-align:right;font-size:14px;font-weight:600;color:var(--ink-soft)}
+  .cfg-v.ac{color:var(--accent)}
+  .cfg-fila>.icon{flex:none;color:var(--ink-soft)}
+  .cfg-ok{flex:none;color:var(--accent)}
+  .cfg-quitar{margin-top:var(--space-5)}
+  .menu-item.cfg-quitar{padding-left:0;padding-right:0}
+  .cfg-sp{flex:none;width:16px}   /* fila sin flecha: reserva su columna para que los valores no se corran */
+  .fld .seg-nav{align-self:flex-start}
+  .fld .seg-nav .seg{min-height:var(--tap-input)}
+  .fld+.cfg-hint{margin-top:var(--space-2)}
+  .sheet .add-link.al-ras{margin-left:calc(var(--space-2) * -1)}
+  .grp-n{font-weight:400}
+  /* Una ronda: el botón queda siempre a la vista aunque la lista de gente sea larga. */
+  .sheet.ronda{padding-bottom:0}   /* el aire de abajo lo pone el pie: si lo pone la hoja, asoman chips debajo del botón */
+  .ronda .chip.on{background:var(--pos-bg)}
+  .ronda-pie{position:sticky;bottom:0;display:flex;padding:var(--space-3) 0 calc(var(--space-5) + max(env(safe-area-inset-bottom), 20px));margin-top:var(--space-4);background:var(--paper)}
+  .ronda-pie .btn:disabled{background:var(--paper-3);color:var(--ink-soft);cursor:default}
   /* "···" de opciones (Reabrir/Eliminar): en la esquina del hero; al final de la fila de historial. */
   .hero-row{position:relative}
   .hero-row .hero-card{padding-right:var(--space-6)}
-  .row-menu{flex:none;display:flex;align-items:center;justify-content:center;width:36px;height:36px;background:transparent;border:none;cursor:pointer;color:var(--ink-soft);border-radius:var(--radius-md)}
+  .row-menu{flex:none;display:flex;align-items:center;justify-content:center;width:var(--tap-input);height:var(--tap-input);background:transparent;border:none;cursor:pointer;color:var(--ink-soft);border-radius:var(--radius-md)}
   .row-menu:active{opacity:.6}
   .hero-row .row-menu{position:absolute;top:var(--space-3);right:var(--space-2)}
   .hist-row{display:flex;align-items:center}
@@ -371,7 +420,13 @@
   .card-title{font-family:"Instrument Sans",sans-serif;font-weight:700;font-size:16px;margin-bottom:var(--space-2)}
   /* Balance — bloque HÉROE: el número protagonista (Ganancia) arriba de la card. Reusa tokens
      existentes (sin tokens nuevos); la escala grande iguala a la del wordmark (34px/800). */
-  .bal-hero{padding:var(--space-4) var(--space-4) var(--space-3)}
+  /* Alto mínimo fijo: al cobrar al último, "Por cobrar $X" pasa a "Todo cobrado" y la lista no debe subir. */
+  .bal-hero{padding:var(--space-3) 0 var(--space-1);min-height:86px}
+  .bal-hero.solo{min-height:0}   /* nadie más que el anfitrión: no hay lista que cuidar */
+  /* La card de Estadísticas (home) sí lleva caja: conserva su relleno. */
+  .bal-card{padding:0;overflow:hidden}
+  .bal-card .bal-hero{padding:var(--space-4) var(--space-4) var(--space-3);min-height:0}
+  .bal-card .bal-group{padding:var(--space-3) var(--space-4) var(--space-4)}
   .bal-label{font-size:12px;color:var(--ink-soft);display:flex;align-items:center}
   .bal-amount{font-family:"Instrument Sans",sans-serif;font-weight:800;font-size:34px;line-height:1.05;letter-spacing:-.02em;margin-top:2px}
   /* Tonos state-aware del HÉROE del Recaudo (reusa tokens existentes, sin nuevos):
@@ -380,48 +435,51 @@
   .bal-amount.entregado{color:var(--accent)}
   .bal-note{margin-top:var(--space-1);font-size:12px;color:var(--ink-soft)}
   .bal-note.pend{color:var(--amber);font-weight:700}
-  /* Balance = RESUMEN EJECUTIVO (§2.11.1.a): una card sin acordeón interno. Héroe + KPI parte igual +
-     composición (sin líneas por fila) + cobro. Mínimos divisores; la jerarquía la da el espacio, no las cajas. */
-  .bal-card{padding:0;overflow:hidden}
-  /* KPI parte igual c/u — el segundo número clave (lo que recibe cada ahorrador), separado del héroe por una línea */
-  .bal-stat{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);padding:var(--space-3) var(--space-4)}
-  .bal-stat-k{display:flex;flex-direction:column;gap:1px;font-size:13px;color:var(--ink-soft)}
-  .bal-stat-sub{font-size:11px;color:var(--ink-soft);opacity:.75}
-  .bal-stat-v{font-family:"Instrument Sans",sans-serif;font-weight:800;font-size:20px;letter-spacing:-.01em;color:var(--accent)}
-  /* REPARTO: A QUIÉNES se distribuye (ahorradores, anfitrión incluido). Solo NOMBRES: el monto ($X c/u) se
-     dice UNA vez en la cabecera (.bal-stat-v, §0 no repetir). El anfitrión va marcado. */
-  .bal-stat-cu{font-size:11px;font-weight:700;color:var(--ink-soft)}
-  .bal-rep-list{padding:0 var(--space-4) var(--space-3);display:flex;flex-direction:column;gap:var(--space-2)}
+  /* COBRAR PRIMERO: filas directas sobre la página (sin card); nombre · monto (columna fija) · check. */
+  .bal-vacio{padding:var(--space-4) 0;font-size:13px;color:var(--ink-soft)}
+  .bal-hint{margin-top:var(--space-5);font-size:12px;color:var(--ink-soft)}
+  .bal-lista{display:flex;flex-direction:column;margin-top:var(--space-1)}
+  /* "Ganancia y reparto": una línea, plegada; mismas columnas que la lista (el caret cae en la del check). */
+  .bal-gan{display:flex;align-items:center;gap:var(--space-2);width:100%;min-height:var(--tap-row);margin-top:var(--space-5);padding:var(--space-2) 0;background:transparent;border:none;cursor:pointer;font-family:inherit;color:var(--ink);text-align:left}
+  .bal-gan:active{opacity:.7}
+  .bal-gan-id{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+  .bal-gan-t{font-size:14px;font-weight:700}
+  .bal-gan-sub{font-size:12px;color:var(--ink-soft)}
+  .bal-gan-v{flex:none;min-width:84px;text-align:right;font-size:14px;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
+  .bal-gan .acc-caret{flex:none;width:auto;margin-left:calc(var(--tap-row) - 18px);display:inline-flex}
+  .bal-gan-det{padding-right:calc(var(--tap-row) + var(--space-2))}
+  .bal-rep-list{padding:var(--space-2) 0 var(--space-3);display:flex;flex-direction:column;gap:var(--space-2)}
   .bal-rep{font-size:13px;font-weight:700;color:var(--ink)}
-  .bal-rep-anf{font-size:10px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.05em;margin-left:5px}
+  .bal-rep-anf{font-size:10px;font-weight:700;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.05em}
   /* Grupo de filas SIN línea por fila: el espacio agrupa (DESIGN.md §0 "el espacio organiza, no las cajas") */
-  .bal-group{padding:var(--space-3) var(--space-4) var(--space-4);display:flex;flex-direction:column;gap:var(--space-2)}
+  .bal-group{padding:var(--space-3) 0 var(--space-4);display:flex;flex-direction:column;gap:var(--space-2)}
   .bal-row{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-3);font-size:13px}
   .bal-row span{color:var(--ink-soft)}
   .bal-row b{font-weight:700;color:var(--ink)}
   .bal-row.dim span,.bal-row.dim b{color:var(--ink-soft);font-weight:400}
   .bal-row b.pend{color:var(--amber)}                        /* lo que falta cobrar — ámbar */
   .bal-row b.pagado{color:var(--accent)}                     /* lo que ya pagó (saldado) — teal */
-  .bal-row.saldada span{display:flex;align-items:center;gap:var(--space-1)}
   /* MINI RECIBO en el cobro del Balance: nombre + total como cabecera, partidas indentadas debajo. */
   .bal-row b{font-variant-numeric:tabular-nums}
-  .bal-persona{display:flex;flex-direction:column;gap:2px}
+  .bal-persona{display:flex;flex-direction:column}
   /* Cabecera de la persona + su CHECK de pago a la derecha (mismo control que la lista viva). */
   .bal-linea{display:flex;align-items:center;gap:var(--space-2)}
+  .bal-linea .asis-pay{justify-content:flex-end}   /* el círculo cierra la columna derecha; el toque sigue de 48px */
   .bal-linea>.bal-row{flex:1;min-width:0}
+  .bal-linea>.bal-row{align-items:center;min-height:var(--tap-row);padding:var(--space-1) 0;background:transparent;border:none;cursor:pointer;font-family:inherit;font-size:14px;text-align:left}
+  .bal-linea>.bal-row:active{opacity:.7}
+  .bal-linea>.bal-row>b{flex:none;min-width:84px;text-align:right}
   .bal-linea>.bal-row>span{color:var(--ink);font-weight:600}   /* cabecera por POSICIÓN (el marcado de la fila queda idéntico) */
+  .bal-linea>.bal-row.saldada>span{color:var(--accent)}      /* ya pagó: nombre en teal */
   /* El check es el MISMO de la lista (.asis-pay, --tap-row) — no se re-dimensiona acá: mismo control, mismo
      tamaño de toque. El recibo reserva ESA MISMA columna; si no, sus cifras quedan fuera de la del encabezado. */
-  .bal-desglose{display:flex;flex-direction:column;gap:2px;padding:0 calc(var(--tap-row) + var(--space-2)) 2px 12px}
+  .bal-desglose{display:flex;flex-direction:column;gap:2px;padding:0 calc(var(--tap-row) + var(--space-2)) var(--space-3) 12px}
   .bal-desglose .bal-row{font-size:12px}
   .bal-desglose .bal-row b{font-weight:500;color:var(--ink-soft)}
   .bal-desglose .q{opacity:.65}
-  /* Cabecera del bloque de cobro: "Por cobrar $X" (ámbar) / "✓ Todo cobrado" (teal) */
-  .bal-cobro-head{padding:var(--space-3) var(--space-4) 0;font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--ink-soft);display:flex;align-items:center;gap:var(--space-1)}
-  .bal-cobro-head .pend{color:var(--amber);font-weight:700;text-transform:none;letter-spacing:0}
-  .bal-cobro-ok{display:inline-flex;align-items:center;gap:var(--space-1);color:var(--accent);font-weight:700}
+  .bal-cobro-ok{display:inline-flex;align-items:center;gap:var(--space-1);color:var(--accent);font-weight:800;font-size:20px}
   /* Llave 🔑 Bre-B para los deudores (cómo pagan): etiqueta tenue + VALOR en teal (.breb-val). Solo si hay deuda. */
-  .bal-breb{padding:var(--space-2) var(--space-4) 0;font-size:13px;color:var(--ink-soft);display:flex;align-items:baseline;gap:var(--space-2);flex-wrap:wrap;word-break:break-all}
+  .bal-breb{padding:var(--space-3) 0 0;font-size:13px;color:var(--ink-soft);display:flex;align-items:baseline;gap:var(--space-2);flex-wrap:wrap;word-break:break-all}
 
   /* ---------- INFORME COMPARTIBLE (PNG vía html2canvas) ----------
      Superficie OSCURA fiel al sistema (paper/ink/accent/amber), CAPTURA-ONLY: vive fuera de pantalla
@@ -633,7 +691,7 @@
   .chips{display:flex;flex-wrap:wrap;gap:var(--space-2)}
   .chip{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--tap-sec);font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;border:2px solid var(--line);background:var(--paper-2);color:var(--ink);border-radius:var(--radius-md);padding:var(--space-2) var(--space-3)}
   .chip:active{transform:scale(.95)}
-  .chip:hover{border-color:var(--accent)}
+  @media(hover:hover){.chip:hover{border-color:var(--accent)}}   /* en táctil el hover se queda pegado y parecía elegido */
   .chip i{color:var(--ink-soft);font-style:normal;font-weight:400;font-size:11px}
   /* Campo costo/venta (etiqueta apilada) — usado por el wizard (.wz-prodrow) y el alta de producto. */
   .prodrow-f{display:flex;flex-direction:column;gap:var(--space-1);font-size:9px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-soft)}
@@ -762,14 +820,8 @@
   /* seg-nav (segmented control) — Personas|Ajustes y estado ahorrador|invitado */
   .seg-nav{display:inline-flex;gap:0;background:var(--paper-2);border:2px solid var(--line);border-radius:var(--radius-md);padding:var(--space-1)}
   /* Gear › tab Primada: seg-nav de config del evento (Asistentes|Productos) + nombre de la activa arriba. */
-  .cfg-seg{margin-bottom:var(--space-3)}
   .cfg-nombre{margin-bottom:var(--space-4)}   /* campo Nombre editable de la primada (Configurar) */
   /* "Cómo fue en su momento" (v7): registro histórico de primadas pasadas (cover propio + estado de entonces). */
-  .cfg-hist{margin-top:var(--space-5);padding-top:var(--space-4)}
-  .cfg-hist-nota{margin-bottom:var(--space-3);line-height:1.4}
-  .cfg-hist-lbl{margin:var(--space-3) 0 var(--space-2)}
-  .cfg-hist-row{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);padding:var(--space-1) 0}
-  .cfg-hist-name{display:flex;align-items:center;gap:var(--space-1);font-size:14px;color:var(--ink)}
   .seg{min-height:var(--tap-sec);font-family:"Instrument Sans",sans-serif;font-weight:700;font-size:14px;cursor:pointer;border:none;background:transparent;color:var(--ink-soft);padding:var(--space-2) var(--space-3);border-radius:var(--radius-sm)}
   /* .seg.on tenía background:var(--paper-2) — EXACTAMENTE el mismo color que el riel .seg-nav: la píldora
      de selección era CSS muerto (contraste 1,00:1 medido) y el conmutador se leía como un título dentro de
@@ -811,7 +863,7 @@
   .persona-fila-meta{font-size:12px;color:var(--ink-soft)}
   .persona-fila-caret{flex:none;color:var(--ink-soft);display:inline-flex}
   /* Back del detalle ("‹ Personas") + cuerpo de edición enfocada. */
-  .back-link{display:inline-flex;align-items:center;gap:var(--space-1);min-height:var(--tap-sec);background:transparent;border:none;cursor:pointer;color:var(--accent);font-family:inherit;font-weight:700;font-size:14px;padding:var(--space-1) 0;margin-bottom:var(--space-3)}
+  .back-link{display:inline-flex;align-items:center;gap:var(--space-1);min-height:var(--tap-input);margin-left:-6px;background:transparent;border:none;cursor:pointer;color:var(--accent);font-family:inherit;font-weight:700;font-size:14px;padding:var(--space-1) 0;margin-bottom:var(--space-3)}
   .back-link:active{opacity:.6}
   .persona-edit{display:flex;flex-direction:column;gap:var(--space-3)}
 
@@ -853,20 +905,11 @@
 
   /* Configurar primada › tab ASISTENTES — lista COMPACTA agrupada. Encabezado de grupo = título + cover
      UNA vez ("muestra la excepción, no la regla"). Filas livianas: dot + nombre + excepción + acciones. */
-  .cfg-aviso{display:flex;align-items:center;gap:var(--space-2);font-size:13px;color:var(--ink-soft);margin-bottom:var(--space-3);line-height:1.4}
   .grp-head{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-2);margin:var(--space-4) 0 var(--space-1)}
   .grp-head:first-child{margin-top:0}
   .grp-titulo{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--ink-soft);font-weight:700}
   .grp-cover{font-size:12px;color:var(--ink-soft)}
-  .asis-compact-list{display:flex;flex-direction:column}
-  .asis-compact{display:flex;align-items:center;gap:var(--space-2);min-height:var(--tap-row);padding:var(--space-1) var(--space-1)}
-  .asis-compact:last-child{border-bottom:none}
-  .asis-compact-id{flex:1;min-width:0;display:flex;align-items:center;gap:var(--space-2)}
-  .asis-compact-id .dot{flex:none}
-  .asis-compact-id b{font-weight:700}
   .sin-cover{font-size:11px;color:var(--ink-soft);background:var(--paper-3);border-radius:var(--radius-sm);padding:1px var(--space-2)}
-  .asis-compact-acc{flex:none;display:flex;align-items:center;gap:var(--space-1)}
-  .hacer-prin{color:var(--accent);font-weight:700;white-space:nowrap}
 
   [hidden]{display:none !important}
 </style>
@@ -936,13 +979,13 @@
   <!-- ?v=__BUILD__ lo estampa scripts/stamp-sw.js (hook pre-commit), sincronizado con CACHE_VERSION.
        En iOS WKWebView el HTML recarga fresco pero el .js puede servirse del HTTP cache si la URL no
        cambia; el ?v= fuerza una URL distinta por build → cada deploy trae el código nuevo. -->
-  <script src="js/config.js?v=20261221-141746-88ef418"></script>
-  <script src="js/util.js?v=20261221-141746-88ef418"></script>
-  <script src="js/api.js?v=20261221-141746-88ef418"></script>
-  <script src="js/auth.js?v=20261221-141746-88ef418"></script>
-  <script src="js/store.js?v=20261221-141746-88ef418"></script>
-  <script src="js/view.js?v=20261221-141746-88ef418"></script>
-  <script src="js/controller.js?v=20261221-141746-88ef418"></script>
+  <script src="js/config.js?v=20261221-170240-febab1b"></script>
+  <script src="js/util.js?v=20261221-170240-febab1b"></script>
+  <script src="js/api.js?v=20261221-170240-febab1b"></script>
+  <script src="js/auth.js?v=20261221-170240-febab1b"></script>
+  <script src="js/store.js?v=20261221-170240-febab1b"></script>
+  <script src="js/view.js?v=20261221-170240-febab1b"></script>
+  <script src="js/controller.js?v=20261221-170240-febab1b"></script>
 
   <!-- PWA + propagación de versión (modelo de Otrofestiv) — fuerza la versión nueva en iOS SIN
        depender solo del SW (WKWebView lo termina entre sesiones, su controllerchange es flaky).

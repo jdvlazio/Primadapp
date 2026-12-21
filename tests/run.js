@@ -1019,6 +1019,37 @@ section('deudoresPorPersona / cuentaDe / primadaAnterior / createPrimada({asiste
   check('primadaAnterior = la de mes más reciente', Store.select.primadaAnterior().id === p3);
 }
 
+/* ---------- Apuntar una ronda ---------- */
+{
+  Store.actions.replaceState(null);
+  const A = Store.actions;
+  const a = A.addPersona({ nombre: 'Ana', estado: 'ahorrador' }), b = A.addPersona({ nombre: 'Beto', estado: 'invitado' });
+  const c = A.addPersona({ nombre: 'Caro', estado: 'ahorrador' }), fuera = A.addPersona({ nombre: 'Fuera', estado: 'invitado' });
+  const id = A.createPrimada({ principalId: a, organizadores: [a], mesContable: Util.currentMonth(),
+    productos: [{ nombre: 'Cerveza', emoji: '🍺', costoNeto: 2000, precioVenta: 3000 }] });
+  A.addAsistencia(id, b); A.addAsistencia(id, c);
+  const p = () => Store.select.state().primadas.find(x => x.id === id), pr = p().productos[0].id;
+  const gan0 = Store.select.ganancia(p());
+  check('Ronda: 1 fila por persona, sin repetidos ni ajenos', A.apuntarRonda(id, pr, [a, b, b, fuera]) === 2 && p().consumos.length === 2);
+  check('Ronda: cada quien quedó con 1', [a, b].every(x => p().consumos.filter(k => k.personaId === x && k.productoId === pr).length === 1));
+  check('Ronda: la ganancia sube 2 márgenes', Store.select.ganancia(p()) === gan0 + 2000);
+  check('Ronda: producto que no es de la primada → nada', A.apuntarRonda(id, 'otro', [a]) === 0 && p().consumos.length === 2);
+  check('Ronda: nadie elegido → nada', A.apuntarRonda(id, pr, []) === 0 && A.apuntarRonda(id, pr) === 0);
+  A.cerrarPrimada(id);
+  check('Ronda: cuenta cerrada → nada (INV#4)', A.apuntarRonda(id, pr, [a, b, c]) === 0 && p().consumos.length === 2);
+}
+
+/* Cover de un mes pasado: tocar un valor no cambia el otro */
+{
+  Store.actions.replaceState(null);
+  const A = Store.actions, a = A.addPersona({ nombre: 'Ana', estado: 'ahorrador' });
+  const id = A.createPrimada({ principalId: a, organizadores: [a], mesContable: '2020-01' });
+  A.setCover({ ahorrador: 20000, invitado: 12000 });   // el vigente cambió después de crearla
+  A.setCoverPrimada(id, { ahorrador: 18000 });
+  const c = Store.select.state().primadas.find(x => x.id === id).cover;
+  check('Cover propio: editar ahorrador conserva el de invitados que se veía (12.000)', c.ahorrador === 18000 && c.invitado === 12000);
+}
+
 /* ---------- Resumen ---------- */
 console.log(`\n${'='.repeat(50)}`);
 console.log(`Resultado: ${pass} pasaron, ${fail} fallaron`);

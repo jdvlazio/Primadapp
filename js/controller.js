@@ -56,7 +56,7 @@
   // - editPersonaId: personaId en EDICIÓN ENFOCADA dentro del tab Personas (drill-in detalle); null = lista
   // - nuevaPersona: form "Agregar persona" desplegado al pie del overlay Personas
   // - overlay 'add-asis': hoja simple para agregar asistentes del directorio
-  // - configTab: pestaña activa del overlay Configurar primada ('asistentes' | 'productos')
+  // - configSub: sección abierta en Configurar (null = la lista) · configPid: persona, si configSub === 'persona'
   // - configProd: Set de filas-acordeón de PRODUCTO expandidas en Configurar (clon de Personas)
   // - balanceOpen: panel de Balance del detalle DESPLEGADO (null = default por estado: cerrada→abierto,
   //   abierta→colapsado; bool = el usuario lo fijó a mano con el chip "Balance ▲/▼"). Se resetea a null
@@ -67,9 +67,9 @@
   // - view: VISTA actual (IA list→detalle) — 'home' (lista de primadas) | 'detalle' (operación de la activa).
   //   Reemplaza al viejo ui.tab. Cold-start y "volver" → 'home'; entrar a una primada → 'detalle' (+ pushState).
   // - authEstado: estado de la cuenta para el ícono de la topbar del home ('in'|'out'|'placeholder').
-  const ui = { view: 'home', balanceOpen: null, asisOpen: null, overlay: null, activaPid: null, wizard: null,
+  const ui = { view: 'home', balanceOpen: null, asisOpen: null, gananciaOpen: null, recibos: new Set(), overlay: null, activaPid: null, wizard: null,
                authEstado: 'placeholder', editPersonaId: null, nuevaPersona: false,
-               configTab: 'asistentes', configProd: new Set(), pagarPid: null,
+               configSub: null, configPid: null, configProd: new Set(), pagarPid: null,
                auditPid: null, apuntadores: {}, presentes: [],
                primadaMenuId: null, ajustesSec: new Set(), loginEstado: 'form', loginEmail: '', statsOpen: false, statsAnio: null };
   let sesionActiva = false;   // hay sesión Supabase (gate INVERTIDO: lectura sin sesión, escritura requiere login)
@@ -82,17 +82,35 @@
     'new-primada', 'wz-crear', 'cerrar-primada', 'reabrir-primada', 'borrar-primada',
     'add-asistencia', 'hacer-principal', 'remove-asistencia', 'toggle-exonerado', 'item-plus', 'item-minus',
     'remove-producto', 'add-producto', 'marcar-pagado', 'set-no-pagado', 'toggle-pagado', 'add-persona', 'set-estado-persona',
-    'set-estado-momento', 'borrar-mi-cuenta', 'add-asis-nuevo', 'guardar-llave-enviar', 'cuenta-pagado',
+    'set-estado-momento', 'borrar-mi-cuenta', 'add-asis-nuevo', 'guardar-llave-enviar', 'cuenta-pagado', 'open-ronda', 'apuntar-ronda',
   ]);
   // Ventana corta tras un cambio de persona en el que la lista se movió: descarta consumos accidentales.
   let bloqueoConsumoHasta = 0;
+  // DOBLE TOQUE QUE CAE EN OTRA COSA: si una hoja se cierra o cambia bajo el dedo, el segundo toque aterriza en el
+  // control que quedó debajo (medido: marcaba el pago de otra persona, o la pasaba de ahorradora a invitada). Se
+  // descarta un toque en el MISMO punto, a <350 ms, si el control ya es OTRO. Repetir sobre el mismo (+1 +1) pasa.
+  let ultimoToque = { t: 0, x: 0, y: 0, k: '' };
+  function toqueCaidoEnOtro(ev, b) {
+    if (!ev.detail) return false;                       // teclado o programático: no hay dedo
+    const u = ultimoToque, d = b.dataset, t = Date.now();
+    const k = [d.act, d.pid, d.id, d.prod, d.sub, d.estado, d.i].join('|');
+    const cae = t - u.t < 350 && Math.abs(ev.clientX - u.x) < 24 && Math.abs(ev.clientY - u.y) < 24 && k !== u.k;
+    ultimoToque = { t, x: ev.clientX, y: ev.clientY, k: cae ? u.k : k };
+    return cae;
+  }
+  let bloqueoPagoHasta = 0;   // ídem para los checks de pago, si la lista de cobro se movió
   // ?cuenta=<personaId> del link personal: se lee UNA vez al cargar y se aplica tras hidratar.
   let cuentaDelLink = null;
   try { cuentaDelLink = new URLSearchParams(location.search).get('cuenta'); } catch (_) {}
+  // Quién sos EN ESTE CELULAR (personaId, '-' = "Ahora no", null = sin responder). Preferencia del aparato, no dato
+  // de dominio: por eso no pasa por el Store ni viaja a Supabase.
+  const YO_KEY = 'laPrimada_yo';
+  try { ui.yo = localStorage.getItem(YO_KEY) || null; } catch (_) { ui.yo = null; }
+  function guardarYo(v) { ui.yo = v; try { localStorage.setItem(YO_KEY, v); } catch (_) {} }
   function backendOn() { return !!(Auth && Auth.enabled()); }     // hay backend Supabase (RLS es la frontera real)
   // Acciones que vale la pena REPETIR tras iniciar sesión: frecuentes, de un toque y sin confirmación.
   // Las destructivas (cerrar/borrar) NO se repiten solas: el usuario vuelve a pedirlas a conciencia.
-  const REPETIBLES = { 'item-plus': 'apuntar', 'item-minus': 'apuntar', 'toggle-pagado': 'marcar pagos', 'add-asistencia': 'agregar asistentes', 'cuenta-pagado': 'marcar pagos' };
+  const REPETIBLES = { 'item-plus': 'apuntar', 'item-minus': 'apuntar', 'toggle-pagado': 'marcar pagos', 'add-asistencia': 'agregar asistentes', 'cuenta-pagado': 'marcar pagos', 'open-ronda': 'apuntar' };
   // El login saltaba MUDO ("Entrar · Te enviamos un código") y además se COMÍA el toque: el anfitrión tocaba
   // 🍺 + en la fiesta, veía una pantalla de correo sin explicación y, al volver, la cerveza no estaba apuntada
   // (auditoría de producto, sep 2026). Ahora la hoja dice a qué venía y el toque se reanuda solo.
@@ -220,7 +238,7 @@
   // El panel de Balance del detalle arranca con su DEFAULT por estado (null → la Vista deriva: cerrada =
   // abierto, abierta = colapsado). Se resetea al entrar a una primada y al cerrar/reabrir, para que el
   // cambio de estado re-derive el default (p. ej. al cerrar, el Balance se despliega solo).
-  function resetBalancePanel() { ui.balanceOpen = null; ui.asisOpen = null; }   // ambos acordeones: default por estado
+  function resetBalancePanel() { ui.balanceOpen = null; ui.asisOpen = null; ui.gananciaOpen = null; ui.recibos = new Set(); }   // ambos acordeones: default por estado
 
   /* ---------- Clicks (delegados en document) ---------- */
   function onClick(ev) {
@@ -239,6 +257,7 @@
     }
 
     const b = ev.target.closest('[data-act]'); if (!b) return;
+    if (toqueCaidoEnOtro(ev, b)) return;
     // Android/móvil: si hay un input data-ch ENFOCADO con edición pendiente y el usuario toca una acción
     // que re-renderiza, el re-render DESTRUYE el input antes de que su evento 'change' (que en number/
     // type=number dispara al perder foco) alcance a correr → la edición se PIERDE. Caso real: el cover de
@@ -309,9 +328,19 @@
       // ----- navegación list→detalle (IA Tricount) -----
       case 'entrar-primada':  entrarDetalle(id); return;     // tap en hero/historial del home → abre el detalle
       case 'volver-home':     volverHome(); return;          // ← Inicio en la topbar del detalle
-      case 'open-config-primada': ui.overlay = 'config-primada'; ui.configTab = 'asistentes'; rerender(); return;  // nombre de la primada en la topbar del detalle
+      case 'open-config-primada': ui.overlay = 'config-primada'; ui.configSub = null; rerender(); return;  // nombre de la primada en la topbar del detalle
 
       // ----- panel de Balance del detalle (debajo de la Lista viva, mismo scroll): NO escritura -----
+      // Recibo de una persona en el cobro (varios pueden quedar abiertos: cerrar el anterior movería la lista bajo el dedo).
+      case 'toggle-recibo':
+        if (!ui.recibos) ui.recibos = new Set();
+        if (ui.recibos.has(pid)) ui.recibos.delete(pid); else ui.recibos.add(pid);
+        rerender(); return;
+      case 'toggle-ganancia': {
+        const p = Store.select.activePrimada(); if (!p) return;
+        ui.gananciaOpen = !View.gananciaAbierta(p, ui, Store.select.informePrincipal(p));
+        rerender(); return;
+      }
       case 'toggle-balance-panel': ui.balanceOpen = !View.balanceAbierto(Store.select.activePrimada(), ui); rerender(); return;
       case 'toggle-stats':         ui.statsOpen = !ui.statsOpen; rerender(); return;   // Estadísticas del home (lectura)
       case 'stats-anio':           { const a = b.dataset.anio; if (a) { ui.statsAnio = a; rerender(); } return; }   // selector de año
@@ -414,8 +443,9 @@
         } catch (err) { View.toast(err && err.message ? err.message : 'No se pudo crear', 'err'); }
         return;
       }
-      // Conmuta la pestaña interna de config del evento activo (Asistentes | Productos) en el gear › Primadas.
-      case 'config-tab':       ui.configTab = (b.dataset.ctab === 'productos') ? 'productos' : 'asistentes'; rerender(); return;
+      // Configurar: entrar a una fila / volver a la lista.
+      case 'config-sub':       ui.configSub = b.dataset.sub || null; rerender(); return;
+      case 'config-persona':   ui.configSub = 'persona'; ui.configPid = pid; rerender(); return;
       // Acciones destructivas: con confirmación (la cuenta cerrada congela consumos).
       // cerrar/reabrir cambian el ESTADO → la cara por defecto cambia. La acción commitea y dispara un
       // rerender por el subscribe, pero con la cara aún vieja; fijamos la cara y RE-renderizamos explícito
@@ -485,15 +515,22 @@
       case 'toggle-exonerado': { if (pid) A.toggleCoverExonerado(prm, pid); break; }
       // "Hacer principal" (fix mínimo de primada incompleta): asigna el rol principal a un ahorrador.
       // INVARIANTE #2: setRol('principal') lanza si el snapshot no es ahorrador → tryAction avisa.
-      case 'hacer-principal':  tryAction(() => A.setRol(prm, pid, 'principal')); break;
-      // Registro histórico (v7): estado de un asistente EN ESE MOMENTO (Configurar › "Cómo fue en su momento").
+      case 'hacer-principal':
+        { // Reemplazar a un anfitrión mueve la llave y el reembolso: se confirma con los dos nombres.
+          const ph = Store.select.activePrimada(), antes = ph && ph.organizadorPrincipalId;
+          if (antes && root.confirm && !root.confirm('¿Cambiar el anfitrión de ' + nomDe(antes, 'esta persona') + ' a ' + nomDe(pid, 'esta persona') + '? Va a recibir los pagos.')) return;
+        }
+        ui.configSub = null;   // antes de mutar: el commit ya re-renderiza
+        tryAction(() => { A.setRol(prm, pid, 'principal'); View.toast(nomDe(pid, 'Esa persona') + ' recibe los pagos', 'ok'); }); break;
+      // Registro histórico (v7): estado de un asistente EN ESE MOMENTO (Configurar › persona).
       // INV#2: el anfitrión no puede quedar invitado → tryAction avisa.
-      case 'set-estado-momento': tryAction(() => A.setEstadoEnEseMomento(prm, pid, b.dataset.estado)); break;
+      case 'set-estado-momento': tryAction(() => { A.setEstadoEnEseMomento(prm, pid, b.dataset.estado);
+        View.toast(nomDe(pid, 'Esta persona') + ': ' + b.dataset.estado + ' en esta primada', 'ok'); }); break;
       // "Quitar" / [✕] vive en Configurar (no en operación) y pide confirmación.
       case 'remove-asistencia':
         const apQ = Store.select.activePrimada();
         const tieneCons = !!(apQ && (apQ.consumos || []).some(x => x.personaId === pid));
-        if (!root.confirm || root.confirm('¿Quitar a ' + nomDe(pid, 'esta persona') + ' de esta primada?' + (tieneCons ? ' Se borran sus consumos.' : ''))) { A.removeAsistencia(prm, pid); if (ui.activaPid === pid) ui.activaPid = null; }
+        if (!root.confirm || root.confirm('¿Quitar a ' + nomDe(pid, 'esta persona') + ' de esta primada?' + (tieneCons ? ' Se borran sus consumos.' : ''))) { ui.configSub = null; A.removeAsistencia(prm, pid); if (ui.activaPid === pid) ui.activaPid = null; }
         break;
       // MODELO 3 — Lista viva: el chip (consumido o disponible) usa item-plus/minus directo (changeItem).
       // El disponible 0→1 también es item-plus (ya no hay "add-item" ni picker aparte).
@@ -502,6 +539,23 @@
       case 'item-plus':         A.changeItem(prm, pid, b.dataset.prod, +1); marcarApuntando(); View.flashConsumo(pid, b.dataset.prod); break;
       case 'item-minus':        A.changeItem(prm, pid, b.dataset.prod, -1); marcarApuntando(); View.flashConsumo(pid, b.dataset.prod); break;
 
+      // ----- Una ronda: un producto para varios de una vez -----
+      case 'open-ronda':  ui.overlay = 'ronda'; ui.ronda = { prod: null, pids: new Set() }; rerender(); return;
+      case 'ronda-prod':  ui.ronda.prod = ui.ronda.prod === b.dataset.prod ? null : b.dataset.prod; rerender(); return;
+      case 'ronda-quien': if (!ui.ronda.pids.delete(pid)) ui.ronda.pids.add(pid); rerender(); return;
+      case 'apuntar-ronda': {
+        const r = ui.ronda, ap = Store.select.activePrimada();
+        const pr = ap && r && ap.productos.find(x => x.id === r.prod);
+        if (!pr || !r.pids.size) return;
+        ui.overlay = null; ui.ronda = null;                 // antes de mutar: cada commit re-renderiza
+        // Quien ya había pagado queda con un consumo que nadie cobró: se NOMBRA, no se decide por el anfitrión.
+        const yaPagaron = [...r.pids].filter(x => ap.asistencias.some(a => a.personaId === x && a.pagado && !Store.select.esPrincipal(ap, a)));
+        const n = A.apuntarRonda(prm, pr.id, [...r.pids]);
+        marcarApuntando();
+        if (n) View.toast('Apuntado: ' + (pr.emoji && pr.emoji !== '•' ? pr.emoji + ' ' : '') + pr.nombre + ' ×' + n + (yaPagaron.length ? '. Ya había pagado: ' + yaPagaron.map(x => nomDe(x, '')).join(', ') : ''), 'ok');
+        else View.toast('No se apuntó nada', 'err');
+        rerender(); return;
+      }
       // ----- Lista viva: activar/colapsar la persona (UNA a la vez). Tap otra reemplaza (colapsa la anterior). -----
       case 'activar-asis': {
         // Se mide ANTES del re-render dónde estaba la fila tocada; después la Vista compensa el scroll para
@@ -573,6 +627,8 @@
         const asis = ap && (ap.asistencias || []).find(x => x.personaId === pid);
         if (!asis) return;
         const eraPagado = !!asis.pagado;
+        if (Date.now() < bloqueoPagoHasta) return;
+        const topAntes = b.getBoundingClientRect ? b.getBoundingClientRect().top : null;
         const antes = Store.select.informePrincipal(ap).saldoPendiente;
         A.setPagado(prm, pid, !eraPagado);
         const nom = nomDe(pid, 'Alguien');
@@ -582,9 +638,18 @@
         else View.toast('✓ ' + nom + ' pagó ' + Util.peso(totalDe(pid)), 'ok');
         const despues = Store.select.informePrincipal(Store.select.activePrimada()).saldoPendiente;
         if (!eraPagado && antes > 0 && despues === 0) { ui.activaPid = null; ui.asisOpen = false; ui.balanceOpen = true; }
-        rerender(); return;
+        rerender();
+        // Saldar al último pliega Asistentes y quita la llave: lo de arriba cambia de alto. La fila tocada se queda
+        // bajo el dedo; si no hubo scroll para compensar, se ignora un segundo toque inmediato.
+        if (View.anclarNodo(`.bal-pay[data-pid="${pid}"]`, topAntes)) bloqueoPagoHasta = Date.now() + 300;
+        return;
       }
       // ----- La cuenta de UNA persona (todas sus primadas) -----
+      case 'open-yo':       ui.overlay = 'yo'; rerender(); return;
+      case 'set-yo':        guardarYo(pid); ui.overlay = null; rerender(); return;
+      case 'yo-saltar':     guardarYo('-'); ui.overlay = null; rerender(); return;
+      case 'toggle-home-cobrar':  ui.homeCobrar = !ui.homeCobrar; rerender(); return;
+      case 'toggle-home-pasadas': ui.homePasadas = !ui.homePasadas; rerender(); return;
       case 'open-cuenta':   ui.overlay = 'cuenta'; ui.cuentaPid = pid; rerender(); return;
       case 'cuenta-pagado': {
         const p = (Store.select.state().primadas || []).find(x => x.id === id);
@@ -688,8 +753,8 @@
       // interacción (el propio toggle, o cerrar Configurar). onInput ya cubre el vivo; esto es la red del blur.
       case 'cover-ahorrador': A.setCover({ ahorrador: v }, { quiet: true }); break;
       case 'cover-invitado':  A.setCover({ invitado: v }, { quiet: true }); break;
-      case 'cover-primada-ahorrador': A.setCoverPrimada(id, { ahorrador: v }, { quiet: true }); View.actualizarCoverGrupo('ahorrador', Number(v) || 0); break;
-      case 'cover-primada-invitado':  A.setCoverPrimada(id, { invitado: v }, { quiet: true }); View.actualizarCoverGrupo('invitado', Number(v) || 0); break;
+      case 'cover-primada-ahorrador': A.setCoverPrimada(id, { ahorrador: v }, { quiet: true }); break;
+      case 'cover-primada-invitado':  A.setCoverPrimada(id, { invitado: v }, { quiet: true }); break;
       // Precios de producto de la primada → commitQuiet en el Store (sin re-render, no pierde foco).
       case 'costo-producto':  A.setPreciosProducto(prm, id, { costoNeto: v }); break;
       case 'venta-producto':  A.setPreciosProducto(prm, id, { precioVenta: v }); break;
@@ -723,16 +788,14 @@
   // igual de seguro que commitQuiet. wzSync/add-producto leen ese value del DOM al confirmar.
   function onInput(ev) {
     const t = ev.target; if (!t || !t.dataset) return;
-    // Cover PROPIO en vivo (Configurar › "Cómo fue en su momento"): commitea el modelo EN CADA TECLA (evento
-    // `input`, no espera al `change`/blur que en Android se PERDÍA) y refresca el header "Cover $X" de arriba
-    // de forma QUIRÚRGICA (sin re-render → no pierde foco ni suelta teclas). El re-render estructural completo
-    // llega en el blur (onChange). Gate de escritura igual que onChange.
+    // Cover PROPIO en vivo (Configurar › "Cover de ese mes"): commitea el modelo EN CADA TECLA (evento `input`, no
+    // espera al `change`/blur que en Android se PERDÍA), sin re-render → no pierde foco. La lista de Configurar lo
+    // muestra al volver. Gate de escritura igual que onChange.
     const chLive = t.dataset.ch;
     if (chLive === 'cover-primada-ahorrador' || chLive === 'cover-primada-invitado') {
       if (backendOn() && !sesionActiva) return;   // sin sesión: onChange/onClick abre el login; acá no escribimos
       const estado = chLive === 'cover-primada-ahorrador' ? 'ahorrador' : 'invitado';
       Store.actions.setCoverPrimada(t.dataset.id, { [estado]: t.value }, { quiet: true });
-      View.actualizarCoverGrupo(estado, Number(t.value) || 0);
       return;
     }
     // Cover GLOBAL en vivo (Ajustes): guarda el modelo POR TECLA (no espera al change/blur que en Android se
@@ -801,6 +864,7 @@
   }
 
   let appIniciada = false;
+  let yaCargo = false;
 
   // Hidrata y muestra la app autenticada (una sola vez).
   async function iniciarApp() {
@@ -815,7 +879,7 @@
     // El splash cubre la pantalla, así que este respiro no se ve (y el min-display lo absorbe).
     await new Promise(function (r) { setTimeout(r, 650); });
     await Store.load();                        // hidrata el AppState desde Api (async)
-    resetBalancePanel();                       // panel de balance: default por estado de la primada cargada
+    if (!yaCargo) { resetBalancePanel(); yaCargo = true; }   // default por estado; al volver del login NO se pliega lo que estabas usando
     // Link personal (?cuenta=<id>): abre la cuenta de esa persona encima del home.
     if (cuentaDelLink && Store.select.persona(cuentaDelLink)) { ui.overlay = 'cuenta'; ui.cuentaPid = cuentaDelLink; cuentaDelLink = null;
       try { history.replaceState(history.state, '', location.pathname); } catch (_) {} }
@@ -846,7 +910,7 @@
         sesionActiva = !!session;
         cargarMiEmail();                        // para la presencia ("quién está apuntando")
         if (View.renderAuthButton) View.renderAuthButton(sesionActiva ? 'in' : 'out');
-        if (ui.overlay === 'login' && sesionActiva) ui.overlay = ui.overlayPrevio === 'cuenta' ? 'cuenta' : null;   // cerrar la hoja al iniciar sesión
+        if (ui.overlay === 'login' && sesionActiva) ui.overlay = ui.overlayPrevio === 'cuenta' || (ui.overlayPrevio === 'ronda' && ui.ronda) ? ui.overlayPrevio : null;   // cerrar la hoja al iniciar sesión
         appIniciada = false;
         // Recargar y, YA con los datos frescos pintados, repetir el toque que disparó el login.
         Promise.resolve(iniciarApp()).then(() => { if (sesionActiva) reanudarIntento(); });

@@ -220,9 +220,7 @@ El JS vive en módulos separados. **Respetar la separación es la regla #1.**
   `setCoverPrimada` (cover histórico) y `setCover` (cover global) **NO** pueden depender del evento `change` (que en
   `type=number` dispara **al blur**), porque **en Android ese `change` se PIERDE** si un re-render destruye el `<input>`
   antes (o si el blur no llega). Patrón robusto: el controller (`onInput`) commitea el modelo **por tecla** con
-  `setX(..., { quiet:true })` (= muta + upsert **debounced**, **sin** re-render, no rompe foco). Si hay un total
-  **in-place** que refrescar (el header `Cover $X` del grupo en Configurar), la **Vista** lo actualiza **quirúrgico**
-  vía `View.actualizarCoverGrupo(estado, monto)` (la Vista dibuja → MVC intacto; el header lleva `data-cover-grp`). El
+  `setX(..., { quiet:true })` (= muta + upsert **debounced**, **sin** re-render, no rompe foco). El
   `change` (blur) sigue haciendo el **re-render estructural** completo. Clave: con `{quiet:true}` el modelo queda
   correcto **aunque el `change` nunca dispare** en el dispositivo. *(El viejo "`setCover` es la excepción a la excepción
   con `commit`" quedó OBSOLETO: ahora ambos covers usan este tercer modo.)*
@@ -247,56 +245,27 @@ El JS vive en módulos separados. **Respetar la separación es la regla #1.**
   - **"···" por primada** (hero + filas) → hoja con **Reabrir** (si cerrada) / **Eliminar** (con confirmación, sin swipe).
 - **DETALLE = espacio operativo de la primada activa.**
   - **Topbar del detalle:** **← Inicio** (`volver-home`) · **el NOMBRE "Ana + Caro ›" ES el botón de configurar**
-    (`open-config-primada` → hoja `configPrimadaSheet`: Asistentes | Productos). *(Oct 2026: antes era un engranaje
+    (`open-config-primada` → hoja `configPrimadaSheet`: una LISTA de filas, ver "Configurar sin riesgo"). *(Oct 2026: antes era un engranaje
     idéntico al de Ajustes de la app en el home y no se distinguían. Patrón "Info del grupo" de WhatsApp: lo que es
     de algo se abre tocando ese algo. El engranaje vive SOLO en el home = Ajustes de la app.)*
   - **Cuerpo:** **Lista viva** (Consumos, Modelo 3) **+ panel de Balance** debajo (mismo scroll, subordinado). Un chip
     **"Balance ▲/▼"** lo despliega/colapsa (`toggle-balance-panel`, `ui.balanceOpen`). Default por FASE (`faseCobro`): en curso =
     colapsado; CERRADA **o abierta con su día YA PASADO** = desplegado y Asistentes plegado (oct 2026: casi nunca se
     cierra esa noche y al otro día lo que toca es cobrar; sin día o el mismo día sigue siendo fiesta en curso). Reusa `balancePrimada()` (resumen ejecutivo, state-aware).
-  - **Balance = RESUMEN EJECUTIVO para el Tesorero (DESIGN.md §2.11.1.a):** al abrir el panel se ve TODO de una
-    (SIN acordeón interno — el viejo `toggle-balance`/`ui.balance` se ELIMINÓ). El motor (`informePrincipal` + selectores)
-    calcula TODO con las identidades, pero el body **solo MUESTRA lo accionable**, en este orden: **1) HÉROE Ganancia**
-    (teal siempre — regla global; cerrada "· al Tesorero", abierta + nota "Provisional") · **2) REPARTO** (`.bal-stat`
-    "Reparto a ahorradores" + `$X c/u` UNA vez + **lista NOMBRADA de beneficiarios** `.bal-rep`: **solo los nombres**
-    —el monto va en la cabecera, NO por fila (§0 no repetir); el **ANFITRIÓN va en la lista, marcado** —siempre es
-    ahorrador, también recibe; los invitados NO. Es a quiénes distribuye el Tesorero, distinto del cobro) ·
-    **3) Composición** (Cover · Margen · **"Reembolso a {Anfitrión}"** atenuado —nombra al destinatario— · Sobrante si >0,
-    SIN líneas por fila) · **4) Cobro** (**EL ÚNICO SITIO DONDE SE COBRA**: cada fila lleva el check de pago
-    `toggle-pagado` —aro ámbar = debe / teal con ✓ = pagó—. **PAGAR ES UN MOMENTO DISTINTO DEL CONSUMO**
-    (decisión del PM, sep 2026): pasa **mirando el Balance**, casi siempre al día siguiente, cuando alguien
-    transfiere y la primada ya está cerrada. Por eso el check **se quitó de la lista viva**, donde estaba
-    DUPLICADO: esa lista es para **apuntar**, y solo **informa** quién saldó (chulo inline + nombre en teal) y
-    quién debe (monto ámbar) — *informar es lectura, cobrar es acción*. El anfitrión no lo lleva (auto-saldado)
-    pero **reserva la columna vacía** (`.asis-pay-sp`), y el recibo reserva ese mismo ancho, para que las
-    cifras no se descuadren. El riesgo de **toque accidental sobre un documento** se asume: es **reversible**
-    de un toque y avisa con toast. **La sección de consumo se sigue llamando "Asistentes" en las dos fases**
-    (se evaluó renombrarla a "Consumos" en las cerradas y se descartó): su contador son **personas** y su
-    "+ Agregar" agrega **personas** — el verbo cambia de fase, el objeto no.
-    Cabecera "Por cobrar $X"/"✓ Todo cobrado" + **🔑 Bre-B del anfitrión SOLO si
-    hay saldo pendiente** —los deudores la miran para pagar, abierta o cerrada; se oculta al estar todo cobrado— +
-    lista = **registro TRANSPARENTE del consumo de cada quien**: deudores ámbar / saldados check teal, y el
-    **ANFITRIÓN aparece SIEMPRE como saldado** (consumo en mano, marcado "Anfitrión"): su total se ve igual que el de
-    todos —el cruce de cuentas ya está en Reembolso + Margen—.
-    ⚠️ **ORDEN ESTABLE, igual que la lista viva (revisión táctil, sep 2026):** es **UNA sola lista** de todas las
-    asistencias con total > 0, ordenada por **total DESCENDENTE** —criterio que **no depende de si pagó**— y
-    chulear un pago **solo cambia la tinta**. Antes se partía en dos grupos (deudores arriba, saldados abajo) y al
-    marcar un pago la persona **MIGRABA de grupo**: medido con el scroll quieto, **tres toques en el mismo punto
-    marcaron como pagadas a TRES PERSONAS DISTINTAS**. Acá cuesta plata de verdad (se salda a quien no pagó).
-    **Nunca volver a agrupar por estado de pago.** *(El monto mostrado no cambia: con pago binario el saldo de un
-    deudor ES su total.)*). **Bre-B: en el Balance Y en el informe PNG** *(se revirtió la regla vieja "informe NO", sep 2026: el PNG es lo
-    que circula por el chat familiar y el que debe lo mira JUSTO para pagar — sin la llave tenía que abrir la app).
-    En ambos sitios aparece **solo si hay saldo pendiente** y solo si hay llave cargada (snapshot `pago.breB`, con
-    respaldo en la persona vigente).*
-    **Un solo divisor** (composición | cobro). Se quitaron:
-    **ACTA DE CIERRE (cerrada con deuda):** bajo el héroe "Ganancia · al Tesorero" va la nota ámbar
-    **"$X aún por cobrar"** (`.bal-note.pend`) — la ganancia es la cifra contable y el
-    Tesorero ve de una que parte no está en caja. En el **informe** (PNG, v14) la deuda va ARRIBA como "Por cobrar $X"
-    (no hay nota bajo la ganancia) y la cerrada NO lleva "Cuenta al …" (es acta, no cuenta en curso). Los recibos por persona se CONSERVAN en la cerrada
-    (cerrar no detiene los pagos, INV#4). Se quitaron:
-    "Ganancia" como línea (vive solo en el héroe), `Recaudo teórico`/`Recaudado · de terceros · del principal`/`Por cobrar`
-    duplicado, y los hairlines por fila. El **auto-abono del principal sigue vivo en el modelo** (mantiene
-    `real+pendiente=teórico`), solo no se pinta.
+  - **Balance = EL COBRO PRIMERO (DESIGN.md §2.11.1.a; dic 2026, revierte "héroe Ganancia"):** titular **Por cobrar $X** +
+    "5 de 15 ya pagaron" · Enviar cuenta · 🔑 Bre-B (solo con deuda) · **una fila por persona** · **"Ganancia y reparto"**
+    en una línea plegada (Cover · Margen · Reembolso a {Anfitrión} · Sobrante · quiénes reciben, anfitrión marcado). Solo se
+    abre sola en la **cerrada sin deuda**. Motivo medido: el primer check de pago estaba a 869px y el panel medía 3.380px.
+    **Es EL ÚNICO SITIO DONDE SE COBRA**: el check `toggle-pagado` (aro ámbar = debe / teal ✓ = pagó) vive acá y no en la
+    lista viva, que solo INFORMA (pagar es otro momento que consumir). Tocar el **nombre** abre el recibo
+    (`toggle-recibo`, `ui.recibos`), nunca marca. El anfitrión está auto-saldado: sin check, con la columna vacía reservada
+    (`.asis-pay-sp`). Pago reversible de un toque, avisa con la cifra.
+    ⚠️ **ORDEN ESTABLE:** UNA lista por **total DESCENDENTE**, que no depende de si pagó. Agrupar por estado de pago hacía
+    que tres toques en el mismo punto marcaran a TRES PERSONAS DISTINTAS. **Nunca volver a agrupar por pago.** Además
+    `View.anclarNodo` mantiene quieta la fila tocada y `bloqueoPagoHasta` (300 ms) descarta el toque siguiente si no se pudo.
+    La sección de consumo se sigue llamando "Asistentes" en las dos fases. Bre-B va en Balance Y en el informe PNG, solo con
+    deuda y llave (`pago.breB`, respaldo en la persona). Cerrar no detiene los pagos (INV#4). El auto-abono del principal
+    sigue en el modelo (`real+pendiente=teórico`), solo no se pinta.
   - **Presencia** ("X está apuntando") y el **indicador offline** viven DENTRO del detalle (se desuscriben en el home).
 - **Ajustes GLOBALES = pantalla PLANA (sin tabs)**, desde el ⚙ del home (`ajustesSheet`). Secciones como
   **ACORDEONES con (v)**, COLAPSADAS por defecto (la primera pantalla queda corta; "Agregar persona" a la mano):
@@ -482,7 +451,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
 - **CONFIRMACIÓN IMPLÍCITA al apuntar:** `View.flashConsumo(pid, prodId)` — destello corto (`transform`, no
   toca layout) sobre la cifra que cambió y sobre el total de la persona. Apuntar **no avisaba NADA** (ni toast
   ni animación) y un consumo fantasma quedaba con aspecto de dato legítimo. Es **quirúrgico** (la Vista dibuja
-  → MVC intacto, igual que `actualizarCoverGrupo`). ⚠️ El keyframe anima el color hacia **`--ink`**, NO hacia el
+  → MVC intacto, igual que `anclarFila`). ⚠️ El keyframe anima el color hacia **`--ink`**, NO hacia el
   acento: el `×N` ya es teal en reposo, así que animar al acento no se veía. Lo llama el controller **justo después** de la acción
   —cuando el commit ya re-renderizó— y así no mete estado de animación en el Store. Respeta
   `prefers-reduced-motion`. **NO se usó toast con "Deshacer"** (descartado: dispararía en cada cerveza y tapa
@@ -623,7 +592,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
 - **Organizadores y principal:** sin cover, consumen normal, su margen va al fondo. El **principal siempre es ahorrador**,
   recibe los pagos (llave `breB`), **recupera su costo neto** y **entrega solo la ganancia al Tesorero** (saldo del principal = 0).
 - **`coverExonerado`** existe como override manual (cortesía/niños), además del cover-free por rol. **La cortesía se
-  edita desde "+ Exonerar cover"** al pie de Configurar › Asistentes (junto a "+ Agregar asistente"): abre una hoja
+  edita desde "+ Exonerar cover"** al pie de Configurar (junto a "+ Agregar asistente"): abre una hoja
   (`exonerarSheet`) con los asistentes que PAGAN cover; tap = exonerar/cobrar (toggle, `toggle-exonerado`, check teal).
   **Ya NO se decide al agregar** (el doble botón "Agregar / Sin cover" era confuso) **ni hay toggle por fila** (metía
   "Sin cover" en cada asistente). En la lista de Configurar, **solo el exonerado** lleva un tag tenue `sin cover`
@@ -640,7 +609,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   `coverDe` lo usa **aunque esté abierta**; `cerrarPrimada` NO lo pisa; default false = se comporta como cualquiera) +
   **estado EN ESE MOMENTO por asistente** (`setEstadoEnEseMomento` corrige el snapshot histórico de una asistencia —
   p.ej. alguien que era invitado y hoy es ahorrador; respeta INV#2, **no toca el directorio** → INV#1 intacta). UI:
-  sección **"Cómo fue en su momento"** en Configurar, visible SOLO si `mesContable < Util.currentMonth()` (mes pasado).
+  fila **"Cover de ese mes"** en Configurar (el estado de entonces, en la pantalla de cada persona), visible SOLO si `mesContable < Util.currentMonth()` (mes pasado).
 - **PRODUCTO NUEVO DESDE LA FICHA DE UNA PERSONA (fricción en primadas reales, oct 2026).** Agregar un asistente
   era obvio ("+ Agregar" a la vista), pero agregar un producto solo existía escondido en ⚙ Configurar › Productos.
   El caso real es "alguien pide algo que no estaba": la ficha de esa persona lleva **"+ Producto nuevo"** al pie de
@@ -663,8 +632,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   ganancia): la única forma de acordarse era entrar y desplegar el Balance, y al mes siguiente esa plata se
   olvidaba. Dos piezas: **(a)** el **dot** de una cerrada con deuda es **ÁMBAR** (`.dot.idle`, "pendiente"),
   no gris; **(b)** bloque **`POR COBRAR`** (`porCobrarCard`) sobre Próximas: **total** + **una fila por
-  primada** (tap = entrar a cobrar) con los deudores de subtexto (**≤3 nombres, si no "N personas"** — mismo
-  criterio que "Núcleo fiel"). **Sin deuda no se pinta nada** (muestra la excepción, no la regla).
+  persona** (tap = su cuenta; dic 2026, antes por primada). **Sin deuda no se pinta nada** (muestra la excepción, no la regla).
 - **EL LOGIN DICE A QUÉ VENÍA Y NO SE COME EL TOQUE (auditoría de producto, sep 2026).** El gate invertido
   abría una hoja **muda** ("Entrar · Te enviamos un código") y **descartaba la acción**: el anfitrión tocaba
   `🍺 +` en la fiesta, veía una pantalla de correo sin explicación y, al volver, la cerveza **no estaba
@@ -692,7 +660,23 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   gente (`primadaAnterior`): sus productos con precios y sus asistentes ya marcados, en UNA pantalla "Revisá y creá"
   (anfitrión —se elige, rota cada mes—, chips de asistentes, resumen de productos, mes/día). `createPrimada({asistentes})`
   los mete en un solo commit con su estado vigente como snapshot. NO copia organizadores (se asignan en Configurar).
-- **LA CUENTA DE CADA PERSONA (oct 2026).** "Por cobrar" del home suma una sublista **"Por persona"**
+- **CINCO MEJORAS DE UX (dic 2026, aprobadas por el PM con antes/después).** Detalle visual en DESIGN.md.
+  - **Cobrar primero:** ver Balance arriba.
+  - **Apuntar una ronda:** `rondaSheet` (link sobre la lista de asistentes) → un producto + varias personas →
+    `Store.actions.apuntarRonda(primadaId, prodId, personaIds)` (1 fila por persona, ignora repetidos y no asistentes, nada si
+    está cerrada; devuelve cuántos). 5 personas: de 10 toques + 7 scrolls a 8 toques. La ficha por persona no cambia.
+  - **UNA lista de deudas en el inicio, por PERSONA** (revierte la fila por primada de `porCobrarCard`): la deuda por
+    primada se lee en la fila de la primada ("faltan $77.500"). `primadaDe(p)` → "Primada de Sofía".
+  - **Cada quien ve lo suyo:** `ui.yo` en `localStorage` `laPrimada_yo` (preferencia del celular, NO dominio, NO permiso;
+    `'-'` = "Ahora no"). Con identidad, "Hola, X" + su cuenta arriba y lo de todos plegado. Se elige o cambia en Ajustes.
+  - **Configurar sin riesgo:** lista de filas; nada destructivo en la primera pantalla (`config-sub`, `config-persona`).
+  - **GUARDIÁN DE DOBLE TOQUE (`toqueCaidoEnOtro`, controller):** descarta un toque en el MISMO punto (<24px, <350 ms) si el
+    control ya es OTRO (hoja que se cerró o cambió bajo el dedo). Medido sin él: el segundo toque de "Apuntar" cambiaba el pago
+    de otra persona (24 de 45) y en Configurar pasaba a alguien de ahorrador a invitado. Repetir sobre el mismo (+1 +1) pasa.
+    En Playwright, dos controles distintos en el mismo punto necesitan 360 ms entre clics.
+  - Cambiar de anfitrión **confirma** con los dos nombres; cambiar el estado de alguien en la primada avisa con toast; la
+    ronda a quien ya pagó lo NOMBRA en el aviso (no lo vuelve a poner en deuda: eso lo decide el anfitrión).
+- **LA CUENTA DE CADA PERSONA (oct 2026).** "Por cobrar" del home es la lista **por persona**
   (`deudoresPorPersona`) → hoja `cuenta` (`cuentaDe`): lo que debe en cada primada, la llave Bre-B del anfitrión de
   CADA una, "Ya pagué" por primada y "Enviar cuenta de cobro" con un link `?cuenta=<id>` que abre esa hoja (el
   parámetro se limpia al aplicarlo). Mismo universo que `deudasPendientes` (sin la activa abierta) → la fila y la
