@@ -312,6 +312,7 @@ section('Acciones e invariantes');
   check('INV#2: setRol principal sobre invitado se permite', !threw2);
   { const pp = Store.select.state().primadas.find(p => p.id === pid2);
     eq('Anfitrión invitado: es el principal', pp.organizadorPrincipalId, invB);
+    check('Cambiar anfitrión pasa los productos frontados al nuevo', pp.productos.length > 0 && pp.productos.every(x => x.aportadoPor === invB));
     eq('Anfitrión invitado NO entra al reparto', Store.select.asistenciasAhorradoras(pp).some(a => a.personaId === invB), false);
     Store.actions.setRol(pid2, ahorrA, 'principal'); }
 

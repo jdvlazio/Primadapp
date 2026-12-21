@@ -905,6 +905,9 @@
       if (rol === 'principal') {
         // INV#2 (dic 2026): el anfitrión puede ser invitado (recibe pagos, NO entra al reparto).
         p.asistencias.forEach(x => { if (x.rol === 'principal') x.rol = 'organizador'; });   // INVARIANTE #3: único principal
+        // Lo que había frontado el anfitrión anterior pasa al nuevo (si no, su reembolso quedaba en $0).
+        const prev = p.organizadorPrincipalId;
+        if (prev && prev !== personaId) (p.productos || []).forEach(pr => { if (pr.aportadoPor === prev) pr.aportadoPor = personaId; });
         a.rol = 'principal';
         p.organizadorPrincipalId = personaId;
         const per = select.persona(personaId); p.pago = { breB: per ? per.breB : null };
