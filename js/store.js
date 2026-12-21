@@ -749,12 +749,11 @@
     createPrimada({ fecha, mesContable, organizadores, principalId, nombre, productos, asistentes } = {}) {
       organizadores = Array.isArray(organizadores) ? organizadores.slice() : [];
       if (principalId && !organizadores.includes(principalId)) organizadores.unshift(principalId);
-      // INVARIANTE #2: el principal debe ser ahorrador (estado vigente al crear → snapshot ahorrador).
+      // INV#2 (dic 2026): el anfitrión PUEDE ser invitado — solo recibe pagos; el reparto sigue siendo de ahorradores.
       let principalPer = null;
       if (principalId) {
         principalPer = select.persona(principalId);
         if (!principalPer) throw new Error('createPrimada: el organizador principal no existe');
-        if (principalPer.estado !== 'ahorrador') throw new Error('createPrimada: el organizador principal debe ser ahorrador');
       }
       const f = fechaOpcional(fecha);                // día OPCIONAL: si no viene fecha completa → SIN día ('')
       // productos: si el wizard pasa un set propio (editado/desde cero) se usa ese (snapshot del evento);
@@ -904,8 +903,7 @@
       const p = findPrimada(primadaId); if (!p || p.estado === 'cerrada') return;
       const a = p.asistencias.find(x => x.personaId === personaId); if (!a) return;
       if (rol === 'principal') {
-        // INVARIANTE #2: el principal debe ser ahorrador EN ESE MOMENTO (snapshot).
-        if (a.estadoEnEseMomento !== 'ahorrador') throw new Error('setRol: el principal debe ser ahorrador (snapshot)');
+        // INV#2 (dic 2026): el anfitrión puede ser invitado (recibe pagos, NO entra al reparto).
         p.asistencias.forEach(x => { if (x.rol === 'principal') x.rol = 'organizador'; });   // INVARIANTE #3: único principal
         a.rol = 'principal';
         p.organizadorPrincipalId = personaId;
@@ -945,7 +943,6 @@
       const p = findPrimada(primadaId); if (!p || p.estado === 'cerrada') return;
       const a = p.asistencias.find(x => x.personaId === personaId); if (!a) return;
       const e = normEstado(estado);
-      if (a.rol === 'principal' && e !== 'ahorrador') throw new Error('setEstadoEnEseMomento: el anfitrión debe ser ahorrador (INV#2)');
       a.estadoEnEseMomento = e; commit({ kind: 'primada', id: primadaId });
     },
     // v6: cada +1 = INSERT una fila de consumo (granular, evita el lost-update); cada −1 = DELETE la

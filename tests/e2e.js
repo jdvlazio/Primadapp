@@ -214,14 +214,14 @@ check('Config-primada = SOLO config del evento (sin Calendario ni "Nueva primada
   !/data-act="new-primada"/.test(q('#overlay').innerHTML) && !/data-act="overlay-tab"/.test(q('#overlay').innerHTML));
 check('Aviso "falta anfitrión" visible (incompleta)', /falta anfitrión/.test(q('#overlay').innerHTML));
 // Beto es INVITADO → la UI NO le ofrece "Hacer principal" (INVARIANTE #2 por construcción).
-check('Beto (invitado) SIN botón "Hacer principal"', !q(`[data-act="hacer-principal"][data-pid="${beto.id}"]`));
+check('Beto (invitado) también puede ser anfitrión', !!q(`[data-act="hacer-principal"][data-pid="${beto.id}"]`));
 // Ana es ahorrador → sí se le ofrece. Click la hace principal.
 click(`[data-act="hacer-principal"][data-pid="${ana.id}"]`);
 eq('Ana es el principal', prm().organizadorPrincipalId, ana.id);
 check('Ya no está incompleta', !Store.select.primadaIncompleta(prm()));
 check('Snapshot de la llave Bre-B del principal en pago', 'breB' in prm().pago);
 // Completa → ya no hay botones "Hacer principal" (rol fijo tras asignar).
-check('Sin "Hacer principal" una vez completa', !q('[data-act="hacer-principal"]'));
+check('Completa: se puede CAMBIAR de anfitrión (Beto lo ofrece, Ana no)', !!q(`[data-act="hacer-principal"][data-pid="${beto.id}"]`) && !q(`[data-act="hacer-principal"][data-pid="${ana.id}"]`));
 click('[data-act="close-overlay"]');
 
 /* ---------- 5. Consumos ± (Lista viva: chips inline) ---------- */
@@ -1241,8 +1241,8 @@ const martaAsis = () => st().primadas.find(p => p.id === past).asistencias.find(
 const prmPast = () => st().primadas.find(p => p.id === past);
 check('Primada pasada: aparece "Cómo fue en su momento" (.cfg-hist)', !!q('.cfg-hist') && /Cómo fue en su momento/.test(q('#overlay').innerHTML));
 eq('Marta entra con el estado de HOY (ahorrador)', martaAsis().estadoEnEseMomento, 'ahorrador');
-check('Anfitrión: su botón "Invitado" va deshabilitado (INV#2)',
-  !!q(`[data-act="set-estado-momento"][data-pid="${hAna}"][data-estado="invitado"]`) && q(`[data-act="set-estado-momento"][data-pid="${hAna}"][data-estado="invitado"]`).disabled);
+check('Anfitrión: su botón "Invitado" está habilitado (INV#2 dic 2026)',
+  !!q(`[data-act="set-estado-momento"][data-pid="${hAna}"][data-estado="invitado"]`) && !q(`[data-act="set-estado-momento"][data-pid="${hAna}"][data-estado="invitado"]`).disabled);
 click(`[data-act="set-estado-momento"][data-pid="${hMarta}"][data-estado="invitado"]`);   // corrige el snapshot histórico
 eq('Estado histórico de Marta → invitado', martaAsis().estadoEnEseMomento, 'invitado');
 eq('El DIRECTORIO no cambia: Marta sigue ahorradora hoy (INV#1)', Store.select.persona(hMarta).estado, 'ahorrador');

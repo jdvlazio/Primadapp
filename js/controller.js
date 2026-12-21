@@ -384,7 +384,7 @@
         if (w.paso === 1) {
           if (!w.principalId) { View.toast('Elegí el anfitrión', 'err'); return; }
           const per = Store.select.persona(w.principalId);
-          if (!per || per.estado !== 'ahorrador') { View.toast('El anfitrión debe ser ahorrador', 'err'); return; }
+          if (!per) { View.toast('Elegí el anfitrión', 'err'); return; }
         }
         if (w.paso === 2) {
           w.productos = w.productos.filter(p => (p.nombre || '').trim());   // descarta filas vacías
@@ -398,7 +398,7 @@
         if (w.paso === 'rev') {
           if (!w.principalId) { View.toast('Elegí el anfitrión', 'err'); return; }
           const per = Store.select.persona(w.principalId);
-          if (!per || per.estado !== 'ahorrador') { View.toast('El anfitrión debe ser ahorrador', 'err'); return; }
+          if (!per) { View.toast('Elegí el anfitrión', 'err'); return; }
         }
         try {
           const id = A.createPrimada({

@@ -299,7 +299,7 @@ section('Acciones e invariantes');
   const inv = Store.actions.addPersona({ nombre: 'Invi', estado: 'invitado' });
   let threw = false;
   try { Store.actions.createPrimada({ principalId: inv, organizadores: [inv] }); } catch (e) { threw = true; }
-  check('INV#2: createPrimada con principal invitado lanza error', threw);
+  check('INV#2 (dic 2026): createPrimada con anfitrión invitado SÍ se permite', !threw);
 
   // INVARIANTE #2 — setRol a principal sobre snapshot invitado lanza
   Store.actions.replaceState(null);
@@ -309,7 +309,11 @@ section('Acciones e invariantes');
   Store.actions.addAsistencia(pid2, invB);   // invitada como asistente normal
   let threw2 = false;
   try { Store.actions.setRol(pid2, invB, 'principal'); } catch (e) { threw2 = true; }
-  check('INV#2: setRol principal sobre snapshot invitado lanza error', threw2);
+  check('INV#2: setRol principal sobre invitado se permite', !threw2);
+  { const pp = Store.select.state().primadas.find(p => p.id === pid2);
+    eq('Anfitrión invitado: es el principal', pp.organizadorPrincipalId, invB);
+    eq('Anfitrión invitado NO entra al reparto', Store.select.asistenciasAhorradoras(pp).some(a => a.personaId === invB), false);
+    Store.actions.setRol(pid2, ahorrA, 'principal'); }
 
   // INVARIANTE #4 — cerrada congela consumos pero ACEPTA pagos (binario)
   const pid3 = Store.actions.createPrimada({ principalId: ahorrA, organizadores: [ahorrA] });
@@ -711,7 +715,8 @@ section('Registro histórico: cover propio de la primada + estadoEnEseMomento po
   eq('coverDe usa el cover PROPIO aunque esté ABIERTA (Marta invitado = 9.000, no el vigente 10.000)', Store.select.coverDe(prm(), asis(marta)), 9000);
   // INV#2: el anfitrión (principal) no puede quedar invitado.
   let threw = false; try { Store.actions.setEstadoEnEseMomento(pid, ana, 'invitado'); } catch (e) { threw = true; }
-  eq('INV#2: setEstadoEnEseMomento del anfitrión a invitado lanza', threw, true);
+  eq('INV#2: el anfitrión puede quedar invitado', threw, false);
+  Store.actions.setEstadoEnEseMomento(pid, ana, 'ahorrador');
   // Cerrar NO pisa el cover propio; sigue valiendo el histórico.
   Store.actions.cerrarPrimada(pid);
   eq('Cerrar no pisa el cover propio (sigue 9.000 invitado)', prm().cover.invitado, 9000);

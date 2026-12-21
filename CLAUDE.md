@@ -349,8 +349,10 @@ Consumo   { id, personaId, productoId, cantidad:1, apuntadoPor, createdAt }   //
 ### Invariantes que blindan las acciones
 1. **Inmutabilidad histórica (corazón del modelo):** cambiar el `estado` vigente de una persona **NUNCA** altera el
    `estadoEnEseMomento` ya congelado en asistencias pasadas. `setEstadoPersona` solo toca `Persona.estado`.
-2. **Principal siempre ahorrador:** asignar `principal` (al crear o vía `setRol`) exige `estadoEnEseMomento === 'ahorrador'`;
-   si no, la acción **lanza error**.
+2. **~~Principal siempre ahorrador~~ → el anfitrión PUEDE ser invitado (decisión de Juan, 21 dic 2026):** ser anfitrión
+   = poner la casa y recibir los pagos; ser ahorrador = entrar al reparto. Son independientes. Un anfitrión invitado
+   recibe los pagos y su reembolso, pero **NO** entra al reparto. "Hacer anfitrión" se ofrece en Configurar a cualquier
+   asistente, también con la primada ya completa (cambiar de anfitrión sin borrar a nadie).
 3. **A lo sumo un `rol:'principal'`** por primada, coherente con `organizadorPrincipalId`.
 4. **"Cerrada" congela la edición de la cuenta** (consumos, cover, productos, roles) **pero SIGUE aceptando pagos**
    (`setPagado`): la cuenta del evento se cierra; los pagos siguen llegando después.

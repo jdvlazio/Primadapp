@@ -399,7 +399,7 @@
   function historicoEstadoFila(p, a) {
     const esPrin = S().esPrincipal(p, a);
     // El anfitrión debe ser ahorrador (INV#2): su botón "Invitado" va deshabilitado.
-    const seg = est => `<button class="seg ${a.estadoEnEseMomento === est ? 'on' : ''}" data-act="set-estado-momento" data-pid="${a.personaId}" data-estado="${est}" ${esPrin && est === 'invitado' ? 'disabled' : ''}>${cap(est)}</button>`;
+    const seg = est => `<button class="seg ${a.estadoEnEseMomento === est ? 'on' : ''}" data-act="set-estado-momento" data-pid="${a.personaId}" data-estado="${est}" >${cap(est)}</button>`;
     return `<div class="cfg-hist-row">
         <span class="cfg-hist-name"><b>${e(nombrePersona(a.personaId))}</b>${esPrin ? ' <span class="rol-tag">Anfitrión</span>' : ''}</span>
         <span class="seg-nav sm">${seg('ahorrador')}${seg('invitado')}</span>
@@ -434,7 +434,7 @@
   function asistenteFilaCompacta(p, a, coverGrupo, cerrada, incompleta) {
     const esPrin = S().esPrincipal(p, a);
     // Fix mínimo: solo mientras la primada esté incompleta y la persona sea ahorrador (INVARIANTE #2).
-    const puedePrincipal = incompleta && !cerrada && a.estadoEnEseMomento === 'ahorrador' && !esPrin;
+    const puedePrincipal = !cerrada && !esPrin;   // cambiar de anfitrión sin borrar a nadie (cualquier asistente)
     // "MUESTRA LA EXCEPCIÓN, NO LA REGLA": solo los EXONERADOS llevan un tag tenue "sin cover" (la cortesía
     // se EDITA aparte, con "+ Exonerar cover" al pie → no se mete un toggle en cada fila). Pocos, no ruido.
     const exonerado = a.coverExonerado && a.rol === 'asistente' && coverGrupo > 0;
@@ -1366,7 +1366,7 @@
      1) organizadores (principal ahorrador + co-organizadores) · 2) productos del evento · 3) fecha + mes
      ============================================================ */
   function wizardPaso1(state, w) {
-    const ahorradores = S().ahorradores();
+    const ahorradores = S().ahorradores().concat(S().state().personas.filter(x => x.estado !== 'ahorrador'));
     const opcionPrincipal = ahorradores.length
       ? `<select class="sel" id="wz-principal">
            <option value="">—</option>
