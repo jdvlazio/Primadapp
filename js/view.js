@@ -774,7 +774,7 @@
   // setPreciosProducto usa commitQuiet (sin re-render, no pierde foco).
   // ANATOMÍA CANÓNICA del input de producto (DESIGN.md › "Input de producto"): caja de emoji CHICA
   // (fija) + campo de NOMBRE dominante (ancho). Idéntica en Configurar›Productos (alta) y Wizard Paso 2.
-  // El emoji lleva data-auto: '1' = sigue autosugiriéndose al teclear el nombre (vía Util.emojiSugerido
+  // El emoji lleva data-auto: '1' = sigue autosugiriéndose al teclear el nombre (vía Emojis.sugerir
   // en el controller); '0' = el usuario lo fijó A MANO (no se sobreescribe). `manual` es EXPLÍCITO (NO se
   // deriva de si hay emoji): un emoji de catálogo o ya sugerido sigue siendo auto, así la sugerencia
   // sigue al nombre cada vez. Solo tocar el campo de emoji lo pasa a manual. Tocar el emoji abre el teclado.

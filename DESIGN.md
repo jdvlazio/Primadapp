@@ -536,13 +536,10 @@ Cuatro señales, todas **presentación pura** (los cálculos no cambian; `saldoD
 - **Estructura:** `.prod-id` = fila flex con **caja de emoji CHICA y fija** (`.ti.emoji`, `flex:0 0 52px`,
   centrada, 20px) + **campo de nombre DOMINANTE** (`.ti.prod-name`, `flex:1`). El nombre manda; el emoji es un
   acento. Tocar el emoji enfoca el campo → el teclado del sistema permite elegir/cambiar emoji.
-- **Autosugerencia (editable):** al teclear el **nombre**, el emoji se autorrellena por palabra clave
-  (`Util.emojiSugerido` ← `CONFIG.emojiKeywords`), **cada vez** que cambia el nombre. El input lleva
-  `data-auto`: `'1'` = sigue autosugiriéndose; `'0'` = **fijado a mano**. **`manual` es EXPLÍCITO**, NO se
-  deriva de si hay emoji: un emoji de catálogo o ya sugerido sigue siendo `auto` (la sugerencia sigue al
-  nombre). **Solo tocar el campo de emoji** lo pasa a `manual`; en el wizard ese flag (`prod.emojiManual`)
-  se persiste en el modelo para sobrevivir al re-render. Si el nombre no matchea ninguna palabra, el emoji
-  actual se conserva (no se borra).
+- **SIEMPRE hay emoji (PM, dic 2026):** es la identidad del producto en los consumos y en el informe. Al teclear el **nombre** se
+  sugiere con `Store.select.emojiPara` ← `js/emojis.js` (reglas en su cabecera): lo que la familia eligió antes → el propio de la
+  marca → un relevo si está ocupado (cervezas: 🟡 🟠 🟤 🔵…). Tolera errores ("kosteñita"). `data-auto`: `'1'` = se sigue sugiriendo;
+  `'0'` = **puesto a mano** (en el wizard, `prod.emojiManual`). Borrar el campo lo devuelve a sugerido. El Store completa lo que llegue vacío.
 - **Sin re-render:** la autosugerencia escribe **directo** el `value` del emoji hermano (listener `input` del
   controller) — **no** dispara render (no pierde foco), igual de seguro que `commitQuiet`. `wzSync`/`add-producto`
   leen ese `value` del DOM al confirmar.

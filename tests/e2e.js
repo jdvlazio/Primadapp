@@ -47,7 +47,7 @@ ready().then(async () => {
   // Stub que confirma siempre (simula que el usuario acepta el diálogo).
   window.confirm = () => true;
   // Orden real de carga (incluye el adaptador): config → util → api → store → view → controller.
-  ['js/config.js', 'js/util.js', 'js/api.js', 'js/auth.js', 'js/store.js', 'js/view.js', 'js/controller.js'].forEach(rel => {
+  ['js/config.js', 'js/util.js', 'js/emojis.js', 'js/api.js', 'js/auth.js', 'js/store.js', 'js/view.js', 'js/controller.js'].forEach(rel => {
     const s = document.createElement('script');
     s.textContent = fs.readFileSync(path.join(ROOT, rel), 'utf8');
     document.body.appendChild(s);   // ejecuta sincrónicamente (runScripts:'dangerously')
@@ -968,6 +968,14 @@ check('Avanzó al paso 2 (productos)', /wz-title">Productos/.test(q('#overlay').
 let nProd = qa('[data-act="wz-prod-remove"]').length;
 for (let i = 0; i < nProd; i++) click('[data-act="wz-prod-remove"]');
 click('[data-act="wz-prod-add"]');
+const teclear = (sel, v) => { const n = q(sel); n.value = v; n.dispatchEvent(new window.Event('input', { bubbles: true })); };
+const emo0 = () => q('[data-wz="emoji"][data-i="0"]').value;
+teclear('[data-wz="nombre"][data-i="0"]', 'kosteñita');
+eq('Wizard: el emoji aparece al escribir, aun con errores', emo0(), '🍺');
+click('[data-act="wz-prod-add"]');
+teclear('[data-wz="nombre"][data-i="1"]', 'Cerveza artesanal');
+check('Wizard: la segunda cerveza recibe otro emoji', (e => e && e !== '🍺')(q('[data-wz="emoji"][data-i="1"]').value));
+click('[data-act="wz-prod-remove"][data-i="1"]');
 setVal('[data-wz="nombre"][data-i="0"]', 'Cóctel');
 setVal('[data-wz="emoji"][data-i="0"]', '🍹');
 setVal('[data-wz="costoNeto"][data-i="0"]', '4000');

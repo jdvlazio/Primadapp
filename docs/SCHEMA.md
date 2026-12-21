@@ -108,7 +108,6 @@ supabase        : { url, anonKey }                        // PÚBLICAS por dise�
 defaultCover    : { ahorrador: 15000, invitado: 10000 }   // solo instalación nueva; NO reescribe snapshots
 defaultProducts : [ Costeñita 🍺 2500/3500, Brownie 🍫 6000/9000,
                     Rollo de canela 🌀 6000/9000, Boleta de rifa 🎟️ 0/5000 ]
-emojiKeywords   : [...]                                    // autosugerencia de emoji por palabra del nombre
 ```
 
 ---

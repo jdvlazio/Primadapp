@@ -24,6 +24,7 @@
 
   const CONFIG = root.CONFIG || (typeof require !== 'undefined' ? require('./config.js').CONFIG : {});
   const Util   = root.Util   || (typeof require !== 'undefined' ? require('./util.js').Util   : {});
+  const Emojis = root.Emojis || (typeof require !== 'undefined' ? require('./emojis.js').Emojis : null);
   const Api    = root.Api    || (typeof require !== 'undefined' ? require('./api.js').Api     : null);
 
   let state = null;
@@ -54,6 +55,15 @@
   function normRol(r)    { return (r === 'principal' || r === 'organizador') ? r : 'asistente'; }
   // Emoji "real" (no vacío ni el placeholder '•'): los que sí distinguen un producto en el chip de consumo.
   function emojiReal(em) { const e = String(em || '').trim(); return (e && e !== '•') ? e : ''; }
+  // SIEMPRE hay emoji: es la identidad del producto en los consumos. `usados` = los de los otros productos.
+  // La memoria son los productos de las primadas, de la más reciente a la más vieja (lo que la familia ya eligió).
+  function emojiPara(nombre, usados) {
+    const orden = p => p.fecha || (p.mesContable || '') + '-00', vistos = new Set(), memoria = [];
+    state.primadas.slice().sort((a, b) => orden(b).localeCompare(orden(a))).forEach(p => (p.productos || []).forEach(x => {
+      const k = x.nombre + x.emoji; if (!vistos.has(k)) { vistos.add(k); memoria.push({ nombre: x.nombre, emoji: x.emoji }); }
+    }));
+    return Emojis.sugerir(nombre, usados, memoria);
+  }
   // Producto de la primada que YA usa este emoji (excluyendo `exceptId`). null si el emoji es "no real" o libre.
   function productoConEmoji(primada, emoji, exceptId) {
     const em = emojiReal(emoji); if (!em) return null;
@@ -397,6 +407,7 @@
 
   /* ---------- Selectores (lectura / derivados puros) ---------- */
   const select = {
+    emojiPara,
     state: () => state,
     activePrimada: () => (state ? state.primadas.find(p => p.id === state.activePrimadaId) || null : null),
     persona: (id) => (state ? state.personas.find(p => p.id === id) || null : null),
@@ -765,6 +776,7 @@
       const baseProductos = (Array.isArray(productos) && productos.length) ? productos : state.settings.defaultProducts;
       const productos_ = normProducts(baseProductos).map(x => ({ ...x, aportadoPor: x.aportadoPor || principalId || null }));
       // Emoji ÚNICO por primada (wizard): ningún par de productos puede compartir un emoji real.
+      productos_.forEach((pr, i) => { if (!emojiReal(pr.emoji)) pr.emoji = emojiPara(pr.nombre, productos_.filter((_, j) => j !== i).map(x => x.emoji)); });
       const vistos = {};
       productos_.forEach(pr => { const em = emojiReal(pr.emoji); if (em) { if (vistos[em]) throw new Error('Dos productos tienen el emoji ' + em + ' — usá uno distinto'); vistos[em] = true; } });
       const asistencias = organizadores.map(pid => {
@@ -835,6 +847,7 @@
     addProducto(primadaId, prod) {
       const p = findPrimada(primadaId); if (!p || p.estado === 'cerrada') return;
       const np = normProducts([prod])[0]; if (!np.aportadoPor) np.aportadoPor = p.organizadorPrincipalId || null;
+      if (!emojiReal(np.emoji)) np.emoji = emojiPara(np.nombre, p.productos.map(x => x.emoji));
       // Emoji ÚNICO por primada: el chip de consumo se distingue por el emoji → no se permite repetir.
       const dup = productoConEmoji(p, np.emoji, np.id);
       if (dup) throw new Error('El emoji ' + np.emoji + ' ya lo usa "' + dup.nombre + '" — elegí otro');
@@ -867,7 +880,7 @@
       const prod = p.productos.find(x => x.id === prodId); if (!prod) return;
       if (nombre != null) { const n = Util.titleCase(String(nombre).slice(0, 40)); if (n) prod.nombre = n; }   // regla Title Case
       if (emoji != null) {
-        const em = String(emoji).slice(0, 4);
+        const em = emojiReal(String(emoji).slice(0, 4)) || emojiPara(prod.nombre, p.productos.filter(x => x.id !== prodId).map(x => x.emoji));   // borrarlo = que la app lo sugiera
         const dup = productoConEmoji(p, em, prodId);   // emoji ÚNICO por primada (excluye este producto)
         if (dup) throw new Error('El emoji ' + em + ' ya lo usa "' + dup.nombre + '" — elegí otro');
         prod.emoji = em; prod.emojiManual = true;

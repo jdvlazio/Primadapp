@@ -32,7 +32,7 @@ function section(t) { console.log('\n' + t); }
 
 /* ---------- 0. Sintaxis ---------- */
 section('Sintaxis (node --check)');
-for (const f of ['config.js', 'util.js', 'store.js']) {
+for (const f of ['config.js', 'util.js', 'emojis.js', 'store.js']) {
   try { execFileSync(process.execPath, ['--check', JS(f)]); check('node --check js/' + f, true); }
   catch (e) { check('node --check js/' + f, false, String(e.stderr || e.message)); }
 }
@@ -513,22 +513,49 @@ section('Robustez');
   eq('defaultState cover sugerido 15000/10000', d.settings.cover.ahorrador + '/' + d.settings.cover.invitado, '15000/10000');
 }
 
-/* ============================================================ 9. Util.emojiSugerido (autosugerencia) */
-section('Util.emojiSugerido (autosugerencia de emoji por nombre)');
+/* ============================================================ 9. Emojis (sugerencia por nombre) */
+section('Emojis: siempre hay uno, es estable y tolera cómo se escriba');
 {
   const { Util } = require(JS('util.js'));
-  eq('cerveza → 🍺', Util.emojiSugerido('Costeñita helada', '•'), '🍺');
-  eq('brownie → 🍫', Util.emojiSugerido('Brownie de chocolate', '•'), '🍫');
-  eq('rifa → 🎟️', Util.emojiSugerido('Boleta de rifa', '•'), '🎟️');
-  eq('café → ☕', Util.emojiSugerido('Tinto', '•'), '☕');
-  eq('case-insensitive', Util.emojiSugerido('PIZZA', '•'), '🍕');
-  eq('sin match → fallback', Util.emojiSugerido('cosa rara xyz', '🎁'), '🎁');
-  // `usados`: si el match ya está en uso, NO lo sugiere (emoji único por primada) → cae al fallback.
-  eq('emojiSugerido: salta el emoji usado → fallback', Util.emojiSugerido('Costeñita', '🎁', ['🍺']), '🎁');
-  eq('emojiSugerido: si el match NO está usado → sí sugiere', Util.emojiSugerido('Costeñita', '🎁', ['🍫']), '🍺');
-  eq('vacío → fallback', Util.emojiSugerido('', '•'), '•');
-  eq('sin fallback → ""', Util.emojiSugerido('cosa rara xyz'), '');
-  eq('null tolerante', Util.emojiSugerido(null, '•'), '•');
+  const { Emojis: E } = require(JS('emojis.js'));
+  const todos = (titulo, casos) => { const mal = casos.filter(([n, e]) => E.sugerir(n) !== e).map(([n, e]) => `${n}: ${E.sugerir(n)} (esperado ${e})`); check(titulo, !mal.length, mal.join(' · ')); };
+  const igual = (e, nombres) => todos(`${nombres[0]} = ${e}, escrito de ${nombres.length} formas`, nombres.map(n => [n, e]));
+  igual('🍺', ['Costeñita', 'costenita', 'COSTEÑITA', 'kosteñita', 'costeñta', 'Costeñitas', 'Cerveza Costeñita x6', 'costeñita 330ml', 'Lata de Costeñita']);
+  igual('🍻', ['Club Colombia', 'club', 'CLUB COLOMBIA', 'clud colombia', 'Clubcolombia'.replace('bc', 'b c'), 'Club Colombia Enigma']);
+  igual('🦅', ['Águila', 'aguila', 'AGUILA', 'agila', 'Águila Light', 'aguila lait', 'Cerveza Águila']);
+  igual('🃏', ['Poker', 'póker', 'póquer', 'pocker', 'Poker x 6']);
+  igual('👑', ['Corona', 'coronna', 'Coronita', 'Corona Cero']);
+  igual('🔥', ['Aguardiente', 'agurdiente', 'aguardinete', 'guaro', 'Media de guaro', 'Antioqueño']);
+  igual('🥃', ['Whisky', 'whiskey', 'wisky', 'güisqui', 'Old Parr', "Buchanan's", 'buchanans']);
+  igual('🍟', ['Papas', 'papa', 'Papas Fritas', 'papitas']);
+  todos('Otras marcas y productos de acá', [['Pilsen', '🏅'], ['3 Cordilleras', '⛰️'], ['Tres Cordilleras', '⛰️'], ['Heiniken', '💚'], ['Stela Artois', '⭐'], ['Ron Medellín', '🏝️'],
+    ['Té Hatsu', '🍃'], ['Coca-Cola', '🥤'], ['cocacola', '🥤'], ['Smirnof', '🧊'], ['Los Cuates', '🌵'], ['Pony Malta', '🐴'], ['Chocorramo', '🍫'], ['choriso', '🌭'], ['enpanada', '🥟'], ['Boleta de Rifa', '🎟️'], ['Michelado', '🧂'], ['Tinto', '☕'], ['PIZZA', '🍕']]);
+  todos('Nombres que engañan: manda la palabra correcta', [['Agua', '💧'], ['Agüita', '💧'], ['Macarrones', '🍝'], ['Vino Tinto', '🍷'], ['Club Sandwich', '🥪'], ['Torta de Chocolate', '🍰'], ['Jugo de Manzana', '🧃'],
+    ['Manzana Postobón', '🥤'], ['Papas Margarita', '🍟'], ['Queso Costeño', '🧀'], ['Coctel de Camarón', '🍤'], ['Club Colombia Roja', '🔴'], ['Pollo', '🍗'], ['Pola', '🍺'], ['Trago de Ron', '🏝️']]);
+  // Catálogo sano: cada nombre lleva a su propia ficha y ningún emoji pasa de lo que guarda el Store (4) ni es de los nuevos.
+  const mal = []; E.CATALOGO.forEach(f => f[0].split('|').forEach(n => { if (E.sugerir(n) !== f[1].split(' ')[0]) mal.push(n + ' → ' + E.sugerir(n)); }));
+  check('Catálogo: todos los nombres dan el emoji de SU ficha', !mal.length, mal.join(' · '));
+  const em = E.CATALOGO.flatMap(f => f[1].split(' ')).concat(...Object.values(E.FAMILIAS), E.RESERVA);
+  check('Catálogo: emojis válidos y de hasta 4 unidades', em.every(e => e.length <= 4 && /\p{Emoji}/u.test(e)));
+  const marcas = E.CATALOGO.filter(f => f[2] === 'cerveza' && f[3] === 1).map(f => f[1].split(' ')[0]);
+  eq('Cada marca de cerveza tiene emoji propio', new Set(marcas).size, marcas.length);
+  // Muchas cervezas juntas: ninguna se repite y las de marca conservan el suyo.
+  const juntas = ns => { const u = []; ns.forEach(n => u.push(E.sugerir(n, u))); return u; };
+  eq('Cuatro marcas juntas: cada una con el suyo', juntas(['Costeñita', 'Club Colombia', 'Águila', 'Poker']).join(' '), '🍺 🍻 🦅 🃏');
+  eq('Águila y Águila Light juntas: distintas', juntas(['Águila Light', 'Águila']).join(' '), '🦅 🪶');
+  eq('Una sin marca no le quita el emoji a Club', juntas(['Costeñita', 'Cerveza Artesanal', 'Club Colombia']).join(' '), '🍺 🟡 🍻');
+  const doce = juntas(Array.from({ length: 12 }, (_, i) => 'Cerveza rara ' + 'abcdefghijkl'[i]));
+  check('12 cervezas sin marca: 12 emojis distintos', doce.every(Boolean) && new Set(doce).size === 12, doce.join(' '));
+  const cuarenta = juntas(Array.from({ length: 40 }, (_, i) => 'zzz' + i));
+  check('40 productos desconocidos: siempre hay emoji y no se repite', cuarenta.every(Boolean) && new Set(cuarenta).size === 40);
+  // Memoria de la familia
+  eq('Recuerda lo elegido a mano, aun mal escrito', E.sugerir('kosteñta', [], [{ nombre: 'Costeñita', emoji: '🦜' }]), '🦜');
+  eq('Recuerda un producto desconocido con un error', E.sugerir('Sorpreza', [], [{ nombre: 'Sorpresa', emoji: '🪅' }]), '🪅');
+  eq('La más reciente gana', E.sugerir('Costeñita', [], [{ nombre: 'Costeñita', emoji: '🦜' }, { nombre: 'Costeñita', emoji: '🐠' }]), '🦜');
+  eq('NO recuerda un relevo por estar ocupado', E.sugerir('Costeñita', [], [{ nombre: 'Costeñita', emoji: '🟡' }]), '🍺');
+  eq('NO recuerda uno que es de otro producto', E.sugerir('Club Colombia', [], [{ nombre: 'Club', emoji: '🍺' }]), '🍻');
+  eq('Recordado pero ocupado → otro', E.sugerir('Costeñita', ['🦜'], [{ nombre: 'Costeñita', emoji: '🦜' }]), '🍺');
+  eq('vacío / null → ""', E.sugerir('') + E.sugerir(null), '');
   // Util.horaCorta (auditoría C2): ISO → "HH:MM"; tolerante a null/basura.
   eq('horaCorta: null → —', Util.horaCorta(null), '—');
   eq('horaCorta: basura → —', Util.horaCorta('no-fecha'), '—');
@@ -747,10 +774,13 @@ section('Emoji único: no se permite repetir el emoji de un producto en la misma
   eq('Cambiar a un emoji LIBRE (🌮): OK', prm().productos.find(x => x.id === empId).emoji, '🌮');
   Store.actions.setIdProducto(pid, empId, { emoji: '🌮' });   // su PROPIO emoji → no choca consigo mismo
   eq('Re-poner su propio emoji: OK', prm().productos.find(x => x.id === empId).emoji, '🌮');
-  // Placeholder '•' (sin emoji): NO cuenta como choque → varios permitidos (se distinguen por nombre).
-  Store.actions.addProducto(pid, { nombre: 'Cosa A', emoji: '•', costoNeto: 0, precioVenta: 1000 });
-  Store.actions.addProducto(pid, { nombre: 'Cosa B', emoji: '•', costoNeto: 0, precioVenta: 1000 });
-  eq('Dos productos sin emoji (•): permitido', prm().productos.filter(x => x.emoji === '•').length, 2);
+  // Sin emoji ('•' o vacío) no es un choque: se le asigna uno (dic 2026, SIEMPRE hay emoji).
+  const cosaA = Store.actions.addProducto(pid, { nombre: 'Cosa A', emoji: '•', costoNeto: 0, precioVenta: 1000 });
+  const cosaB = Store.actions.addProducto(pid, { nombre: 'Cosa B', emoji: '', costoNeto: 0, precioVenta: 1000 });
+  const emoDe = id => prm().productos.find(x => x.id === id).emoji;
+  check('Alta sin emoji: el Store pone uno, distinto en cada producto', emoDe(cosaA) && emoDe(cosaB) && emoDe(cosaA) !== '•' && emoDe(cosaA) !== emoDe(cosaB));
+  Store.actions.setIdProducto(pid, cosaA, { emoji: '' });
+  check('Borrar el emoji: vuelve el sugerido, nunca queda vacío', !!emoDe(cosaA) && emoDe(cosaA) !== '•');
   let threw3 = false;
   try { Store.actions.createPrimada({ principalId: ana, organizadores: [ana], productos: [{ nombre: 'A', emoji: '🍺', precioVenta: 1000 }, { nombre: 'B', emoji: '🍺', precioVenta: 1000 }] }); } catch (e) { threw3 = true; }
   eq('createPrimada (wizard) con dos productos del mismo emoji lanza', threw3, true);

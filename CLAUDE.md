@@ -192,13 +192,14 @@ alrededor de cada primada mensual, no a diario.
 index.html         ← shell HTML + CSS embebido + <script src> de cada módulo (en orden)
 js/config.js       ← CONFIG (constantes y valores por defecto)
 js/util.js         ← Util (uid, esc, peso, fechas) — sin estado
+js/emojis.js       ← Emojis (qué emoji le toca a cada producto según su nombre; catálogo de marcas de acá) — sin estado
 js/store.js        ← Store (MODELO: estado, migraciones, selectores, acciones, invariantes, persistencia)
 js/view.js         ← View (VISTA: render puro estado→DOM)            [PASO 1: mínimo · tabs en PASO 2]
 js/controller.js   ← Controller (eventos por delegación → Store.actions) + bootstrap [PASO 1: mínimo]
 tests/run.js       ← runner de pruebas (npm test / node tests/run.js)
 package.json       ← solo para npm test; jsdom como devDependency (no entra a producción)
 ```
-Orden de carga de los `<script>`: **config → util → store → view → controller**.
+Orden de carga de los `<script>`: **config → util → emojis → store → view → controller**.
 
 ## Arquitectura MVC (regla central)
 El JS vive en módulos separados. **Respetar la separación es la regla #1.**
@@ -483,7 +484,11 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   emoji REAL (el placeholder `•`/vacío sí se repite — "sin emoji"). Motivo: el **chip de consumo** muestra **solo el
   emoji** (`🍺 ×2`, sin nombre, `view.js`), así que repetirlo confunde. `addProducto`/`setIdProducto`(emoji)/`createPrimada`
   **LANZAN** si choca (helper `productoConEmoji`) → controller las envuelve con `tryAction`/try-catch + toast ("🍺 ya lo
-  usa Costeñita — elegí otro"). La autosugerencia (`Util.emojiSugerido(nombre, fb, usados)`) **evita** los ya usados.
+  usa Costeñita — elegí otro").
+- **SIEMPRE hay emoji (PM, dic 2026)** — `js/emojis.js`, sin red ni servicio de IA (instantáneo, gratis, sirve sin señal y da siempre lo
+  mismo). Tolera tildes, plurales, tamaños y errores ("kosteñita x6"). Orden: lo que la familia eligió antes para ese producto → el propio
+  de la marca → un relevo si está ocupado. **No** se recuerda un relevo ni un emoji que es el principal de otro producto. Marca nueva = una
+  línea en `CATALOGO` (emojis hasta la versión 13; los tests avisan si pisa a otra). Los productos ya guardados no cambian.
 - Acciones nuevas van en `Store.actions`; selectores/derivados en `Store.select`. Nada de lógica en la Vista.
 - **Un solo término en toda la app para quien recibe la ganancia: "Tesorero".**
 - **El organizador principal se LLAMA "Anfitrión" en la UI** (etiquetas, badges, tooltips, wizard, toasts). El término

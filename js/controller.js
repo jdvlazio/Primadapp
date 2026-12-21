@@ -583,23 +583,26 @@
       // ----- gestión de productos del evento (en el overlay Configurar) -----
       case 'remove-producto': A.removeProducto(prm, id); break;
       case 'add-producto': {
-        const emoji = (document.getElementById('pn-emoji') || {}).value || '';
+        // Sugerido (no puesto a mano) → lo decide el Store al guardar, con lo que haya en ESE momento: nunca choca.
+        const emojiEl = document.getElementById('pn-emoji') || { value: '', dataset: {} };
+        const emoji = emojiEl.dataset.auto === '0' ? emojiEl.value.trim() : '';
         const nombre = ((document.getElementById('pn-nombre') || {}).value || '').trim();
         const costoNeto = Number((document.getElementById('pn-costo') || {}).value) || 0;
         const precioVenta = Number((document.getElementById('pn-venta') || {}).value) || 0;
         if (!nombre) { View.toast('Escribí el nombre', 'err'); return; }
         try {
-          const nuevoId = A.addProducto(prm, { nombre, emoji: emoji || '•', costoNeto, precioVenta });
+          const nuevoId = A.addProducto(prm, { nombre, emoji, costoNeto, precioVenta });
+          const nuevo = ((Store.select.activePrimada() || {}).productos || []).find(x => x.id === nuevoId) || { nombre, emoji };
           // Desde la ficha de una persona: además de crearlo, se le APUNTA 1 (es a lo que se abrió la hoja).
           if (pid && nuevoId) {
             ui.overlay = null; ui.addProdPid = null;
             A.changeItem(prm, pid, nuevoId, +1);
             rerender();
             View.flashConsumo(pid, nuevoId);
-            View.toast(nombre + ' agregado · 1 a ' + ((Store.select.persona(pid) || {}).nombre || ''), 'ok');
+            View.toast(nuevo.emoji + ' ' + nuevo.nombre + ' agregado · 1 a ' + ((Store.select.persona(pid) || {}).nombre || ''), 'ok');
             return;
           }
-          View.toast(((emoji && emoji !== '•') ? emoji + ' ' : '') + (Util.titleCase ? Util.titleCase(nombre) : nombre) + ' agregado');
+          View.toast(nuevo.emoji + ' ' + nuevo.nombre + ' agregado');
           enfocar('pn-nombre');   // listo para cargar el siguiente
         } catch (err) { View.toast(err && err.message ? err.message : 'No se pudo agregar', 'err'); }
         break;
@@ -771,13 +774,11 @@
       }
       case 'emoji-producto': {
         // Emoji ÚNICO por primada: si choca, setIdProducto lanza → aviso + revierto el input al emoji actual.
+        // Si lo borraron, el Store pone el sugerido: el campo siempre termina mostrando el emoji real.
         try { A.setIdProducto(prm, id, { emoji: v }); }
-        catch (err) {
-          View.toast(err && err.message ? err.message : 'Ese emoji ya está usado', 'err');
-          const ap = Store.select.activePrimada();
-          const prod = ap && (ap.productos || []).find(x => x.id === id);
-          if (prod) t.value = prod.emoji;
-        }
+        catch (err) { View.toast(err && err.message ? err.message : 'Ese emoji ya está usado', 'err'); }
+        const prodE = ((Store.select.activePrimada() || {}).productos || []).find(x => x.id === id);
+        if (prodE) t.value = prodE.emoji;
         break;
       }
       default: break;
@@ -814,24 +815,24 @@
       const emojiEl = (t.id === 'pn-nombre')
         ? document.getElementById('pn-emoji')
         : (t.closest('.prod-id') && t.closest('.prod-id').querySelector('[data-wz="emoji"]'));
-      if (emojiEl && emojiEl.dataset.auto !== '0' && Util.emojiSugerido) {
-        // Emojis YA usados (para no sugerir un duplicado): en Configurar = los productos de la primada activa;
-        // en el wizard = los OTROS productos del set (distinto índice).
-        let usados = [];
-        if (t.id === 'pn-nombre') { const ap = Store.select.activePrimada(); usados = ap ? (ap.productos || []).map(x => x.emoji) : []; }
-        else if (t.dataset.wz === 'nombre') { const i = Number(t.dataset.i); usados = ((ui.wizard && ui.wizard.productos) || []).filter((_, idx) => idx !== i).map(x => x.emoji); }
-        const sug = Util.emojiSugerido(t.value, '', usados);
-        if (sug) emojiEl.value = sug;
+      if (emojiEl && emojiEl.dataset.auto !== '0') {
+        // Los YA usados no se sugieren: en Configurar, los de la primada activa; en el wizard, las otras filas en pantalla.
+        const usados = t.id === 'pn-nombre'
+          ? ((Store.select.activePrimada() || {}).productos || []).map(x => x.emoji)
+          : [...document.querySelectorAll('[data-wz="emoji"]')].filter(x => x !== emojiEl).map(x => x.value);
+        const n = t.value.trim();
+        // Con 1 o 2 letras solo si ya es algo ("Té"): si no, parpadearía el comodín mientras se escribe.
+        emojiEl.value = (n.length > 2 || root.Emojis.conocido(n)) ? Store.select.emojiPara(n, usados) : '';
       }
       return;
     }
     if (t.id === 'pn-emoji' || t.dataset.wz === 'emoji') {
-      t.dataset.auto = '0';   // el usuario fijó el emoji a mano → deja de autosugerirse
+      t.dataset.auto = t.value.trim() ? '0' : '1';   // puesto a mano → deja de autosugerirse; borrado → vuelve a sugerirse
       // Wizard: persistir el "manual" en el modelo para que SOBREVIVA al re-render (si no, al volver
       // de un paso el emoji volvería a auto y el nombre lo pisaría).
       if (t.dataset.wz === 'emoji' && ui.wizard) {
         const i = Number(t.dataset.i);
-        if (ui.wizard.productos[i]) ui.wizard.productos[i].emojiManual = true;
+        if (ui.wizard.productos[i]) ui.wizard.productos[i].emojiManual = t.dataset.auto === '0';
       }
     }
   }
