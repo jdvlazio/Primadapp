@@ -1565,7 +1565,10 @@
   // p = primada activa. Construye el template oculto, lo rasteriza y dispara el share sheet (o descarga).
   async function shareInforme(p) {
     if (!p) return;
+    if (_generando) return;              // doble toque mientras se genera → ignorar
+    _generando = true;
     let host = null;
+    toast('Preparando la imagen…');      // feedback inmediato: en Android generar tarda unos segundos
     try {
       const h2c = await loadHtml2Canvas();
       host = document.createElement('div');
@@ -1579,21 +1582,70 @@
       if (!blob) throw new Error('No se pudo generar la imagen');
       const slug = (p.nombre || 'primada').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/gi, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'primada';
       const file = new File([blob], `primada-${slug}.png`, { type: 'image/png' });
-      const nav = typeof navigator !== 'undefined' ? navigator : null;
-      if (nav && nav.share && nav.canShare && nav.canShare({ files: [file] })) {
-        await nav.share({ files: [file], title: p.nombre });
-      } else {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a'); a.href = url; a.download = file.name;
-        document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 2000);
-      }
+      await entregarInforme(blob, file, p.nombre);
     } catch (err) {
       if (err && err.name === 'AbortError') return;   // el usuario cerró el share sheet → no es error
       toast(err && err.message ? err.message : 'No se pudo compartir el informe');
     } finally {
+      _generando = false;
       if (host) host.remove();
     }
+  }
+
+  /* ENTREGAR EL PNG — tres caminos, del mejor al último recurso (dic 2026, fallo reportado en Android):
+     1) App nativa (Capacitor) con los plugins Share + Filesystem → hoja nativa de compartir. El WebView de
+        Android NO trae navigator.share y una descarga <a download> de un blob se IGNORA EN SILENCIO ahí:
+        el botón "no hacía nada". (En iOS el WKWebView sí trae navigator.share.)
+     2) navigator.share({files}). Chrome Android exige que se llame DENTRO del gesto del usuario (~5 s);
+        generar la imagen puede tardar más → NotAllowedError. Entonces se muestra la imagen lista con un
+        botón "Compartir" que vuelve a llamar share con un gesto NUEVO.
+     3) Sin ninguno: se muestra la imagen (mantener presionado para guardarla) + intento de descarga. */
+  let _generando = false;
+  function blobABase64(blob) {
+    return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(blob); });
+  }
+  async function entregarInforme(blob, file, titulo) {
+    const cap = typeof window !== 'undefined' && window.Capacitor;
+    const P = cap && cap.Plugins;
+    if (cap && cap.isNativePlatform && cap.isNativePlatform() && P && P.Share && P.Filesystem) {
+      const data = await blobABase64(blob);
+      const w = await P.Filesystem.writeFile({ path: file.name, data, directory: 'CACHE' });
+      await P.Share.share({ title: titulo, files: [w.uri], dialogTitle: 'Enviar cuenta' });
+      return;
+    }
+    const nav = typeof navigator !== 'undefined' ? navigator : null;
+    const puede = nav && nav.share && nav.canShare && nav.canShare({ files: [file] });
+    if (puede) {
+      try { await nav.share({ files: [file], title: titulo }); return; }
+      catch (err) { if (err && err.name === 'AbortError') return; if (!err || err.name !== 'NotAllowedError') throw err; }
+    }
+    vistaPreviaInforme(blob, file, titulo, puede);
+  }
+  function vistaPreviaInforme(blob, file, titulo, puede) {
+    const url = URL.createObjectURL(blob);
+    const m = document.createElement('div');
+    m.className = 'informe-prev';
+    m.innerHTML = `<div class="informe-prev-box">
+        <img src="${url}" alt="Cuenta de ${e(titulo || '')}">
+        <p>${puede ? 'La imagen está lista.' : 'Mantené presionada la imagen para guardarla o compartirla.'}</p>
+        <div class="informe-prev-acc">
+          ${puede ? '<button class="btn" data-prev="share">Compartir</button>' : '<button class="btn" data-prev="dl">Descargar</button>'}
+          <button class="btn ghost" data-prev="x">Cerrar</button>
+        </div></div>`;
+    const cerrar = () => { m.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000); };
+    m.addEventListener('click', async ev => {
+      const b = ev.target.closest('[data-prev]');
+      if (!b) { if (ev.target === m) cerrar(); return; }
+      if (b.dataset.prev === 'x') return cerrar();
+      if (b.dataset.prev === 'share') {
+        try { await navigator.share({ files: [file], title: titulo }); cerrar(); }
+        catch (err) { if (!err || err.name !== 'AbortError') toast('No se pudo compartir', 'err'); }
+        return;
+      }
+      const a = document.createElement('a'); a.href = url; a.download = file.name;
+      document.body.appendChild(a); a.click(); a.remove();
+    });
+    document.body.appendChild(m);
   }
 
   // Pantalla de LOGIN (auth gate). Magic link: email + "Entrar". Estados: 'form' | 'sent' | 'error'.
