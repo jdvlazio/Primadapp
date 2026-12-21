@@ -545,18 +545,16 @@ Cuatro señales, todas **presentación pura** (los cálculos no cambian; `saldoD
 | **Lista de cobro completa** | Recaudo (Balance), acorde "Debe" | **nadie desaparece**: PENDIENTES (`saldo>0`) arriba con monto que falta en **ámbar** (`.kv b.pend`); SALDADAS (terceros `pagado`, `saldo 0`) al **final**, `.kv.saldada` = check teal + nombre **gris** (`--ink-soft`) + **el monto que pagó** (su total) en **teal** (`.kv b.pagado`, `--accent` = saldado, NO ámbar). El **valor nunca desaparece**: se lee cuánto debe / cuánto aportó cada quien. Jerarquía pendiente→saldado |
 | **Check en el PNG** | `informeTemplateHTML` | pendientes (saldo>0) primero; saldadas (saldo 0) al **final** con `✓` (`.informe-check`, teal) delante del nombre. El total sigue teal. El documento refleja el estado COMPLETO del cobro |
 
-> **ESTRUCTURA DEL INFORME COMPARTIDO (sep 2026).** Tarjeta de **940px** (ver §5). De arriba abajo: marca +
-> **fecha exacta** · nombre · **banda** con el héroe *Ganancia* a la izquierda y la *composición* a la derecha
-> (el ancho paga el alto) · *Reparto a ahorradores* (cuántos + `$X c/u`, **sin nombres**) · **COBRO agrupado por
-> estado**: `Ahorradores N · Cover $X` / `Invitados N · Cover $Y`, cada grupo en **2 columnas** (3 si pasa de 15),
-> repartidas con una **partición exacta** que minimiza la columna más alta. Reglas que lo sostienen:
-> · **El Cover se dice UNA vez por grupo**, no en cada persona (se repetía idéntico 15 veces); solo se marca la
->   excepción con el tag `sin cover`.
-> · **Los nombres aparecen UNA sola vez** en el documento: el grupo *Ahorradores* ES el padrón del reparto, por eso
->   arriba ya no se listan. Para que eso sea cierto, **el grupo incluye a TODOS los ahorradores aunque su total sea
->   0** (un co-organizador sin consumo antes desaparecía del documento y aun así recibe plata).
-> · **El desglose por producto se conserva ÍNTEGRO** (requisito del PM) y **no se elide**: en 3 columnas envuelve.
-> · **Sin hairlines por fila** (§1): los recibos se separan por aire.
+> **ESTRUCTURA DEL INFORME COMPARTIDO — v14 (dic 2026, reemplaza la de sep 2026).** Tarjeta de **940px**
+> (padding 48/56/52, ver §5). De arriba abajo: **título 48px** + wordmark a la derecha (misma línea base) · fecha
+> (24px) · "Cuenta al …" (22px, tenue) · 32px · **"POR COBRAR" + $X ámbar 64px** con la llave Bre-B (ícono +
+> texto, **sin caja**) alineada a la derecha · **grupos** con cabecera de una línea (ícono 30px + título 27/600 +
+> `N · cover $X`; a la derecha "Cada uno recibe $X" teal solo en Ahorradores) · **rejilla 2×394px** (gap 40px),
+> filas de 44px: `[nombre][emoji×N][✓ 24px][monto 116px]` · leyenda única (22px, tenue) · **tarjeta de la
+> cuenta 394px** alineada con la 2.ª columna: Recaudo / − Reembolso / raya / GANANCIA al Tesorero / **$X teal
+> 60px** / Cover · Margen · Sobrante (22px, línea 28px). Espaciado en múltiplos de 8; nada por debajo de 22px;
+> la única raya es la de la operación. Sin filetes de color, sin tarjetas con degradado, sin discos ni puntos.
+> ⚠️ html2canvas: `tabular-nums` en cifras grandes abría un hueco ("$1 78.000") → solo en los montos de fila.
 
 - El check usa el mismo criterio en app y PNG: `saldoDe === 0 && total > 0` (incluye al **principal**, auto-saldado).
 - La lista del Recaudo **excluye al principal** (`personaId !== prinId`): es la palanca de "quién debe / quién pagó" de **terceros**.

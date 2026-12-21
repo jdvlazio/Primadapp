@@ -128,78 +128,47 @@
     </div>`;
   }
 
+  // Ícono del INFORME: mismo trazo Lucide que icon(), pero con color y tamaño EXPLÍCITOS. html2canvas
+  // serializa cada <svg> como imagen aparte y ahí `currentColor` pierde el CSS → saldría negro.
+  function iconInf(name, color, size) {
+    const d = ICON_PATHS[name]; if (!d) return '';
+    return `<svg class="informe-ic" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  }
+  const INF_ACC = '#2DD4BF', INF_SOFT = '#8aa3a0';
+
+  /* INFORME v14 (rediseño con el PM, dic 2026). Orden de lectura = el orden de las preguntas de quien lo abre
+     en el chat familiar: ¿cuánto falta y a quién le pago? (Por cobrar + Bre-B) → ¿cuánto debo yo? (una LÍNEA por
+     persona, agrupada Ahorradores / Invitados; el grupo de Ahorradores dice "Cada uno recibe": invita a ahorrar)
+     → ¿cómo cuadra? (Recaudo − Reembolso = Ganancia al Tesorero). Una línea por persona: el producto va como
+     emoji×N (el emoji es ÚNICO por primada, invariante) y una sola leyenda dice qué es cada emoji y su precio. */
   function informeTemplateHTML(p) {
     const sel = S();
     const inf = sel.informePrincipal(p);
-    const cerrada = p.estado === 'cerrada';
     const completa = !inf.incompleta;
     const principalId = p.organizadorPrincipalId;
     const ahorr = sel.asistenciasAhorradoras(p);
     const pi = sel.parteIgual(p);
     const sob = sel.sobranteFondo(p);
     const gan = sel.ganancia(p);
+    const anf = completa ? nombrePersona(principalId) : '';
+    const pend = completa ? inf.saldoPendiente : 0;
+    const breB = llaveDe(p);
+    const rank = sel.rankProductos(p);
+    const pos = id => (rank.has(id) ? rank.get(id) : 0);
+    // Sin emoji real (placeholder `•` o vacío, que SÍ se puede repetir) la fila usa el NOMBRE del producto.
+    const sinEmoji = pr => !String(pr.emoji || '').trim() || String(pr.emoji).trim() === '•';
 
-    // HÉROE = Ganancia (lo que va al Tesorero), teal. Abierta: "Cuenta al {momento}".
-    const hero = `<div class="informe-hero gan">
-        <span class="informe-hero-lbl">Ganancia${cerrada ? ' · al Tesorero' : ''}</span>
-        <span class="informe-hero-val">${$peso(gan)}</span>
-        ${cerrada
-          ? (inf.saldoPendiente > 0 ? `<span class="informe-hero-note pend">${$peso(inf.saldoPendiente)} aún por cobrar</span>` : '')
-          // Abierta: la cuenta DE ESE MOMENTO, con fecha y hora. Antes decía "Provisional — se confirma al
-          // cerrar", que el grupo leía como "todavía no paguen" — justo lo contrario de lo que se busca.
-          : `<span class="informe-hero-note">Cuenta al ${e(cuentaAhora())}</span>`}
-      </div>`;
-
-    // REPARTO — A QUIÉNES se distribuye: la ganancia se reparte en partes iguales entre los AHORRADORES
-    // (cada uno recibe parteIgual). El ANFITRIÓN también recibe (siempre es ahorrador) → va en la lista, marcado.
-    // Los INVITADOS no reciben (generan ganancia pero no la cobran). Esto es lo que el Tesorero distribuye —
-    // distinto del COBRO (quién paga). Anfitrión primero, luego por nombre.
-    // §0 "no repetir entre niveles": el MONTO (parteIgual) es igual para todos y se dice UNA vez (cabecera teal).
-    // La lista aporta el dato NUEVO: los NOMBRES (a quiénes). NO se repite el monto por fila.
-    // Los NOMBRES de los ahorradores ya NO se listan acá: el COBRO va agrupado por estado y su grupo
-    // "Ahorradores" ES el padrón de quiénes reciben (idea del PM: no repetir la misma información dos veces
-    // en el mismo documento). Acá queda solo el dato que el grupo no dice: cuántos son y cuánto toca c/u.
-    const stat = ahorr.length
-      ? `<div class="informe-stat">
-          <div class="informe-stat-k"><span>Reparto a ahorradores</span><span class="informe-stat-sub">${ahorr.length}</span></div>
-          <div class="informe-stat-v">${$peso(pi)} <span class="informe-stat-cu">c/u</span></div>
-        </div>
-`
+    // ARRIBA: lo accionable. Con deuda, "Por cobrar" (ámbar) y la llave para pagar; sin deuda, "Todo cobrado".
+    const breBHTML = (pend > 0 && breB)
+      ? `<div class="informe-breb">${iconInf('key-round', INF_ACC, 26)}<span class="informe-breb-k">Bre-B de ${e(anf)}</span><span class="informe-breb-val">${e(breB)}</span></div>`
       : '';
+    const top = !completa ? '' : (pend > 0
+      ? `<div class="informe-top"><div class="informe-due"><div class="informe-lbl"><span>Por cobrar</span></div><div class="informe-big pend">${$peso(pend)}</div></div>${breBHTML}</div>`
+      : `<div class="informe-top"><div class="informe-due"><div class="informe-big ok">✓ Todo cobrado</div></div></div>`);
 
-    // COMPOSICIÓN — Cover · Margen (cómo se arma) · Reembolso de productos (atenuado, passthrough) · Sobrante (si > 0).
-    const comp = `<div class="informe-comp">
-        <div class="informe-kv"><span>Cover</span><b>${$peso(sel.coverCobrado(p))}</b></div>
-        <div class="informe-kv"><span>Margen</span><b>${$peso(sel.margenTotal(p))}</b></div>
-        ${completa ? `<div class="informe-kv dim"><span>Reembolso a ${e(nombrePersona(principalId))} <span class="informe-rep-anf">Anfitrión</span></span><b>${$peso(inf.recuperaPrincipal)}</b></div>` : ''}
-        ${sob > 0 ? `<div class="informe-kv"><span>Sobrante al fondo</span><b>${$peso(sob)}</b></div>` : ''}
-      </div>`;
-
-    // COBRO = registro TRANSPARENTE del consumo de cada quien (no solo "quién debe"): pendientes (ámbar) y
-    // saldados (✓ teal), de mayor a menor. El ANFITRIÓN aparece SIEMPRE como saldado (su consumo está en mano,
-    // auto-saldado), marcado "Anfitrión" → su total se ve, igual que el de todos (el cruce de cuentas ya está en
-    // Reembolso de productos + Margen, no se oculta nada).
-    const deud = (completa ? sel.deudores(p).filter(d => d.personaId !== principalId) : [])
-      .slice().sort((a, b) => b.saldo - a.saldo);
-    // Cada fila lleva el DESGLOSE (los ítems con su subtotal) bajo el nombre. OJO: acá las partidas NO suman
-    // el total de la derecha — el Cover se subió a la cabecera del GRUPO y no se repite por persona, así que
-    // `Σ partidas = total − cover`. El Balance y la hoja Pagar sí listan el cover como partida.
-    const fila = (a, monto, cls, check, anf) => {
-      const desg = desgloseHTML(p, a, 'informe-kv', 'informe-desglose', true);
-      // El cover NO se repite por persona (se decía 15 veces, idéntico): vive en la cabecera del grupo.
-      // Solo se marca la EXCEPCIÓN — quien no lo paga (organizador o cortesía) — igual que en Configurar.
-      const sinCov = sel.coverDe(p, a) === 0 && coverGrupoDe(p, a) > 0;
-      return `<div class="informe-asis${desg ? ' con-desglose' : ''}">
-        <div class="informe-left"><div class="informe-nombre">${check ? '<span class="informe-check">✓</span> ' : ''}${e(nombrePersona(a.personaId))}${anf ? ' <span class="informe-rep-anf">Anfitrión</span>' : ''}${sinCov ? ' <span class="informe-cov">sin cover</span>' : ''}</div></div>
-        <div class="informe-total ${cls}">${$peso(monto)}</div>
-      </div>${desg}`;
-    };
-    // Recibos en COLUMNAS: es lo que paga el alto sin tocar el dato. El ancho de la tarjeta compartida (940px)
-    // alcanza para dos; cuando el grupo pasa de 15, tres. Se reparten BALANCEANDO CONTENIDO (no conteo): el
-    // alto de la sección lo fija la columna más larga, así que lo que pesa son los renglones, no las filas.
-    // Una entrada por ASISTENCIA (no solo por quien tiene total > 0): el grupo de Ahorradores debe ser el
-    // padrón COMPLETO de quiénes reciben el reparto —un co-organizador sin consumo tiene total 0 y antes
-    // desaparecía del documento—. Orden: primero los que deben (mayor a menor), después los saldados.
+    // PERSONAS: primero los que deben (de mayor a menor), después el resto por total. Todas las asistencias
+    // (el grupo de Ahorradores es el PADRÓN del reparto: incluye a quien no consumió).
+    const deud = (completa ? sel.deudores(p).filter(d => d.personaId !== principalId) : []).slice().sort((a, b) => b.saldo - a.saldo);
     const ordenDeuda = new Map(deud.map((d, i) => [d.personaId, i]));
     const entradas = (completa ? (p.asistencias || []) : []).slice().sort((x, y) => {
       const dx = ordenDeuda.has(x.personaId), dy = ordenDeuda.has(y.personaId);
@@ -207,96 +176,69 @@
       if (dx) return ordenDeuda.get(x.personaId) - ordenDeuda.get(y.personaId);
       return sel.totalAsistencia(p, y) - sel.totalAsistencia(p, x);
     });
-    const recibo = a => {
+    const sinCoverDe = a => !sel.esPrincipal(p, a) && sel.coverDe(p, a) === 0 && coverGrupoDe(p, a) > 0;   // el anfitrión no paga cover por rol: no es la excepción
+    const ticketX = iconInf('ticket-x', INF_SOFT, 22);
+    const fila = a => {
       const debe = ordenDeuda.has(a.personaId);
-      const sinCov = sel.coverDe(p, a) === 0 && coverGrupoDe(p, a) > 0;
       const monto = debe ? sel.saldoDe(p, a) : sel.totalAsistencia(p, a);
-      return { html: fila(a, monto, debe ? 'pend' : 'ok', !debe, sel.esPrincipal(p, a)),
-               n: 1 + sel.resumenConsumoDe(p, a).length,
- };
+      const cls = debe ? 'pend' : (monto > 0 ? 'ok' : 'cero');
+      const cons = sel.resumenConsumoDe(p, a).slice().sort((x, y) => pos(x.prod.id) - pos(y.prod.id))
+        .map(({ prod, cantidad }) => `<span class="informe-q">${sinEmoji(prod) ? e(prod.nombre) + ' ' : `<span class="informe-emo">${e(prod.emoji)}</span>`}×${cantidad}</span>`).join('');
+      return `<div class="informe-asis ${cls}">
+          <div class="informe-nombre"><span class="informe-nom">${e(nombrePersona(a.personaId))}${sinCoverDe(a) ? ticketX : ''}</span>${sel.esPrincipal(p, a) ? '<span class="informe-anf">Anfitrión</span>' : ''}</div>
+          <div class="informe-cons">${cons}</div>
+          <div class="informe-ck">${cls === 'ok' ? iconInf('check', INF_ACC, 22) : ''}</div>
+          <div class="informe-total ${cls}">${$peso(monto)}</div>
+        </div>`;
     };
-    const enColumnas = (recibosSinPeso) => {
-    // 3 columnas cuando el grupo es grande. El umbral se bajó a 15 porque ahora cada GRUPO se reparte por su
-    // cuenta: con 20 ahorradores en dos columnas la tarjeta se iba a 2,3:1 y el teléfono volvía a ajustar por
-    // alto (medido). A 940px, tres columnas dan ~290px cada una: alcanza para nombre + total.
-    const nCols = recibosSinPeso.length > 15 ? 3 : 2;
-    // Reparto EXACTO (no heurístico): se prueban todos los cortes posibles conservando el orden y se elige el
-    // que MINIMIZA la columna más alta —que es la que fija el alto de la sección—. Con ≤30 recibos y 2-3
-    // columnas el costo es trivial. Peso por recibo: MEDIDO en el render real, cada RENGLÓN de la cabecera
-    // (nombre+total, 26px) pesa 1,28 veces una línea de producto (21px); el 0,45 es el aire entre recibos.
-    // Contar los renglones del NOMBRE importa: uno de 3 líneas mide 179px y uno corto 90px, y tratarlos igual
-    // desbalanceaba las columnas (medido: 52px de más y un hueco de 143px al pie de la primera).
-    // Peso por recibo, MEDIDO en el render real: la cabecera (nombre + total, 26px) pesa 1,28 veces una línea
-    // de producto (21px) y el 0,45 es el aire entre recibos. Se probó afinarlo estimando los RENGLONES del
-    // nombre (por ancho de columna y largo del texto) y salió PEOR: el ancho real que le queda al nombre
-    // depende del monto que comparte renglón, de los tags y de los glifos, y el error de la estimación
-    // desbalanceaba más de lo que corregía (medido: 281px de dispersión contra 129px con este modelo simple).
-    const peso = r => 1.28 + (r.n - 1) + 0.45;
-    const recibos = recibosSinPeso;
-    const pesos = recibos.map(peso);
-    const suma = (i, j) => pesos.slice(i, j).reduce((t, x) => t + x, 0);
-    let mejor = null;
-    if (nCols === 2) {
-      for (let c = 1; c < recibos.length; c++) {
-        const alto = Math.max(suma(0, c), suma(c, recibos.length));
-        if (!mejor || alto < mejor.alto) mejor = { alto, cortes: [c] };
-      }
-    } else {
-      for (let c1 = 1; c1 < recibos.length - 1; c1++) for (let c2 = c1 + 1; c2 < recibos.length; c2++) {
-        const alto = Math.max(suma(0, c1), suma(c1, c2), suma(c2, recibos.length));
-        if (!mejor || alto < mejor.alto) mejor = { alto, cortes: [c1, c2] };
-      }
-    }
-    const cortes = (mejor && mejor.cortes) || [];
-    const grupos = [];
-    let desde = 0;
-    [...cortes, recibos.length].forEach(hasta => { grupos.push(recibos.slice(desde, hasta)); desde = hasta; });
-    // Se emiten SIEMPRE nCols columnas (alguna puede quedar vacía): con flex, un grupo de un solo recibo
-    // ocupaba el ancho completo y su total quedaba a 880px del nombre.
-    while (grupos.length < nCols) grupos.push([]);
-    return `<div class="informe-cols">${grupos.map(g => `<div class="informe-col">${g.map(r => r.html).join('')}</div>`).join('')}</div>`;
-    };
-    // AGRUPADO POR ESTADO (idea del PM): el cover —idéntico dentro del grupo— se dice UNA vez en la cabecera
-    // en vez de repetirse en cada persona, y el grupo de Ahorradores hace de padrón del reparto.
-    const grupoCobro = (estado, titulo) => {
+    const grupo = (estado, titulo, ic) => {
       const gs = entradas.filter(a => a.estadoEnEseMomento === estado);
       if (!gs.length) return '';
-      // Solo se anuncia el Cover si ALGUIEN del grupo lo paga: con el anfitrión solo, o con todos exonerados,
-      // la cabecera decía "Cover $15.000" y lo cobrado era $0. (El cover nominal no depende de QUIÉN sea el
-      // primero del grupo: `coverGrupoDe` mira `estadoEnEseMomento`, que es constante dentro del grupo.)
+      // El cover se anuncia UNA vez y solo si alguien del grupo lo paga.
       const cov = gs.some(a => sel.coverDe(p, a) > 0) ? coverGrupoDe(p, gs[0]) : 0;
+      const sub = cov > 0 ? `${gs.length} · cover ${$peso(cov)}` : `${gs.length} ${gs.length === 1 ? 'persona' : 'personas'}`;
+      const recibe = (estado === 'ahorrador' && ahorr.length && pi > 0)
+        ? `<div class="informe-recibe">${iconInf('hand-coins', INF_ACC, 26)}<span class="informe-recibe-k">Cada uno recibe</span><span class="informe-recibe-v">${$peso(pi)}</span></div>`
+        : '';
       return `<div class="informe-grupo">
-        <div class="informe-grupo-head"><span class="informe-grupo-t">${titulo} <span class="informe-grupo-n">${gs.length}</span></span>${cov > 0 ? `<span class="informe-grupo-cov">Cover ${$peso(cov)}</span>` : ''}</div>
-        ${enColumnas(gs.map(recibo))}
-      </div>`;
+          <div class="informe-grupo-head"><div class="informe-grupo-l">${ic}<span class="informe-grupo-t">${titulo}</span><span class="informe-grupo-sub">${sub}</span></div>${recibe}</div>
+          <div class="informe-grid">${gs.map(fila).join('')}</div>
+        </div>`;
     };
-    const cobroCols = `${grupoCobro('ahorrador', 'Ahorradores')}${grupoCobro('invitado', 'Invitados')}`;
-    // 🔑 LLAVE BRE-B EN EL INFORME (decisión del PM revertida, sep 2026). Antes se excluía a propósito ("el
-    // informe es el resumen financiero del Tesorero; el cómo-pagar vive en la hoja Pagar"). En la práctica el
-    // PNG es lo que circula por el chat familiar y quien debe lo mira JUSTO para pagar: sin la llave tiene que
-    // abrir la app. Se muestra SOLO si alguien debe (si está todo cobrado, sobra) y si hay llave.
-    const breB = ((p.pago && p.pago.breB) || (principalId ? (sel.persona(principalId) || {}).breB : null) || '').toString().trim();
-    const breBLine = (inf.saldoPendiente > 0 && breB)
-      ? `<div class="informe-breb">🔑 <span class="informe-breb-k">Bre-B de ${e(nombrePersona(principalId))}</span><span class="informe-breb-val">${e(breB)}</span></div>`
-      : '';
-    const cobroTot = inf.saldoPendiente > 0
-      ? `<div class="informe-cobro-tot pend">Por cobrar ${$peso(inf.saldoPendiente)}</div>`
-      : `<div class="informe-cobro-tot ok">✓ Todo cobrado</div>`;
-    // El TOTAL va en la CABECERA de la sección (como en el Balance), no al pie debajo de todos los recibos:
-    // el Tesorero lee de una cuánto falta antes de bajar al detalle.
-    const cobro = completa
-      ? `<div class="informe-cobro"><div class="informe-cobro-head"><span class="informe-sub">Cobro</span>${cobroTot}</div>${breBLine}${cobroCols}</div>`
-      : '';
+    const grupos = grupo('ahorrador', 'Ahorradores', iconInf('piggy-bank', INF_ACC, 30))
+      + grupo('invitado', 'Invitados', iconInf('user', INF_SOFT, 30));
+
+    // LEYENDA única: qué es cada emoji y su precio (solo lo que alguien consumió) + el ícono de "sin cover".
+    const usados = new Map();
+    entradas.forEach(a => sel.resumenConsumoDe(p, a).forEach(({ prod }) => usados.set(prod.id, prod)));
+    const ley = [...usados.values()].sort((x, y) => pos(x.id) - pos(y.id))
+      .map(pr => `<span class="informe-ley-i">${sinEmoji(pr) ? '' : e(pr.emoji) + ' '}${e(pr.nombre)} ${$peso(pr.precioVenta)}</span>`);
+    if (entradas.some(sinCoverDe)) ley.push(`<span class="informe-ley-i">${ticketX}sin cover</span>`);
+    const leyenda = ley.length ? `<div class="informe-leyenda">${ley.join('')}</div>` : '';
+
+    // LA CUENTA: Recaudo − Reembolso(s) = Ganancia al Tesorero; debajo, de qué está hecha la ganancia.
+    const rec = inf.recuperaPrincipal || 0;
+    const otros = sel.costoNetoTotal(p) - rec;   // costo que frontó alguien distinto del anfitrión
+    const cuenta = `<div class="informe-cuenta">
+        ${completa ? `<div class="informe-kv"><span>Recaudo</span><b>${$peso(inf.recaudadoTeorico)}</b></div>
+        <div class="informe-kv"><span>− Reembolso a ${e(anf)}</span><b>${$peso(rec)}</b></div>
+        ${otros > 0 ? `<div class="informe-kv"><span>− Otros reembolsos</span><b>${$peso(otros)}</b></div>` : ''}` : ''}
+        <div class="informe-gan${completa ? '' : ' sola'}"><div class="informe-gan-l"><span class="informe-lbl"><span>Ganancia</span></span><span class="informe-tes">al Tesorero</span></div><div class="informe-gan-v">${$peso(gan)}</div></div>
+        <div class="informe-brk">
+          <div><span>Cover</span><span>${$peso(sel.coverCobrado(p))}</span></div>
+          <div><span>Margen</span><span>${$peso(sel.margenTotal(p))}</span></div>
+          ${sob > 0 ? `<div><span>Sobrante al fondo</span><span>${$peso(sob)}</span></div>` : ''}
+        </div>
+      </div>`;
 
     return `<div class="informe-card">
-        <div class="informe-head">
-          <span class="informe-brand">Primad<span class="informe-brand-ac">app</span></span>
-          <span class="informe-period">${e(p.fecha ? Util.fechaCompleta(p.fecha) : Util.monthYear(p.mesContable))}</span>
-        </div>
-        <div class="informe-title">${e(nombreCorto(p.nombre))}</div>
-        <div class="informe-banda">${hero}${comp}</div>
-        ${stat}
-        ${cobro}
+        <div class="informe-head"><div class="informe-title">${e(nombreCorto(p.nombre))}</div><span class="informe-brand">Primad<span class="informe-brand-ac">app</span></span></div>
+        <div class="informe-period">${e(p.fecha ? Util.fechaCompleta(p.fecha) : Util.monthYear(p.mesContable))}</div>
+        ${p.estado === 'cerrada' ? '' : `<div class="informe-nota">Cuenta al ${e(cuentaAhora())}</div>`}
+        ${top}
+        ${grupos}
+        ${leyenda}
+        ${cuenta}
       </div>`;
   }
 
@@ -322,6 +264,10 @@
     'rotate-ccw': '<path d="M3 2v6h6"/><path d="M3 8a9 9 0 1 0 2.6-5.6L3 8"/>',
     'eye':        '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
     'edit':       '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+    'piggy-bank': '<path d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2V5z"/><path d="M2 9v1c0 1.1.9 2 2 2h1"/><path d="M16 11h.01"/>',
+    'key-round':  '<path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5"/>',
+    'ticket-x':   '<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="m9.5 14.5 5-5"/><path d="m9.5 9.5 5 5"/>',
+    'hand-coins': '<path d="M11 15h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 17"/><path d="m7 21 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9"/><path d="m2 16 6 6"/><circle cx="16" cy="9" r="2.9"/><circle cx="6" cy="5" r="3"/>',
     'share-2':    '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/>',
   };
   // icon(name, cls?) → <svg> inline. La clase .icon dimensiona; cls extra opcional.

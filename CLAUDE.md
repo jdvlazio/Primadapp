@@ -290,10 +290,9 @@ El JS vive en módulos separados. **Respetar la separación es la regla #1.**
     respaldo en la persona vigente).*
     **Un solo divisor** (composición | cobro). Se quitaron:
     **ACTA DE CIERRE (cerrada con deuda):** bajo el héroe "Ganancia · al Tesorero" va la nota ámbar
-    **"$X aún por cobrar"** (`.bal-note.pend` / `.informe-hero-note.pend`) — la ganancia es la cifra contable y el
-    Tesorero ve de una que parte no está en caja. El **informe** (PNG, `informeTemplateHTML`) sigue la MISMA estructura:
-    cabecera con **fecha exacta** (`Util.fechaCompleta` si hay día, si no el mes) y "Por cobrar $X"/"✓ Todo cobrado"
-    en la **CABECERA** de Cobro (`.informe-cobro-head`, no al pie). Los recibos por persona se CONSERVAN en la cerrada
+    **"$X aún por cobrar"** (`.bal-note.pend`) — la ganancia es la cifra contable y el
+    Tesorero ve de una que parte no está en caja. En el **informe** (PNG, v14) la deuda va ARRIBA como "Por cobrar $X"
+    (no hay nota bajo la ganancia) y la cerrada NO lleva "Cuenta al …" (es acta, no cuenta en curso). Los recibos por persona se CONSERVAN en la cerrada
     (cerrar no detiene los pagos, INV#4). Se quitaron:
     "Ganancia" como línea (vive solo en el héroe), `Recaudo teórico`/`Recaudado · de terceros · del principal`/`Por cobrar`
     duplicado, y los hairlines por fila. El **auto-abono del principal sigue vivo en el modelo** (mantiene
@@ -415,14 +414,22 @@ la **fracción del ancho** que ocupa el texto, y sobre todo la **RELACIÓN de as
 ajustaba la imagen **por ALTO** (se veía a 166pt en una pantalla de 390pt → zoom obligatorio y la vista previa
 recortaba la cabecera); **por debajo de ~2,1:1 el ajuste pasa a ser por ANCHO**. Detalle, medidas y las dos
 trampas de html2canvas (`min-width:0` en los hijos flex · texto suelto en flex con `letter-spacing`) en
-`DESIGN.md` §5. **Reglas del documento:** el **Cover** se dice UNA vez por grupo (no por persona); los
-**nombres aparecen UNA sola vez** (el grupo *Ahorradores* del cobro ES el padrón del reparto, y por eso
-**incluye a los ahorradores con total 0** —un co-organizador sin consumo recibe plata y antes no figuraba—);
-el **desglose por producto se conserva íntegro** y **no se elide**; la **llave Bre-B del anfitrión** va
-destacada bajo la cabecera de Cobro (solo si alguien debe); el Cover del grupo **solo se anuncia si
-alguien lo paga** (con el anfitrión solo, o todos exonerados, anunciaba un cover de $0 cobrados).
-⚠️ En el recibo del informe, **Σ partidas = total − cover** (el cover subió a la cabecera del grupo); en el
-**Balance y la hoja Pagar el cover SIGUE siendo una partida** y ahí la suma sí cuadra con el total.
+`DESIGN.md` §5.
+**Diseño v14 (aprobado por el PM, dic 2026; rediseño en 14 rondas).** Orden = las preguntas de quien lo abre en
+el chat: **título + fecha + "Cuenta al {momento}"** (marca arriba a la derecha) → **"Por cobrar $X"** ámbar con la
+**llave Bre-B** al lado (solo si alguien debe; si no, **"✓ Todo cobrado"**) → **grupos Ahorradores / Invitados**
+(ícono + `N · cover $X`; el de Ahorradores lleva **"Cada uno recibe $X"** en teal: invita a ahorrar) con **UNA
+línea por persona** en 2 columnas: nombre · `emoji×N` · ✓ (si pagó) · monto → **UNA leyenda** (`🍺 Club Colombia
+$3.500 · … · [ícono] sin cover`) → **la cuenta** al pie, alineada con la 2.ª columna: `Recaudo − Reembolso a
+{Anfitrión} = GANANCIA al Tesorero` y debajo Cover · Margen · Sobrante (si > 0).
+**Reglas:** la distinción **Ahorradores / Invitados es innegociable** (PM). Productos solo como emoji×N porque el
+**emoji es único por primada**; el nombre y precio van una vez en la leyenda. Los ahorradores con total 0 se
+listan (son el padrón del reparto). El cover del grupo solo se anuncia si alguien lo paga. El ícono de "sin
+cover" marca la excepción y **nunca va en el anfitrión** (no paga por rol). Nombres de persona **no se
+truncan**. Identidad de marca **intacta** (degradado oscuro, Instrument Sans, teal/ámbar): el PM rechazó una
+versión "corporativa" clara y los filetes de color. Sin divisores salvo la raya de la operación. Nada < 22px.
+Íconos Lucide (`piggy-bank`, `user`, `hand-coins`, `key-round`, `ticket-x`, `check`) con color en atributo
+(`iconInf`): html2canvas pierde `currentColor`. La hoja Pagar y el Balance **siguen** con el recibo por partidas.
 
 ## Feedback al usuario — el TOAST (registros y posición)
 - **Tres registros:** `toast(msg)` neutro · `toast(msg,'ok')` confirmación positiva (`--pos`) · `toast(msg,'err')`
