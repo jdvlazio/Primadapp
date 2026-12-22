@@ -140,6 +140,14 @@ alrededor de cada primada mensual, no a diario.
 - **`breB` visible para todos:** es la llave para **RECIBIR** pagos (pensada para compartirse), **no es dato sensible**.
 - La `anon key` pública en el bundle es **por diseño** (como las fuentes); **NUNCA** exponer la `service_role key`. RLS protege.
 
+- **Entrada ABIERTA (Juan, 21 dic 2026):** cualquiera con el link puede entrar con su correo y editar; se evaluó limitarla a correos
+  autorizados y se descartó (grupo privado, riesgo mínimo). Lo que protege es el historial, no la puerta.
+
+**Historial (dic 2026, `supabase/historial.sql`, ya aplicado).** Triggers en `primadas`/`personas`/`consumos`/`settings` copian la fila de
+antes de cada cambio o borrado (y la de cada alta) en `historial`; hubo foto inicial. La app no lo usa: es para rescates, desde el panel, con las consultas que trae el
+archivo. Solo lo lee el admin y nadie lo escribe. Guarda el id de quien cambió, nunca el correo. Una tabla nueva de datos necesita su
+trigger. Vive en la misma base: no reemplaza una copia por fuera.
+
 **Esquema — Opción C (híbrido relacional + JSONB).**
 - `personas` **relacional** (directorio mutable, referenciado por muchas primadas; sede de la INVARIANTE #1).
 - `primadas` con **columnas indexables** (`fecha`, `mes_contable`, `estado`, `organizador_principal_id`) **+ `data jsonb`**
