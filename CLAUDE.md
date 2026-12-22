@@ -698,7 +698,9 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
 - **AVISOS DEL CELULAR (dic 2026).** Los programa el MISMO teléfono con el plugin LocalNotifications de la app instalada (`js/avisos.js`), sin
   servidor ni Firebase: en la web no existen. `select.avisosDe` dice cuáles: "¿Vas?" (5 días antes, si no respondió), "Es hoy." (si va) y
   "¿Ya pagaste tu cuenta?" (al día siguiente), a las 11 a. m., solo con día puesto y nunca al anfitrión. El teléfono solo sabe lo que vio la última vez que
-  se abrió la app: por eso el de pago PREGUNTA y no dice cifra. Al salir de la app se programan ya, sin espera. El permiso se pide una vez, tras responder o "Ya pagué"; se apagan en Ajustes.
+  se abrió la app: por eso el de pago PREGUNTA y no dice cifra. Al salir de la app se programan ya, sin espera. Antes del permiso del teléfono sale UNA vez la hoja
+  "¿Te avisamos de las primadas?" (`avisosSheet`): al elegir el nombre, al responder, tras "Ya pagué" o al abrir la app si ya tenía nombre (nunca en plena fiesta). "Ahora no" no insiste; se
+  prenden y apagan en Ajustes. **En cascada** (Juan, 22 dic 2026; `siguientePregunta`): mirar no pide nada; al escribir pide correo → se cumple lo que tocó → quién sos → avisos.
   Llegada real confirmada por Juan en iPhone (22 dic 2026); en Android falta.
 - **TUS GANANCIAS (dic 2026).** Ficha del inicio, solo para quien ya entró a un reparto → hoja con cada primada cerrada, las que faltan por
   cerrar y la ganancia del fondo (`select.gananciasDe`; año más reciente con algo; estado de ENTONCES).

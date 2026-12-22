@@ -21,3 +21,15 @@ test('AV1 — aviso con otra primada (o una hoja) abierta, y después "atrás"',
     if (desde === 'primadas') { await page.goBack(); await page.waitForTimeout(300); expect(await page.evaluate(() => Controller._ui.view)).toBe('home'); }
   }
 });
+const nativa = page => page.addInitScript(() => { window.pedidos = 0; window.Capacitor = { isNativePlatform: () => true, Plugins: { LocalNotifications: {
+  requestPermissions: async () => { window.pedidos++; return { display: 'granted' }; }, checkPermissions: async () => ({ display: 'granted' }), getPending: async () => ({ notifications: [] }), schedule: async () => {}, cancel: async () => {}, addListener() {} } } }; });
+const estado = page => page.evaluate(() => [Controller._ui.overlay || null, localStorage.getItem('laPrimada_avisos'), window.pedidos]);
+test('AV2 — tras elegir el nombre, la pregunta de los avisos se queda abierta hasta que respondan', async ({ page }) => {
+  await nativa(page); await page.goto(BASE + '/index.html'); await page.waitForFunction(() => window.__appReady);
+  await page.evaluate(() => { const A = Store.actions, an = A.addPersona({ nombre: 'Ana', estado: 'ahorrador' }), y = new Date().getFullYear() + 1; A.createPrimada({ principalId: an, mesContable: `${y}-01`, fecha: `${y}-01-10` }); });
+  await page.locator('[data-act="open-yo"]').first().click(); await page.waitForTimeout(400);
+  await page.locator('[data-act="set-yo"]').first().click(); await page.waitForTimeout(700);
+  expect(await estado(page)).toEqual(['avisos', null, 0]);
+  await page.click('[data-act="avisos-si"]'); await page.waitForTimeout(400);
+  expect(await estado(page)).toEqual([null, 'si', 1]);
+});

@@ -255,10 +255,18 @@
     if (!Avisos || !Avisos.hay() || !yaCargo || (Avisos.pref() === 'si' && !Store.select.state().primadas.length)) return;   // sin datos no se sabe nada: no se borra lo ya programado
     Avisos.sincronizar(Store.select.avisosDe(ui.yo).map(a => Object.assign({ tipo: a.tipo, primadaId: a.primada.id, cuando: a.cuando }, View.textoAviso(a))));
   }
-  // El permiso se pide UNA vez y cuando se entiende para qué: tras responder si vas o avisar que pagaste.
-  async function ofrecerAvisos(pid) {
-    if (!Avisos || !Avisos.hay() || Avisos.pref() || pid !== ui.yo) return;
-    await Avisos.encender(); avisosYa(); rerender();
+  // La hoja "¿Te avisamos?" sale UNA vez y explica antes de que el teléfono pida el permiso. Cerrarla es "Ahora no".
+  function ofrecerAvisos(pid) {
+    if (!Avisos || !Avisos.hay() || Avisos.pref() || !pid || pid !== ui.yo || !Store.select.persona(pid)) return false;
+    ui.avisosTras = ui.overlay; ui.overlay = 'avisos'; rerender(); return true;   // al cerrarla vuelve la hoja de abajo
+  }
+  // EN CASCADA, de a una pregunta y nunca encima de otra cosa: correo (al escribir) → quién sos → avisos.
+  let preguntaEnEspera = false;   // entró desde una hoja que sigue abierta: se pregunta al cerrarla
+  function siguientePregunta(trasEntrar) {
+    preguntaEnEspera = !!(trasEntrar && ui.overlay);
+    if (!yaCargo || ui.overlay || ui.wizard || ui.recap || cuentaDelLink || llaveDelLink || recapDelLink || primadaDelLink) return;
+    if (trasEntrar && sesionActiva && !ui.yo && Store.select.state().personas.length) { ui.overlay = 'yo'; rerender(); return; }
+    ofrecerAvisos(ui.yo);
   }
   function abrirAviso(x) {
     if (!yaCargo) { if (x.tipo === 'pago') cuentaDelLink = ui.yo; else primadaDelLink = x.primada; return; }   // la app arrancó con el toque
@@ -329,6 +337,7 @@
   const tras = () => (ui.overlay === 'login' || (ui.overlay === 'llave' && ui.llaveId)) && (ui.overlayPrevio === 'cobrar' || ui.overlayPrevio === 'cuenta') ? ui.overlayPrevio : null;
   // La cuenta de alguien abierta desde "Por cobrar" vuelve a la lista, no al inicio.
   function cerrarHoja() {
+    if (ui.overlay === 'avisos') { if (Avisos && !Avisos.pref()) Avisos.apagar(); ui.overlay = ui.avisosTras || null; ui.avisosTras = null; return; }
     const t = tras(); ui.overlayPrevio = null;
     if (t) { ui.overlay = t; return; }
     ui.overlay = ui.overlay === 'cuenta' ? ui.cuentaDesde : null; ui.cuentaDesde = null;
@@ -887,6 +896,8 @@
         const q = Store.select.activePrimada(); if (!q) return;
         compartirLink(View.primadaDe(q) + (q.fecha ? ', el ' + Util.diaMes(q.fecha) : ', en ' + Util.monthName(q.mesContable).toLowerCase()) + '. ¿Vas? Respondé acá:', '?primada=' + encodeURIComponent(q.id)); return;
       }
+      case 'avisos-si':     b.disabled = true; Avisos.encender().then(ok => { cerrarHoja(); avisosYa(); rerender(); View.toast(ok ? '✓ Avisos activados' : 'Quedaron apagados. Se prenden en Ajustes', ok ? 'ok' : undefined); }); return;
+      case 'avisos-no':     cerrarHoja(); rerender(); return;
       case 'toggle-avisos':
         if (Avisos.pref() === 'si') { Avisos.apagar(); avisosYa(); View.toast('Avisos apagados'); rerender(); return; }
         Avisos.encender().then(ok => { avisosYa(); View.toast(ok ? '✓ Avisos activados' : 'Activalos en los ajustes del teléfono', ok ? 'ok' : 'err'); rerender(); }); return;
@@ -894,7 +905,7 @@
       case 'recap-general': { const an = ui.recapTras; ui.overlay = null; abrirRecap(an, null); return; }
       case 'open-ganancias': ui.overlay = 'ganancias'; rerender(); return;
       case 'open-yo':       ui.overlay = 'yo'; rerender(); return;
-      case 'set-yo':        { const an = ui.recapTras; ui.cobrarFijo = null; guardarYo(pid); ui.overlay = null; if (an) abrirRecap(an, pid); else rerender(); return; }
+      case 'set-yo':        { const an = ui.recapTras; ui.cobrarFijo = null; guardarYo(pid); ui.overlay = null; if (an) abrirRecap(an, pid); else { siguientePregunta(); rerender(); } return; }   // de hoja a hoja SIN dibujar en medio: el "atrás" en camino cerraba la recién abierta
       case 'yo-saltar':     ui.cobrarFijo = null; guardarYo('-'); ui.overlay = null; rerender(); return;
       case 'open-cobrar':   ui.overlay = 'cobrar'; rerender(); return;
       case 'open-cuenta':   ui.cuentaDesde = ui.overlay === 'cobrar' ? 'cobrar' : null; ui.overlay = 'cuenta'; ui.cuentaPid = pid; ui.cuentaLink = null; rerender(); return;
@@ -948,7 +959,7 @@
       case 'open-ajustes':   ui.overlay = 'ajustes'; ui.editPersonaId = null; rerender(); return;
       // Acordeón de Ajustes (Ahorradores/Invitados/Cover/Legal/Versión): (v) despliega/colapsa.
       case 'toggle-ajustes-sec': { const k = b.dataset.sec; if (ui.ajustesSec.has(k)) ui.ajustesSec.delete(k); else ui.ajustesSec.add(k); rerender(); return; }
-      case 'close-overlay':  cerrarHoja();            rerender(); return;
+      case 'close-overlay':  cerrarHoja(); if (preguntaEnEspera && !ui.overlay) siguientePregunta(true); rerender(); return;
       // Personas (lista compacta → editar ENFOCADO): tap fila = drill-in al detalle; back = volver a la lista.
       case 'editar-persona':       ui.editPersonaId = pid; ui.nuevaPersona = false; rerender(); return;
       case 'cerrar-persona-edit':  ui.editPersonaId = null; rerender(); return;
@@ -1164,6 +1175,7 @@
       Store.refrescar().then(ok => { if (!ok) View.toast('No pudimos abrir el resumen: revisá la señal', 'err'); abrirRecapDelLink(ok); });
     }
     rerender();
+    if (ui.view === 'home' && !Store.select.enVivo()) siguientePregunta();   // quien ya eligió su nombre: la próxima vez que abre (nunca en plena fiesta)
     try { root.__appReady = true; } catch (_) {}   // señal para los tests (la app terminó de bootear)
     // App lista → cerrar el splash (idempotente; respeta el min-display; tiene su propio fallback a 6s).
     try { if (root.__hideSplash) root.__hideSplash(); } catch (_) {}
@@ -1247,7 +1259,7 @@
         if (ui.overlay === 'login' && sesionActiva) ui.overlay = ui.overlayPrevio === 'cuenta' || ui.overlayPrevio === 'cobrar' || (ui.overlayPrevio === 'llave' && ui.llaveId) || (ui.overlayPrevio === 'ronda' && ui.ronda) ? ui.overlayPrevio : null;   // cerrar la hoja al iniciar sesión
         appIniciada = false;
         // Recargar y, YA con los datos frescos pintados, repetir el toque que disparó el login.
-        Promise.resolve(iniciarApp()).then(() => { if (sesionActiva) reanudarIntento(); });
+        Promise.resolve(iniciarApp()).then(() => { if (sesionActiva) { reanudarIntento(); siguientePregunta(true); } });
       });
       const session = await Auth.getSession();
       sesionActiva = !!session; ultimoUid = (session && session.user && session.user.id) || null;

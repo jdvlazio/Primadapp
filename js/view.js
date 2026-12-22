@@ -1183,6 +1183,13 @@
       + (cons.length > ver.length ? `<span class="hero-q">+${cons.length - ver.length}</span>` : '');
     return que ? 'Lo tuyo: ' + que : S().totalAsistencia(p, a) > 0 ? 'Solo cover' : 'Nada apuntado';
   }
+  // Una sola vez y antes del permiso del teléfono, que solo se puede pedir una vez: dice cuántos avisos son y cuáles.
+  function avisosSheet() {
+    return `<div class="sheet"><div class="sheet-head"><div class="sheet-title">¿Te avisamos de las primadas?</div></div>
+      <div class="sheet-body"><p class="avisos-txt">Solo tres avisos: si vas, el día de la primada y si ya pagaste.</p>
+        <button class="btn" data-act="avisos-si">Sí, avisame</button>
+        <button class="btn ghost" data-act="avisos-no">Ahora no</button></div></div>`;
+  }
   function yoSheet(state, ui) {
     const yo = yoId(ui);
     const per = state.personas.slice().sort((a, b) => a.nombre.localeCompare(b.nombre, (root.CONFIG || {}).locale, { sensitivity: 'base' }));
@@ -1777,6 +1784,7 @@
     else if (ui.overlay === 'pagar')                           els.overlay.innerHTML = pagarSheet(state, ui);
     else if (ui.overlay === 'ronda')                           els.overlay.innerHTML = rondaSheet(state, ui);
     else if (ui.overlay === 'yo')                              els.overlay.innerHTML = yoSheet(state, ui);
+    else if (ui.overlay === 'avisos')                          els.overlay.innerHTML = avisosSheet();
     else if (ui.overlay === 'ganancias')                       els.overlay.innerHTML = gananciasSheet(state, ui);
     else if (ui.overlay === 'cobrar')                          els.overlay.innerHTML = cobrarSheet(state, ui);
     else if (ui.overlay === 'stats')                           els.overlay.innerHTML = estadisticasSheet(state, ui);
