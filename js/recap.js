@@ -24,7 +24,7 @@
     const nom = op.nombre, gente = R.gente, C = gente.length, V = R.veces, yo = R.yo;
     const quieto = !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches);
     const duenos = V.flatMap(v => v.casa), px = R.proxima && R.proxima.casa.length ? R.proxima : null;
-    // Puntos: uno por persona y unos sueltos (los que completan la P, quien puso la casa dos veces, quien es nuevo en la próxima).
+    // Puntos: uno por persona y unos sueltos (los que completan la P, quien organizó dos veces, quien es nuevo en la próxima).
     const total = Math.max(C, P.length) + duenos.length + (px ? px.casa.length : 0);
     el = document.createElement('div');
     el.className = 'rc'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.tabIndex = -1; el.setAttribute('aria-label', 'Nuestro ' + R.anio + ' en primadas');
@@ -40,9 +40,9 @@
       mioT = `${esc(nom(yo.id))}, ${una ? 'en ' + mes(yo.primera.mes) : 'este año'}<br>te viste con<br>${k} ${k === 1 ? 'persona' : 'personas'}.`;
       if (una) {
         const c = yo.primera.casa, otros = c.filter(id => id !== yo.id).map(id => esc(nom(id)));
-        mio = yo.grande ? `Fue la primada más grande del año: ${yo.primera.personas.length} en la misma casa.`
-          : c.includes(yo.id) ? 'La casa la pusiste vos' + (otros.length ? ', con ' + lista(otros) : '') + '.'
-          : otros.length ? `La casa la ${otros.length > 1 ? 'pusieron' : 'puso'} ${lista(otros)}.` : '';
+        mio = yo.grande ? `Fue la primada más grande del año: ${yo.primera.personas.length} en el mismo lugar.`
+          : c.includes(yo.id) ? 'Esa primada la organizaste vos' + (otros.length ? ', con ' + lista(otros) : '') + '.'
+          : otros.length ? `Esa primada la ${otros.length > 1 ? 'organizaron' : 'organizó'} ${lista(otros)}.` : '';
         if (px && !px.casa.includes(yo.id)) mio += ` Ojalá nos veamos en ${mes(px.mes)}.`;
       } else if (yo.mas.length) {
         const q = lista(yo.mas.map(id => esc(nom(id))));
@@ -62,8 +62,8 @@
       void ap.offsetWidth;                       // que arranquen desde abajo, no desde donde estaban
       P.forEach(([x, y], i) => { D[i].style.transition = 'transform .95s cubic-bezier(.16,1,.3,1)'; po(i, X + x * g, Y + y * g, 1.27); D[i].style.transitionDelay = (.75 + y * .1 + x * .05) + 's'; });
     });
-    pon(NOCHE, CLARO, AMBAR, AMBAR, 6500, `<h1 class="up">${cap(num(V.length))} veces,<br>alguien puso<br>la casa.</h1>`
-      + V.map((v, i) => `<div class="casa up${junta ? ' junta' : ''}" style="top:${258 + i * paso}px;right:${36 + v.casa.length * 37}px;--d:${.5 + i * .35}"><span>${cap(mes(v.mes))}</span><b>${lista(v.casa.map(id => esc(nom(id))))}</b></div>`).join('') + pie('Gracias por abrir la puerta.', 2.6, 48), () => {
+    pon(NOCHE, CLARO, AMBAR, AMBAR, 6500, `<h1 class="up">${cap(num(V.length))} veces,<br>alguien<br>nos reunió.</h1>`
+      + V.map((v, i) => `<div class="casa up${junta ? ' junta' : ''}" style="top:${258 + i * paso}px;right:${36 + v.casa.length * 37}px;--d:${.5 + i * .35}"><span>${cap(mes(v.mes))}</span><b>${lista(v.casa.map(id => esc(nom(id))))}</b></div>`).join('') + pie('Gracias por juntarnos.', 2.6, 48), () => {
       for (let i = 0; i < total; i++) po(i, 195, 900, .6, 0);
       const usados = new Set(); let s = Math.max(C, P.length);
       V.forEach((v, f) => v.casa.forEach((id, j) => { const k = gente.indexOf(id), i = k < 0 || usados.has(k) ? s++ : k; usados.add(i);
@@ -121,7 +121,7 @@
       q(0); const z = performance.now() + 1000, aca = u;
       (function f() { if (!el || u !== aca) return; const r = Math.min(1, Math.max(0, (performance.now() - z) / 1300)); q(Math.round(R.ganancia * (1 - Math.pow(1 - r, 3)))); if (r < 1) requestAnimationFrame(f); })();
     });
-    /* La próxima: quienes ponen la casa, en grande; los demás, chiquitos debajo. Estas posiciones son también el arranque del cierre. */
+    /* La próxima: quienes la organizan, en grande; los demás, chiquitos debajo. Estas posiciones son también el arranque del cierre. */
     const Y = 412, h = px ? px.casa.length : 0, sep = h ? Math.min(115, 334 / h) : 0, gran = h ? Math.min(2.6, (sep - 5) / 40) : 0;
     const ixPx = id => { const i = gente.indexOf(id); return i < 0 ? total - 1 - px.casa.indexOf(id) : i; };
     const resto = px ? gente.filter(id => !px.casa.includes(id)) : [], porFila = 12;
@@ -130,7 +130,7 @@
       px.casa.forEach((id, i) => { sitio[ixPx(id)] = [195 + (i - (h - 1) / 2) * sep, Y, gran]; });
       resto.forEach((id, m) => { const f = Math.floor(m / porFila), n = Math.min(porFila, resto.length - f * porFila); sitio[gente.indexOf(id)] = [195 + (m % porFila - (n - 1) / 2) * 28.5, Y + 98 + f * 28, .5]; });
       const [a, m, d] = (px.fecha || px.mes + '-00').split('-'), cuando = (+d ? `El ${+d} de ` : '') + mes(a + '-' + m) + ' de ' + a;
-      pon(AMBAR, NOCHE, NOCHE, NOCHE, 6000, `<h1 class="up">La próxima<br>ya tiene casa.</h1><p class="p up" style="--d:.4;margin-top:16px">${cap(cuando)}, con ${lista(px.casa.map(id => esc(nom(id))))}.</p>`
+      pon(AMBAR, NOCHE, NOCHE, NOCHE, 6000, `<h1 class="up">La próxima<br>ya está en camino.</h1><p class="p up" style="--d:.4;margin-top:16px">${cap(cuando)}, con ${lista(px.casa.map(id => esc(nom(id))))}.</p>`
         + px.casa.map((id, i) => `<div class="gr up" style="left:${195 + (i - (h - 1) / 2) * sep - sep / 2}px;width:${sep}px;top:${Y - 12}px;--d:${.9 + i * .15}"><span>${esc(nom(id))}</span></div>`).join('')
         + (px.fecha ? '' : '<h1 class="up ab" style="bottom:44px;--d:1.8;font-size:36px">Pronto anunciamos<br>la fecha.</h1>'), s => {
         s.querySelectorAll('.gr span').forEach(t => cabe(t, 19, sep - 22));

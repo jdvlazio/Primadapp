@@ -769,7 +769,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
     organizó. Es UNA entrega (supuesto dicho a Juan, sin confirmar). Guarda el monto: si la ganancia cambia, vuelve a pendiente y dice "Ya diste $X".
     De primadas viejas no se avisa: el recordatorio es solo de la activa o de las que acaba de cobrar ahí.
 - **RECAP DEL AÑO (dic 2026, `js/recap.js`).** Pantalla completa, para celebrar habernos juntado: sin rankings, sin comparar, sin culpa por faltar,
-  la plata en UNA sola pantalla. `select.recap(anio, personaId)` lo calcula todo; `recapListo` = todas las del año ya pasaron (`enCobro`), nadie tiene que
+  la plata en UNA sola pantalla. Se dice "alguien nos reunió" / "organizó", nunca "puso la casa": hubo una en un escape room (Juan, 22 dic 2026). `select.recap(anio, personaId)` lo calcula todo; `recapListo` = todas las del año ya pasaron (`enCobro`), nadie tiene que
   cerrar. Entrada: la tarjeta grande desde el día siguiente a la primada de diciembre hasta el 31 de enero, o hasta el día de la primera del año nuevo
   (`recapDeHoy`). Ya visto (`laPrimada_recapVisto`, del celular) SIGUE en la tarjeta (Juan, 22 dic 2026: escondido parecía que faltaba) y cede solo a la
   entrega al Tesorero o a la próxima con día ("¿Vas?"). Queda siempre en Primadas, en su año (`recapGuardado`). Nunca se abre solo. Link `?recap=<año>` para el grupo: sin cuenta y
