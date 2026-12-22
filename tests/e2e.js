@@ -819,6 +819,8 @@ check('Cerrada: el pie del Balance ofrece "Reabrir la cuenta"',
   check('Home: la CERRADA con deuda lleva dot ÁMBAR (.dot.idle), no gris',
     !!q(`.hist-fila[data-id="${pid0}"] .dot.idle`) || !!q('.hero-row .dot.idle'));
   Store.actions.setPagado(pid0, beto.id, true);           // restaurar: sin deuda
+  check('Home: al saldar la última, la fila sigue con ✓ y dice "Todo cobrado"', /Todo cobrado/.test(q('.cobrar-tot').textContent) && !!q('.cobrar-pay.on'));
+  click('.hero-card'); irHome();
   check('Home: saldada la deuda, el bloque DESAPARECE (no se pinta la regla)',
     Store.select.deudaTotal() === 0 && !q('.cobrar-card'));
   click(`[data-act="entrar-primada"][data-id="${pid0}"]`);
@@ -1317,6 +1319,20 @@ section('Wizard › Como {la anterior} · Home › Por persona › cuenta');
   check('Mismos productos que la anterior', nueva.productos.length === P(p1).productos.length);
   irHome();
   check('Por cobrar › Por persona lista a Beto', !!q(`#screen [data-act="open-cuenta"][data-pid="${be}"]`));
+  {
+    const c = () => q(`.cobrar-pay[data-pid="${be}"][data-id="${p1}"]`), pag = () => P(p1).asistencias.find(a => a.personaId === be).pagado;
+    const orden = () => qa('.cobrar-pay').map(b => b.dataset.pid + b.dataset.id).join(), o0 = orden();
+    check('Por cobrar: círculo vacío para marcar el pago', !!c() && c().getAttribute('aria-pressed') === 'false');
+    click(`.cobrar-pay[data-pid="${be}"][data-id="${p1}"]`);
+    check('Marca el pago en ESA primada, aunque no sea la activa', pag() === true && Store.select.activePrimada().id !== p1);
+    check('Quien pagó sigue en su sitio, con ✓', !!c() && c().classList.contains('on') && orden() === o0);
+    click(`.cobrar-pay[data-pid="${be}"][data-id="${p1}"]`);
+    check('Otro toque lo deshace', pag() === false && !c().classList.contains('on') && orden() === o0);
+    click(`.cobrar-pay[data-pid="${be}"][data-id="${p1}"]`);
+    click(`[data-act="entrar-primada"][data-id="${nueva.id}"]`); irHome();
+    check('Al volver al inicio, quien ya pagó sale de la lista', !c());
+    Store.actions.setPagado(p1, be, false);
+  }
   click(`[data-act="open-cuenta"][data-pid="${be}"]`);
   check('La cuenta muestra la llave del anfitrión de esa primada', /ana@bre-b/.test(q('#overlay').textContent));
   check('Y el botón Enviar cuenta de cobro', !!q('[data-act="enviar-cuenta"]'));

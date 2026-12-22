@@ -17,7 +17,7 @@
 <meta name="apple-mobile-web-app-title" content="Primadapp">
 <!-- build de ESTE HTML (sellado por scripts/stamp-sw.js). Verdad de tierra de qué versión corre:
      el check de versión compara version.json contra ESTO (no contra localStorage, que podía mentir). -->
-<meta name="build" content="20261222-081248-1a4b7f5">
+<meta name="build" content="20261222-094432-54bb852">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -282,6 +282,14 @@
   .hist-mes::first-letter{text-transform:uppercase}
   .hist-gan{flex:none;min-width:84px;text-align:right;font-size:14px;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
   .cobrar-fila>.icon{flex:none;color:var(--ink-soft)}
+  .cobrar-tot.ya{color:var(--accent)}
+  .cobrar-linea{display:flex;align-items:center;gap:var(--space-2)}
+  .cobrar-linea>.cobrar-fila{flex:1;min-width:0}
+  .cobrar-linea .asis-pay{justify-content:flex-end}   /* como en el Balance: el círculo cierra la columna derecha */
+  .cobrar-name .icon{vertical-align:-3px;margin-left:2px;color:var(--ink-soft)}
+  .cobrar-parte{padding-left:var(--space-3)}
+  .cobrar-parte>.cobrar-quien{flex:1;min-width:0}
+  .cobrar-persona.ya .cobrar-name,.cobrar-persona.ya .cobrar-monto,.cobrar-parte.ya .cobrar-monto{color:var(--ink-soft);font-weight:400}
   /* CADA QUIEN VE LO SUYO: tarjeta personal arriba del inicio. */
   .yo-card{background:var(--paper-2);border:2px solid transparent;border-radius:var(--radius-xl);padding:var(--space-4);margin-bottom:var(--space-2)}
   .yo-hola{font-size:17px;font-weight:800;letter-spacing:-.01em}
@@ -999,15 +1007,15 @@
   <!-- ?v=__BUILD__ lo estampa scripts/stamp-sw.js (hook pre-commit), sincronizado con CACHE_VERSION.
        En iOS WKWebView el HTML recarga fresco pero el .js puede servirse del HTTP cache si la URL no
        cambia; el ?v= fuerza una URL distinta por build → cada deploy trae el código nuevo. -->
-  <script src="js/config.js?v=20261222-081248-1a4b7f5"></script>
-  <script src="js/util.js?v=20261222-081248-1a4b7f5"></script>
-  <script src="js/emojis.js?v=20261222-081248-1a4b7f5"></script>
-  <script src="js/api.js?v=20261222-081248-1a4b7f5"></script>
-  <script src="js/auth.js?v=20261222-081248-1a4b7f5"></script>
-  <script src="js/store.js?v=20261222-081248-1a4b7f5"></script>
-  <script src="js/avisos.js?v=20261222-081248-1a4b7f5"></script>
-  <script src="js/view.js?v=20261222-081248-1a4b7f5"></script>
-  <script src="js/controller.js?v=20261222-081248-1a4b7f5"></script>
+  <script src="js/config.js?v=20261222-094432-54bb852"></script>
+  <script src="js/util.js?v=20261222-094432-54bb852"></script>
+  <script src="js/emojis.js?v=20261222-094432-54bb852"></script>
+  <script src="js/api.js?v=20261222-094432-54bb852"></script>
+  <script src="js/auth.js?v=20261222-094432-54bb852"></script>
+  <script src="js/store.js?v=20261222-094432-54bb852"></script>
+  <script src="js/avisos.js?v=20261222-094432-54bb852"></script>
+  <script src="js/view.js?v=20261222-094432-54bb852"></script>
+  <script src="js/controller.js?v=20261222-094432-54bb852"></script>
 
   <!-- PWA + propagación de versión (modelo de Otrofestiv) — fuerza la versión nueva en iOS SIN
        depender solo del SW (WKWebView lo termina entre sesiones, su controllerchange es flaky).

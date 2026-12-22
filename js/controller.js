@@ -82,7 +82,7 @@
     'new-primada', 'wz-crear', 'cerrar-primada', 'reabrir-primada', 'borrar-primada',
     'add-asistencia', 'hacer-principal', 'remove-asistencia', 'toggle-exonerado', 'item-plus', 'item-minus',
     'remove-producto', 'add-producto', 'marcar-pagado', 'set-no-pagado', 'toggle-pagado', 'add-persona', 'set-estado-persona',
-    'set-estado-momento', 'borrar-mi-cuenta', 'add-asis-nuevo', 'guardar-llave-enviar', 'cuenta-pagado', 'open-ronda', 'apuntar-ronda', 'responder',
+    'set-estado-momento', 'borrar-mi-cuenta', 'add-asis-nuevo', 'guardar-llave-enviar', 'cuenta-pagado', 'cobrar-pagado', 'open-ronda', 'apuntar-ronda', 'responder',
   ]);
   // Ventana corta tras un cambio de persona en el que la lista se movió: descarta consumos accidentales.
   let bloqueoConsumoHasta = 0;
@@ -110,7 +110,7 @@
   function backendOn() { return !!(Auth && Auth.enabled()); }     // hay backend Supabase (RLS es la frontera real)
   // Acciones que vale la pena REPETIR tras iniciar sesión: frecuentes, de un toque y sin confirmación.
   // Las destructivas (cerrar/borrar) NO se repiten solas: el usuario vuelve a pedirlas a conciencia.
-  const REPETIBLES = { 'item-plus': 'apuntar', 'item-minus': 'apuntar', 'toggle-pagado': 'marcar pagos', 'add-asistencia': 'agregar asistentes', 'cuenta-pagado': 'marcar pagos', 'open-ronda': 'apuntar', 'responder': 'responder' };
+  const REPETIBLES = { 'item-plus': 'apuntar', 'item-minus': 'apuntar', 'toggle-pagado': 'marcar pagos', 'add-asistencia': 'agregar asistentes', 'cuenta-pagado': 'marcar pagos', 'cobrar-pagado': 'marcar pagos', 'open-ronda': 'apuntar', 'responder': 'responder' };
   // El login saltaba MUDO ("Entrar · Te enviamos un código") y además se COMÍA el toque: el anfitrión tocaba
   // 🍺 + en la fiesta, veía una pantalla de correo sin explicación y, al volver, la cerveza no estaba apuntada
   // (auditoría de producto, sep 2026). Ahora la hoja dice a qué venía y el toque se reanuda solo.
@@ -169,6 +169,25 @@
     if (!p || !View.balanceAbierto(p, ui)) { ui.balOrden = null; return; }
     ui.balOrden = { id: p.id, pids: View.ordenBalance(p, ui.balOrden && ui.balOrden.id === p.id ? ui.balOrden.pids : null) };
   }
+  // Lo mismo con "Por cobrar" del inicio: fija mientras se ve; se suelta al plegarla, entrar a una primada o dejar la app.
+  function fijarCobrar() {
+    if (!Store.select.state()) { ui.cobrarFijo = null; return; }   // primer pintado, sin datos todavía
+    const yo = ui.yo && ui.yo !== '-' && Store.select.persona(ui.yo);
+    ui.cobrarFijo = ui.view === 'home' && (!yo || ui.homeCobrar) ? View.cobrarFilas(ui.cobrarFijo) : null;
+  }
+  // Un cambio de OTRO celular puede agrandar una fila o achicar lo de arriba justo cuando alguien va a tocar un círculo: se
+  // sostiene el del medio y, si alguno igual se corrió, se ignoran los pagos por un instante.
+  function circulosALaVista() {
+    if (ui.view !== 'home' || ui.overlay) return [];
+    return [...document.querySelectorAll('.cobrar-pay')].map(b => ({ s: `.cobrar-pay[data-pid="${b.dataset.pid}"][data-id="${b.dataset.id}"]`, y: b.getBoundingClientRect().top }))
+      .filter(c => c.y > -48 && c.y < root.innerHeight);
+  }
+  function sostenerCirculos(antes) {
+    if (!antes.length) return;
+    const n = antes.filter(c => document.querySelector(c.s)), m = n[Math.floor(n.length / 2)];
+    if (m) View.anclarNodo(m.s, m.y);
+    if (n.length < antes.length || n.some(c => Math.abs(document.querySelector(c.s).getBoundingClientRect().top - c.y) > 2)) bloqueoPagoHasta = Date.now() + 700;
+  }
   // PRECIO DE LA ÚLTIMA VEZ: al escribir el nombre se llenan costo y venta, salvo que ya los hayan tocado a mano.
   function proponerPrecio(t) {
     const caja = t.closest('.wz-prodrow, .prod-new'); if (!caja) return;
@@ -197,8 +216,12 @@
     ui.sesion = sesionActiva;
     ui.avisos = root.Avisos && root.Avisos.hay() ? (root.Avisos.pref() || 'no') : null;
     ui.authEstado = backendOn() ? (sesionActiva ? 'in' : 'out') : 'placeholder';
-    fijarOrdenBalance();
+    // Cerró el login sin entrar: lo que había tocado se olvida. Si no, al entrar otro día se marcaba ese pago solo.
+    if (ui.overlay !== 'login' && !sesionActiva) { ui.intentoSel = null; ui.loginMotivo = null; }
+    fijarOrdenBalance(); fijarCobrar();
+    const antes = opts && opts.remoto ? circulosALaVista() : [];
     View.render(Store.select.state(), ui, opts);
+    sostenerCirculos(antes);
     emparejarHistory();
     sincronizarVivo(); sincronizarPresencia(); refrescarSync(); programarAvisos();
   }
@@ -778,6 +801,20 @@
       case 'toggle-home-cobrar':  ui.homeCobrar = !ui.homeCobrar; rerender(); return;
       case 'toggle-home-pasadas': ui.homePasadas = !ui.homePasadas; rerender(); return;
       case 'open-cuenta':   ui.overlay = 'cuenta'; ui.cuentaPid = pid; ui.cuentaLink = null; rerender(); return;
+      // CÍRCULO de "Por cobrar": el mismo gesto del Balance, sobre la primada de ESA fila (no la activa).
+      case 'cobrar-pagado': {
+        if (Date.now() < bloqueoPagoHasta) return;
+        const p = (Store.select.state().primadas || []).find(x => x.id === id);
+        const a = p && (p.asistencias || []).find(x => x.personaId === pid);
+        if (!a) return;
+        const era = !!a.pagado, monto = Util.peso(Store.select.totalAsistencia(p, a)), nom = nomDe(pid, 'Alguien');
+        const topAntes = b.getBoundingClientRect ? b.getBoundingClientRect().top : null;
+        A.setPagado(id, pid, !era);
+        View.toast(era ? nom + ' vuelve a deber ' + monto : '✓ ' + nom + ' pagó ' + monto, era ? undefined : 'ok');
+        rerender();
+        if (View.anclarNodo(`.cobrar-pay[data-pid="${pid}"][data-id="${id}"]`, topAntes)) bloqueoPagoHasta = Date.now() + 300;
+        return;
+      }
       case 'cuenta-pagado': {
         const p = (Store.select.state().primadas || []).find(x => x.id === id);
         const a = p && (p.asistencias || []).find(x => x.personaId === pid);
@@ -1115,7 +1152,7 @@
       root.Api.onRechazo((msg) => { View.toast(msg, 'err'); ponerAlDia(); });
       root.Api.init(cred);
       root.addEventListener('online', () => ponerAlDia());
-      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') ponerAlDia(); });
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') ponerAlDia(); else { ui.cobrarFijo = null; rerender({ remoto: true }); } });
     }
     if (Avisos) {
       Avisos.alTocar(abrirAviso);

@@ -126,6 +126,10 @@ alrededor de cada primada mensual, no a diario.
 > **AMBAS plantillas deben renderizar `{{ .Token }}` y NINGUNA debe traer `{{ .ConfirmationURL }}`.** El **Site URL**
 > debe ser `https://jdvlazio.github.io/Primadapp/` (no la raíz). Para probar: pedir código con un correo NUEVO
 > (sirve un alias `tucorreo+loquesea@gmail.com`) — un correo ya existente NO ejerce esta ruta.
+>
+> **EL CÓDIGO SE SUGIERE EN EL TECLADO (22 dic 2026, confirmado por Juan en iPhone; Android sin probar).** Las dos plantillas llevan el
+> asunto `{{ .Token }} es tu código de Primadapp` y el mismo cuerpo. **No quitar el código del asunto:** con el anterior ("Tu código de acceso —
+> La Primada") Juan pidió esta mejora, y el número se ve además en la notificación. El campo necesita `autocomplete="one-time-code"` y no ser `type=number`.
 
 **Roles y permisos.**
 - **admin** = email designado, **sembrado a mano** en Supabase. **Todos los demás** = acceso **completo de lectura y escritura**
@@ -277,7 +281,7 @@ El JS vive en módulos separados. **Respetar la separación es la regla #1.**
     "5 de 15 ya pagaron" · Enviar cuenta · 🔑 Bre-B (solo con deuda) · **una fila por persona** · **"Ganancia y reparto"**
     en una línea plegada (Cover · Margen · Reembolso a {Anfitrión} · Sobrante · quiénes reciben, anfitrión marcado). Solo se
     abre sola en la **cerrada sin deuda**. Motivo medido: el primer check de pago estaba a 869px y el panel medía 3.380px.
-    **Es EL ÚNICO SITIO DONDE SE COBRA**: el check `toggle-pagado` (aro vacío = debe / ✓ teal = pagó) vive acá y no en la
+    **Se cobra acá y en "Por cobrar" del inicio** (Juan, 22 dic 2026; mismo círculo): el check `toggle-pagado` (aro vacío = debe / ✓ teal = pagó) vive acá y no en la
     lista viva, que solo INFORMA (pagar es otro momento que consumir). Tocar el **nombre** abre el recibo
     (`toggle-recibo`, `ui.recibos`), nunca marca. El anfitrión está auto-saldado: sin check, con la columna vacía reservada
     (`.asis-pay-sp`). Pago reversible de un toque, avisa con la cifra.
@@ -740,8 +744,12 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   (`deudoresPorPersona`) → hoja `cuenta` (`cuentaDe`): lo que debe en cada primada, la llave Bre-B del anfitrión de
   CADA una, "Ya pagué" por primada y "Enviar cuenta de cobro" con un link `?cuenta=<id>` que abre esa hoja (el
   parámetro se limpia al aplicarlo). Mismo universo que `deudasPendientes` (solo las que están en cobro) → la fila y la
-  hoja dicen la misma cifra, y no se ofrece "Ya pagué" sobre una cuenta que sigue creciendo. Solo INFORMA y
-  autosirve al deudor; marcar pagos como anfitrión sigue siendo en el Balance.
+  hoja dicen la misma cifra, y no se ofrece "Ya pagué" sobre una cuenta que sigue creciendo. Autosirve al deudor.
+  **CÍRCULOS EN "POR COBRAR" (22 dic 2026, pedido de Juan):** cada fila del inicio marca el pago (`cobrar-pagado`, sobre la primada de ESA fila);
+  el nombre sigue abriendo la cuenta. Quien debe en varias lleva un círculo por primada (cada una se le paga a otro anfitrión). ⚠️ La lista
+  queda FIJA mientras se ve (`ui.cobrarFijo`): quien paga sigue en su sitio con ✓ y se deshace con otro toque; sale al dejar el inicio. Un cambio de
+  otro celular sostiene el círculo del medio y, si algo se corrió, no acepta pagos por 700 ms (`sostenerCirculos`). Cerrar el login sin entrar
+  olvida el toque pendiente.
   **Para quien PAGA** (dic 2026: es su cuenta o llegó por el link, `ui.cuentaLink`): "Hola, X", llave + "Ya pagué" grande primero y el
   detalle debajo, sin "Enviar cuenta de cobro".
 - **ESTADÍSTICAS DICEN QUÉ FALTA (`select.sinCerrar(anio)`, dic 2026):** solo suman las cerradas; una línea nombra las que ya pasaron,

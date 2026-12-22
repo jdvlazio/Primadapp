@@ -410,7 +410,9 @@ en curso): `🍺 ×3  🌭 ×1` y a la derecha el total; más de 3 productos →
 ya está, nada se mueve al apuntar). Es el único sitio del inicio con esa cifra. Tap = entrar. En la esquina, **"···"**.
 
 **Por cobrar — UNA sola lista, por PERSONA** (`porCobrarCard`): total y una fila por deudor con el subtexto de qué primada es;
-tap → su cuenta (`open-cuenta`). *(Antes la misma plata salía dos veces: por primada y por persona.)* La primada con deuda lo dice
+tap en el nombre (con `›` al lado) → su cuenta (`open-cuenta`); a la derecha, el **mismo círculo del Balance** (`.cobrar-pay`, 48px) marca el
+pago. Con deuda en varias primadas: renglón de la persona sin círculo y debajo uno por primada (`.cobrar-parte`) con el suyo. Quien pagó
+no se va: se atenúa con ✓ hasta dejar el inicio; sin deuda, el total dice "Todo cobrado" en teal. *(Antes la misma plata salía dos veces: por primada y por persona.)* La primada con deuda lo dice
 en su propia fila: `19 nov · faltan $77.500`.
 
 **Historial** (`.hist-fila`): dos líneas (nombre / `.hist-sub` día-mes + faltan) + **GANANCIA** + "···". **Próximas / Pasadas

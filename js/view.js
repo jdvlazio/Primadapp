@@ -1023,14 +1023,14 @@
           `<div class="home-anio">${e(g.anio)}</div><div class="hist-list">${g.primadas.map(p => historialFila(p, ui)).join('')}</div>`).join('')
       : '';
     const stats = estadisticasCard(state, ui), hero = activa ? heroCard(activa, ui) : '';
-    if (!yoId(ui)) return `<div class="home">${yoPregunta(state, ui)}${hero}${porCobrarCard()}${secProx}${secPas}${stats}</div>`;
+    if (!yoId(ui)) return `<div class="home">${yoPregunta(state, ui)}${hero}${porCobrarCard(ui)}${secProx}${secPas}${stats}</div>`;
     // Con identidad: primero lo MÍO; lo de TODOS queda en dos líneas que se despliegan.
-    const nD = sel.deudoresPorPersona().length, tP = pasadas.reduce((t, g) => t + g.primadas.length, 0);
+    const nD = cobrarFijas(ui).length, tP = pasadas.reduce((t, g) => t + g.primadas.length, 0);
     const linea = (act, open, t, sub, v) => `<button class="cobrar-fila home-linea" data-act="${act}" aria-expanded="${open ? 'true' : 'false'}">
         <span class="cobrar-id"><span class="cobrar-name">${t}</span>${sub ? `<span class="cobrar-quien">${sub}</span>` : ''}</span>${v ? `<span class="cobrar-monto">${v}</span>` : ''}<span class="acc-caret${open ? ' open' : ''}">${icon('chevron-down')}</span></button>`;
     const oC = !!ui.homeCobrar, oP = !!ui.homePasadas;
     const todos = (nD || tP) ? `<div class="home-sub">Todos</div>
-      ${nD ? linea('toggle-home-cobrar', oC, 'Por cobrar', '', $peso(sel.deudaTotal())) + (oC ? `<div class="home-det">${deudoresLista()}</div>` : '') : ''}
+      ${nD ? linea('toggle-home-cobrar', oC, 'Por cobrar', '', sel.deudaTotal() ? $peso(sel.deudaTotal()) : 'Todo cobrado') + (oC ? `<div class="home-det">${deudoresLista(ui)}</div>` : '') : ''}
       ${tP ? linea('toggle-home-pasadas', oP, 'Primadas pasadas', '', '') + (oP ? `<div class="home-det">${pasadas.map(g => `<div class="home-anio">${e(g.anio)}</div><div class="hist-list">${g.primadas.map(p => historialFila(p, ui)).join('')}</div>`).join('')}</div>` : '') : ''}` : '';
     return `<div class="home">${yoCard(ui)}${hero}${secProx}${todos}${stats}</div>`;
   }
@@ -1040,21 +1040,44 @@
   // primada se lee ahora en su fila de Pasadas ("faltan $X"). Sin deuda no se pinta nada (la excepción, no la regla).
   // Se dice con la FECHA: "Primada de Carolina" repetido en cada deudor no distinguía nada (dic 2026).
   function cuandoDe(p) { return p.fecha ? Util.diaMes(p.fecha) : Util.monthName(p.mesContable); }
-  function deQuePrimadas(pid) {
-    const c = S().cuentaDe(pid).map(x => cuandoDe(x.primada));
-    return c.length > 2 ? `${c.length} primadas` : c.join(' y ');
+  // LA LISTA QUEDA FIJA mientras se ve (`ui.cobrarFijo`, como el orden del Balance): quien paga sigue en su sitio, atenuado y
+  // con ✓, y se deshace con otro toque. Si se fuera, la persona de abajo quedaría bajo el dedo. Lo nuevo entra al final.
+  function cobrarFilas(previo) {
+    const sel = S(), out = [];
+    const vale = (pid, id) => { const p = sel.state().primadas.find(x => x.id === id); return !!p && !sel.primadaIncompleta(p) && p.organizadorPrincipalId !== pid && sel.enCobro(p) && p.asistencias.some(a => a.personaId === pid); };
+    (previo || []).forEach(f => { const ids = f.ids.filter(id => vale(f.pid, id)); if (ids.length) out.push({ pid: f.pid, ids }); });
+    sel.deudoresPorPersona().forEach(d => {
+      const ids = sel.cuentaDe(d.personaId).map(x => x.primada.id), f = out.find(x => x.pid === d.personaId);
+      if (!f) out.push({ pid: d.personaId, ids }); else ids.forEach(id => { if (!f.ids.includes(id)) f.ids.push(id); });
+    });
+    return out;
   }
-  function deudoresLista() {
-    return `<div class="cobrar-list">${S().deudoresPorPersona().map(d => `<button class="cobrar-fila" data-act="open-cuenta" data-pid="${d.personaId}">
-        <span class="cobrar-id"><span class="cobrar-name">${e(nombrePersona(d.personaId))}</span><span class="cobrar-quien">${e(deQuePrimadas(d.personaId))}</span></span>
-        <span class="cobrar-monto">${$peso(d.total)}</span>${icon('chevron-right', 'sm')}
-      </button>`).join('')}</div>`;
+  function cobrarFijas(ui) { return (ui && ui.cobrarFijo) || cobrarFilas(); }
+  // Dos controles por fila, sin anidar: el NOMBRE abre su cuenta (detalle, llave, enviar); el CÍRCULO marca el pago. Quien
+  // debe en varias primadas lleva un círculo por CADA una: cada una se le paga a un anfitrión distinto.
+  function deudoresLista(ui) {
+    const sel = S();
+    return `<div class="cobrar-list">${cobrarFijas(ui).map(({ pid, ids }) => {
+      const nom = e(nombrePersona(pid));
+      const deudas = ids.map(id => { const p = sel.state().primadas.find(x => x.id === id), a = p.asistencias.find(x => x.personaId === pid); return { p, pagado: !!a.pagado, total: sel.totalAsistencia(p, a) }; }).filter(x => x.total > 0);
+      if (!deudas.length) return '';
+      const debe = deudas.filter(x => !x.pagado).reduce((t, x) => t + x.total, 0), ya = !debe, una = deudas.length === 1;
+      const circ = ({ p, pagado }) => `<button class="asis-pay cobrar-pay${pagado ? ' on' : ''}" data-act="cobrar-pagado" data-pid="${pid}" data-id="${p.id}" data-estado="${pagado ? 'ya' : 'debe'}" aria-pressed="${pagado ? 'true' : 'false'}" aria-label="${nom}, ${e(cuandoDe(p))}: ${pagado ? 'pagado, tocar para deshacer' : 'marcar como pagado'}"><span class="circ">${pagado ? icon('check', 'sm') : ''}</span></button>`;
+      return `<div class="cobrar-persona${ya ? ' ya' : ''}">
+        <div class="cobrar-linea"><button class="cobrar-fila" data-act="open-cuenta" data-pid="${pid}">
+          <span class="cobrar-id"><span class="cobrar-name">${nom}${icon('chevron-right', 'sm')}</span><span class="cobrar-quien">${una ? e(cuandoDe(deudas[0].p)) : deudas.length + ' primadas'}</span></span>
+          <span class="cobrar-monto">${$peso(debe || deudas.reduce((t, x) => t + x.total, 0))}</span>
+        </button>${una ? circ(deudas[0]) : '<span class="asis-pay-sp" aria-hidden="true"></span>'}</div>
+        ${una ? '' : deudas.map(x => `<div class="cobrar-linea cobrar-parte${x.pagado ? ' ya' : ''}"><span class="cobrar-quien">${e(cuandoDe(x.p))}</span><span class="cobrar-monto">${$peso(x.total)}</span>${circ(x)}</div>`).join('')}
+      </div>`;
+    }).join('')}</div>`;
   }
-  function porCobrarCard() {
-    if (!S().deudasPendientes().length) return '';
+  function porCobrarCard(ui) {
+    if (!cobrarFijas(ui).length) return '';
+    const total = S().deudaTotal();
     return `<div class="cobrar-card">
-      <div class="cobrar-head"><span class="home-sub">Por cobrar</span><b class="cobrar-tot">${$peso(S().deudaTotal())}</b></div>
-      ${deudoresLista()}
+      <div class="cobrar-head"><span class="home-sub">Por cobrar</span><b class="cobrar-tot${total ? '' : ' ya'}">${total ? $peso(total) : 'Todo cobrado'}</b></div>
+      ${deudoresLista(ui)}
     </div>`;
   }
 
@@ -2031,6 +2054,6 @@
     return Math.round(n.getBoundingClientRect().top - topAntes);
   }
 
-  root.View = { primadaDe, textoAviso, ordenBalance, enVivoDe, gananciaAbierta, anclarNodo, cache, render, showAppChrome, renderAuthButton, renderSync, balanceAbierto, asisAbierto, toast, shareInforme, informeTemplateHTML, acomodarInforme, flashConsumo, anclarFila, subirFicha, mostrarFicha, llaveDe };
+  root.View = { primadaDe, textoAviso, ordenBalance, cobrarFilas, enVivoDe, gananciaAbierta, anclarNodo, cache, render, showAppChrome, renderAuthButton, renderSync, balanceAbierto, asisAbierto, toast, shareInforme, informeTemplateHTML, acomodarInforme, flashConsumo, anclarFila, subirFicha, mostrarFicha, llaveDe };
   if (typeof module !== 'undefined' && module.exports) module.exports = { View: root.View };
 })(typeof window !== 'undefined' ? window : globalThis);
