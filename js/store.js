@@ -644,13 +644,23 @@
     // Nombre por defecto = SUMA de TODOS los organizadores (primer token c/u), unidos con " + ".
     // (Antes capaba en 2 → una primada con 3 organizadores mostraba solo 2.) Se recorta a 40 por seguridad;
     // para casos especiales el nombre es editable en Configurar (acción renombrarPrimada).
+    // El primer nombre, salvo que otra persona del directorio también lo lleve: ahí hace falta algo más
+    // ("Juan Pablo", no "Juan"). Lo más corto que alcance para no confundir a dos personas.
+    nombreDistinto(id) {
+      const per = select.persona(id), partes = String((per && per.nombre) || '').trim().split(/\s+/).filter(Boolean);
+      const otros = (state ? state.personas : []).filter(x => x.id !== id).map(x => String(x.nombre || '').trim().toLowerCase().split(/\s+/));
+      for (let n = 1; n < partes.length; n++) {
+        const corto = partes.slice(0, n).join(' ');
+        if (!otros.some(o => o.slice(0, n).join(' ') === corto.toLowerCase())) return corto;
+      }
+      return partes.join(' ');
+    },
     nombreSugerido(organizadorIds) {
-      const primerToken = s => String(s || '').trim().split(/\s+/)[0] || '';
-      const nombres = (organizadorIds || [])
-        .map(id => { const p = select.persona(id); return p ? primerToken(p.nombre) : null; })
-        .filter(Boolean);
-      if (!nombres.length) return 'Primada';
-      return ('Primada ' + nombres.join(' + ')).slice(0, 40);
+      const ids = (organizadorIds || []).filter(id => select.persona(id));
+      const armar = nombres => { const n = nombres.filter(Boolean); return n.length ? 'Primada ' + n.join(' + ') : 'Primada'; };
+      const claro = armar(ids.map(id => select.nombreDistinto(id)));
+      // El nombre guardado tiene tope: antes que cortar a alguien por la mitad, van los primeros nombres (la Vista los completa).
+      return (claro.length <= 40 ? claro : armar(ids.map(id => String(select.persona(id).nombre || '').trim().split(/\s+/)[0]))).slice(0, 40);
     },
     anioContable(primada) { return String(primada.mesContable || '').slice(0, 4); },
     // PRÓXIMAS: primadas de mes POSTERIOR al de la primada ACTIVA (referencia), excepto la activa, en orden
@@ -696,6 +706,12 @@
     // GANANCIA del año (héroe) + promedio, asistencia promedio, producto estrella (más vendido / más rentable) y
     // consumidor estrella. (Sin "Recaudado": Σ cover+consumos incluye el reembolso de productos → engaña; la cifra
     // que cuenta es la Ganancia.) Producto se agrega por NOMBRE (el mismo suma parejo). Vacío seguro si no hay cerradas.
+    // Lo que las estadísticas de ese año NO cuentan todavía: ya pasó (está en cobro) y nadie cerró la cuenta.
+    sinCerrar(anio) {
+      return (state ? state.primadas : []).filter(p => p.estado !== 'cerrada' && select.enCobro(p)
+        && select.ganancia(p) > 0 && select.anioContable(p) === String(anio))
+        .sort((a, b) => String(b.fecha || b.mesContable).localeCompare(String(a.fecha || a.mesContable)));
+    },
     estadisticas(anio) {
       let cerradas = (state ? state.primadas : []).filter(p => p.estado === 'cerrada');
       if (anio != null && anio !== '') cerradas = cerradas.filter(p => select.anioContable(p) === String(anio));

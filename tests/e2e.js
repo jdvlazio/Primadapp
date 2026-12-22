@@ -495,9 +495,9 @@ Store.actions.renombrarPrimada(prm().id, nombreOrig);   // restaurar para el res
 check('Informe: SIN listado de consumos (informe-prods); el nombre del producto solo en la leyenda',
   !informe.includes('informe-prods') && /informe-leyenda[^]*Costeñita/.test(informe));
 // LA CUENTA al pie: Recaudo − Reembolso = Ganancia al Tesorero (teal), y de qué está hecha.
-check('Informe: la cuenta al pie (Total recogido − Reembolso anfitrión → Ganancia al Tesorero)',
+check('Informe: la cuenta al pie (Total − Reembolso anfitrión → Ganancia al Tesorero)',
   informe.includes('acc xl">' + window.Util.peso(Store.select.ganancia(prm())))
-  && informe.includes('<span>Total recogido</span><b>' + window.Util.peso(Store.select.informePrincipal(prm()).recaudadoTeorico))
+  && informe.includes('<span>' + (Store.select.informePrincipal(prm()).saldoPendiente > 0 ? 'Total de la cuenta' : 'Total recogido') + '</span><b>' + window.Util.peso(Store.select.informePrincipal(prm()).recaudadoTeorico))
   && informe.includes('Ganancia al Tesorero'));
 check('Informe v14: "Cada uno recibe" va en la cabecera del grupo Ahorradores',
   new RegExp('informe-grupo-t">Ahorradores[^]*?Cada uno recibe</span><span class="informe-recibe-v">' + window.Util.peso(Store.select.parteIgual(prm())).replace(/[$.]/g, '\\$&')).test(informe)
@@ -1474,6 +1474,27 @@ section('Inicio: "¿Quién sos?" una vez, mi cuenta arriba; "Primada de …"');
   check('…está en Ajustes: "Soy Beto · Cambiar"', /Soy Beto · Cambiar/.test(q('#overlay [data-act="open-yo"]').textContent));
   click('[data-act="open-yo"]'); click('#overlay [data-act="yo-saltar"]');
   check('"No mostrar mi cuenta" la quita', !q('.yo-card') && !q('.yo-linea'));
+}
+
+/* ---------- La cuenta para quien paga ---------- */
+section('Link de cobro: pensado para quien paga');
+{
+  const A = Store.actions, host = A.addPersona({ nombre: 'Anfitri Prueba', estado: 'ahorrador' }), debe = A.addPersona({ nombre: 'Debe Prueba', estado: 'invitado' });
+  const pr = A.createPrimada({ principalId: host, mesContable: '2020-05', fecha: '2020-05-09' }); A.addAsistencia(pr, debe);
+  const ui = window.Controller._ui, d = Store.select.deudoresPorPersona().find(x => (x.personaId || x.id) === debe);
+  check('Hay a quién cobrarle en la prueba', !!d);
+  if (d) {
+    const pid = d.personaId || d.id, ver = link => { Object.assign(ui, { yo: '-', overlay: 'cuenta', cuentaPid: pid, cuentaLink: link ? pid : null }); Store.actions.seleccionarPrimada(st().activePrimadaId); };
+    ver(true);
+    check('Por el link: "Hola, …", "Ya pagué" grande y sin "Enviar cuenta"', /^Hola, /.test(q('#overlay .sheet-title').textContent.trim()) && q('[data-act="cuenta-pagado"]').classList.contains('btn') && !q('[data-act="enviar-cuenta"]'));
+    check('El lector de pantalla anuncia la hoja', q('#overlay').getAttribute('role') === 'dialog' && /Hola/.test(q('#overlay').getAttribute('aria-label')));
+    A.setPagado(pr, debe, true); ver(true);
+    check('Después de pagar le habla a quien pagó, no a quien cobra', !/Todo cobrado/.test(q('#overlay').textContent));
+    A.setPagado(pr, debe, false);
+    ver(false);
+    check('Desde la lista de cobro: sigue "Enviar cuenta de cobro"', !!q('[data-act="enviar-cuenta"]') && !/Hola/.test(q('#overlay .sheet-title').textContent));
+    click('[data-act="close-overlay"]');
+  }
 }
 
 /* ---------- Resumen ---------- */

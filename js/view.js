@@ -35,17 +35,35 @@
   // —los organizadores— es la identidad real). Si el nombre no empieza con "Primada", se muestra tal cual.
   function nombreCorto(nombre) { const n = String(nombre || '').trim(); return n.replace(/^primada\s+/i, '') || n; }
 
+  // El nombre de una primada son sus anfitriones. Si dos personas comparten el primer nombre, "Juan" no dice cuál:
+  // se completa con el del anfitrión de ESA primada. Solo cambia lo que se muestra, no lo guardado.
+  function nombreClaro(p) {
+    const corto = nombreCorto(p && p.nombre), sel = S(), k = x => String(x || '').trim().toLowerCase();
+    const quedan = ((p && p.asistencias) || []).filter(a => a.rol !== 'asistente')
+      .sort((a, b) => (b.rol === 'principal') - (a.rol === 'principal')).map(a => sel.persona(a.personaId)).filter(Boolean);
+    const partes = corto.split(/\s+\+\s+/);
+    const esDe = (per, x) => !!k(x) && (k(per.nombre) + ' ').replace(/\s+/g, ' ').startsWith(k(x) + ' ');
+    // Solo si no hay duda: tantos anfitriones con ese primer nombre como veces aparece.
+    const cuenta = x => partes.filter(y => k(y) === k(x)).length === quedan.filter(per => esDe(per, x)).length;
+    const seguros = partes.map(cuenta);
+    return partes.map((x, i) => {
+      if (!seguros[i]) return x;
+      const claro = sel.nombreDistinto(quedan.splice(quedan.findIndex(per => esDe(per, x)), 1)[0].id);
+      return claro.length > x.length ? claro : x;   // solo completa, nunca acorta lo escrito
+    }).join(' + ');
+  }
+
   // Nombre de la primada como se dice en la familia: "Primada de Ana y Beto". En una lista donde también hay
   // personas, "Sofía" a secas no se sabía si era alguien o su primada. Solo si el nombre son personas del
   // directorio; un nombre propio ("Año nuevo") se muestra tal cual.
   // En una LISTA de primadas el encabezado ya dice que lo son: `enLista` da solo "Ana y Beto".
   function enLista(p) { return primadaDe(p, true); }
   function primadaDe(p, soloNombres) {
-    const corto = nombreCorto(p && p.nombre);
+    const corto = nombreClaro(p);
     const partes = corto.replace(/^de\s+/i, '').split(/\s+\+\s+/).map(x => x.trim()).filter(Boolean);
     const k = x => String(x || '').trim().toLowerCase();
     const conocidos = new Set();
-    (S().state().personas || []).forEach(x => { conocidos.add(k(x.nombre)); conocidos.add(k(x.nombre).split(/\s+/)[0]); });
+    (S().state().personas || []).forEach(x => { const w = k(x.nombre).split(/\s+/); w.forEach((_, i) => conocidos.add(w.slice(0, i + 1).join(' '))); });
     if (!partes.length || !partes.every(x => conocidos.has(k(x)))) return corto;
     return (soloNombres ? '' : 'Primada de ') + (partes.length === 1 ? partes[0] : partes.slice(0, -1).join(', ') + ' y ' + partes[partes.length - 1]);
   }
@@ -240,7 +258,7 @@
     const comp = [`Cover ${$peso(sel.coverCobrado(p))}`, `Margen ${$peso(sel.margenTotal(p))}`];
     const cuenta = `<div class="informe-panel informe-cuenta">
         <div class="informe-col informe-ops">
-          ${completa ? lin('Total recogido', $peso(inf.recaudadoTeorico)) + lin('Reembolso anfitrión', '−' + $peso(rec)) : ''}
+          ${completa ? lin(pend > 0 ? 'Total de la cuenta' : 'Total recogido', $peso(inf.recaudadoTeorico)) + lin('Reembolso anfitrión', '−' + $peso(rec)) : ''}
           ${sob > 0 ? lin('Queda en el fondo', $peso(sob)) : ''}
         </div>
         <div class="informe-col">
@@ -250,7 +268,7 @@
       </div>`;
 
     return `<div class="informe-card">
-        <div class="informe-head"><div class="informe-title">${e(nombreCorto(p.nombre))}</div><span class="informe-brand">Primad<span class="informe-brand-ac">app</span></span></div>
+        <div class="informe-head"><div class="informe-title">${e(nombreClaro(p))}</div><span class="informe-brand">Primad<span class="informe-brand-ac">app</span></span></div>
         <div class="informe-period">${iconInf('calendar', INF_SOFT, 24)}<span>${e(p.fecha ? Util.fechaCompleta(p.fecha) : Util.monthYear(p.mesContable))}</span>${p.estado === 'cerrada' ? '' : `<span class="informe-nota">Corte: ${e(cuentaAhora())}</span>`}</div>
         ${top}
         ${grupos}
@@ -862,7 +880,7 @@
     if (!p) return topbarHome(state, ui);
     const inc = S().primadaIncompleta(p) ? ' ' + badge('sin anfitrión', 'warn') : '';
     return `<button class="topbar-back" data-act="volver-home" aria-label="Volver a inicio">${icon('chevron-left')}<span>Inicio</span></button>
-      <button class="topbar-name topbar-name-btn" data-act="open-config-primada" aria-label="Configurar ${e(nombreCorto(p.nombre))}${inc ? ', sin anfitrión' : ''}"><span class="topbar-name-row"><span class="topbar-name-txt">${e(nombreCorto(p.nombre))}</span>${icon('chevron-right', 'sm')}</span>${inc}</button>`;
+      <button class="topbar-name topbar-name-btn" data-act="open-config-primada" aria-label="Configurar ${e(nombreClaro(p))}${inc ? ', sin anfitrión' : ''}"><span class="topbar-name-row"><span class="topbar-name-txt">${e(nombreClaro(p))}</span>${icon('chevron-right', 'sm')}</span>${inc}</button>`;
   }
 
   /* ============================================================
@@ -889,11 +907,15 @@
     if (ns.length === 3) return `${ns[0]}, ${ns[1]} y ${ns[2]}`;
     return `${ns[0]}, ${ns[1]} y ${ns.length - 2} más`;
   }
-  function estadisticasBody(st) {
+  function estadisticasBody(st, faltan) {
+    // La cifra solo cuenta cerradas: sin decir cuáles faltan, el año parece peor de lo que fue.
+    const f = faltan || [];
+    const sinSumar = f.length ? `<div class="bal-note">Falta cerrar la cuenta de ${nombresLista(f.map(p => `${enLista(p)} (${p.fecha ? Util.diaMes(p.fecha) : Util.monthName(p.mesContable)})`))}: todavía no ${f.length > 1 ? 'suman' : 'suma'} acá.</div>` : '';
     const heroe = `<div class="bal-hero">
         <div class="bal-label">Ganancia</div>
         <div class="bal-amount entregado">${$peso(st.ganancia)}</div>
         <div class="bal-note">${st.nPrimadas} primada${st.nPrimadas === 1 ? '' : 's'} · ${$peso(st.gananciaPromedio)} prom.</div>
+        ${sinSumar}
       </div>`;
     const row = (lbl, valStr) => `<div class="bal-row"><span>${lbl}</span><b>${valStr}</b></div>`;
     // Dos grupos: lo que es PROMEDIO por primada y lo que es TOTAL del año (el subtítulo lo dice una vez).
@@ -934,7 +956,7 @@
     const open = !!(ui && ui.statsOpen);
     const toggle = `<button class="balance-toggle ${open ? 'on' : ''}" data-act="toggle-stats" aria-expanded="${open ? 'true' : 'false'}"><span>Estadísticas</span>${icon(open ? 'chevron-down' : 'chevron-right')}</button>`;
     const panel = open
-      ? `<div class="stats-panel">${anios.length > 1 ? statsAnioNav(anios, anio) : `<div class="stats-anio"><span class="stats-anio-lbl">${e(anio)}</span></div>`}${estadisticasBody(sel.estadisticas(anio))}</div>`
+      ? `<div class="stats-panel">${anios.length > 1 ? statsAnioNav(anios, anio) : `<div class="stats-anio"><span class="stats-anio-lbl">${e(anio)}</span></div>`}${estadisticasBody(sel.estadisticas(anio), sel.sinCerrar(anio))}</div>`
       : '';
     return `<div class="stats-dock">${toggle}${panel}</div>`;
   }
@@ -1061,27 +1083,31 @@
       <button class="gear" data-act="close-overlay" aria-label="Cerrar">${icon('x')}</button></div>`;
     if (!per) return `<div class="sheet">${head('Cuenta')}<div class="empty-soft">Sin datos</div></div>`;
     const filas = S().cuentaDe(pid);
-    if (!filas.length) return `<div class="sheet">${head(yoId(ui) === pid ? 'Tu cuenta' : e(per.nombre))}<div class="sheet-body"><div class="cuenta-ok">${icon('check')}${yoId(ui) === pid ? 'No tenés pagos pendientes de primadas anteriores' : 'Todo cobrado'}</div></div></div>`;
-    const total = filas.reduce((t, x) => t + x.saldo, 0), mia = yoId(ui) === pid;
+    // PAGA = la mira quien debe: es suya en este celular, o llegó por el link que le mandaron. Para esa persona lo
+    // primero es a dónde pagar; el detalle va debajo, y "Enviar cuenta de cobro" no le sirve de nada.
+    const paga = yoId(ui) === pid || ui.cuentaLink === pid;
+    if (!filas.length) return `<div class="sheet">${head(yoId(ui) === pid ? 'Tu cuenta' : e(per.nombre))}<div class="sheet-body"><div class="cuenta-ok">${icon('check')}${paga ? 'No tenés pagos pendientes de primadas anteriores' : 'Todo cobrado'}</div></div></div>`;
+    const total = filas.reduce((t, x) => t + x.saldo, 0);
     const bloque = ({ primada: p, asistencia: a, saldo }) => {
       const llave = llaveDe(p);
       const prin = nombrePersona(p.organizadorPrincipalId);
       const cuando = p.fecha ? Util.diaMes(p.fecha) : Util.monthName(p.mesContable);
       return `<div class="cuenta-prm">
         <div class="bal-row cuenta-prm-head"><span><b>${e(filas.length > 1 ? enLista(p) : primadaDe(p))}</b> <span class="hist-mes">${e(cuando)}</span></span>${filas.length > 1 ? `<b class="debe">${$peso(saldo)}</b>` : ''}</div>
-        ${desgloseHTML(p, a, 'bal-row', 'pagar-desglose')}
-        ${llave ? `<div class="pagar-to">Bre-B de <b>${e(prin)}</b></div><div class="pagar-llave"><span class="pagar-llave-val breb-val">${e(llave)}</span>
+        ${paga ? '' : desgloseHTML(p, a, 'bal-row', 'pagar-desglose')}
+        ${llave ? `<div class="pagar-to">${paga ? 'Pagale a' : 'Bre-B de'} <b>${e(prin)}</b>${paga ? ' por Bre-B' : ''}</div><div class="pagar-llave"><span class="pagar-llave-val breb-val">${e(llave)}</span>
             <button class="mini ghost" data-act="copiar-llave" data-llave="${e(llave)}">${icon('copy')}Copiar</button></div>`
           : `<div class="muted small">${e(prin)} aún no tiene llave Bre-B.</div>`}
-        <button class="mini" data-act="cuenta-pagado" data-pid="${pid}" data-id="${p.id}">${icon('check')}Ya pagué</button>
+        <button class="${paga ? 'btn' : 'mini'}" data-act="cuenta-pagado" data-pid="${pid}" data-id="${p.id}">${icon('check')}Ya pagué</button>
+        ${paga ? desgloseHTML(p, a, 'bal-row', 'pagar-desglose') : ''}
       </div>`;
     };
-    return `<div class="sheet full">${head(mia ? 'Tu cuenta' : e(per.nombre))}
+    return `<div class="sheet full">${head(yoId(ui) === pid ? 'Tu cuenta' : (paga ? 'Hola, ' : '') + e(per.nombre))}
       <div class="sheet-body">
-        <div class="cuenta-tot"><span class="home-sub">${mia ? 'Debés' : 'Debe'}</span><b>${$peso(total)}</b>
+        <div class="cuenta-tot"><span class="home-sub">${paga ? 'Debés' : 'Debe'}</span><b>${$peso(total)}</b>
           <span class="muted small">${filas.length === 1 ? '' : 'en ' + filas.length + ' primadas'}</span></div>
         ${filas.map(bloque).join('')}
-        ${mia ? '' : `<button class="btn cobro-cta" data-act="enviar-cuenta" data-pid="${pid}">${icon('share-2')}Enviar cuenta de cobro</button>`}
+        ${paga ? '' : `<button class="btn cobro-cta" data-act="enviar-cuenta" data-pid="${pid}">${icon('share-2')}Enviar cuenta de cobro</button>`}
       </div>
     </div>`;
   }
@@ -1357,7 +1383,7 @@
           </select>
           <button class="mini" data-act="add-persona">${icon('plus-circle')}Agregar</button>
         </div>`
-      : `<button class="add-link" data-act="open-nueva-persona">${icon('plus-circle')}Agregar persona</button>`;
+      : `<button class="add-link al-ras" data-act="open-nueva-persona">${icon('plus-circle')}Agregar persona</button>`;
     return `${lista}<div class="prow-foot">${alta}</div>`;
   }
   // Fila compacta de persona (drill-in): nombre + nº primadas; tap = editar enfocado.
@@ -1410,7 +1436,7 @@
     const legalBody = `<a class="link-legal" href="privacy.html" target="_blank" rel="noopener">Política de Privacidad</a>`;
     const versionBody = `<div class="muted small">${e(build)}</div>`;
     const yo = state.personas.length
-      ? `<button class="add-link" data-act="open-yo">${icon('user')}${yoId(ui) ? `Soy ${e(nombrePersona(yoId(ui)))} · Cambiar` : 'Elegir quién soy en este celular'}</button>` : '';
+      ? `<button class="add-link al-ras" data-act="open-yo">${icon('user')}${yoId(ui) ? `Soy ${e(nombrePersona(yoId(ui)))} · Cambiar` : 'Elegir quién soy en este celular'}</button>` : '';
     return `${yo}${accAjustes('cover', 'Cover', '', ajustesSecAbierta(ui, 'cover'), coverBody)}
       ${accAjustes('legal', 'Legal', '', ajustesSecAbierta(ui, 'legal'), legalBody)}
       ${accAjustes('version', 'Versión', '', ajustesSecAbierta(ui, 'version'), versionBody)}
@@ -1440,7 +1466,7 @@
     // ATAJO "Como {la anterior}": casi toda primada repite la gente y los productos de la última.
     const ant = S().primadaAnterior();
     const como = ant && (ant.productos || []).length ? `<div class="wz-como">
-        <span class="wz-como-id"><b>Igual que ${e(nombreCorto(ant.nombre))}</b>
+        <span class="wz-como-id"><b>Igual que ${e(nombreClaro(ant))}</b>
           <span class="muted small">${(ant.asistencias || []).length} asistentes · ${ant.productos.length} productos</span></span>
         <button class="mini" data-act="wz-como">Copiar</button>
       </div>
@@ -1635,6 +1661,8 @@
     if (keepScroll) { const ns = els.overlay.querySelector('.sheet'); if (ns) ns.scrollTop = keepScroll; }
     lastOverlayKey = overlayKey;
     els.overlay.hidden = !(ui.wizard || ui.overlay);
+    const titulo = els.overlay.querySelector('.sheet-title, .wz-title');   // el lector de pantalla anuncia qué hoja se abrió
+    els.overlay.setAttribute('aria-label', titulo ? titulo.textContent.trim() : '');
   }
 
   let toastTimer;
@@ -1901,6 +1929,20 @@
     return residual;
   }
 
+  // Al abrir a alguien de ABAJO en la lista, sus productos quedaban fuera de la pantalla y había que buscarlos. Sube lo
+  // justo para verlos (sin perder de vista la fila tocada). Devuelve cuánto dura, para no aceptar consumos mientras se mueve.
+  function subirFicha(personaId) {
+    const sc = document.querySelector('.app-scroll'), fila = document.querySelector(`.asis-fila[data-pid="${personaId}"]`);
+    if (!sc || !fila || fila.getAttribute('aria-expanded') !== 'true') return 0;
+    const caja = fila.closest('.asis-item') || fila.parentElement, r = sc.getBoundingClientRect();
+    const sobra = caja.getBoundingClientRect().bottom + 8 - r.bottom, techo = fila.getBoundingClientRect().top - r.top - 8;
+    const mover = Math.min(sobra, techo);
+    if (mover < 8) return 0;
+    const quieto = root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (sc.scrollBy) sc.scrollBy({ top: mover, behavior: quieto ? 'auto' : 'smooth' }); else sc.scrollTop += mover;
+    return quieto ? 300 : 600;
+  }
+
   // Deja a la vista la ficha de una persona al entrar; si ya cabe entera, no mueve nada.
   function mostrarFicha(personaId) {
     const sc = document.querySelector('.app-scroll'), fila = document.querySelector(`.asis-fila[data-pid="${personaId}"]`);
@@ -1918,6 +1960,6 @@
     return Math.round(n.getBoundingClientRect().top - topAntes);
   }
 
-  root.View = { ordenBalance, enVivoDe, gananciaAbierta, anclarNodo, cache, render, showAppChrome, renderAuthButton, renderSync, balanceAbierto, asisAbierto, toast, shareInforme, informeTemplateHTML, acomodarInforme, flashConsumo, anclarFila, mostrarFicha, llaveDe };
+  root.View = { ordenBalance, enVivoDe, gananciaAbierta, anclarNodo, cache, render, showAppChrome, renderAuthButton, renderSync, balanceAbierto, asisAbierto, toast, shareInforme, informeTemplateHTML, acomodarInforme, flashConsumo, anclarFila, subirFicha, mostrarFicha, llaveDe };
   if (typeof module !== 'undefined' && module.exports) module.exports = { View: root.View };
 })(typeof window !== 'undefined' ? window : globalThis);

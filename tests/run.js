@@ -1151,6 +1151,27 @@ section('deudoresPorPersona / cuentaDe / primadaAnterior / createPrimada({asiste
   eq('Sin productos, sigue sin productos al recargar', Store.migrate(JSON.parse(JSON.stringify(Store.select.state()))).primadas.find(p => p.id === id).productos.length, 0);
 }
 
+/* ---------- Nombres que no se confunden + lo que falta cerrar ---------- */
+{
+  Store.actions.replaceState(Store.migrate(null));
+  const A = Store.actions, jp = A.addPersona({ nombre: 'Juan Pablo', estado: 'ahorrador' }), jc = A.addPersona({ nombre: 'Juan Carlos', estado: 'ahorrador' }), an = A.addPersona({ nombre: 'Ana María', estado: 'ahorrador' });
+  const sel = Store.select;
+  eq('Primer nombre repetido → nombre completo', sel.nombreDistinto(jp), 'Juan Pablo');
+  eq('Primer nombre único → queda corto', sel.nombreDistinto(an), 'Ana');
+  eq('nombreSugerido distingue a los dos Juan', sel.nombreSugerido([jp, an, jc]), 'Primada Juan Pablo + Ana + Juan Carlos');
+  const jd = A.addPersona({ nombre: 'Juan David', estado: 'ahorrador' });
+  eq('Si no cabe en 40 letras, primeros nombres (nunca cortado)', sel.nombreSugerido([jp, jc, jd]), 'Primada Juan + Juan + Juan');
+  const id = A.createPrimada({ principalId: jp, mesContable: '2020-03', fecha: '2020-03-07' });
+  const p = () => sel.state().primadas.find(x => x.id === id);
+  eq('Sin ganancia no se reclama el cierre', sel.sinCerrar('2020').length, 0);
+  if (!p().productos.length) A.addProducto(id, { nombre: 'Poker', emoji: '🍺', costoNeto: 1000, precioVenta: 2000 });
+  A.changeItem(id, jp, p().productos[0].id, 1);
+  eq('Abierta, ya pasada y con consumos: falta cerrarla', sel.sinCerrar('2020').map(x => x.id).join(), id);
+  eq('…solo en su año', sel.sinCerrar('2021').length, 0);
+  A.cerrarPrimada(id);
+  eq('Cerrada: ya no falta', sel.sinCerrar('2020').length, 0);
+}
+
 /* ---------- Resumen ---------- */
 console.log(`\n${'='.repeat(50)}`);
 console.log(`Resultado: ${pass} pasaron, ${fail} fallaron`);

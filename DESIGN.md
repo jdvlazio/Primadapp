@@ -560,7 +560,7 @@ sostienen el peso/tamaño/aire, no las cajas.
 | Rol | Color | Peso | Tamaño | Dónde |
 |---|---|---|---|---|
 | **Primario** | `--ink` (#e2eeec) | 700 | 15px fila · 22px título primada · 14px monto | nombre de persona, monto/total, nombre de primada |
-| **Secundario** | `--ink-soft` (#8aa3a0) | 400 | 11–13px | rol (Ahorrador/Invitado), meta (fecha, mes), cover, unidad del monto |
+| **Secundario** | `--ink-soft` (#8aa3a0) | 400 | **13px** (piso; 12px solo en etiquetas en MAYÚSCULA, 11px en las del formulario de producto) | rol (Ahorrador/Invitado), meta (fecha, mes), cover, unidad del monto |
 | **Terciario** (sección) | `--ink-soft` | 700 | 13px + `uppercase` + `letter-spacing:.1em` | títulos `.h2` (ASISTENTES, PRODUCTOS) |
 | **Display** | `--ink` | 800 | 22–40px | wordmark, `.sheet-title`, `.wz-title` |
 

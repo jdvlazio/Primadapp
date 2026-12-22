@@ -413,7 +413,7 @@ contenido caiga en la retícula. Espacios ×8; tipografía de 5 tamaños (56·44
 Orden: título + fecha (a la derecha "Corte: {momento}", solo abierta) → panel **"Falta por pagar $X"** |
 **"Pagale a {Anfitrión} · Bre-B"** (sin deuda: "Todos pagaron") → grupos **Ahorradores** ("Cada uno recibe $X")
 / **Invitados**, una línea por persona (nombre · emoji×N · ✓ si pagó · monto) → leyenda única → panel de la
-cuenta: izquierda **Total recogido · Reembolso anfitrión · Queda en el fondo** (si > 0), derecha **Ganancia al
+cuenta: izquierda **Total recogido (o Total de la cuenta si falta plata) · Reembolso anfitrión · Queda en el fondo** (si > 0), derecha **Ganancia al
 Tesorero** + "Cover $X · Margen $Y". Copy revisado por redactor UX. Ahorradores/Invitados innegociable; emoji
 único por primada (sin emoji real → nombre); "sin cover" nunca en el anfitrión; nombres no se truncan ni se tapan (si a alguien no le cabe
 el consumo al lado, baja a un segundo renglón en TODAS las filas: `acomodarInforme`, medido antes de rasterizar); marca
@@ -471,6 +471,10 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   → durante 300ms se **descartan `item-plus`/`item-minus`** (el segundo toque de un doble toque accidental no
   apunta nada). El guarda va justo después del gate de escritura y **solo** se arma tras un cambio de persona
   que se movió: apuntar rápido varias veces seguidas no se ve afectado.
+- **PRODUCTOS A LA VISTA (`View.subirFicha`, dic 2026):** al abrir a alguien de abajo en la lista, después del ancla la lista sube lo
+  justo para mostrar sus productos, sin perder de vista la fila tocada; mientras se mueve no se aceptan consumos (`bloqueoConsumoHasta`).
+- **NOMBRES QUE NO SE CONFUNDEN (`select.nombreDistinto`, dic 2026):** primer nombre, salvo que otra persona del directorio lo comparta
+  ("Juan Pablo"). Lo usan `nombreSugerido` y `View.nombreClaro`, que completa al MOSTRAR las primadas viejas sin tocar lo guardado.
 - **CONFIRMACIÓN IMPLÍCITA al apuntar:** `View.flashConsumo(pid, prodId)` — destello corto (`transform`, no
   toca layout) sobre la cifra que cambió y sobre el total de la persona. Apuntar **no avisaba NADA** (ni toast
   ni animación) y un consumo fantasma quedaba con aspecto de dato legítimo. Es **quirúrgico** (la Vista dibuja
@@ -715,6 +719,10 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   parámetro se limpia al aplicarlo). Mismo universo que `deudasPendientes` (solo las que están en cobro) → la fila y la
   hoja dicen la misma cifra, y no se ofrece "Ya pagué" sobre una cuenta que sigue creciendo. Solo INFORMA y
   autosirve al deudor; marcar pagos como anfitrión sigue siendo en el Balance.
+  **Para quien PAGA** (dic 2026: es su cuenta o llegó por el link, `ui.cuentaLink`): "Hola, X", llave + "Ya pagué" grande primero y el
+  detalle debajo, sin "Enviar cuenta de cobro".
+- **ESTADÍSTICAS DICEN QUÉ FALTA (`select.sinCerrar(anio)`, dic 2026):** solo suman las cerradas; una línea nombra las que ya pasaron,
+  dejaron ganancia y siguen abiertas. En el informe, con deuda dice "Total de la cuenta"; "Total recogido" solo si pagaron todos.
 - **CERRAR LA CUENTA SE PUEDE SIEMPRE, DESDE EL DETALLE (auditoría de producto, sep 2026).** El único cerrar
   del detalle era el banner verde **"Todos pagaron · Cerrar primada"** (hoy solo "Cerrar la cuenta"), que exige `saldoPendiente === 0` → **con
   deuda no había forma de cerrar sin volver al home**. El caso real del anfitrión a la 1 a.m. es el CONTRARIO

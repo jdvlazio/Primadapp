@@ -625,6 +625,8 @@
         // quedar un `+1`. Se ignoran los consumos por un instante: el segundo toque de un doble toque
         // accidental no apunta nada. Es una ventana mínima y SOLO tras un cambio de persona que se movió.
         if (View.anclarFila(pid, topAntes)) bloqueoConsumoHasta = Date.now() + 300;
+        const dura = ui.activaPid ? View.subirFicha(pid) : 0;
+        if (dura) bloqueoConsumoHasta = Date.now() + dura;
         return;
       }
       // ----- Auditoría (C2): detalle por evento bajo demanda (lectura; carga quién→email una vez) -----
@@ -717,7 +719,7 @@
       case 'yo-saltar':     guardarYo('-'); ui.overlay = null; rerender(); return;
       case 'toggle-home-cobrar':  ui.homeCobrar = !ui.homeCobrar; rerender(); return;
       case 'toggle-home-pasadas': ui.homePasadas = !ui.homePasadas; rerender(); return;
-      case 'open-cuenta':   ui.overlay = 'cuenta'; ui.cuentaPid = pid; rerender(); return;
+      case 'open-cuenta':   ui.overlay = 'cuenta'; ui.cuentaPid = pid; ui.cuentaLink = null; rerender(); return;
       case 'cuenta-pagado': {
         const p = (Store.select.state().primadas || []).find(x => x.id === id);
         const a = p && (p.asistencias || []).find(x => x.personaId === pid);
@@ -957,7 +959,7 @@
     await Store.load();                        // hidrata el AppState desde Api (async)
     if (!yaCargo) { resetBalancePanel(); yaCargo = true; }   // default por estado; al volver del login NO se pliega lo que estabas usando
     // Link personal (?cuenta=<id>): abre la cuenta de esa persona encima del home.
-    if (cuentaDelLink && Store.select.persona(cuentaDelLink)) { ui.overlay = 'cuenta'; ui.cuentaPid = cuentaDelLink; cuentaDelLink = null;
+    if (cuentaDelLink && Store.select.persona(cuentaDelLink)) { ui.overlay = 'cuenta'; ui.cuentaPid = ui.cuentaLink = cuentaDelLink; cuentaDelLink = null;
       try { history.replaceState(history.state, '', location.pathname); } catch (_) {} }
     rerender();
     try { root.__appReady = true; } catch (_) {}   // señal para los tests (la app terminó de bootear)
