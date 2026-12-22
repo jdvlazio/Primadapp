@@ -609,13 +609,16 @@
       if (!p) return false;
       return p.estado === 'cerrada' || (/^\d{4}-\d{2}-\d{2}$/.test(String(p.fecha || '')) && p.fecha < Util.diaDeFiesta());
     },
-    // ¿Su saldo cuenta como deuda? Las que NO tienen día no se pueden ubicar en el tiempo: cuentan salvo que sea la activa.
+    // ¿Su saldo cuenta como deuda? Una de este mes SIN día: la fecha la dice lo primero que se apuntó (la fiesta ya fue si
+    // eso pasó otro día). Nunca depende de cuál se abrió última: todos los celulares deben decir lo mismo.
     // De un mes ya pasado, en cobro; de un mes que no llegó, no.
     enCobro(p) {
       if (select.faseCobro(p)) return true;
       if (!p || p.fecha) return false;
       const mes = String(p.mesContable || ''), hoy = Util.currentMonth();
-      return mes === hoy ? p.id !== state.activePrimadaId : mes < hoy;
+      if (mes !== hoy) return mes < hoy;
+      const cs = (p.consumos || []).map(c => c.createdAt).filter(Boolean).map(x => new Date(x)).filter(d => !isNaN(d));
+      return !!cs.length && Util.diaDeFiesta(new Date(Math.min(...cs))) < Util.diaDeFiesta();
     },
     deudores(primada) {
       return (primada.asistencias || [])
@@ -698,9 +701,6 @@
       return (claro.length <= 40 ? claro : armar(ids.map(id => String(select.persona(id).nombre || '').trim().split(/\s+/)[0]))).slice(0, 40);
     },
     anioContable(primada) { return String(primada.mesContable || '').slice(0, 4); },
-    // PRÓXIMAS: primadas de mes POSTERIOR al de la primada ACTIVA (referencia), excepto la activa, en orden
-    // ASCENDENTE (la más próxima primero). Una primada futura (p.ej. Julio cuando la activa es Mayo) NO es
-    // "pasada": va en "Próximas". Relativo a la ACTIVA (no al reloj) → determinista. `esFutura` comparte el criterio.
     // POR VENIR: su día no llegó y nadie ha apuntado nada → la pregunta es quién va, no cuánto falta por cobrar. Sin día
     // puesto solo cuenta un mes futuro: el asistente crea sin día, y la de este mes puede ser la de esta noche.
     porVenir(p) {
@@ -742,18 +742,38 @@
       const cerca = new Set(); ult.forEach(x => x.asistencias.forEach(a => cerca.add(a.personaId)));
       return state.personas.filter(x => (x.estado === 'ahorrador' || cerca.has(x.id)) && !select.respuestaDe(p, x.id)).map(x => x.id);
     },
-    esFutura(primada, activeId) {
-      const act = state ? state.primadas.find(p => p.id === activeId) : null;
-      const ref = act ? String(act.mesContable || '') : '';
-      if (primada.id !== activeId && select.porVenir(primada)) return true;   // su día no llegó: nunca va en "Pasadas"
-      return !!ref && primada.id !== activeId && !select.enCobro(primada) && String(primada.mesContable || '') > ref;   // lo que ya pasó no es próximo
+    /* EL INICIO CAMBIA CON EL MOMENTO (dic 2026). Tres primadas mandan y salen de su fecha, no de cuál se abrió última:
+       la que está pasando, la que viene y la última que pasó. */
+    enVivo() {
+      const hoy = Util.diaDeFiesta(), k = p => (p.fecha === hoy ? '1' : '0') + (p.id === state.activePrimadaId ? '1' : '0');
+      return (state ? state.primadas : []).filter(p => p.estado === 'abierta' && !select.enCobro(p) && !select.porVenir(p) && (p.fecha === hoy || (p.consumos || []).length))
+        .sort((a, b) => k(b).localeCompare(k(a)))[0] || null;
     },
-    primadasProximas(activeId) {
-      return (state ? state.primadas : []).filter(p => select.esFutura(p, activeId))
-        .slice().sort((a, b) => {
-          const ka = (a.mesContable || '') + (a.fecha || ''), kb = (b.mesContable || '') + (b.fecha || '');
-          return ka < kb ? -1 : ka > kb ? 1 : 0;   // ascendente: la más próxima arriba
-        });
+    // Una de este mes, sin día y sin nada apuntado, también está por hacerse.
+    porHacer(p) { return !!p && (select.porVenir(p) || (p.estado === 'abierta' && !p.fecha && !(p.consumos || []).length && p.mesContable === Util.currentMonth())); },
+    proxima() {
+      const k = p => String(p.fecha || p.mesContable + '-99');
+      return (state ? state.primadas : []).filter(select.porHacer).sort((a, b) => k(a).localeCompare(k(b)))[0] || null;
+    },
+    ultima() {
+      const k = p => String(p.fecha || p.mesContable), viva = select.enVivo();
+      return (state ? state.primadas : []).filter(p => p !== viva && !select.porHacer(p)).sort((a, b) => k(b).localeCompare(k(a)))[0] || null;
+    },
+    // LA TARJETA GRANDE: lo primero que aplique. La fiesta, lo que debés, lo que te deben, el recap sin ver, la entrega al
+    // Tesorero, la que viene y, si no hay ninguna, la última.
+    momento(personaId, recapVisto) {
+      const viva = select.enVivo(); if (viva) return { tipo: 'vivo', primada: viva };
+      if (personaId) {
+        const cuenta = select.cuentaDe(personaId);
+        if (cuenta.length) return { tipo: 'debes', cuenta, monto: cuenta.reduce((t, x) => t + x.saldo, 0), primada: cuenta.length === 1 ? cuenta[0].primada : null };
+        const mias = select.deudasPendientes().filter(x => x.primada.organizadorPrincipalId === personaId);
+        if (mias.length) return { tipo: 'teDeben', monto: mias.reduce((t, x) => t + x.saldo, 0), personas: new Set(mias.flatMap(x => x.deudores.map(d => d.personaId))).size, primada: mias.length === 1 ? mias[0].primada : null, primadas: mias.map(x => x.primada) };
+      }
+      const anio = select.recapDeHoy(); if (anio && String(recapVisto || '') !== anio) return { tipo: 'recap', anio };
+      const ult = select.ultima(), ent = ult && personaId && ult.organizadorPrincipalId === personaId ? select.entregaDe(ult) : null;   // solo la última: de las viejas no se avisa
+      if (ent && !ent.hecha) return { tipo: 'entrega', monto: ent.monto, primada: ult };
+      const prox = select.proxima(); if (prox) return { tipo: 'proxima', primada: prox };
+      return ult ? { tipo: 'ultima', primada: ult } : null;
     },
     // Primadas agrupadas por AÑO → (dentro) por MES, más reciente arriba. Para el historial del selector
     // y del gear. → [{ anio, primadas:[…desc por mes, desempate fecha desc] }, …]
@@ -771,8 +791,7 @@
       }));
     },
 
-    // Años (mesContable) que tienen al menos una primada CERRADA, ascendente. Para el selector de año de las
-    // estadísticas (navegación ‹ año ›). Vacío si no hay cerradas.
+    // Años (mesContable) que tienen al menos una primada CERRADA, ascendente. Cada uno muestra sus estadísticas. Vacío si no hay cerradas.
     aniosEstadisticas() {
       const set = {};
       (state ? state.primadas : []).forEach(p => { if (p.estado === 'cerrada') { const a = select.anioContable(p); if (a) set[a] = true; } });
@@ -783,6 +802,55 @@
     // GANANCIA del año (héroe) + promedio, asistencia promedio, producto estrella (más vendido / más rentable) y
     // consumidor estrella. (Sin "Recaudado": Σ cover+consumos incluye el reembolso de productos → engaña; la cifra
     // que cuenta es la Ganancia.) Producto se agrega por NOMBRE (el mismo suma parejo). Vacío seguro si no hay cerradas.
+    // QUIÉN PUSO LA CASA: los organizadores y, además, quien da nombre a la primada ("Ana + Caro" con Ana de asistente:
+    // volverla organizadora le quitaría el cover). Solo si el nombre señala a UNA persona de las que fueron.
+    casaDe(p) {
+      const norm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+      const ids = (p.asistencias || []).filter(a => a.rol === 'principal').concat((p.asistencias || []).filter(a => a.rol === 'organizador')).map(a => a.personaId);
+      norm(p.nombre).replace(/^primada\s+(de\s+)?/, '').split(/\s*[+&,]\s*|\s+y\s+/).filter(Boolean).forEach(t => {
+        const son = (p.asistencias || []).filter(a => { const n = norm((select.persona(a.personaId) || {}).nombre); return n === t || n.split(/\s+/)[0] === t; });
+        if (son.length === 1 && !ids.includes(son[0].personaId)) ids.push(son[0].personaId);
+      });
+      return ids.filter(id => select.persona(id));
+    },
+    // EL RECAP del año (dic 2026): quiénes se juntaron, no quién gastó más. null con menos de dos primadas (no hay qué contar).
+    recap(anio, personaId) {
+      const cuando = p => String(p.fecha || p.mesContable), esta = id => !!select.persona(id);
+      const ps = (state ? state.primadas : []).filter(p => select.anioContable(p) === String(anio) && !select.porVenir(p) && (p.asistencias || []).length)
+        .sort((a, b) => cuando(a).localeCompare(cuando(b)));
+      if (ps.length < 2) return null;
+      const gente = [];
+      const veces = ps.map(p => {
+        const personas = p.asistencias.map(a => a.personaId).filter(esta), nuevos = personas.filter(id => !gente.includes(id));
+        gente.push(...nuevos);
+        return { id: p.id, mes: p.mesContable, casa: select.casaDe(p), personas, nuevos };
+      });
+      const viene = state.primadas.filter(p => select.porVenir(p) && String(p.mesContable) > String(anio)).sort((a, b) => cuando(a).localeCompare(cuando(b)))[0];
+      const mias = veces.filter(v => v.personas.includes(personaId)); let yo = null;
+      if (mias.length) {
+        const con = {}; mias.forEach(v => v.personas.forEach(id => { if (id !== personaId) con[id] = (con[id] || 0) + 1; }));
+        const max = Math.max(0, ...Object.values(con)), mas = Object.keys(con).filter(id => con[id] === max);
+        yo = { id: personaId, veces: mias.length, primera: mias[0], con: Object.keys(con), mas: max > 1 && mas.length <= 2 ? mas : [], masVeces: max,
+          grande: veces.every(v => v === mias[0] || v.personas.length < mias[0].personas.length) };
+      }
+      return { anio: String(anio), veces, gente, yo, ganancia: ps.reduce((t, p) => t + select.ganancia(p), 0),
+        proxima: viene ? { mes: viene.mesContable, fecha: viene.fecha || '', casa: select.casaDe(viene) } : null };
+    },
+    // Listo = todas las del año ya pasaron (en cobro o cerradas). No espera a que alguien cierre la cuenta: casi nunca se hace.
+    recapListo(anio) {
+      const ps = (state ? state.primadas : []).filter(p => select.anioContable(p) === String(anio));
+      return ps.every(p => select.enCobro(p)) && !!select.recap(anio);
+    },
+    // El año que toca mostrar HOY: en diciembre el que termina (si ya hubo primada ese mes) y en enero el que pasó.
+    recapDeHoy(hoy) {
+      const [y, m] = String(hoy || Util.diaDeFiesta()).split('-').map(Number);
+      // En enero se va el día de la primera primada del año nuevo: esa ya es la noticia.
+      const empezo = m === 1 && state.primadas.some(p => select.anioContable(p) === String(y) && (p.fecha ? p.fecha <= String(hoy || Util.diaDeFiesta()) : (p.consumos || []).length));
+      const anio = m === 12 && state.primadas.some(p => p.mesContable === y + '-12') ? String(y) : m === 1 && !empezo ? String(y - 1) : null;
+      return anio && select.recapListo(anio) ? anio : null;
+    },
+    // Para volver a verlo cuando quieras: los años que ya terminaron y, en temporada, el que termina.
+    recapGuardado(anio) { return (String(anio) < Util.diaDeFiesta().slice(0, 4) || select.recapDeHoy() === String(anio)) && select.recapListo(anio); },
     // Lo que las estadísticas de ese año NO cuentan todavía: ya pasó (está en cobro) y nadie cerró la cuenta.
     sinCerrar(anio) {
       return (state ? state.primadas : []).filter(p => p.estado !== 'cerrada' && select.enCobro(p)

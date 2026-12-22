@@ -17,7 +17,7 @@
 <meta name="apple-mobile-web-app-title" content="Primadapp">
 <!-- build de ESTE HTML (sellado por scripts/stamp-sw.js). Verdad de tierra de qué versión corre:
      el check de versión compara version.json contra ESTO (no contra localStorage, que podía mentir). -->
-<meta name="build" content="20261222-140149-641537a">
+<meta name="build" content="20261222-163629-212b704">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -177,12 +177,10 @@
   .asis-ronda{display:flex}
   .asis-add{display:flex;margin-bottom:var(--space-4)}
   /* enlace de acción en texto (sin caja): teal, con su ícono */
-  /* POR COBRAR (home) — la deuda viva de TODAS las primadas. Ámbar (pendiente) y una fila por persona;
-     si no hay deuda no se pinta (muestra la excepción, no la regla). */
-  .cobrar-card{margin-top:var(--space-5)}
-  .cobrar-head{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-3)}
-  .cobrar-head .home-sub{margin:0}
-  .cobrar-tot{color:var(--amber);font-weight:800;font-size:15px;font-variant-numeric:tabular-nums}
+  /* POR COBRAR (hoja): el total y una fila por persona con su círculo. */
+  .cobrar-card{margin-top:var(--space-3)}
+  .cobrar-card>.home-sub:first-child{margin-top:0}
+  .cobrar-tot{color:var(--amber);font-weight:700;font-size:40px;line-height:1.1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
   .cobrar-list{display:flex;flex-direction:column}
   .cobrar-fila{display:flex;align-items:center;gap:var(--space-3);width:100%;min-height:var(--tap-row);padding:var(--space-2) 0;background:transparent;border:none;cursor:pointer;color:var(--ink);font-family:inherit;text-align:left}
   .cobrar-fila:active{opacity:.7}
@@ -251,29 +249,61 @@
   .topbar-name-btn .icon{flex:none;color:var(--ink-soft)}
   .topbar-name-btn .badge{flex:none;white-space:nowrap;font-size:10px;padding:1px 6px}
 
-  /* HOME — hero card de la activa + historial compacto (Próximas/Pasadas). */
-  .home{display:flex;flex-direction:column;gap:var(--space-2)}
+  /* EL INICIO — saludo, UNA tarjeta grande que cambia con el momento y fichas fijas de un solo dato (DESIGN.md §2.11). */
+  .home{display:flex;flex-direction:column;gap:var(--space-3)}
   .home-sub{margin:var(--space-4) 0 var(--space-1);font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-soft)}
-  .home-anio{margin:var(--space-3) 0 var(--space-1);font-size:13px;font-weight:700;color:var(--ink-soft)}
-  .home-sub+.home-anio{margin-top:0}
-  .home-linea .acc-caret .icon{width:16px;height:16px}
-  .hero-card{display:flex;align-items:center;gap:var(--space-3);width:100%;background:var(--paper-2);border:2px solid var(--line);border-radius:var(--radius-xl);padding:var(--space-4);cursor:pointer;text-align:left;color:var(--ink);font-family:inherit}
-  .hero-card:active{opacity:.8}
-  .hero-card .hero-dot{flex:none;width:12px;height:12px}
-  .hero-id{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-  .hero-name{font-weight:800;font-size:22px;letter-spacing:-.02em;line-height:1.1}   /* envuelve: el nombre nunca se corta */
-  .faltan{color:var(--amber);font-weight:600}
-  .hero-mes{font-size:13px;font-weight:600;color:var(--ink-soft)}
-  .hero-cons{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:var(--space-1) var(--space-3);margin-top:var(--space-2);font-size:15px;font-weight:500;color:var(--ink);font-variant-numeric:tabular-nums}
-  .hero-qs{display:flex;flex-wrap:wrap;gap:var(--space-1) var(--space-3)}
+  .mom{position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:var(--space-4);min-height:236px;background:var(--paper-2);border:2px solid var(--line);border-radius:var(--radius-xl);padding:var(--space-4)}
+  .hero-card{display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-2);width:100%;padding:0;background:transparent;border:none;cursor:pointer;text-align:left;color:inherit;font-family:inherit}
+  .hero-card::after{content:"";position:absolute;inset:0;border-radius:var(--radius-xl)}   /* toda la tarjeta se toca */
+  .hero-card:focus-visible{outline:none}
+  .hero-card:focus-visible::after{outline:2px solid var(--accent);outline-offset:2px}
+  .mom-rot{display:flex;align-items:center;gap:var(--space-2);font-size:15px;font-weight:600;color:var(--ink-soft)}
+  .mom-rot .dot{flex:none;margin:0}
+  .hero-name{font-weight:700;font-size:28px;letter-spacing:-.03em;line-height:1.1;overflow-wrap:anywhere}   /* envuelve: el nombre nunca se corta */
+  .hero-mes{font-size:16px;font-weight:500;color:var(--ink-soft);line-height:1.35}
+  .hero-mes::first-letter{text-transform:uppercase}
+  .hero-cons{display:flex;flex-wrap:wrap;gap:var(--space-1) var(--space-2);color:var(--ink);font-variant-numeric:tabular-nums}
   .hero-q{white-space:nowrap}
-  .hero-tot{display:inline-flex;align-items:center;gap:var(--space-1);margin-left:auto}
+  .hero-tot{display:inline-flex;align-items:center;gap:var(--space-1);margin-left:auto;font-size:clamp(22px,6.6vw,26px);font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
   .hero-tot .icon{color:var(--accent)}
+  .mom-pie{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);pointer-events:none}
+  .mom-bot{position:relative;z-index:1;pointer-events:auto;display:inline-flex;align-items:center;justify-content:center;gap:var(--space-1);min-height:var(--tap-btn);padding:0 var(--space-4);border:2px solid transparent;border-radius:var(--radius-md);background:var(--accent);color:var(--accent-ink);font-family:inherit;font-size:16px;font-weight:700;cursor:pointer}
+  .mom-bot:active,.ficha:active{opacity:.75}
+  .mom-bot.gh{background:transparent;border-color:var(--line);color:var(--ink)}
+  .mom-bot.vas{flex:1 1 0;padding:0 var(--space-2)}
+  .mom-bot.vas.ya{background:var(--pos-bg);color:var(--accent)}
+  .mom-recap{background:var(--amber);border-color:var(--amber);color:var(--paper)}
+  .mom-recap .hero-mes{color:inherit}
+  .mom-recap .mom-bot{background:var(--paper);color:var(--amber)}
+  .mom-p{position:absolute;right:var(--space-4);bottom:var(--space-4);height:clamp(96px,calc(52vw - 64px),138px);fill:var(--paper)}
+  .mom .yo-monto{max-width:100%;font-size:min(48px,calc((100vw - 84px)/(var(--n,7)*.56)))}
+  .mom-entrega .yo-monto{color:var(--accent)}
+  .fichas{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-3)}
+  .ficha{display:flex;flex-direction:column;align-items:flex-start;min-width:0;min-height:118px;padding:var(--space-3);background:var(--paper-2);border:none;border-radius:var(--radius-lg);cursor:pointer;text-align:left;color:var(--ink);font-family:inherit}
+  .ficha:last-child:nth-child(odd){grid-column:1/-1}   /* con tres, la última ocupa el renglón: sin hueco */
+  .ficha-t,.ficha-s{font-size:14px;color:var(--ink-soft);line-height:1.3;overflow-wrap:anywhere}
+  .ficha-t{font-weight:600}
+  .ficha-v{margin-top:auto;padding-top:var(--space-2);max-width:100%;font-size:min(25px,calc((50vw - 54px)/(var(--n,9)*.55)));   /* un monto largo se achica: nunca se sale */
+    font-weight:700;letter-spacing:-.03em;line-height:1.2;font-variant-numeric:tabular-nums}
+  .ficha-n{padding-top:var(--space-1);font-size:clamp(16px,4.87vw,19px);line-height:1.12;letter-spacing:-.02em;overflow-wrap:anywhere}   /* de quién es: un solo tamaño para todos los nombres, nunca se corta */
+  .ficha-cu{display:block}
+  .ficha-cu::first-letter{text-transform:uppercase}
+  .ficha-v::first-letter{text-transform:uppercase}
+  .ficha-s b{color:var(--accent);font-weight:700}
+  /* PRIMADAS — todas, por año. */
+  .prims-tit{flex:0 0 100%;margin:0;font-weight:800;color:var(--ink)}
+  .prims-anio{margin-bottom:var(--space-5)}
+  .prims-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);min-height:var(--tap-input)}
+  .prims-head h2{margin:0;font-size:22px;font-weight:700;letter-spacing:-.02em}
+  .prims-stats{display:inline-flex;align-items:center;gap:2px;min-height:var(--tap-input);padding:0;background:transparent;border:none;cursor:pointer;color:var(--accent);font-family:inherit;font-size:14px;font-weight:700}
+  .prims-recap{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);width:100%;min-height:var(--tap-row);margin:var(--space-3) 0 var(--space-2);padding:var(--space-3);border:none;border-radius:var(--radius-lg);background:var(--amber);color:var(--paper);font-family:inherit;font-size:16px;font-weight:700;text-align:left;cursor:pointer}
+  .prims .hist-fila{min-height:60px}
+  .prims .hist-name{font-size:16px;overflow-wrap:anywhere}
+  .faltan{color:var(--amber);font-weight:600}
+  .hist-gan .faltan{display:block;font-size:13px}
   .hist-list{display:flex;flex-direction:column}
   .hist-fila{display:flex;align-items:center;gap:var(--space-3);min-height:var(--tap-row);width:100%;background:transparent;border:none;cursor:pointer;color:var(--ink);font-family:inherit;text-align:left;padding:var(--space-2) var(--space-1) var(--space-2) 0}
-  .hist-fila:last-child{border-bottom:none}
   .hist-fila:active{background:var(--paper-2)}
-  .hist-fila>.dot{flex:none;margin:0}
   .hist-id{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;font-size:14px}
   .hist-sub{font-size:13px;color:var(--ink-soft);font-variant-numeric:tabular-nums}
   .hist-sub .hist-mes{font-size:13px}
@@ -299,29 +329,21 @@
   .yo-hola{font-size:17px;font-weight:800;letter-spacing:-.01em}
   .yo-monto{font-size:48px;font-weight:700;line-height:1;letter-spacing:-.035em;color:var(--amber);font-variant-numeric:tabular-nums}
   .yo-sub{font-size:13px;color:var(--ink-soft);margin-top:var(--space-2)}
-  .yo-pago{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--space-3);margin-top:var(--space-3)}
-  .yo-pagar{flex:1 0 auto;padding-left:var(--space-4);padding-right:var(--space-4)}   /* llena lo que deja el monto; si no cabe, baja a todo el ancho */
   .yo-linea{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0 var(--space-3)}
-  .home>.yo-linea{margin-bottom:var(--space-3)}
   .vas-acc{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-3);margin-top:var(--space-3)}
   .vas-acc .btn,.vas-acc .mini,.vas-linea .mini{margin:0;min-height:var(--tap-input);justify-content:center}
   .vas-nombres{color:var(--ink-soft);font-size:14px;line-height:1.5}
   .por-venir .asis-fila{cursor:default}
-  .hero-vas.ya{color:var(--ink-soft)}
   .por-venir>.add-link{margin-left:calc(var(--space-2) * -1)}
   .por-venir{margin-top:var(--space-5)}
   .por-venir .grp-head{margin-bottom:var(--space-2)}
-  .hero-vas{color:var(--accent);font-weight:700;font-size:14px;margin-top:var(--space-1)}
   .hist-gan.ya{color:var(--ink-soft)}
-  .home>.yo-gan{margin-bottom:var(--space-3)}
-  .yo-gan .cobrar-monto{color:var(--accent)}
   .cuenta-tot.gan-tot b{color:var(--accent)}
-  .yo-linea .yo-hola{min-width:0;overflow-wrap:anywhere}
-  .yo-linea .yo-sub{flex:none;margin:0}
+  .yo-linea .yo-hola{font-size:22px;letter-spacing:-.02em;min-width:0;overflow-wrap:anywhere}
+  .yo-debe{display:inline-flex;align-items:center;min-height:var(--tap-input);padding:0;background:transparent;border:none;cursor:pointer;color:var(--amber);font-family:inherit;font-weight:700;font-size:14px;font-variant-numeric:tabular-nums}
   .yo-aldia{flex:none;display:inline-flex;align-items:center;gap:var(--space-1);color:var(--accent);font-weight:500;font-size:14px}
   .yo-acc{display:flex;gap:var(--space-2);margin-top:var(--space-3)}
   .yo-acc .mini{min-height:var(--tap-input)}
-  .home-det{padding-left:var(--space-3)}
   /* Filas de Configurar / elegir persona: texto · valor · ›, sin controles sueltos. */
   .cfg-hint{font-size:13px;color:var(--ink-soft);margin-bottom:var(--space-2);line-height:1.45}
   .cfg-lista{display:flex;flex-direction:column}
@@ -349,12 +371,9 @@
   .ronda .chip.on{background:var(--pos-bg)}
   .ronda-pie{position:sticky;bottom:0;display:flex;padding:var(--space-3) 0 calc(var(--space-5) + max(env(safe-area-inset-bottom), 20px));margin-top:var(--space-4);background:var(--paper)}
   .ronda-pie .btn:disabled{background:var(--paper-3);color:var(--ink-soft);cursor:default}
-  /* "···" de opciones (Reabrir/Eliminar): en la esquina del hero; al final de la fila de historial. */
-  .hero-row{position:relative}
-  .hero-row .hero-card{padding-right:var(--space-6)}
+  /* "···" de opciones (Reabrir/Eliminar): al final de cada fila de Primadas. */
   .row-menu{flex:none;display:flex;align-items:center;justify-content:center;width:var(--tap-input);height:var(--tap-input);background:transparent;border:none;cursor:pointer;color:var(--ink-soft);border-radius:var(--radius-md)}
   .row-menu:active{opacity:.6}
-  .hero-row .row-menu{position:absolute;top:var(--space-3);right:var(--space-2)}
   .hist-row{display:flex;align-items:center}
   .hist-row .hist-fila{flex:1;min-width:0}
   /* Menú "···" (hoja): lista de acciones a ancho completo. */
@@ -732,6 +751,38 @@
   .pay.paid{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2)}
   .pay-state{display:inline-flex;align-items:center;gap:var(--space-1);color:var(--pos);font-weight:700;font-size:13px}
   .pay-state .icon{color:var(--pos)}
+  /* "Ya había pagado · Vuelve a deber": la misma línea del pago, mismo alto (no mueve nada bajo el dedo) */
+  .pay-state.otra{color:var(--ink)}
+  .pay-debe{background:none;border:none;color:var(--accent);font:700 14px "Instrument Sans",sans-serif;min-height:var(--tap-input);margin:-4px 0;padding:0 0 0 var(--space-3);cursor:pointer}
+  /* EL RECAP (js/recap.js): pantalla completa. Escenario de 390×844 que se escala entero; por eso las medidas son fijas. */
+  .rc{outline:none;position:fixed;inset:0;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);z-index:1150;overflow:hidden;background:var(--amber);color:var(--paper);transition:background .7s,color .7s;-webkit-user-select:none;user-select:none;font-family:"Instrument Sans",sans-serif;cursor:pointer}
+  .rc .ap{position:absolute;left:50%;width:390px;height:844px;margin-left:-195px;transform-origin:50% 0}
+  .rc .bars{position:absolute;top:18px;left:28px;right:28px;display:flex;gap:5px;z-index:9}.rc .bars i{flex:1;height:3px;position:relative}
+  .rc .bars i:before,.rc .bars i:after{content:'';position:absolute;inset:0;border-radius:2px;background:currentColor}.rc .bars i:before{opacity:.28}.rc .bars i:after{transform:scaleX(0);transform-origin:left}
+  .rc .bars i.ya:after{transform:none}.rc .bars i.va:after{animation:rcll var(--t) linear both}@keyframes rcll{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+  .rc .mk{position:absolute;top:36px;left:28px;font-weight:700;font-size:17px;z-index:9}
+  .rc .cerrar{position:absolute;top:24px;right:14px;width:44px;height:44px;display:grid;place-items:center;background:none;border:none;color:inherit;z-index:10;cursor:pointer}
+  .rc .cerrar::before{content:'';position:absolute;inset:calc(22px - 24px / var(--z,1))}   /* 44px reales aunque el escenario se achique */
+  .rc .vo{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);border:0;padding:0}
+  .rc .s{position:absolute;inset:0;padding:84px 28px 44px;display:none}.rc .s.on{display:block}
+  .rc h1{font-size:42px;font-weight:700;letter-spacing:-.035em;line-height:1.02;text-wrap:balance}
+  .rc .p{font-size:20px;font-weight:700;line-height:1.35;letter-spacing:-.01em;text-wrap:balance}
+  .rc .up{animation:rcup .7s cubic-bezier(.2,.9,.2,1) both;animation-delay:calc(var(--d,0)*1s)}@keyframes rcup{from{opacity:0;transform:translateY(30px)}}
+  .rc .ab{position:absolute;left:28px;right:28px}
+  .rc .d{position:absolute;left:0;top:0;opacity:0;width:40px;height:40px;margin:-20px;border-radius:50%;transition:transform 1s cubic-bezier(.3,1.25,.4,1),opacity .5s,background .6s;z-index:2}
+  .rc .casa{position:absolute;left:28px;right:28px}.rc .casa b{display:block;font-size:21px;letter-spacing:-.02em;line-height:1.2}.rc .casa span{font-size:16px;opacity:.7;font-weight:700}.rc .casa.junta{display:flex;gap:8px;align-items:baseline}.rc .casa.junta b{font-size:17px}
+  .rc .mesa{position:absolute;left:195px;top:437px;border-radius:50%;background:var(--paper);transition:all 1s cubic-bezier(.3,1.25,.4,1)}
+  .rc .cu{position:absolute;left:0;right:0;top:387px;text-align:center;font-size:18px;font-weight:700}.rc .cu b{display:block;font-size:72px;line-height:1;letter-spacing:-.04em}
+  .rc .lleg{top:690px}.rc .lleg .p:first-child{opacity:.75;margin-bottom:4px}
+  .rc .nn{position:absolute;font-weight:700;letter-spacing:-.03em;white-space:nowrap;transform:translateY(-50%)}.rc .nn.up{animation-name:rcnm}@keyframes rcnm{from{opacity:0;transform:translateY(-50%) scale(.4)}to{opacity:1;transform:translateY(-50%)}}
+  .rc .nn.yo{background:var(--paper);color:var(--accent);border-radius:10px;padding:4px 10px 4px 34px;margin-left:-34px}
+  .rc .ry{position:absolute;left:195px;top:480px;width:170px;height:22px;margin-top:-11px;transform-origin:0 50%;letter-spacing:-.02em;font-weight:500;line-height:22px;white-space:nowrap}.rc .ry span{position:absolute;left:80px;animation:rcrs .6s cubic-bezier(.2,.9,.2,1) both}.rc .ry.f span{left:auto;right:80px}.rc .ry.h span{background:var(--amber);font-weight:700;border-radius:7px;padding:0 7px;line-height:18px;top:2px}@keyframes rcrs{from{opacity:0}}
+  .rc .cyo{position:absolute;left:135px;top:420px;width:120px;height:120px;border-radius:50%;display:grid;place-items:center;text-align:center;background:#0f4640;color:var(--ink);line-height:1.05;letter-spacing:-.03em;font-weight:700}
+  .rc .gr{position:absolute;text-align:center;font-weight:700;color:var(--amber);z-index:3;line-height:24px;white-space:nowrap}
+  .rc .an{position:absolute;left:0;right:0;top:421px;text-align:center;font-size:82px;line-height:1;font-weight:700;letter-spacing:-.045em}
+  .rc .an span{display:inline-block;height:1em;overflow:hidden;vertical-align:top;text-align:left;padding-right:.07em;margin-right:-.07em}.rc .an i{display:block;font-style:normal;height:1em;animation:rcrueda .7s cubic-bezier(.6,0,.1,1) 2.7s both}@keyframes rcrueda{to{transform:translateY(-1em)}}
+  .rc .bt{position:absolute;left:28px;right:28px;bottom:44px;background:var(--paper);color:var(--ink);border:0;border-radius:18px;min-height:56px;font:700 17px "Instrument Sans",sans-serif;z-index:10;cursor:pointer}
+  @media (prefers-reduced-motion:reduce){.rc *{transition:none!important}.rc .up,.rc .ry span{animation:none}.rc .an i{animation-duration:1ms}}
   /* Hoja "Pagar": monto grande + a quién + llave Bre-B (copiable) + "Ya pagué". */
   .sheet-body.pagar{display:flex;flex-direction:column;gap:var(--space-3);align-items:stretch;text-align:center}
   .pagar-amount{font-family:"Instrument Sans",sans-serif;font-weight:800;font-size:34px;color:var(--ink);line-height:1}
@@ -776,16 +827,6 @@
   .balance-toggle .bt-kv.pend{color:var(--amber)}                       /* falta cobrar → ámbar (aun con el chip .on) */
   .balance-toggle .bt-kv.ok{color:var(--accent)}                        /* resuelto → teal */
   .balance-panel{padding-top:var(--space-2)}
-  /* ESTADÍSTICAS (home): tarjeta colapsable AL PIE del home, IDÉNTICA al dock del Balance (mismo patrón del
-     sistema): la separa el AIRE, sin línea. Reusa .balance-toggle y las card .bal-*. */
-  .stats-dock{margin-top:var(--space-5)}
-  .stats-panel{padding-top:var(--space-2)}
-  /* Selector de año ‹ 2026 › de las estadísticas: centrado, flechas teal (gris/atenuado en los extremos). */
-  .stats-anio{display:flex;align-items:center;justify-content:center;gap:var(--space-4);margin-bottom:var(--space-3)}
-  .stats-anio-nav{display:inline-flex;align-items:center;justify-content:center;width:var(--tap-sec);height:var(--tap-sec);background:transparent;border:none;cursor:pointer;color:var(--accent)}
-  .stats-anio-nav:disabled{color:var(--ink-soft);opacity:.35;cursor:default}
-  .stats-anio-nav .icon{width:20px;height:20px}
-  .stats-anio-lbl{min-width:64px;text-align:center;font-weight:800;font-size:15px;letter-spacing:.02em;color:var(--ink)}
   /* "Compartir informe" al pie del panel de Balance (lo que se comparte = el informe: Ganancia + Recaudo). */
   /* CERRAR/REABRIR la cuenta: hermano de "Compartir informe" pero TENUE — es el final de la noche, no la
      acción principal. Queda justo debajo de "Por cobrar $X": se decide con la deuda a la vista. */
@@ -1007,19 +1048,20 @@
   <!-- SDK de Supabase por CDN (UMD → window.supabase), igual que las fuentes: sin npm en producción. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
-  <!-- Orden de carga: config → util → api → auth → store → view → controller -->
+  <!-- Orden de carga: config → util → api → auth → store → recap → view → controller -->
   <!-- ?v=__BUILD__ lo estampa scripts/stamp-sw.js (hook pre-commit), sincronizado con CACHE_VERSION.
        En iOS WKWebView el HTML recarga fresco pero el .js puede servirse del HTTP cache si la URL no
        cambia; el ?v= fuerza una URL distinta por build → cada deploy trae el código nuevo. -->
-  <script src="js/config.js?v=20261222-140149-641537a"></script>
-  <script src="js/util.js?v=20261222-140149-641537a"></script>
-  <script src="js/emojis.js?v=20261222-140149-641537a"></script>
-  <script src="js/api.js?v=20261222-140149-641537a"></script>
-  <script src="js/auth.js?v=20261222-140149-641537a"></script>
-  <script src="js/store.js?v=20261222-140149-641537a"></script>
-  <script src="js/avisos.js?v=20261222-140149-641537a"></script>
-  <script src="js/view.js?v=20261222-140149-641537a"></script>
-  <script src="js/controller.js?v=20261222-140149-641537a"></script>
+  <script src="js/config.js?v=20261222-163629-212b704"></script>
+  <script src="js/util.js?v=20261222-163629-212b704"></script>
+  <script src="js/emojis.js?v=20261222-163629-212b704"></script>
+  <script src="js/api.js?v=20261222-163629-212b704"></script>
+  <script src="js/auth.js?v=20261222-163629-212b704"></script>
+  <script src="js/store.js?v=20261222-163629-212b704"></script>
+  <script src="js/avisos.js?v=20261222-163629-212b704"></script>
+  <script src="js/recap.js?v=20261222-163629-212b704"></script>
+  <script src="js/view.js?v=20261222-163629-212b704"></script>
+  <script src="js/controller.js?v=20261222-163629-212b704"></script>
 
   <!-- PWA + propagación de versión (modelo de Otrofestiv) — fuerza la versión nueva en iOS SIN
        depender solo del SW (WKWebView lo termina entre sesiones, su controllerchange es flaky).
@@ -1101,7 +1143,7 @@
         var ov = document.getElementById('overlay');
         var a = document.activeElement;
         var escribiendo = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
-        var seguro = oculto || ((!ov || ov.hidden) && !escribiendo && Date.now() - ultimoToque > 15000);
+        var seguro = oculto || ((!ov || ov.hidden) && !document.querySelector('.rc') && !escribiendo && Date.now() - ultimoToque > 15000);
         if (!seguro) return;          // se reintenta en el próximo tick
         sessionStorage.setItem(TRY, tries + 1);
         reloading = true;

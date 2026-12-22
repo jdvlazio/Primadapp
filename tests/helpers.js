@@ -16,8 +16,8 @@ const SEL = {
   nuevaPrimada: '[data-act="new-primada"]',   // "+" en la topbar del HOME (único punto de creación → wizard)
   ajustes: '[data-act="open-ajustes"]',        // ⚙ Ajustes (gear global interim) en la topbar del HOME
   cuenta: '#authBtn',                          // 👤 Cuenta en la topbar del HOME
-  hero: '.hero-card',                          // hero de la primada activa en el HOME
-  histFila: '.hist-fila',                      // fila de historial en el HOME
+  hero: '.hero-card',                          // la tarjeta grande del HOME
+  histFila: '.hist-fila',                      // fila de una primada en "Primadas"
   entrar: (id) => `[data-act="entrar-primada"][data-id="${id}"]`,
   volverHome: '[data-act="volver-home"]',      // ← Inicio en la topbar del DETALLE
   configPrimada: '[data-act="open-config-primada"]',   // el NOMBRE de la primada en la topbar del DETALLE
@@ -59,12 +59,17 @@ async function sembrarPersonas(page, personas) {
 // Flujo completo del wizard: crea una primada con `principalNombre` como principal.
 // Asume que ya hay al menos un ahorrador con ese nombre sembrado.
 async function irHome(page) {
-  if (await page.locator(SEL.volverHome).count()) await page.click(SEL.volverHome);
+  for (let i = 0; i < 2 && await page.locator(SEL.volverHome).count(); i++) { await page.click(SEL.volverHome); await page.waitForTimeout(360); }   // detalle → Primadas → inicio
+}
+async function irPrimadas(page) {
+  await irHome(page);
+  await page.click('[data-act="open-primadas"]');
 }
 
 async function entrarDetalle(page, id) {
   await irHome(page);
-  const sel = id ? SEL.entrar(id) : SEL.hero;
+  if (id && !await page.locator(SEL.entrar(id)).count()) await irPrimadas(page);
+  const sel = id ? SEL.entrar(id) + ' >> nth=0' : SEL.hero;
   await page.click(sel);
   await page.waitForSelector(SEL.volverHome, { timeout: 5000 });
 }
@@ -122,4 +127,4 @@ async function abrirAjustesSec(page, sec) {
   if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click();
 }
 
-module.exports = { SEL, abrirApp, sembrarPersonas, crearPrimada, contarPrimadas, abrirConfig, abrirGear, abrirAjustesSec, irHome, entrarDetalle };
+module.exports = { SEL, abrirApp, sembrarPersonas, crearPrimada, contarPrimadas, abrirConfig, abrirGear, abrirAjustesSec, irHome, irPrimadas, entrarDetalle };

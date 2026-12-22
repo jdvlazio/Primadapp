@@ -401,40 +401,40 @@ La app **arranca en el HOME** (`ui.view='home'`): la lista de primadas ES la pan
 (`new-primada`) es el **ÚNICO punto de creación** → wizard. El **⚙** abre Ajustes planos (§2.8.1).
 
 **Nombres:** `primadaDe(p)` → **"Primada de Sofía"** / "Primada de Ana y Beto" cuando el nombre son personas del directorio
-(un "Sofía" suelto parecía una persona). **Solo cuando va sola**: en una lista de primadas (Próximas, Pasadas, la cuenta con varias) el
+(un "Sofía" suelto parecía una persona). **Solo cuando va sola**: en una lista de primadas (la pantalla Primadas, la cuenta con varias) el
 encabezado ya lo dice → `enLista(p)`, "Sofía"; y cada deudor dice la fecha (`19 nov`), no el nombre de la primada. Un nombre propio ("Año nuevo") se respeta.
 
-**Hero card de la ACTIVA** (`.hero-card`): nombre + **fecha exacta** + **dot** (`dotClase`). **Lo que se debe NO va acá** (ya lo dicen
-la cuenta de arriba o "Por cobrar"); el anfitrión lee la deuda en **Te deben**, no en la tarjeta. **Mi consumo** (`.hero-cons`, con identidad y SOLO
-en curso): `🍺 ×3  🌭 ×1` y a la derecha el total; más de 3 productos → los 2 mayores y `+N`; "Solo cover" en cero (el renglón
-ya está, nada se mueve al apuntar). Es el único sitio del inicio con esa cifra. Tap = entrar. En la esquina, **"···"**.
+**Regla (dic 2026):** el inicio se había llenado de renglones porque cada mejora sumaba uno. Ahora es **saludo + UNA tarjeta grande + fichas**,
+y cabe en una pantalla. ⚠️ **Lo nuevo no suma un renglón:** o es un momento de la tarjeta, o reemplaza una ficha, o vive un toque adentro.
 
-**Te deben** (`teDebenCard`, solo para quien organizó): bajo la tarjeta, abierta, con las mismas filas y círculos de "Por cobrar"; esa línea
-pasa a "Por cobrar de otras". Sin llave: fila `.falta-llave` de dos líneas con "Ponerla" en acento. `.cobrar-entrega` ("Falta entregar $X al
-Tesorero") va DEBAJO de la lista mientras se ve, y en la tarjeta (`.hero-vas`) al volver: así marcar el último pago no corre nada.
+**Saludo** (`.ini-hola`, 22px): "Hola, X" y a la derecha "✓ Al día". Si hay fiesta y además deuda de antes: "Debés $X ›" en ámbar (`.yo-debe`).
 
-**Por cobrar — UNA sola lista, por PERSONA** (`porCobrarCard`): total y una fila por deudor con el subtexto de qué primada es;
-tap en el nombre (con `›` al lado) → su cuenta (`open-cuenta`); a la derecha, el **mismo círculo del Balance** (`.cobrar-pay`, 48px) marca el
-pago. Con deuda en varias primadas: renglón de la persona sin círculo y debajo uno por primada (`.cobrar-parte`) con el suyo. Quien pagó
-no se va: se atenúa con ✓ hasta dejar el inicio; sin deuda, el total dice "Todo cobrado" en teal. *(Antes la misma plata salía dos veces: por primada y por persona.)* La primada con deuda lo dice
-en su propia fila: `19 nov · faltan $77.500`.
+**La tarjeta grande** (`momentoCard`, `.mom`, alto mínimo 236px): muestra lo primero que aplique (`Store.select.momento`):
+1. **vivo**: "● Hoy", nombre, "Lo tuyo: 🍺 ×3" (más de 3 productos → los 2 mayores y `+N`), **Apuntar** + total. 2. **debes**: "Tu cuenta", monto a 48px
+en ámbar, **Pagar**. 3. **teDeben**: monto, **Ver quiénes** (y **Poner mi llave** si falta). 4. **recap**: fondo ámbar con la P de puntos; una vez visto, cede el lugar.
+5. **entrega**: "Falta entregar al Tesorero" (solo de la última). 6. **proxima**: con día, **Voy / No voy** (al responder los botones no cambian de sitio ni de ancho).
+7. **ultima**. Toda la tarjeta se toca (`.hero-card::after`); los botones van encima.
 
-**Historial** (`.hist-fila`): dos líneas (nombre / `.hist-sub` día-mes + faltan) + **GANANCIA** + "···". **Próximas / Pasadas
-RELATIVAS a la activa** (por mes contable, no al reloj).
+**Fichas** (`.ficha`, 2×2, mínimo 118px): título, UN dato a 25px y una aclaración. La próxima (o La última, si la próxima es la tarjeta) · Tus ganancias
+(solo quien entró a un reparto) · Por cobrar · Todas las primadas. Si quedan impares, la última ocupa el renglón.
+En La próxima y La última lo grande es **de quién es** (`.ficha-n`, 19px; 16 en 320; un solo tamaño para todos, nunca se corta) y abajo la fecha:
+"Enero, sin día" · "23 ene · ¿Vas?" (Juan, 22 dic 2026: con el mes en grande la ficha decía "Enero", "Febrero"… y nada más). Lo que dice la tarjeta no se repite.
 
-**Identidad del celular** (`laPrimada_yo`, solo local): la tarjeta **"¿Quién sos?"** se muestra una vez; "Ahora no" no vuelve a
-preguntar. Con identidad: sin deuda, UNA línea (`.yo-linea`: "Hola, X" + "✓ Al día"); con deuda, tarjeta
-compacta (saludo · "Debés en 2 primadas" / "Debés · Primada de Sofía" · monto a 48px + **Pagar**). Cambiar de persona vive en **Ajustes** ("Soy X · Cambiar"), y lo de todos queda
-plegado bajo **TODOS** (Por cobrar · Primadas pasadas). No es login ni permiso: solo ordena la pantalla.
+**Por cobrar** (hoja `cobrarSheet`): total a 40px y una fila por persona con el **mismo círculo del Balance** (`.cobrar-pay`, 48px); el nombre (con `›`) abre su
+cuenta y al cerrarla se vuelve a la lista. Con deuda en varias primadas, un renglón por primada (`.cobrar-parte`). Quien pagó se atenúa con ✓ hasta cerrar la hoja.
+A quien organizó: "Te deben" arriba, "De otras primadas" debajo, `.falta-llave` y `.cobrar-entrega` (debajo de la lista, para no correrla).
 
-**"···" por primada** (`primada-menu` → `primadaMenuSheet`): **Reabrir** (si cerrada) / **Eliminar** (confirmación,
-sin swipe).
+**Primadas** (`ui.view='primadas'`, `primadasBody`): "‹ Inicio", título, y un bloque por año (el más nuevo arriba): "Estadísticas ›" de ese año (hoja), ganancia del
+año, el recap en ámbar (queda ahí para siempre) y las filas: nombre / día · personas, y a la derecha la ganancia y "faltan $X". El "···" vive acá.
+
+**Identidad del celular** (`laPrimada_yo`, solo local): la tarjeta **"¿Quién sos?"** se muestra una vez; "Ahora no" no vuelve a preguntar. Cambiar de persona vive en
+**Ajustes** ("Soy X · Cambiar"). No es login ni permiso: solo ordena la pantalla.
+
+**"···" por primada** (`primada-menu` → `primadaMenuSheet`): **Reabrir** (si cerrada) / **Eliminar** (confirmación, sin swipe).
 
 **Estado vacío** (0 primadas): "Tu primera primada" + texto que orienta al **"+"** de la topbar.
 
-> **Ciclo de vida (`abierta → cerrada`, sin `programada`):** una primada se crea **abierta**. Su `dot` deriva de
-> **actividad real** (`dotClase`): **ámbar `.dot.idle`** sin consumos, **verde `.dot.open`** con consumos,
-> **gris `.dot.closed`** cerrada. No hay estado intermedio.
+> **Ciclo de vida (`abierta → cerrada`, sin `programada`):** una primada se crea **abierta**. No hay estado intermedio.
 
 > **Nombre automático (decisión de producto):** al crear, `Store.select.nombreSugerido` arma **"Primada {N1 + N2 + …}"**
 > con el **primer token** del nombre de **TODOS** los organizadores (recortado a 40). **Editable** en Configurar
@@ -494,7 +494,7 @@ hover se queda pegado y un chip sin marcar parecía marcado.
 ### 2.11.3 · La próxima y Tus ganancias (✅ CANÓNICO · dic 2026)
 - **Pregunta:** `.yo-card` con dos botones iguales de ancho ("Voy" primario, "No voy" secundario). Respondida, se pliega a UNA línea con la
   opción contraria a la derecha. Grupos con `.grp-head`; la gente sin responder va como texto corrido, no como filas. Sin montos.
-- **Tus ganancias:** una `.home-linea`, cifra en teal. En la hoja la única cifra grande es el total.
+- **Tus ganancias:** una ficha del inicio. En la hoja la única cifra grande es el total.
 
 ### 2.12 · Pago BINARIO — "Pagar" + hoja con la llave Bre-B (✅ CANÓNICO)
 
@@ -721,6 +721,15 @@ sistema, **bórralo**).
 **Glosario (una palabra por concepto, igual en toda la app):** Primada · Principal ·
 Organizador · Co-organizador · Cover · Consumo · Ganancia · Fondo · Debe · Pagó · Asistente ·
 Persona · Producto · **Tesorero** (único término para quien recibe la ganancia).
+
+---
+
+## 7.1 · El recap del año (`.rc`, `js/recap.js`)
+
+Única pantalla que no sigue la columna de la app: escenario fijo de 390×844 que se escala entero. Paleta de la app (más `#0f4640`), solo
+Instrument Sans, márgenes de 28px. Un punto = una persona, y los mismos puntos arman todo (la P del ícono, las casas, la mesa, la lista).
+**Los puntos nunca se tocan ni cruzan el título** (medido cuadro por cuadro) y **ningún nombre se corta**: baja la letra. Con
+`prefers-reduced-motion` no hay movimiento.
 
 ---
 

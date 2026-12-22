@@ -327,20 +327,6 @@
     return `<svg class="icon ${cls || ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
   }
 
-  /* ============================================================
-     TAB PRIMADAS (corazón)
-     ============================================================ */
-  // Dot de estado DERIVADO de actividad real (no de un estado de modelo): cerrada = gris (`closed`);
-  // abierta SIN consumos = ámbar (`idle`, creada/organizada pero sin actividad → "pendiente", escalera §1);
-  // con consumos = verde (`open`, en operación). Ver DESIGN.md §1 / ciclo de vida.
-  function dotClase(p) {
-    if (!p) return 'closed';
-    // CERRADA con deuda → ÁMBAR, no gris: cerrar congela la cuenta pero NO cobra (INV#4). Con el dot gris,
-    // una cerrada a la que todavía le deben se veía IDÉNTICA a una cobrada al 100% (auditoría, sep 2026).
-    if (p.estado === 'cerrada') return (S().informePrincipal(p).saldoPendiente > 0) ? 'idle' : 'closed';
-    return ((p.consumos || []).length > 0) ? 'open' : 'idle';
-  }
-
   // (LEGADO ELIMINADO) El selector-overlay de primada (`primadaSelectorRow`/`selectorSheet`/`selectorFila`)
   // se quitó con la IA list→detalle: la lista de primadas es ahora el HOME (`homeBody`).
 
@@ -581,7 +567,7 @@
       ${fila}
       <div class="asis-reveal">
         ${chipsConsumoViva(p, a, ui)}
-        ${pagoBlock(p, a)}
+        ${pagoBlock(p, a, ui)}
       </div>
     </div>`;
   }
@@ -589,10 +575,17 @@
   // Bloque de PAGO por asistencia (binario). El que paga se autosirve: "Pagar" abre una hoja con la
   // llave Bre-B del principal + el monto. SIGUE activo aunque la primada esté cerrada (INVARIANTE #4:
   // la cuenta se cierra, los pagos llegan después). El principal está auto-saldado → sin pago.
-  function pagoBlock(p, a) {
+  function pagoBlock(p, a, ui) {
     if (S().esPrincipal(p, a)) return '';
     const total = S().totalAsistencia(p, a);
     if (total <= 0) return '';
+    // Pidió algo DESPUÉS de pagar: la misma línea lo dice y ofrece volverlo a cobrar. No se decide solo.
+    if (a.pagado && ui && ui.pagadoCon && S().totalAsistencia(p, a) > ui.pagadoCon[p.id + '|' + a.personaId]) {
+      return `<div class="pay paid">
+        <span class="pay-state otra">Ya había pagado</span>
+        <button class="pay-debe" data-act="set-no-pagado" data-pid="${a.personaId}">Vuelve a deber</button>
+      </div>`;
+    }
     if (a.pagado) {
       return `<div class="pay paid">
         <span class="pay-state">${icon('check', 'sm')}Pagado</span>
@@ -928,7 +921,7 @@
     const p = S().activePrimada();
     if (!p) return topbarHome(state, ui);
     const inc = S().primadaIncompleta(p) ? ' ' + badge('sin anfitrión', 'warn') : '';
-    return `<button class="topbar-back" data-act="volver-home" aria-label="Volver a inicio">${icon('chevron-left')}<span>Inicio</span></button>
+    return `<button class="topbar-back" data-act="volver-home" aria-label="Volver a ${ui.desdePrimadas ? 'primadas' : 'inicio'}">${icon('chevron-left')}<span>${ui.desdePrimadas ? 'Primadas' : 'Inicio'}</span></button>
       <button class="topbar-name topbar-name-btn" data-act="open-config-primada" aria-label="Configurar ${e(nombreClaro(p))}${inc ? ', sin anfitrión' : ''}"><span class="topbar-name-row"><span class="topbar-name-txt">${e(nombreClaro(p))}</span>${icon('chevron-right', 'sm')}</span>${inc}</button>`;
   }
 
@@ -984,62 +977,112 @@
       </div>`;
     return `<div class="card dark bal-card">${heroe}${stats}</div>`;
   }
-  // Selector de año ‹ 2026 ›: navega entre los años con primadas cerradas. Flechas deshabilitadas en los extremos.
-  function statsAnioNav(anios, anio) {
-    const i = anios.indexOf(anio);
-    const flecha = (dir, destino, icono) =>
-      `<button class="stats-anio-nav" data-act="stats-anio" data-anio="${destino || ''}" ${destino ? '' : 'disabled'} aria-label="Año ${dir}">${icon(icono)}</button>`;
-    return `<div class="stats-anio">
-        ${flecha('anterior', anios[i - 1], 'chevron-left')}
-        <span class="stats-anio-lbl">${e(anio)}</span>
-        ${flecha('siguiente', anios[i + 1], 'chevron-right')}
-      </div>`;
+  function estadisticasSheet(state, ui) {
+    const an = String((ui && ui.statsAnio) || '');
+    return `<div class="sheet"><div class="sheet-head"><div class="sheet-title">Estadísticas ${e(an)}</div>
+        <button class="gear" data-act="close-overlay" aria-label="Cerrar">${icon('x')}</button></div>
+      <div class="sheet-body stats-panel">${estadisticasBody(S().estadisticas(an), S().sinCerrar(an))}</div></div>`;
   }
-  function estadisticasCard(state, ui) {
-    const sel = S();
-    const anios = sel.aniosEstadisticas();
-    if (!anios.length) return '';   // sin primadas cerradas → nada firme que mostrar
-    // Año seleccionado: ui.statsAnio si sigue siendo válido; si no, el MÁS RECIENTE con datos.
-    let anio = ui && ui.statsAnio != null ? String(ui.statsAnio) : '';
-    if (anios.indexOf(anio) < 0) anio = anios[anios.length - 1];
-    const open = !!(ui && ui.statsOpen);
-    const toggle = `<button class="balance-toggle ${open ? 'on' : ''}" data-act="toggle-stats" aria-expanded="${open ? 'true' : 'false'}"><span>Estadísticas</span>${icon(open ? 'chevron-down' : 'chevron-right')}</button>`;
-    const panel = open
-      ? `<div class="stats-panel">${anios.length > 1 ? statsAnioNav(anios, anio) : `<div class="stats-anio"><span class="stats-anio-lbl">${e(anio)}</span></div>`}${estadisticasBody(sel.estadisticas(anio), sel.sinCerrar(anio))}</div>`
-      : '';
-    return `<div class="stats-dock">${toggle}${panel}</div>`;
-  }
+
+  /* EL INICIO (dic 2026): un saludo, UNA tarjeta grande que cambia con el momento (Store.select.momento) y fichas fijas con
+     un solo dato cada una; al tocarlas se abre lo demás. Antes cada cosa nueva sumaba un renglón y era una lista de renglones. */
   function homeBody(state, ui) {
-    const sel = S();
     if (!state.primadas.length) {
       return `<div class="empty-soft big primada-vacia">
         <div class="ph-title">Tu primera primada</div>
         <div>Tocá <b>+</b> arriba para crear la primera.</div>
       </div>`;
     }
-    const activeId = state.activePrimadaId;
-    const activa = sel.activePrimada();
-    const proximas = sel.primadasProximas(activeId);
-    const pasadas = sel.primadasPorAnio()
-      .map(g => ({ anio: g.anio, primadas: g.primadas.filter(p => p.id !== activeId && !sel.esFutura(p, activeId)) }))
-      .filter(g => g.primadas.length);
-    const secProx = proximas.length
-      ? `<div class="home-sub">Próximas</div><div class="hist-list">${proximas.map(p => historialFila(p, ui)).join('')}</div>` : '';
-    const secPas = pasadas.length
-      ? `<div class="home-sub">Pasadas</div>` + pasadas.map(g =>
-          `<div class="home-anio">${e(g.anio)}</div><div class="hist-list">${g.primadas.map(p => historialFila(p, ui)).join('')}</div>`).join('')
-      : '';
-    const stats = estadisticasCard(state, ui), hero = activa ? heroCard(activa, ui) : '';
-    if (!yoId(ui)) return `<div class="home">${yoPregunta(state, ui)}${hero}${porCobrarCard(ui)}${secProx}${secPas}${stats}</div>`;
-    // Con identidad: primero lo MÍO; lo de TODOS queda en dos líneas que se despliegan.
-    const teDeben = teDebenCard(ui), nD = filasCobrar(ui, false).length, tOtras = sel.deudaTotal() - state.primadas.filter(p => esMia(p.id, ui) && sel.enCobro(p)).reduce((t, p) => t + faltanDe(p), 0), tP = pasadas.reduce((t, g) => t + g.primadas.length, 0);
-    const linea = (act, open, t, sub, v) => `<button class="cobrar-fila home-linea" data-act="${act}" aria-expanded="${open ? 'true' : 'false'}">
-        <span class="cobrar-id"><span class="cobrar-name">${t}</span>${sub ? `<span class="cobrar-quien">${sub}</span>` : ''}</span>${v ? `<span class="cobrar-monto">${v}</span>` : ''}<span class="acc-caret${open ? ' open' : ''}">${icon('chevron-down')}</span></button>`;
-    const oC = !!ui.homeCobrar, oP = !!ui.homePasadas;
-    const todos = (nD || tP) ? `<div class="home-sub">Todos</div>
-      ${nD ? linea('toggle-home-cobrar', oC, teDeben ? 'Por cobrar de otras' : 'Por cobrar', '', tOtras > 0 ? $peso(tOtras) : 'Todo cobrado') + (oC ? `<div class="home-det">${deudoresLista(ui, false)}</div>` : '') : ''}
-      ${tP ? linea('toggle-home-pasadas', oP, 'Primadas pasadas', '', '') + (oP ? `<div class="home-det">${pasadas.map(g => `<div class="home-anio">${e(g.anio)}</div><div class="hist-list">${g.primadas.map(p => historialFila(p, ui)).join('')}</div>`).join('')}</div>` : '') : ''}` : '';
-    return `<div class="home">${yoCard(ui)}${hero}${teDeben}${secProx}${todos}${stats}</div>`;
+    const m = S().momento(yoId(ui), ui && ui.recapVisto);
+    return `<div class="home">${yoPregunta(state, ui)}${saludo(ui, m)}${m ? momentoCard(m, ui) : ''}${fichas(m, ui)}</div>`;
+  }
+  function saludo(ui, m) {
+    const pid = yoId(ui); if (!pid) return '';
+    const debe = S().cuentaDe(pid).reduce((t, x) => t + x.saldo, 0), viva = m && m.tipo === 'vivo' ? m.primada : null;
+    const a = viva && viva.asistencias.find(x => x.personaId === pid);
+    // En plena fiesta la tarjeta es la de hoy: lo que debés de ANTES queda al frente del saludo.
+    const der = debe > 0 ? (m.tipo === 'debes' ? '' : `<button class="yo-debe" data-act="open-cuenta" data-pid="${pid}">Debés ${$peso(debe)}${icon('chevron-right', 'sm')}</button>`)
+      : a && S().saldoDe(viva, a) > 0 ? '' : `<span class="yo-aldia">${icon('check', 'sm')}Al día</span>`;
+    return `<div class="yo-linea ini-hola"><span class="yo-hola">Hola, ${e(nombrePersona(pid))}</span>${der}</div>`;
+  }
+  const VECES = ['', 'Una vez', 'Dos veces', 'Tres veces', 'Cuatro veces', 'Cinco veces', 'Seis veces', 'Siete veces', 'Ocho veces', 'Nueve veces', 'Diez veces', 'Once veces', 'Doce veces'];
+  // La P de puntos del recap: la misma marca que se forma al abrirlo.
+  const P_PUNTOS = ['XXXXX.', 'XX..XX', 'XX..XX', 'XXXXX.', 'XX....', 'XX....', 'XX....', 'XX....']
+    .map((f, y) => [...f].map((c, x) => c === 'X' ? `<circle cx="${8 + x * 17}" cy="${8 + y * 17}" r="7.4"/>` : '').join('')).join('');
+  /* La tarjeta entera se toca: el texto es el botón y se estira hasta el borde (.hero-card::after); los de abajo van encima. */
+  function momentoCard(m, ui) {
+    const pid = yoId(ui), p = m.primada, abrir = p ? `data-act="entrar-primada" data-id="${p.id}"` : '';
+    const caja = (act, rot, tit, sub, pie, cls) => `<div class="mom ${cls || ''}"><button class="hero-card" ${act}>
+        ${rot ? `<span class="mom-rot">${rot}</span>` : ''}${tit}${sub ? `<span class="hero-mes">${sub}</span>` : ''}</button>${pie ? `<div class="mom-pie">${pie}</div>` : ''}</div>`;
+    const nombre = () => `<span class="hero-name">${e(primadaDe(p))}</span>`, monto = v => `<span class="yo-monto" style="--n:${$peso(v).length}">${$peso(v)}</span>`;
+    const bot = (act, t, cls) => `<button class="mom-bot ${cls || ''}" ${act}>${t}</button>`;
+    const cual = () => p ? e(primadaDe(p)) + ', ' + e(cuandoDe(p)) : '';
+    if (m.tipo === 'vivo') {
+      const a = enVivoDe(p, ui), t = a ? S().totalAsistencia(p, a) : 0;
+      return caja(abrir, `<span class="dot open"></span>${p.fecha === Util.diaDeFiesta() ? 'Hoy' : 'En curso'}`, nombre(), a ? `<span class="hero-cons">${miConsumo(p, a)}</span>` : `${p.asistencias.length} ${p.asistencias.length === 1 ? 'persona' : 'personas'}`,
+        bot(abrir, 'Apuntar') + (t > 0 && !S().esPrincipal(p, a) ? `<span class="hero-tot">${$peso(t)}${a.pagado ? icon('check', 'sm') : ''}</span>` : ''));
+    }
+    if (m.tipo === 'debes') return caja(`data-act="open-cuenta" data-pid="${pid}"`, 'Tu cuenta', monto(m.monto), p ? cual() : `En ${m.cuenta.length} primadas`, bot(`data-act="open-cuenta" data-pid="${pid}"`, 'Pagar', 'yo-pagar'));
+    if (m.tipo === 'teDeben') {
+      const sin = m.primadas.find(x => !llaveDe(x));
+      return caja('data-act="open-cobrar"', 'Te deben', monto(m.monto), `${m.personas} ${m.personas === 1 ? 'persona' : 'personas'}${p ? ' · ' + e(cuandoDe(p)) : ''}`,
+        bot('data-act="open-cobrar"', 'Ver quiénes') + (sin ? bot(`data-act="open-mi-llave" data-id="${sin.id}"`, 'Poner mi llave', 'gh falta-llave') : ''));
+    }
+    if (m.tipo === 'entrega') return caja(abrir, 'Falta entregar al Tesorero', monto(m.monto), cual(), bot(abrir, 'Abrir'), 'mom-entrega');
+    if (m.tipo === 'recap') {
+      const r = S().recap(m.anio, pid), n = r.yo ? r.yo.veces : r.veces.length, act = `data-act="open-recap" data-id="${e(m.anio)}"`;
+      return caja(act, '', `<span class="hero-name">${r.yo ? 'Tu' : 'Nuestro'} ${e(m.anio)}<br>en primadas</span>`, `${VECES[n] || n + ' veces'} juntos.`,
+        bot(act, r.yo ? 'Ver el tuyo' : 'Ver') + `<svg class="mom-p" viewBox="0 0 101 135" aria-hidden="true">${P_PUNTOS}</svg>`, 'mom-recap');
+    }
+    if (m.tipo === 'ultima') return caja(abrir, 'La última', nombre(), e(cuandoDe(p)), bot(abrir, 'Ver', 'gh'));
+    // LA QUE VIENE. Con día se responde acá mismo; los dos botones no cambian de sitio ni de ancho al responder.
+    const va = p.asistencias.length, preg = S().preguntaVas(p), a = pid && p.asistencias.find(x => x.personaId === pid);
+    const sub = p.fecha ? `${e(Util.fechaCompleta(p.fecha))} · ${va === 1 ? 'va 1' : 'van ' + va}` : `${e(Util.monthName(p.mesContable))} · Sin día todavía`;
+    let pie = bot(abrir, preg ? 'Ver quién va' : 'Ver', 'gh');
+    if (preg && pid && !(a && a.rol !== 'asistente')) {
+      const r = S().respuestaDe(p, pid);
+      const resp = (est, t, ya) => `<button class="mom-bot vas ${r === est ? 'ya' : r || est === 'no' ? 'gh' : ''}" data-act="responder" data-id="${p.id}" data-pid="${pid}" data-estado="${est}" aria-pressed="${r === est}">${r === est ? icon('check', 'sm') + ya : t}</button>`;
+      pie = resp('va', 'Voy', 'Vas') + resp('no', 'No voy', 'No vas');
+    }
+    return caja(abrir, 'La próxima', nombre(), sub, pie);
+  }
+  // LAS FICHAS: un dato y a dónde lleva. Lo que ya dice la tarjeta grande no se repite.
+  function fichas(m, ui) {
+    const sel = S(), pid = yoId(ui), prox = sel.proxima(), ult = sel.ultima(), grande = m ? m.tipo : '';
+    const ficha = (act, t, v, sub, cls) => `<button class="ficha" ${act}><span class="ficha-t">${t}</span><span class="ficha-v${cls ? ' ' + cls : ''}" style="--n:${String(v).length}">${v}</span><span class="ficha-s">${sub}</span></button>`;
+    // De una primada lo que importa es DE QUIÉN es: con el mes en grande la ficha decía "Enero", "Febrero"… y nada más.
+    const deQuien = (p, t, cola) => ficha(`data-act="entrar-primada" data-id="${p.id}"`, t, e(/^(primada)?$/i.test(enLista(p).trim()) ? 'Sin anfitrión' : enLista(p)).replace(/ (&amp;|y) /g, ' $1\u00a0'), `<span class="ficha-cu">${e(cuandoDe(p))}${cola}</span>`, 'ficha-n');
+    const fProx = () => { const r = pid && sel.preguntaVas(prox) ? sel.respuestaDe(prox, pid) : undefined;
+      return deQuien(prox, 'La próxima', !prox.fecha ? ', sin día' : r === undefined ? '' : ' · ' + (r === 'va' ? 'Vas' : r === 'no' ? 'No vas' : '<b>¿Vas?</b>')); };
+    const fUlt = () => deQuien(ult, 'La última', '');
+    const conProx = prox && grande !== 'proxima', conUlt = ult && grande !== 'ultima', out = [];
+    if (conProx) out.push(fProx()); else if (conUlt) out.push(fUlt());
+    const g = pid && sel.gananciasDe(pid);
+    if (g) out.push(ficha('data-act="open-ganancias"', 'Tus ganancias', $peso(g.total), 'en ' + e(g.anio)));
+    // Si la tarjeta ya dice "Te deben", acá va solo lo de otras primadas; y si no hay, su sitio es de la última.
+    const deudas = sel.deudasPendientes().filter(x => grande !== 'teDeben' || x.primada.organizadorPrincipalId !== pid), t = deudas.reduce((n, x) => n + x.saldo, 0);
+    const n = new Set(deudas.flatMap(x => x.deudores.map(d => d.personaId))).size;
+    if (t > 0 || grande !== 'teDeben') out.push(ficha('data-act="open-cobrar"', grande === 'teDeben' ? 'Por cobrar de otras' : 'Por cobrar', $peso(t), t > 0 ? `${n} ${n === 1 ? 'persona' : 'personas'}` : 'Todo cobrado'));
+    else if (conProx && conUlt) out.push(fUlt());
+    const todas = sel.state().primadas;
+    out.push(ficha('data-act="open-primadas"', 'Todas las primadas', todas.length, 'desde ' + e(todas.map(p => sel.anioContable(p)).sort()[0])));
+    return `<div class="fichas">${out.join('')}</div>`;
+  }
+
+  /* TODAS LAS PRIMADAS (`ui.view='primadas'`): año por año, la más nueva arriba. Es donde viven el recap, las estadísticas de
+     cada año y el "···" de cada primada. */
+  function topbarPrimadas() {
+    return `<button class="topbar-back" data-act="volver-home" aria-label="Volver a inicio">${icon('chevron-left')}<span>Inicio</span></button><h1 class="topbar-name-txt prims-tit">Primadas</h1>`;
+  }
+  function primadasBody(state, ui) {
+    const sel = S(), conStats = sel.aniosEstadisticas(), pid = yoId(ui);
+    return `<div class="prims">${sel.primadasPorAnio().map(g => {
+      const suma = g.primadas.filter(p => !sel.porHacer(p)).reduce((t, p) => t + sel.ganancia(p), 0), rec = sel.recapGuardado(g.anio) ? sel.recap(g.anio, pid) : null;
+      return `<section class="prims-anio"><div class="prims-head"><h2>${e(g.anio)}</h2>${conStats.includes(g.anio) ? `<button class="prims-stats" data-act="open-stats" data-anio="${e(g.anio)}">Estadísticas${icon('chevron-right', 'sm')}</button>` : ''}</div>
+        ${suma > 0 ? `<div class="hist-sub">${$peso(suma)} de ganancia</div>` : ''}
+        ${rec ? `<button class="prims-recap" data-act="open-recap" data-id="${e(g.anio)}"><span>${rec.yo ? 'Tu' : 'Nuestro'} ${e(g.anio)} en primadas</span><span>Ver</span></button>` : ''}
+        <div class="hist-list">${g.primadas.map(p => historialFila(p, ui)).join('')}</div></section>`;
+    }).join('')}</div>`;
   }
 
   // POR COBRAR — la plata que falta por entrar, de TODAS las primadas, en UNA sola lista: por PERSONA (a quien
@@ -1067,20 +1110,6 @@
   function filasCobrar(ui, mias) {
     return cobrarFijas(ui).map(f => ({ pid: f.pid, ids: mias == null ? f.ids : f.ids.filter(id => esMia(id, ui) === mias) })).filter(f => f.ids.length);
   }
-  // TE DEBEN — quien organizó ve su lista de una, sin desplegar nada. Es la MISMA de "Por cobrar", partida: lo suyo acá y lo
-  // de otras primadas abajo, así nadie sale dos veces.
-  function teDebenCard(ui) {
-    const filas = filasCobrar(ui, true); if (!filas.length) return '';
-    const ps = [...new Set(filas.flatMap(f => f.ids))].map(id => S().state().primadas.find(p => p.id === id));
-    const total = ps.reduce((t, p) => t + faltanDe(p), 0), sin = ps.find(p => !llaveDe(p));   // aunque ya hayan pagado todos: quitar la fila correría la lista bajo el dedo
-    const ent = ps.map(p => S().entregaDe(p)).reduce((t, x) => t + (x && !x.hecha ? x.monto : 0), 0);
-    return `<div class="cobrar-card">
-      <div class="cobrar-head"><span class="home-sub">Te deben</span><b class="cobrar-tot${total ? '' : ' ya'}">${total ? $peso(total) : 'Todo cobrado'}</b></div>
-      ${sin ? `<button class="cobrar-fila falta-llave" data-act="open-mi-llave" data-id="${sin.id}"><span class="cobrar-id"><span class="cobrar-name">Falta tu llave Bre-B</span><span class="cobrar-quien">Sin ella no saben a dónde pagarte</span></span><span class="falta-llave-ir">Ponerla</span></button>` : ''}
-      ${deudoresLista(ui, true, ps.length === 1)}
-      ${ent ? `<div class="cobrar-entrega">Falta entregar ${$peso(ent)} al Tesorero</div>` : ''}
-    </div>`;
-  }
   function deudoresLista(ui, mias, sinFecha) {
     const sel = S();
     return `<div class="cobrar-list">${filasCobrar(ui, mias).map(({ pid, ids }) => {
@@ -1098,13 +1127,18 @@
       </div>`;
     }).join('')}</div>`;
   }
-  function porCobrarCard(ui) {
-    if (!cobrarFijas(ui).length) return '';
-    const total = S().deudaTotal();
-    return `<div class="cobrar-card">
-      <div class="cobrar-head"><span class="home-sub">Por cobrar</span><b class="cobrar-tot${total ? '' : ' ya'}">${total ? $peso(total) : 'Todo cobrado'}</b></div>
-      ${deudoresLista(ui)}
-    </div>`;
+  // La hoja: una lista. A quien organizó, lo suyo primero y lo de otras primadas debajo; nadie sale dos veces.
+  function cobrarSheet(state, ui) {
+    const total = S().deudaTotal(), mias = filasCobrar(ui, true), otras = filasCobrar(ui, false);
+    const ps = [...new Set(mias.flatMap(f => f.ids))].map(id => state.primadas.find(p => p.id === id)), sin = ps.find(p => !llaveDe(p));   // aunque ya hayan pagado todos: quitar la fila correría la lista bajo el dedo
+    const ent = ps.map(p => S().entregaDe(p)).reduce((t, x) => t + (x && !x.hecha ? x.monto : 0), 0);
+    const pagar = `<div class="cobrar-card">${sin ? `<button class="cobrar-fila falta-llave" data-act="open-mi-llave" data-id="${sin.id}"><span class="cobrar-id"><span class="cobrar-name">Falta tu llave Bre-B</span><span class="cobrar-quien">Sin ella no saben a dónde pagarte</span></span><span class="falta-llave-ir">Ponerla</span></button>` : ''}
+      ${mias.length && otras.length ? `<div class="home-sub">Te deben</div>${deudoresLista(ui, true, ps.length === 1)}` : deudoresLista(ui)}
+      ${ent ? `<div class="cobrar-entrega">Falta entregar ${$peso(ent)} al Tesorero</div>` : ''}
+      ${mias.length && otras.length ? `<div class="home-sub">De otras primadas</div>${deudoresLista(ui, false)}` : ''}</div>`;
+    return `<div class="sheet"><div class="sheet-head"><div class="sheet-title">${mias.length && !otras.length ? 'Te deben' : 'Por cobrar'}</div>
+        <button class="gear" data-act="close-overlay" aria-label="Cerrar">${icon('x')}</button></div>
+      <div class="sheet-body"><div class="cobrar-tot${total ? '' : ' ya'}">${total ? $peso(total) : 'Todo cobrado'}</div>${mias.length || otras.length ? pagar : '<div class="cobrar-quien">Nadie debe nada.</div>'}</div></div>`;
   }
 
   /* CADA QUIEN VE LO SUYO (dic 2026). La app no tiene registro: la identidad es de este CELULAR (`ui.yo`, la guarda
@@ -1118,16 +1152,6 @@
       <div class="yo-sub">Elegí tu nombre y la app te muestra tu cuenta apenas la abras.</div>
       <div class="yo-acc"><button class="mini" data-act="open-yo">Elegir mi nombre</button><button class="mini ghost" data-act="yo-saltar">Ahora no</button></div>
     </div>`;
-  }
-  function debeEnActiva(pid) {
-    const p = S().activePrimada(), a = p && (p.asistencias || []).find(x => x.personaId === pid);
-    return !!a && !S().porVenir(p) && S().saldoDe(p, a) > 0;   // por una que no ha pasado no se debe nada
-  }
-  // Lo que me ha tocado del fondo: una línea bajo el saludo. Quien nunca entró a un reparto (invitados) no la ve.
-  function yoGanancias(pid) {
-    const g = S().gananciasDe(pid);
-    return g ? `<button class="cobrar-fila home-linea yo-gan" data-act="open-ganancias">
-        <span class="cobrar-id"><span class="cobrar-name">Tus ganancias ${e(g.anio)}</span></span><span class="cobrar-monto">${$peso(g.total)}</span><span class="acc-caret">${icon('chevron-down', 'sm')}</span></button>` : '';
   }
   function gananciasSheet(state, ui) {
     const pid = yoId(ui), g = pid && S().gananciasDe(pid);
@@ -1143,19 +1167,6 @@
       <div class="cfg-lista">${fila('Ganancia de todos', st.nPrimadas === 1 ? "1 primada cerrada" : st.nPrimadas + " primadas cerradas", $peso(st.ganancia), 'ac')}</div>
     </div></div>`;
   }
-  function yoCard(ui) { const pid = yoId(ui); return pid ? yoSaludo(ui) + yoGanancias(pid) : ''; }
-  function yoSaludo(ui) {
-    const pid = yoId(ui); if (!pid) return '';
-    const cta = S().cuentaDe(pid), total = cta.reduce((t, x) => t + x.saldo, 0);
-    const hola = `<span class="yo-hola">Hola, ${e(nombrePersona(pid))}</span>`;
-    // Sin nada que pagar es UNA línea: el saludo y, al frente, "Al día". Si la de hoy sigue corriendo, solo el saludo:
-    // su tarjeta ya muestra tu consumo. Cambiar de persona se hace una vez en la vida → vive en Ajustes.
-    if (!(total > 0)) return `<div class="yo-linea">${hola}${debeEnActiva(pid) ? '' : `<span class="yo-aldia">${icon('check', 'sm')}Al día</span>`}</div>`;
-    return `<div class="yo-card">
-      <div class="yo-linea">${hola}<span class="yo-sub">${cta.length > 1 ? `Debés en ${cta.length} primadas` : cta[0].primada.id === (S().activePrimada() || {}).id ? 'Debés' : `Debés · ${e(primadaDe(cta[0].primada))}`}</span></div>
-      <div class="yo-pago"><span class="yo-monto">${$peso(total)}</span><button class="btn yo-pagar" data-act="open-cuenta" data-pid="${pid}">Pagar</button></div>
-    </div>`;
-  }
   // MI CONSUMO en la primada EN CURSO: un renglón en su tarjeta ("🍺 ×3 · 🌭 ×1   $19.000"). Es el ÚNICO sitio del inicio
   // que lo dice, y no habla de deuda: en plena fiesta nadie está en mora. Antes del día no aparece (nadie consumió);
   // al día siguiente tampoco (ahí manda lo que se debe, arriba). Más de 3 productos: los 2 mayores y "+N".
@@ -1164,24 +1175,22 @@
     if (!a || S().faseCobro(p)) return null;
     return (p.fecha === Util.diaDeFiesta() || (p.consumos || []).length) ? a : null;
   }
-  function miConsumo(p, ui) {
-    const a = enVivoDe(p, ui); if (!a) return '';
-    const cons = S().resumenConsumoDe(p, a).slice().sort((x, y) => y.cantidad - x.cantidad), t = S().totalAsistencia(p, a);
+  function miConsumo(p, a) {
+    const cons = S().resumenConsumoDe(p, a).slice().sort((x, y) => y.cantidad - x.cantidad);
     const ver = cons.length > 3 ? cons.slice(0, 2) : cons;
     const que = ver.map(({ prod, cantidad }) => { const em = String(prod.emoji || '').trim();
       return `<span class="hero-q">${em && em !== '•' ? e(em) : e(prod.nombre)} ×${cantidad}</span>`; }).join('')
       + (cons.length > ver.length ? `<span class="hero-q">+${cons.length - ver.length}</span>` : '');
-    const otraDeuda = a.pagado && S().cuentaDe(a.personaId).length;   // arriba dice cuánto debe de ANTES: esta ya está paga
-    return `<span class="hero-cons"><span class="hero-qs">${que || (t > 0 ? 'Solo cover' : 'Nada apuntado')}</span>${t > 0 && !S().esPrincipal(p, a) ? `<span class="hero-tot">${$peso(t)}${otraDeuda ? icon('check', 'sm') : ''}</span>` : ''}</span>`;
+    return que ? 'Lo tuyo: ' + que : S().totalAsistencia(p, a) > 0 ? 'Solo cover' : 'Nada apuntado';
   }
   function yoSheet(state, ui) {
     const yo = yoId(ui);
     const per = state.personas.slice().sort((a, b) => a.nombre.localeCompare(b.nombre, (root.CONFIG || {}).locale, { sensitivity: 'base' }));
     return `<div class="sheet full"><div class="sheet-head"><div class="sheet-title">¿Quién sos?</div>
         <button class="gear" data-act="close-overlay" aria-label="Cerrar">${icon('x')}</button></div>
-      <div class="sheet-body"><div class="cfg-hint">Se recuerda solo en este celular.</div>
-        <div class="cfg-lista">${per.map(x => `<button class="cfg-fila" data-act="set-yo" data-pid="${x.id}"><span class="cfg-id"><span class="cfg-t">${e(x.nombre)}</span></span>${x.id === yo ? `<span class="cfg-ok">${icon('check')}</span>` : ''}</button>`).join('')}</div>
-        ${yo ? `<button class="add-link al-ras" data-act="yo-saltar">No mostrar mi cuenta</button>` : ''}
+      <div class="sheet-body"><div class="cfg-hint">${ui && ui.recapTras ? `Elegí tu nombre y mirá tu ${e(ui.recapTras)}.` : 'Se recuerda solo en este celular.'}</div>
+        <div class="cfg-lista">${per.map(x => `<button class="cfg-fila" data-act="set-yo" data-pid="${x.id}"><span class="cfg-id"><span class="cfg-t">${e(x.nombre)}</span></span>${x.id === yo && !(ui && ui.recapTras) ? `<span class="cfg-ok">${icon('check')}</span>` : ''}</button>`).join('')}</div>
+        ${ui && ui.recapTras ? `<button class="add-link al-ras" data-act="recap-general">No estoy en la lista</button>` : yo ? `<button class="add-link al-ras" data-act="yo-saltar">No mostrar mi cuenta</button>` : ''}
       </div></div>`;
   }
 
@@ -1229,31 +1238,14 @@
     return `<button class="row-menu" data-act="primada-menu" data-id="${p.id}" aria-label="Opciones de ${e(primadaDe(p))}">${icon('more-vertical')}</button>`;
   }
 
-  // Hero card de la primada activa: nombre + mes + dot de estado. SIN monto (decisión de producto). "···" en la esquina.
-  function heroCard(p, ui) {
-    const viene = S().porVenir(p), pregunta = S().preguntaVas(p), yo = yoId(ui), ent = yo && yo === p.organizadorPrincipalId ? S().entregaDe(p) : null;   // lo que falta por cobrar se lee en "Te deben" / "Por cobrar"
-    return `<div class="hero-row">
-      <button class="hero-card" data-act="entrar-primada" data-id="${p.id}" aria-label="Abrir ${e(primadaDe(p))}">
-        <span class="hero-dot dot ${dotClase(p)}"></span>
-        <span class="hero-id">
-          <span class="hero-name">${e(primadaDe(p))}</span>
-          <span class="hero-mes">${e(p.fecha ? Util.fechaCompleta(p.fecha) : Util.monthYear(p.mesContable))}${pregunta ? ` · van ${p.asistencias.length}` : viene ? ' · sin día' : ''}</span>
-          ${ent && !ent.hecha && !filasCobrar(ui, true).some(f => f.ids.includes(p.id)) ? `<span class="hero-vas">Falta entregar ${$peso(ent.monto)} al Tesorero</span>` : ''}
-          ${pregunta && yo ? `<span class="hero-vas${S().respuestaDe(p, yo) ? ' ya' : ''}">${{ va: 'Vas', no: 'No vas' }[S().respuestaDe(p, yo)] || '¿Vas?'}</span>` : viene ? '' : miConsumo(p, ui)}
-        </span>
-      </button>
-      ${rowMenuBtn(p)}
-    </div>`;
-  }
-
-  // Fila compacta de historial: dot + nombre + mes + GANANCIA + "···". Sin chevron (el tap entra).
+  // Fila de una primada en "Primadas": nombre / día y gente, y a la derecha la ganancia y lo que falte por entrar.
   function historialFila(p, ui) {
-    const falta = S().enCobro(p) ? faltanDe(p) : 0;
-    const viene = S().porVenir(p), pregunta = S().preguntaVas(p), voy = pregunta && yoId(ui) ? S().respuestaDe(p, yoId(ui)) : undefined;
+    const falta = S().enCobro(p) ? faltanDe(p) : 0, n = p.asistencias.length, haber = S().porHacer(p);
+    const voy = S().preguntaVas(p) && yoId(ui) ? S().respuestaDe(p, yoId(ui)) : undefined;
     return `<div class="hist-row">
       <button class="hist-fila" data-act="entrar-primada" data-id="${p.id}" aria-label="Abrir ${e(primadaDe(p))}">
-        <span class="dot ${dotClase(p)}"></span><span class="hist-id"><span class="hist-name">${e(enLista(p))}</span><span class="hist-sub"><span class="hist-mes">${e(p.fecha ? Util.diaMes(p.fecha) : Util.monthName(p.mesContable))}</span>${falta > 0 ? ` · <span class="faltan">faltan ${$peso(falta)}</span>` : ''}${pregunta ? ` · van ${p.asistencias.length}` : ''}</span></span>
-        <span class="hist-gan${voy || (viene && !pregunta) ? ' ya' : ''}">${!viene ? $peso(S().ganancia(p)) : !pregunta ? 'Sin día' : voy === 'va' ? 'Vas' : voy === 'no' ? 'No vas' : '¿Vas?'}</span>
+        <span class="hist-id"><span class="hist-name">${e(enLista(p))}</span><span class="hist-sub"><span class="hist-mes">${e(cuandoDe(p))}</span>${haber && !p.fecha ? '' : ` · ${haber ? (n === 1 ? 'va 1' : 'van ' + n) : n + (n === 1 ? ' persona' : ' personas')}`}</span></span>
+        <span class="hist-gan${haber && voy !== null ? ' ya' : ''}">${!haber ? $peso(S().ganancia(p)) : !p.fecha ? 'Sin día' : voy === 'va' ? 'Vas' : voy === 'no' ? 'No vas' : voy === null ? '¿Vas?' : 'Por venir'}${falta > 0 ? `<span class="faltan">faltan ${$peso(falta)}</span>` : ''}</span>
       </button>
       ${rowMenuBtn(p)}
     </div>`;
@@ -1742,25 +1734,33 @@
     if (f && els.overlay.contains(f) && /^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName)) return true;
     return Array.from(els.overlay.querySelectorAll('input')).some(i => i.value !== i.defaultValue);
   }
+  let lastVista = null; const scrollDe = {};
   // opts.remoto: el cambio vino de otro celular → si la hoja está en uso no se redibuja (borraba lo que escribías).
   function render(state, ui, opts) {
     ui = ui || { view: 'home', overlay: null, activaPid: null, editPersonaId: null };
 
-    // IA LISTA→DETALLE (estilo Tricount): la app tiene DOS vistas, `ui.view` ∈ {'home','detalle'}.
-    //  · HOME = lista de primadas (pantalla de inicio). · DETALLE = el espacio operativo de la primada activa.
+    // IA LISTA→DETALLE (estilo Tricount): `ui.view` ∈ {'home','primadas','detalle'}.
+    //  · HOME = saludo, la tarjeta grande y las fichas. · PRIMADAS = todas, por año. · DETALLE = el espacio operativo de la primada activa.
     // No hay tab bar. La topbar es DINÁMICA por vista (home: marca + "+" + ajustes; detalle: ← + nombre + 🔗 + ···).
     const enDetalle = ui.view === 'detalle' && !!(state && S().activePrimada());
 
     // 1) Topbar dinámica.
-    if (els.topbar) els.topbar.classList.toggle('det', !!(state && enDetalle));   // detalle: el nombre va como título
-    if (els.topbar) els.topbar.innerHTML = !state ? '' : (enDetalle ? topbarDetalle(state, ui) : topbarHome(state, ui));
+    const enPrimadas = ui.view === 'primadas' && !!state && state.primadas.length > 0;
+    if (els.topbar) els.topbar.classList.toggle('det', !!(state && (enDetalle || enPrimadas)));   // detalle: el nombre va como título
+    if (els.topbar) els.topbar.innerHTML = !state ? '' : (enDetalle ? topbarDetalle(state, ui) : enPrimadas ? topbarPrimadas() : topbarHome(state, ui));
 
     // 2) Contenido: HOME (lista) o DETALLE (operación de la activa).
     let html;
     if (!state)        html = '<div class="empty-soft">Cargando…</div>';   // primer pintado: aún hidratando (load async)
     else if (enDetalle) html = detalleBody(state, ui);
+    else if (enPrimadas) html = primadasBody(state, ui);
     else               html = homeBody(state, ui);
+    // Cada pantalla conserva su sitio: al volver de una primada, "Primadas" sigue donde la dejaste.
+    const sc = document.querySelector('.app-scroll'), vista = enDetalle ? 'detalle' : enPrimadas ? 'primadas' : 'home', cambia = vista !== lastVista;
+    if (sc && cambia && lastVista) scrollDe[lastVista] = sc.scrollTop;
     els.screen.innerHTML = html;
+    if (sc && cambia && lastVista) sc.scrollTop = vista === 'detalle' || (vista === 'primadas' && lastVista === 'home') ? 0 : (scrollDe[vista] || 0);
+    lastVista = vista;
 
     // 3) overlay: wizard (prioridad) · pantalla del engranaje (Personas / Primadas / Ajustes) · etc.
     // El re-render reescribe els.overlay.innerHTML → recrea el .sheet (el scroll vive ahí, overflow:auto) y
@@ -1778,6 +1778,8 @@
     else if (ui.overlay === 'ronda')                           els.overlay.innerHTML = rondaSheet(state, ui);
     else if (ui.overlay === 'yo')                              els.overlay.innerHTML = yoSheet(state, ui);
     else if (ui.overlay === 'ganancias')                       els.overlay.innerHTML = gananciasSheet(state, ui);
+    else if (ui.overlay === 'cobrar')                          els.overlay.innerHTML = cobrarSheet(state, ui);
+    else if (ui.overlay === 'stats')                           els.overlay.innerHTML = estadisticasSheet(state, ui);
     else if (ui.overlay === 'cuenta')                          els.overlay.innerHTML = cuentaSheet(state, ui);
     else if (ui.overlay === 'config-primada')                  els.overlay.innerHTML = configPrimadaSheet(state, ui);
     else if (ui.overlay === 'primada-menu')                    els.overlay.innerHTML = primadaMenuSheet(state, ui);
@@ -2083,7 +2085,7 @@
   // Tras un cambio que altera lo de ARRIBA, devuelve el nodo tocado a donde estaba bajo el dedo. Devuelve lo que
   // no se pudo compensar (sin scroll disponible) para que el controller descarte un segundo toque accidental.
   function anclarNodo(selector, topAntes) {
-    const sc = document.querySelector('.app-scroll'), n = document.querySelector(selector);
+    const n = document.querySelector(selector), sc = n && (n.closest('.sheet') || document.querySelector('.app-scroll'));
     if (!sc || !n || topAntes == null) return 0;
     const delta = n.getBoundingClientRect().top - topAntes;
     if (delta) sc.scrollTop += delta;

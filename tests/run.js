@@ -453,19 +453,14 @@ section('Nombre automático de la primada + agrupación del selector');
   eq('2026 ordenado por mes desc (06,05,04)', grupos[0].primadas.map(p => p.mesContable).join(','), '2026-06,2026-05,2026-04');
   eq('2025 tiene la de diciembre', grupos[1].primadas[0].mesContable, '2025-12');
 
-  // PRÓXIMAS / PASADAS son RELATIVAS a la primada ACTIVA (por mes contable, NO al reloj → determinista).
-  // Una primada de mes POSTERIOR a la activa es "futura" (sección Próximas); una anterior, "pasada".
-  Store.actions.seleccionarPrimada(idOv);   // activa = 2026-04
+  // La próxima y la última salen de la fecha, no de cuál se abrió.
   const mesMas = n => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
   const f2 = Store.actions.createPrimada({ principalId: null, mesContable: mesMas(2) }), f1 = Store.actions.createPrimada({ principalId: null, mesContable: mesMas(1) });
   Store.actions.seleccionarPrimada(idOv);
-  const prox = Store.select.primadasProximas(idOv).map(p => p.mesContable);
-  eq('primadasProximas: solo las que no pasaron, ascendente (abrir una vieja no vuelve "próximas" a las pasadas)', prox.join(','), mesMas(1) + ',' + mesMas(2));
-  const byMes = m => Store.select.state().primadas.find(p => p.mesContable === m);
-  check('esFutura: el mes que viene sí, un mes pasado no', Store.select.esFutura(byMes(mesMas(1)), idOv) === true && Store.select.esFutura(byMes('2026-06'), idOv) === false);
+  eq('La próxima es la primera que viene, aunque esté abierta una vieja', Store.select.proxima().id, f1);
+  eq('La última es la más reciente que pasó', Store.select.ultima().mesContable, '2026-06');
+  check('Una pasada no está por hacerse', !Store.select.porHacer(Store.select.ultima()));
   Store.actions.borrarPrimada(f1); Store.actions.borrarPrimada(f2); Store.actions.seleccionarPrimada(idOv);
-  check('esFutura(2025-12 | activa 2026-04) === false (es pasada)', Store.select.esFutura(byMes('2025-12'), idOv) === false);
-  check('La activa nunca es "futura" de sí misma', Store.select.esFutura(Store.select.state().primadas.find(p => p.id === idOv), idOv) === false);
 }
 
 /* ============================================================ 7b. MIGRACIÓN: 'programada' → 'abierta'
@@ -997,10 +992,12 @@ section('deudasPendientes: la plata que falta por entrar, en cualquier primada (
   deu = Store.select.deudasPendientes();
   check('La ACTIVA mientras está ABIERTA no cuenta como "por cobrar"',
     deu.length === 1 && deu[0].primada.id === vieja);
-  // Al mover la activa a otra, la de septiembre (abierta, ya no activa) sí entra.
+  // Abrir otra no cambia nada: todos los celulares dicen lo mismo. Entra cuando lo primero apuntado fue otro día.
   Store.actions.seleccionarPrimada(vieja);
+  check('Sin día: abrir OTRA primada no la vuelve deuda', Store.select.deudasPendientes().length === 1 && Store.select.enVivo().id === nueva);
+  Store.select.state().primadas.find(p => p.id === nueva).consumos.forEach(c => { c.createdAt = new Date(Date.now() - 48 * 36e5).toISOString(); });
   deu = Store.select.deudasPendientes();
-  check('Una ABIERTA que ya no es la activa sí entra', deu.length === 2);
+  check('Sin día y apuntada otro día: ya está en cobro', deu.length === 2 && Store.select.enVivo() === null);
   check('Ordena de la más RECIENTE a la más vieja', deu[0].primada.id === nueva && deu[1].primada.id === vieja);
   check('deudaTotal = suma de ambas', Store.select.deudaTotal() === deu[0].saldo + deu[1].saldo);
   // La activa CERRADA sí entra: la cuenta quedó congelada y esa plata es la que se olvida (INV#4).
@@ -1137,7 +1134,7 @@ section('deudoresPorPersona / cuentaDe / primadaAnterior / createPrimada({asiste
   A.reabrirPrimada(cerr); eq('Reabrir una vieja conserva su cover', g(cerr), 15000);
   A.cerrarPrimada(cerr); eq('…y cerrarla de nuevo también', g(cerr), 15000);
   const total = S.deudaTotal(); A.seleccionarPrimada(vieja);
-  eq('Mirar una primada vieja no cambia el total por cobrar', S.deudaTotal() - total, 20000);   // solo entra la de este mes, que ya no es la activa
+  eq('Mirar una primada vieja no cambia el total por cobrar', S.deudaTotal() - total, 0);
 }
 
 /* Un día que el mes no tiene baja al último; quitar todos los productos no los hace reaparecer */
@@ -1206,7 +1203,6 @@ section('deudoresPorPersona / cuentaDe / primadaAnterior / createPrimada({asiste
   eq('Quien ya respondió no aparece como pendiente', sel.sinResponder(P(f)).join(), v);
   A.addAsistencia(f, a); eq('Agregarlo a mano borra el "no"', P(f).noVan.length, 0);
   eq('El anfitrión no se quita solo', A.responderAsistencia(f, h, false), false);
-  check('Por venir nunca cae en Pasadas, aunque la activa sea más lejana', (() => { const g = A.createPrimada({ principalId: h, mesContable: (y + 1) + '-08', fecha: (y + 1) + '-08-10' }); return sel.primadasProximas(g).some(p => p.id === f); })());
   check('La que viene no es molde de "Igual que"', !sel.porVenir(sel.primadaAnterior()));
   eq('En una que ya pasó no se responde', A.responderAsistencia(vieja, a, true), false);
   const m = Store.migrate({ schemaVersion: 7, personas: [], primadas: [{ id: 'z', nombre: 'Z', mesContable: '2020-01', asistencias: [] }] });
@@ -1258,6 +1254,58 @@ section('v9: aviso de pago y entrega al Tesorero');
   const v8 = JSON.parse(JSON.stringify(S.state())); v8.schemaVersion = 8; v8.primadas.forEach(p => { delete p.entrega; p.asistencias.forEach(x => delete x.aviso); });
   const q = Store.migrate(v8).primadas.find(p => p.id === id); check('Datos v8 suben sin inventar nada', q.entrega === null && q.asistencias.every(x => x.aviso === null));
   A.borrarPrimada(id);
+}
+
+/* ---------- El recap del año ---------- */
+section('Recap: quiénes se juntaron');
+{
+  const S = Store.select, A = Store.actions, antes = JSON.parse(JSON.stringify(S.state()));
+  A.replaceState(Store.migrate({ schemaVersion: 9, personas: [], primadas: [] }));
+  const [ana, caro, beto, lu, vic] = ['Ana', 'Caro', 'Beto', 'Lucía', 'Maria Victoria'].map(nombre => A.addPersona({ nombre, estado: 'ahorrador' }));
+  const crear = (principalId, mesContable, asistentes, nombre) => { const id = A.createPrimada({ principalId, mesContable, fecha: mesContable + '-10', asistentes }); if (nombre) A.renombrarPrimada(id, nombre); return id; };
+  const p1 = crear(beto, '2019-02', [ana, vic]);
+  check('Con una sola primada no hay recap', S.recap('2019') === null);
+  const p2 = crear(caro, '2019-12', [ana, beto, lu], 'Ana + Caro');
+  const r = S.recap('2019', beto);
+  eq('Cuenta las veces y la gente sin repetir', r.veces.length + '/' + r.gente.length, '2/5');
+  check('Los nuevos de cada una son los que no habían ido', r.veces[1].nuevos.slice().sort().join() === [caro, lu].sort().join());
+  check('El nombre de la primada también dice quién puso la casa', S.casaDe(S.state().primadas.find(p => p.id === p2)).join() === [caro, ana].join());
+  A.renombrarPrimada(p1, 'Primada Maria + Los Mellos'); check('Por el primer nombre, y lo que no es persona se ignora', S.casaDe(S.state().primadas.find(p => p.id === p1)).join() === [beto, vic].join());
+  check('Beto: con cuántos se vio y con quién más', r.yo.con.length === 4 && r.yo.veces === 2 && r.yo.mas.join() === ana);
+  check('Quien fue una vez no tiene "con quién más"', S.recap('2019', lu).yo.mas.length === 0 && S.recap('2019', lu).yo.veces === 1);
+  check('Quien no fue no tiene pantalla propia', S.recap('2019', 'nadie').yo === null);
+  const hoy = Util.diaDeFiesta(), an = hoy.slice(0, 4), h = [1, 2].map(() => A.createPrimada({ principalId: ana, mesContable: hoy.slice(0, 7), fecha: hoy, asistentes: [beto] }));
+  check('No sale mientras una del año esté en curso', !!S.recap(an) && !S.recapListo(an));
+  h.forEach(id => A.cerrarPrimada(id)); check('Cerrada, sale', S.recapListo(an)); h.forEach(id => A.borrarPrimada(id));
+  check('Sale en diciembre y en enero, no en febrero ni antes', S.recapDeHoy('2019-12-20') === '2019' && S.recapDeHoy('2020-01-31') === '2019' && S.recapDeHoy('2020-02-01') === null && S.recapDeHoy('2019-11-30') === null);
+  { const e = A.createPrimada({ principalId: ana, mesContable: '2020-01', fecha: '2020-01-18' });
+    check('En enero se va el día de la primera primada del año nuevo', S.recapDeHoy('2020-01-17') === '2019' && S.recapDeHoy('2020-01-18') === null);
+    A.setDiaPrimada(e, ''); check('Sin día, sigue todo enero', S.recapDeHoy('2020-01-31') === '2019'); A.borrarPrimada(e); }
+  check('Un año terminado se puede volver a ver siempre', S.recapGuardado('2019') && !S.recapGuardado('2018'));
+  eq('La ganancia es la suma de las del año', S.recap('2019').ganancia, S.state().primadas.reduce((t, p) => t + S.ganancia(p), 0));
+  check('Sin próxima programada no se inventa', S.recap('2019').proxima === null);
+  const y = new Date().getFullYear() + 1; crear(ana, y + '-03', []);
+  check('La próxima dice quién pone la casa', S.recap('2019').proxima.casa.join() === ana);
+  A.replaceState(antes);
+}
+
+/* ---------- LA TARJETA GRANDE DEL INICIO ---------- */
+{
+  const S = Store.select, A = Store.actions, antes = JSON.parse(JSON.stringify(S.state())), real = S.recapDeHoy; S.recapDeHoy = () => null;
+  A.replaceState(Store.migrate({ schemaVersion: 9, personas: [], primadas: [] }));
+  check('Sin primadas no hay tarjeta', S.momento(null, null) === null);
+  const [ana, beto] = ['Ana', 'Beto'].map(nombre => A.addPersona({ nombre, estado: 'ahorrador' })), y = new Date().getFullYear() + 1, hoy = Util.diaDeFiesta();
+  const v = A.createPrimada({ principalId: ana, mesContable: '2019-05', fecha: '2019-05-04', asistentes: [beto] }), t = (p, visto) => S.momento(p, visto).tipo;
+  eq('Quien debe: su cuenta', t(beto), 'debes'); eq('Quien organizó: lo que le deben', t(ana), 'teDeben'); eq('Sin nombre: la última', t(null), 'ultima');
+  A.setPagado(v, beto, true); eq('Todo cobrado: falta entregar al Tesorero', t(ana), 'entrega'); eq('…solo a quien organizó', t(beto), 'ultima');
+  A.setEntrega(v, true); eq('Entregado: la última', t(ana), 'ultima');
+  const f = A.createPrimada({ principalId: beto, mesContable: y + '-04' }); eq('Hay una programada: la próxima', t(ana) + S.momento(ana).primada.id, 'proxima' + f);
+  S.recapDeHoy = () => '2019'; eq('En temporada: el recap', t(ana, null), 'recap'); eq('Ya visto: cede el lugar', t(ana, '2019'), 'proxima');
+  A.setPagado(v, beto, false); eq('Una cuenta pendiente va antes que el recap', t(beto, null), 'debes');
+  const h = A.createPrimada({ principalId: ana, mesContable: hoy.slice(0, 7), fecha: hoy, asistentes: [beto] });
+  A.seleccionarPrimada(v); eq('El día de la primada manda la fiesta, aunque esté abierta otra', t(beto) + S.momento(beto).primada.id, 'vivo' + h);
+  A.cerrarPrimada(h); eq('Cerrada la cuenta, vuelve lo que se debe', t(beto), 'debes');
+  S.recapDeHoy = real; A.replaceState(antes);
 }
 
 console.log(`Resultado: ${pass} pasaron, ${fail} fallaron`);

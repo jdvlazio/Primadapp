@@ -216,12 +216,13 @@ js/util.js         ← Util (uid, esc, peso, fechas) — sin estado
 js/emojis.js       ← Emojis (qué emoji le toca a cada producto según su nombre; catálogo de marcas de acá) — sin estado
 js/store.js        ← Store (MODELO: estado, migraciones, selectores, acciones, invariantes, persistencia)
 js/avisos.js       ← Avisos (programa los avisos en el celular; solo en la app instalada)
+js/recap.js        ← Recap (el año en pantalla completa; recibe datos ya calculados, no lee ni escribe estado)
 js/view.js         ← View (VISTA: render puro estado→DOM)            [PASO 1: mínimo · tabs en PASO 2]
 js/controller.js   ← Controller (eventos por delegación → Store.actions) + bootstrap [PASO 1: mínimo]
 tests/run.js       ← runner de pruebas (npm test / node tests/run.js)
 package.json       ← solo para npm test; jsdom como devDependency (no entra a producción)
 ```
-Orden de carga de los `<script>`: **config → util → emojis → api → auth → store → avisos → view → controller**.
+Orden de carga de los `<script>`: **config → util → emojis → api → auth → store → avisos → recap → view → controller**.
 
 ## Arquitectura MVC (regla central)
 El JS vive en módulos separados. **Respetar la separación es la regla #1.**
@@ -255,19 +256,21 @@ El JS vive en módulos separados. **Respetar la separación es la regla #1.**
 
 ## Navegación (DECIDIDA) — LISTA→DETALLE (estilo Tricount), SIN tab bar
 > **Refactor estructural (IA list→detalle).** Se ELIMINÓ el tab bar inferior y el selector-overlay. La app es ahora
-> **una lista (HOME) y un detalle (la primada)**, con `ui.view ∈ {'home','detalle'}` (reemplaza al viejo `ui.tab`).
+> **una lista (HOME) y un detalle (la primada)**, con `ui.view ∈ {'home','primadas','detalle'}` (reemplaza al viejo `ui.tab`).
 > `render()` bifurca por `ui.view`; la **topbar es dinámica** por vista. Back stack con `history.pushState`/`popstate`
 > (el back del sistema en el detalle retrocede UN paso, no sale de la PWA: sección de Configurar → Configurar → primada →
-> home; una entrada de history por nivel, `emparejarHistory`).
+> Primadas (si vino de ahí) → home; una entrada de history por nivel, `emparejarHistory`).
 
-- **HOME = lista de primadas (pantalla de inicio).** Reemplaza al tab bar y al selector-overlay.
-  - **Hero card** de la primada **activa**: nombre + **fecha EXACTA** (`Util.fechaCompleta` → "Sáb, 6 jun 2026",
-    cae a `monthYear(mesContable)` si no hay `fecha`) + dot (derivado de actividad, `dotClase`). **SIN monto**.
-  - **Tu ficha en un toque:** primada en curso + elegiste quién sos → la tarjeta abre tu ficha (`mostrarFicha`). El anfitrión ve la lista.
-  - **Historial**: filas compactas (nombre + **día/mes** `Util.diaMes` → "10 jul" + **GANANCIA**, `ganancia(p)`), agrupadas en **Próximas / Pasadas**
-    relativas a la activa (determinista, no por reloj). Tap en hero/fila = **entrar al detalle** (`entrar-primada`).
+- **HOME = saludo + UNA tarjeta grande + fichas (dic 2026, aprobado por Juan; detalle en DESIGN.md §2.11).** Cada mejora sumaba un renglón y el inicio era
+  "líneas y líneas". ⚠️ Lo nuevo NO suma un renglón: es un momento de la tarjeta, reemplaza una ficha o vive un toque adentro.
+  - **La tarjeta cambia sola** (`select.momento(yo, recapVisto)`), lo primero que aplique: la primada en curso · lo que debés · lo que te deben · el recap sin ver ·
+    la entrega al Tesorero · la próxima · la última. Sale de las FECHAS (`enVivo`, `proxima`, `ultima`, `porHacer`), no de cuál se abrió última.
+  - **Primada en curso + elegiste quién sos** → la tarjeta abre tu ficha (`mostrarFicha`). El anfitrión ve la lista.
+  - **Fichas:** La próxima/La última → esa primada · Tus ganancias → su hoja · Por cobrar → hoja con los círculos · Todas las primadas → pantalla **Primadas**.
+- **PRIMADAS (`ui.view='primadas'`)**: todas, por año, con estadísticas y recap de cada año y el **"···"** (Reabrir / Eliminar). Una primada abierta desde ahí vuelve ahí
+  (`ui.desdePrimadas`; "atrás" también: `nivelUi`). Cada pantalla conserva su scroll.
   - **Topbar del home:** **"+" Nueva primada** (ÚNICO punto de creación → wizard) · **⚙ Ajustes** (pantalla plana) · **👤 Cuenta**.
-  - **"···" por primada** (hero + filas) → hoja con **Reabrir** (si cerrada) / **Eliminar** (con confirmación, sin swipe).
+  - **"···" por primada** (en Primadas) → hoja con **Reabrir** (si cerrada) / **Eliminar** (con confirmación, sin swipe).
 - **DETALLE = espacio operativo de la primada activa.**
   - **Topbar del detalle:** **← Inicio** (`volver-home`) · **el NOMBRE "Ana + Caro ›" ES el botón de configurar**
     (`open-config-primada` → hoja `configPrimadaSheet`: una LISTA de filas, ver "Configurar sin riesgo"). *(Oct 2026: antes era un engranaje
@@ -281,7 +284,7 @@ El JS vive en módulos separados. **Respetar la separación es la regla #1.**
     "5 de 15 ya pagaron" · Enviar cuenta · 🔑 Bre-B (solo con deuda) · **una fila por persona** · **"Ganancia y reparto"**
     en una línea plegada (Cover · Margen · Reembolso a {Anfitrión} · Sobrante · quiénes reciben, anfitrión marcado). Solo se
     abre sola en la **cerrada sin deuda**. Motivo medido: el primer check de pago estaba a 869px y el panel medía 3.380px.
-    **Se cobra acá y en "Por cobrar" del inicio** (Juan, 22 dic 2026; mismo círculo): el check `toggle-pagado` (aro vacío = debe / ✓ teal = pagó) vive acá y no en la
+    **Se cobra acá y en la hoja "Por cobrar"** (Juan, 22 dic 2026; mismo círculo): el check `toggle-pagado` (aro vacío = debe / ✓ teal = pagó) vive acá y no en la
     lista viva, que solo INFORMA (pagar es otro momento que consumir). Tocar el **nombre** abre el recibo
     (`toggle-recibo`, `ui.recibos`), nunca marca. El anfitrión está auto-saldado: sin check, con la columna vacía reservada
     (`.asis-pay-sp`). Pago reversible de un toque, avisa con la cifra.
@@ -362,7 +365,7 @@ Consumo   { id, personaId, productoId, cantidad:1, apuntadoPor, createdAt }   //
   por primada con saldo > 0, de la más reciente a la más vieja; excluye las **incompletas** —sin anfitrión no
   hay a quién pagarle— y las que **no están en cobro** (`enCobro`). **En cobro** = cerrada, o abierta con su **día ya
   pasado** (Juan, 21 dic 2026: se paga en los días siguientes y casi nunca se cierra esa noche). El día termina a las
-  **6 a. m.** (`Util.diaDeFiesta`): de madrugada la fiesta sigue. Sin día puesto: un mes pasado cuenta, uno futuro no, y el actual cuenta salvo que sea la activa),
+  **6 a. m.** (`Util.diaDeFiesta`): de madrugada la fiesta sigue. Sin día puesto: un mes pasado cuenta, uno futuro no, y el actual cuenta si lo primero apuntado fue otro día; nunca depende de cuál se abrió última),
   `aniosEstadisticas`, `estadisticas(anio)` (agregado ANUAL del HOME: **Ganancia** + promedio, asistencia promedio,
   "Más vendido"/"Más rentable" (producto) y "Mayor consumo" (persona) — sin encabezados "estrella" (revisión UX) —
   **solo primadas CERRADAS del año**; `anio` opcional = todas;
@@ -672,9 +675,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
 - **POR COBRAR EN EL HOME — la deuda no puede desaparecer al cerrar (auditoría de producto, sep 2026).** Una
   primada **cerrada con saldo pendiente** se veía en el home **idéntica** a una cobrada al 100% (dot gris +
   ganancia): la única forma de acordarse era entrar y desplegar el Balance, y al mes siguiente esa plata se
-  olvidaba. Dos piezas: **(a)** el **dot** de una cerrada con deuda es **ÁMBAR** (`.dot.idle`, "pendiente"),
-  no gris; **(b)** bloque **`POR COBRAR`** (`porCobrarCard`) sobre Próximas: **total** + **una fila por
-  persona** (tap = su cuenta; dic 2026, antes por primada). **Sin deuda no se pinta nada** (muestra la excepción, no la regla).
+  olvidaba. Hoy la ficha **Por cobrar** del inicio dice total y personas (y abre la hoja), y en **Primadas** la fila dice "faltan $X".
 - **EL LOGIN DICE A QUÉ VENÍA Y NO SE COME EL TOQUE (auditoría de producto, sep 2026).** El gate invertido
   abría una hoja **muda** ("Entrar · Te enviamos un código") y **descartaba la acción**: el anfitrión tocaba
   `🍺 +` en la fiesta, veía una pantalla de correo sin explicación y, al volver, la cerveza **no estaba
@@ -697,7 +698,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   "¿Ya pagaste tu cuenta?" (al día siguiente), a las 11 a. m., solo con día puesto y nunca al anfitrión. El teléfono solo sabe lo que vio la última vez que
   se abrió la app: por eso el de pago PREGUNTA y no dice cifra. Al salir de la app se programan ya, sin espera. El permiso se pide una vez, tras responder o "Ya pagué"; se apagan en Ajustes.
   Llegada real confirmada por Juan en iPhone (22 dic 2026); en Android falta.
-- **TUS GANANCIAS (dic 2026).** Línea bajo el saludo, solo para quien ya entró a un reparto → hoja con cada primada cerrada, las que faltan por
+- **TUS GANANCIAS (dic 2026).** Ficha del inicio, solo para quien ya entró a un reparto → hoja con cada primada cerrada, las que faltan por
   cerrar y la ganancia del fondo (`select.gananciasDe`; año más reciente con algo; estado de ENTONCES).
 - **DESCARTADO por el PM (22 dic 2026), no volver a proponer:** mensaje de cobro para todo el grupo · gastos de la primada (cada producto
   ya lleva su costo) · código QR para entrar.
@@ -727,11 +728,11 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   - **Apuntar una ronda:** `rondaSheet` (link sobre la lista de asistentes) → un producto + varias personas →
     `Store.actions.apuntarRonda(primadaId, prodId, personaIds)` (1 fila por persona, ignora repetidos y no asistentes, nada si
     está cerrada; devuelve cuántos). 5 personas: de 10 toques + 7 scrolls a 8 toques. La ficha por persona no cambia.
-  - **UNA lista de deudas en el inicio, por PERSONA** (revierte la fila por primada de `porCobrarCard`): la deuda por
+  - **UNA lista de deudas, por PERSONA** (hoja `cobrarSheet`): la deuda por
     primada se lee en la fila de la primada ("faltan $77.500"). `primadaDe(p)` → "Primada de Sofía".
   - **Cada quien ve lo suyo:** `ui.yo` en `localStorage` `laPrimada_yo` (preferencia del celular, NO dominio, NO permiso;
-    `'-'` = "Ahora no"). Con identidad y sin deuda, UNA línea ("Hola, X" + "✓ Al día"); con deuda, su cuenta con "Pagar". Lo de todos,
-    plegado. **Cambiar vive solo en Ajustes** (PM, dic 2026: se hace una vez; en el inicio era fricción).
+    `'-'` = "Ahora no"). Decide el saludo y la tarjeta grande.
+    **Cambiar vive solo en Ajustes** (PM, dic 2026: se hace una vez; en el inicio era fricción).
   - **NADA SE DICE DOS VECES (auditoría de duplicados, dic 2026):** la tarjeta de la primada no repite lo que se debe; todos
     pagaron lo dice SOLO el Balance; un solo nombre, "Cerrar la cuenta", y un solo botón a la vez (al pie del
     Balance; arriba solo si está plegado y todos pagaron, así marcar el último pago no mueve la lista); la cuenta de una sola deuda no repite el monto. **Mi consumo en vivo** (`View.enVivoDe`/`miConsumo`) sale en la tarjeta de
@@ -748,17 +749,16 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   CADA una, "Ya pagué" por primada y "Enviar cuenta de cobro" con un link `?cuenta=<id>` que abre esa hoja (el
   parámetro se limpia al aplicarlo). Mismo universo que `deudasPendientes` (solo las que están en cobro) → la fila y la
   hoja dicen la misma cifra, y no se ofrece "Ya pagué" sobre una cuenta que sigue creciendo. Autosirve al deudor.
-  **CÍRCULOS EN "POR COBRAR" (22 dic 2026, pedido de Juan):** cada fila del inicio marca el pago (`cobrar-pagado`, sobre la primada de ESA fila);
+  **CÍRCULOS EN "POR COBRAR" (22 dic 2026, pedido de Juan):** cada fila de la hoja marca el pago (`cobrar-pagado`, sobre la primada de ESA fila);
   el nombre sigue abriendo la cuenta. Quien debe en varias lleva un círculo por primada (cada una se le paga a otro anfitrión). ⚠️ La lista
-  queda FIJA mientras se ve (`ui.cobrarFijo`): quien paga sigue en su sitio con ✓ y se deshace con otro toque; sale al dejar el inicio. Un cambio de
+  queda FIJA mientras se ve (`ui.cobrarFijo`): quien paga sigue en su sitio con ✓ y se deshace con otro toque; sale al cerrar la hoja. Un cambio de
   otro celular sostiene el círculo del medio y, si algo se corrió, no acepta pagos por 700 ms (`sostenerCirculos`). Cerrar el login sin entrar
   olvida el toque pendiente.
   **Para quien PAGA** (dic 2026: es su cuenta o llegó por el link, `ui.cuentaLink`): "Hola, X", llave + "Ya pagué" grande primero y el
   detalle debajo, sin "Enviar cuenta de cobro".
 - **CUATRO MEJORAS DE COBRO (22 dic 2026, pedidas por Juan tras ver el antes/después).**
-  - **"Te deben" (`teDebenCard`):** quien organizó ve en el inicio, sin desplegar nada, quién le debe y los círculos. Es la MISMA lista de "Por
-    cobrar" partida en dos (`filasCobrar(ui, mias)`): lo suyo arriba, "Por cobrar de otras" abajo; nadie sale dos veces. La tarjeta de la
-    primada ya no dice "faltan $X". La lista queda fija mientras se ve, también con todo cobrado.
+  - **"Te deben":** quien organizó lo ve en la tarjeta grande (total y personas) y al tocarla, la hoja con los círculos: lo suyo arriba, lo "De otras
+    primadas" debajo (`filasCobrar(ui, mias)`); nadie sale dos veces. La lista queda fija mientras se ve, también con todo cobrado.
   - **Llave que falta:** quien organiza ve "Falta tu llave Bre-B · Ponerla" (`open-mi-llave`: guarda en todas sus primadas en cobro sin llave y
     en su ficha, sin enviar nada). A quien debe se le ofrece "Pedirle la llave" (link `?llave=<primada>`, que abre esa hoja) y "Ya pagué" pasa a secundario.
   - **"Avisó que pagó · 20 dic"** bajo el nombre en el Balance si el pago lo marcó quien debía (`esPropio`: es su celular o su link).
@@ -766,6 +766,14 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   - **Entrega al Tesorero (`select.entregaDe`, `setEntrega`):** con todo cobrado, fila con círculo en el Balance y recordatorio en el inicio de quien
     organizó. Es UNA entrega (supuesto dicho a Juan, sin confirmar). Guarda el monto: si la ganancia cambia, vuelve a pendiente y dice "Ya diste $X".
     De primadas viejas no se avisa: el recordatorio es solo de la activa o de las que acaba de cobrar ahí.
+- **RECAP DEL AÑO (dic 2026, `js/recap.js`).** Pantalla completa, para celebrar habernos juntado: sin rankings, sin comparar, sin culpa por faltar,
+  la plata en UNA sola pantalla. `select.recap(anio, personaId)` lo calcula todo; `recapListo` = todas las del año ya pasaron (`enCobro`), nadie tiene que
+  cerrar. Entrada: la tarjeta grande desde el día siguiente a la primada de diciembre hasta el 31 de enero, o hasta el día de la primera del año nuevo
+  (`recapDeHoy`); una vez visto cede el lugar (`laPrimada_recapVisto`, del celular) y queda siempre en Primadas, en su año (`recapGuardado`). Nunca se abre solo. Link `?recap=<año>` para el grupo: sin cuenta y
+  sin instalar; pregunta quién sos y "No estoy en la lista" abre el general. `casaDe` incluye a quien nombra el título de la primada aunque no figure
+  como organizador ("Ana + Caro"), sin cambiarle el rol. "Atrás" lo cierra (`ui.recap`) y no se recarga la app mientras está abierto.
+- **PIDIÓ DESPUÉS DE PAGAR (dic 2026).** La línea del pago pasa a "Ya había pagado · Vuelve a deber" (`ui.pagadoCon`: con cuánto
+  vio pagada la cuenta este celular; no es dato y se olvida al recargar). No cambia el pago sola ni mueve nada; tocarla devuelve la cuenta ENTERA a deuda (todo o nada).
 - **ESTADÍSTICAS DICEN QUÉ FALTA (`select.sinCerrar(anio)`, dic 2026):** solo suman las cerradas; una línea nombra las que ya pasaron,
   dejaron ganancia y siguen abiertas. En el informe, con deuda dice "Total de la cuenta"; "Total recogido" solo si pagaron todos.
 - **CERRAR LA CUENTA SE PUEDE SIEMPRE, DESDE EL DETALLE (auditoría de producto, sep 2026).** El único cerrar
@@ -781,15 +789,11 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
 - **CICLO DE VIDA SIMPLIFICADO — `estado:'abierta' | 'cerrada'` (el `'programada'` se ELIMINÓ):** una primada
   siempre se crea **abierta**. No hay un estado separado "agendada": una primada recién creada sin consumos y una
   "programada" son lo mismo funcionalmente. **La distinción que importa al usuario (¿ya tiene actividad?) se MUESTRA
-  visualmente, no se modela** — el **dot del estado se DERIVA de actividad real** (`view.js dotClase(p)`):
-  - **sin consumos** → `.dot.idle` **ámbar** (creada/organizada, sin actividad aún = "pendiente", escalera de color §1).
-  - **con consumos** → `.dot.open` **verde** (en operación). **cerrada** → `.dot.closed` **gris**.
+  visualmente, no se modela**: por hacerse (`porHacer`), en curso (`enVivo`), en cobro o cerrada salen de la fecha y los consumos.
   - **PUNTO ÚNICO DE CREACIÓN:** el wizard de 3 pasos, lanzado SOLO desde el **"+" de la topbar del HOME**. (En la IA
     anterior vivía en el gear › Calendario; ese ger/selector se ELIMINÓ.) Históricamente también se quitaron
     "Programar próxima", `programarSheet`, `createProgramada`, `abrirPrimada` y el flujo `prog-*`/`open-programar`.
-    El **HOME** agrupa en 3 secciones **RELATIVAS a la activa** (por mes, NO al reloj → determinista): hero **Activa** ·
-    **Próximas** (mes > activa y que aún no esté en cobro ni cerrada, `primadasProximas`) · **Pasadas** (mes ≤ activa, por año). Una primada futura
-    (Julio con Mayo activa) va en **Próximas**, no en Pasadas. Estado vacío (0 primadas) orienta al "+" del home.
+    Estado vacío (0 primadas) orienta al "+" del home.
   - **MIGRACIÓN (tolerancia hacia atrás):** `normEstadoPrimada` mapea cualquier `'programada'` histórica → `'abierta'`.
     Como `Store.load()` aplica `migrate()` también a los datos de Supabase, esto **auto-convierte** las filas viejas en
     **cada lectura**, y el normalizador **AUTOSANA** los `productos` por defecto. **(Día opcional, cambio v-actual: el

@@ -15,7 +15,7 @@
  * Fuente de verdad: DESIGN.md §1 (tokens), §2 (componentes canónicos), §3 (jerarquía).
  */
 const { test, expect } = require('@playwright/test');
-const { SEL, abrirApp, sembrarPersonas, crearPrimada, abrirConfig, abrirGear, abrirAjustesSec, irHome, entrarDetalle } = require('./helpers');
+const { SEL, abrirApp, sembrarPersonas, crearPrimada, abrirConfig, abrirGear, abrirAjustesSec, irHome, irPrimadas, entrarDetalle } = require('./helpers');
 
 const ACCENT = 'rgb(45, 212, 191)';   // --accent #2DD4BF resuelto
 const VISUAL = 'test-results/visual';
@@ -427,7 +427,7 @@ test.describe('Home lista→detalle + nombre automático', () => {
     await expect(page.locator('.wz')).toBeVisible();
   });
 
-  test('F3 — home con secciones Próximas · Pasadas (relativas a la activa) + hero', async ({ page }) => {
+  test('F3 — una tarjeta grande y las fichas; todas las primadas por año en su pantalla', async ({ page }) => {
     await abrirApp(page);
     await sembrarPersonas(page, [{ nombre: 'Ana', estado: 'ahorrador' }, { nombre: 'Beto', estado: 'invitado' }]);
     // tres primadas relativas a hoy: un mes que pasó, el actual (activa) y el que viene.
@@ -442,12 +442,10 @@ test.describe('Home lista→detalle + nombre automático', () => {
       return { pas, fut, act };
     });
     await irHome(page);
-    // El home: hero = la activa; Próximas (el mes que viene) · Pasadas (hace dos meses).
     await expect(page.locator('#screen .hero-card')).toHaveCount(1);
-    await expect(page.locator('#screen .home-sub', { hasText: 'Próximas' })).toHaveCount(1);
-    await expect(page.locator('#screen .home-sub', { hasText: 'Pasadas' })).toHaveCount(1);
-    await expect(page.locator(`#screen [data-act="entrar-primada"][data-id="${ids.fut}"]`)).toHaveCount(1);
-    await expect(page.locator(`#screen [data-act="entrar-primada"][data-id="${ids.pas}"]`)).toHaveCount(1);
+    await expect(page.locator('#screen .hist-fila')).toHaveCount(0);
+    await irPrimadas(page);
+    for (const id of [ids.pas, ids.fut, ids.act]) await expect(page.locator(`#screen .hist-fila[data-id="${id}"]`)).toHaveCount(1);
     // tocar la pasada → entra a su detalle y la activa
     await page.click(`#screen [data-act="entrar-primada"][data-id="${ids.pas}"]`);
     await expect(page.locator(SEL.volverHome)).toBeVisible();
@@ -537,8 +535,8 @@ test.describe('Home "···": Reabrir / Eliminar', () => {
     await crearPrimada(page, 'Ana');
     const id = await page.evaluate(() => window.Store.select.state().activePrimadaId);
     await page.evaluate((x) => window.Store.actions.cerrarPrimada(x), id);
-    await irHome(page);
-    // El hero (activa, cerrada) lleva "···".
+    await irPrimadas(page);
+    // La fila (cerrada) lleva "···".
     await page.click(`[data-act="primada-menu"][data-id="${id}"]`);
     await expect(page.locator('.overlay .menu-list')).toBeVisible();
     await expect(page.locator(`.overlay [data-act="reabrir-primada"][data-id="${id}"]`)).toBeVisible();

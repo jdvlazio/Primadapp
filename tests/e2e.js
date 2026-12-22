@@ -47,7 +47,7 @@ ready().then(async () => {
   // Stub que confirma siempre (simula que el usuario acepta el diálogo).
   window.confirm = () => true;
   // Orden real de carga (incluye el adaptador): config → util → api → store → view → controller.
-  ['js/config.js', 'js/util.js', 'js/emojis.js', 'js/api.js', 'js/auth.js', 'js/store.js', 'js/avisos.js', 'js/view.js', 'js/controller.js'].forEach(rel => {
+  ['js/config.js', 'js/util.js', 'js/emojis.js', 'js/api.js', 'js/auth.js', 'js/store.js', 'js/avisos.js', 'js/recap.js', 'js/view.js', 'js/controller.js'].forEach(rel => {
     const s = document.createElement('script');
     s.textContent = fs.readFileSync(path.join(ROOT, rel), 'utf8');
     document.body.appendChild(s);   // ejecuta sincrónicamente (runScripts:'dangerously')
@@ -90,12 +90,14 @@ function activar(pid) {
   if (!fila.closest('.asis').querySelector('.asis-reveal')) click(fila);
 }
 // IA list→detalle: navegación home↔detalle por data-act (no tab bar, no #gearBtn estático).
-function enDetalle() { return !!q('[data-act="volver-home"]'); }              // la topbar del detalle tiene "← Inicio"
-function irHome() { if (enDetalle()) click('[data-act="volver-home"]'); }
+function enDetalle() { return !!q('[data-act="open-config-primada"]'); }              // el nombre de la primada es el botón de configurar
+function irHome() { for (let i = 0; i < 2 && q('[data-act="volver-home"]'); i++) click('[data-act="volver-home"]'); }   // detalle → Primadas → inicio
+function irPrimadas() { irHome(); click('[data-act="open-primadas"]'); }
 // Entrar al detalle de una primada desde el home (hero/historial). id por defecto = la activa.
 function entrarDetalle(id) {
   id = id || st().activePrimadaId;
   irHome();
+  if (!q(`[data-act="entrar-primada"][data-id="${id}"]`)) irPrimadas();
   const f = q(`[data-act="entrar-primada"][data-id="${id}"]`);
   if (!f) throw new Error('entrarDetalle: no hay hero/fila para ' + id);
   click(f);
@@ -806,24 +808,30 @@ check('Cerrada: el pie del Balance ofrece "Reabrir la cuenta"',
 {
   const pid0 = prm().id;
   Store.actions.setPagado(pid0, beto.id, false);          // la cerrada queda debiendo
-  click('[data-act="volver-home"]');
-  const home = q('#screen').innerHTML;
-  const pend0 = Store.select.informePrincipal(prm()).saldoPendiente;
-  check('Home: aparece el bloque "Por cobrar" con el total en ámbar',
-    !!q('.cobrar-card') && /Por cobrar/.test(home) && home.includes('cobrar-tot">' + window.Util.peso(Store.select.deudaTotal())));
-  // UNA sola lista, por PERSONA (dic 2026): la deuda por primada se lee en la tarjeta/fila de la primada.
-  check('Home: UNA lista de deudas, por persona (sin repetirla por primada)',
-    qa('.cobrar-list').length === 1 && !!q(`.cobrar-fila[data-act="open-cuenta"][data-pid="${beto.id}"]`) && !q('.cobrar-fila[data-act="entrar-primada"]'));
-  check('Home: la fila de la persona dice de cuándo es la deuda, sin repetir "Primada de"', (t => t.length > 0 && !/Primada de/.test(t))(q(`.cobrar-fila[data-pid="${beto.id}"] .cobrar-quien`).textContent));
-  check('Home: la tarjeta activa no repite lo que ya dice "Por cobrar"', pend0 > 0 && !/faltan/.test(q('.hero-card').textContent));
-  check('Home: la CERRADA con deuda lleva dot ÁMBAR (.dot.idle), no gris',
-    !!q(`.hist-fila[data-id="${pid0}"] .dot.idle`) || !!q('.hero-row .dot.idle'));
+  irHome();
+  const ficha = () => q('.ficha[data-act="open-cobrar"]').textContent;
+  check('Inicio: la ficha "Por cobrar" lleva el total y cuántas personas', ficha().includes(window.Util.peso(Store.select.deudaTotal())) && /1 persona$/.test(ficha()));
+  click('.ficha[data-act="open-cobrar"]');
+  check('Hoja: el total y UNA lista de deudas, por persona',
+    q('#overlay .cobrar-tot').textContent === window.Util.peso(Store.select.deudaTotal()) && qa('.cobrar-list').length === 1 && !!q(`.cobrar-fila[data-act="open-cuenta"][data-pid="${beto.id}"]`));
+  check('Hoja: la fila de la persona dice de cuándo es la deuda, sin repetir "Primada de"', (t => t.length > 0 && !/Primada de/.test(t))(q(`.cobrar-fila[data-pid="${beto.id}"] .cobrar-quien`).textContent));
+  click(`.cobrar-fila[data-pid="${beto.id}"]`);
+  check('Tocar el nombre abre su cuenta', /Beto/.test(q('#overlay .sheet-title').textContent) && !q('.cobrar-list'));
+  click('[data-act="close-overlay"]');
+  check('…y al cerrarla se vuelve a la lista', !!q('#overlay .cobrar-list'));
   Store.actions.setPagado(pid0, beto.id, true);           // restaurar: sin deuda
-  check('Home: al saldar la última, la fila sigue con ✓ y dice "Todo cobrado"', /Todo cobrado/.test(q('.cobrar-tot').textContent) && !!q('.cobrar-pay.on'));
-  click('.hero-card'); irHome();
-  check('Home: saldada la deuda, el bloque DESAPARECE (no se pinta la regla)',
-    Store.select.deudaTotal() === 0 && !q('.cobrar-card'));
+  check('Hoja: al saldar la última, la fila sigue con ✓ y dice "Todo cobrado"', /Todo cobrado/.test(q('.cobrar-tot').textContent) && !!q('.cobrar-pay.on'));
+  click('[data-act="close-overlay"]');
+  check('Inicio: sin deuda, la ficha dice "Todo cobrado"', /\$\s?0Todo cobrado/.test(ficha()));
+  irPrimadas();
+  Store.actions.setPagado(pid0, beto.id, false);
+  check('Primadas: la fila dice cuánto falta', /faltan \$/.test(q(`.hist-fila[data-id="${pid0}"]`).textContent));
+  Store.actions.setPagado(pid0, beto.id, true);
+  check('Primadas: saldada, ya no', !/faltan/.test(q(`.hist-fila[data-id="${pid0}"]`).textContent));
   click(`[data-act="entrar-primada"][data-id="${pid0}"]`);
+  check('Desde Primadas, "‹" dice a dónde vuelve', /Primadas/.test(q('.topbar-back').textContent));
+  click('[data-act="volver-home"]'); check('…y vuelve a la lista', !!q('.prims') && !enDetalle());
+  irHome(); entrarDetalle(pid0);
   abrirBalance();
 }
 check('Cerrada y cobrada: "Ganancia y reparto" se abre sola y dice que se entrega al Tesorero',
@@ -940,8 +948,8 @@ Store.actions.createPrimada({});
 const nuevaId = Store.select.activePrimada().id;
 eq('La primada NUEVA toma el cover global nuevo (12.000)', Store.select.activePrimada().cover.invitado, 12000);
 // El historial vive ahora en el HOME (hero la activa, lista las demás): tocar la vieja la abre.
-irHome();
-check('Home: la vieja aparece en la lista (entrar-primada)', !!q(`[data-act="entrar-primada"][data-id="${viejaId}"]`));
+irPrimadas();
+check('Primadas: la vieja aparece en la lista (entrar-primada)', !!q(`[data-act="entrar-primada"][data-id="${viejaId}"]`));
 click(`[data-act="entrar-primada"][data-id="${viejaId}"]`);
 check('Al tocar la vieja se entra a su detalle', enDetalle());
 eq('Se abrió la primada vieja', Store.select.activePrimada().id, viejaId);
@@ -1038,35 +1046,19 @@ click('[data-act="wz-cancelar"]');
 check('Cancelar el wizard cierra sin crear', q('#overlay').hidden && st().primadas.length === antesCancelar);
 
 /* ---------- 13. Ciclo de vida simplificado: dot DERIVADO de actividad (sin estado 'programada') ---------- */
-section('Dot por actividad (en el HOME): abierta sin consumos = ámbar (idle); con consumos = verde; cerrada = gris');
+section('Lo que está por hacerse, en el inicio y en Primadas');
 // PRÓXIMAS vs PASADAS en el HOME son RELATIVAS a la activa (por fecha, no por estado): una primada de mes
 // POSTERIOR a la activa va en "Próximas", NO en "Pasadas" (bug reportado: Julio caía en Pasadas con Mayo activa).
 function mesDesdeHoy(n) { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }
 const idMay13 = Store.actions.createPrimada({ principalId: ana.id, organizadores: [ana.id], mesContable: mesDesdeHoy(0) });
 const idJul13 = Store.actions.createPrimada({ principalId: ana.id, organizadores: [ana.id], mesContable: mesDesdeHoy(1), fecha: mesDesdeHoy(1) + '-10' });
 Store.actions.seleccionarPrimada(idMay13);   // la de este mes, activa
-check('Modelo: la del mes que viene es FUTURA relativo a la de este mes (esFutura) y está en primadasProximas',
-  Store.select.esFutura(st().primadas.find(p => p.id === idJul13), idMay13) === true
-  && Store.select.primadasProximas(idMay13).some(p => p.id === idJul13));
+check('Modelo: la de este mes sin día y la que viene están por hacerse; la próxima es la primera',
+  Store.select.porHacer(st().primadas.find(p => p.id === idJul13)) && Store.select.proxima().mesContable <= mesDesdeHoy(1));
+irPrimadas();
+check('Primadas: la que no llegó dice "Por venir" o "Sin día", no una ganancia', /Sin día/.test(q(`.hist-fila[data-id="${idMay13}"]`).textContent) && /Por venir/.test(q(`.hist-fila[data-id="${idJul13}"]`).textContent));
 irHome();
-check('Home: con la de este mes activa, la del mes que viene aparece en "Próximas" (no "Pasadas")',
-  /home-sub">Próximas/.test(q('#screen').innerHTML)
-  && new RegExp('home-sub">Próximas[^]*entrar-primada" data-id="' + idJul13 + '"').test(q('#screen').innerHTML));
 Store.actions.borrarPrimada(idJul13); Store.actions.borrarPrimada(idMay13);   // limpiar (no afectar el resto)
-// Creamos una primada ABIERTA SIN consumos (vía wizard sería largo; usamos la acción del modelo).
-const idNueva = Store.actions.createPrimada({ principalId: ana.id, organizadores: [ana.id], mesContable: '2026-10', fecha: '2026-10-05' });
-Store.actions.seleccionarPrimada(idNueva);   // commit → notify → la Vista re-renderiza (suscripción)
-const nueva13 = () => Store.select.state().primadas.find(p => p.id === idNueva);
-eq('Recién creada → estado abierta (no programada)', nueva13().estado, 'abierta');
-irHome();
-check('Sin consumos → dot ámbar (.dot.idle) en el hero del home', /hero-dot dot idle/.test(q('#screen').innerHTML));
-// Registrar el primer consumo (en el detalle) → el dot del home pasa a verde (.dot.open)
-entrarDetalle(idNueva);
-activar(ana.id);
-click(`[data-act="item-plus"][data-pid="${ana.id}"][data-prod="cerveza"]`);
-irHome();
-check('Con ≥1 consumo → dot verde (.dot.open) en el hero, ya no ámbar',
-  /hero-dot dot open/.test(q('#screen').innerHTML) && !/hero-dot dot idle/.test(q('#screen').innerHTML));
 // ÚNICO punto de creación: "+" en la topbar del home (no hay "+" inline ni selector).
 check('Home: "+" Nueva primada en la topbar (único punto de creación)', !!q('#topbar [data-act="new-primada"]'));
 // Migración (tolerancia): inyectar un estado con una 'programada' histórica → carga como abierta autosanada.
@@ -1085,9 +1077,8 @@ section('Home "···": Reabrir (si cerrada) / Eliminar (con confirmación), sin
 // Creamos una primada nueva, la cerramos, y la operamos desde el "···" del home.
 const idMenu = Store.actions.createPrimada({ principalId: ana.id, organizadores: [ana.id], mesContable: '2026-08', fecha: '2026-08-03' });
 Store.actions.cerrarPrimada(idMenu);
-Store.actions.seleccionarPrimada(idMenu);   // la cerrada es la activa → hero
-irHome();
-check('Home: el hero/fila tiene "···" de opciones', !!q(`[data-act="primada-menu"][data-id="${idMenu}"]`));
+irPrimadas();
+check('Primadas: la fila tiene "···" de opciones', !!q(`[data-act="primada-menu"][data-id="${idMenu}"]`));
 click(`[data-act="primada-menu"][data-id="${idMenu}"]`);
 check('Menú "···" abierto (hoja con la primada)', !q('#overlay').hidden && /menu-list/.test(q('#overlay').innerHTML));
 check('Cerrada → ofrece Reabrir', !!q(`[data-act="reabrir-primada"][data-id="${idMenu}"]`));
@@ -1129,8 +1120,8 @@ check('Configurar tiene el campo Nombre editable', !!inpNombre && inpNombre.valu
 setVal(inpNombre, 'Cumple de Caro');
 eq('Renombrar desde Configurar aplica al modelo', st().primadas.find(p => p.id === id3).nombre, 'Cumple de Caro');
 click('[data-act="close-overlay"]');
-irHome();
-check('El nombre editado se refleja en el home (hero/topbar)', /Cumple de Caro/.test(q('#screen').innerHTML) || /Cumple de Caro/.test(q('#topbar').innerHTML));
+irPrimadas();
+check('El nombre editado se refleja en Primadas', /Cumple de Caro/.test(q('#screen').innerHTML));
 
 /* ---------- 16. Fecha con DÍA OPCIONAL (programar mes sin día; agregar/mover/quitar el día) ---------- */
 section('Fecha: día opcional — programar el mes sin día; editar mes/día en Configurar');
@@ -1138,8 +1129,8 @@ const reEsc = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const idF = Store.actions.createPrimada({ principalId: ana.id, organizadores: [ana.id], mesContable: '2026-09' });  // SIN día
 eq('Crear con solo el mes → fecha SIN día (vacía)', st().primadas.find(p => p.id === idF).fecha, '');
 eq('mesContable queda en el mes elegido', st().primadas.find(p => p.id === idF).mesContable, '2026-09');
-Store.actions.seleccionarPrimada(idF); irHome();
-check('Home sin día: el hero muestra el MES (no un día)', new RegExp(reEsc(window.Util.monthYear('2026-09'))).test(q('#screen').innerHTML));
+Store.actions.seleccionarPrimada(idF); irPrimadas();
+check('Sin día: la fila muestra el MES (no un día)', q(`.hist-fila[data-id="${idF}"] .hist-mes`).textContent.toLowerCase() === window.Util.monthName('2026-09').toLowerCase());
 // Configurar: el editor de fecha (Mes + Día opcional).
 entrarDetalle(idF);
 abrirConfig('nombre');
@@ -1195,10 +1186,9 @@ Store.actions.setPagado(idO, ordZoe, false);         // restaurar
 cerrarBalance();
 
 /* ---------- 18. Estadísticas en el HOME (tarjeta colapsable, solo cerradas) ---------- */
-section('Estadísticas (home): tarjeta colapsable de PROMEDIOS (sin nombrar a nadie)');
+section('Estadísticas de cada año, desde Primadas');
 irHome();                                   // salir del detalle de la sección anterior
 Store.actions.replaceState(null);           // estado limpio
-check('Sin primadas cerradas: NO hay tarjeta de Estadísticas', !q('[data-act="toggle-stats"]'));
 const eAna = Store.actions.addPersona({ nombre: 'Ana', estado: 'ahorrador' });
 const eCris = Store.actions.addPersona({ nombre: 'Cris', estado: 'ahorrador' });
 const eBeto = Store.actions.addPersona({ nombre: 'Beto', estado: 'invitado' });
@@ -1215,14 +1205,11 @@ const ep0 = Store.actions.createPrimada({ principalId: eAna, organizadores: [eAn
 Store.actions.addAsistencia(ep0, eBeto);
 Store.actions.changeItem(ep0, eBeto, 'cerveza', 5);   // Beto consume (alimenta los promedios 2025)
 Store.actions.cerrarPrimada(ep0);
-Store.actions.seleccionarPrimada(ep2);
-irHome();
-check('Con cerradas: aparece el toggle "Estadísticas" en el home', !!q('[data-act="toggle-stats"]') && /Estadísticas/.test(q('#screen').innerHTML));
-check('Estadísticas colapsada por defecto (sin .stats-panel)', !q('.stats-panel'));
-click('[data-act="toggle-stats"]');
+irPrimadas();
+check('Cada año con cerradas tiene su "Estadísticas"', qa('[data-act="open-stats"]').map(b => b.dataset.anio).join() === '2026,2025');
+click('[data-act="open-stats"][data-anio="2026"]');
+check('La hoja dice de qué año es', /Estadísticas 2026/.test(q('#overlay .sheet-title').textContent));
 let stHTML = q('.stats-panel').innerHTML;
-// Año por defecto = el MÁS RECIENTE (2026). Héroe "Ganancia"; SIN "Recaudado"/"Repartido"/"familia"/"Fondo acumulado".
-check('Año por defecto = 2026 (más reciente) en el selector', /stats-anio-lbl">2026/.test(stHTML));
 check('Héroe "Ganancia"; SIN "Recaudado"/"Repartido"/"familia"/"Fondo acumulado" (la cifra que cuenta es Ganancia)',
   /bal-label">Ganancia/.test(stHTML) && !/Recaudado/.test(stHTML)
   && !/Repartido/.test(stHTML) && !/familia/.test(stHTML) && !/Fondo acumulado/.test(stHTML));
@@ -1235,16 +1222,14 @@ check('2026: reconocimiento — "Quien más consumió" (Cris) + "Núcleo fiel" (
   /Quien más consumió/.test(stHTML) && /Cris/.test(stHTML)
   && /Núcleo fiel/.test(stHTML) && /Ana/.test(stHTML)
   && !/Quien más asistió/.test(stHTML) && !/Mayor consumo/.test(stHTML) && !/estrella/i.test(stHTML));
-// SELECTOR de año: voy al anterior (2025) → cambian los datos (Beto, 1 primada).
-check('Selector de año: flecha al 2025 presente', !!q('[data-act="stats-anio"][data-anio="2025"]'));
-click('[data-act="stats-anio"][data-anio="2025"]');
+click('[data-act="close-overlay"]'); click('[data-act="open-stats"][data-anio="2025"]');
 stHTML = q('.stats-panel').innerHTML;
-check('Al cambiar de año: el selector muestra 2025', /stats-anio-lbl">2025/.test(stHTML));
 check('2025: 1 primada + "Quien más consumió" (Beto); SIN "Núcleo fiel" (con 1 primada no aplica); no Cris',
   /1 primada/.test(stHTML) && /Cada ahorrador recibe/.test(stHTML) && /Consumo por persona/.test(stHTML)
   && /Quien más consumió/.test(stHTML) && /Beto/.test(stHTML) && !/Núcleo fiel/.test(stHTML) && !/Cris/.test(stHTML));
-click('[data-act="toggle-stats"]');
-check('Estadísticas se colapsa de nuevo', !q('.stats-panel'));
+click('[data-act="close-overlay"]');
+check('Al cerrar se sigue en Primadas', !q('.stats-panel') && !!q('.prims'));
+irHome();
 
 /* ---------- 19. Registro de primadas PASADAS (v7): "Cómo fue en su momento" ---------- */
 section('Configurar › primada pasada: cover de ese mes + estado de entonces');
@@ -1317,8 +1302,8 @@ section('Wizard › Como {la anterior} · Home › Por persona › cuenta');
   check('Creada con Caro de anfitrión', nueva.organizadorPrincipalId === ca);
   check('Entra Beto, no Ana', nueva.asistencias.some(a => a.personaId === be) && !nueva.asistencias.some(a => a.personaId === an));
   check('Mismos productos que la anterior', nueva.productos.length === P(p1).productos.length);
-  irHome();
-  check('Por cobrar › Por persona lista a Beto', !!q(`#screen [data-act="open-cuenta"][data-pid="${be}"]`));
+  irHome(); click('[data-act="open-cobrar"]');
+  check('Por cobrar › Por persona lista a Beto', !!q(`#overlay [data-act="open-cuenta"][data-pid="${be}"]`));
   {
     const c = () => q(`.cobrar-pay[data-pid="${be}"][data-id="${p1}"]`), pag = () => P(p1).asistencias.find(a => a.personaId === be).pagado;
     const orden = () => qa('.cobrar-pay').map(b => b.dataset.pid + b.dataset.id).join(), o0 = orden();
@@ -1329,9 +1314,9 @@ section('Wizard › Como {la anterior} · Home › Por persona › cuenta');
     click(`.cobrar-pay[data-pid="${be}"][data-id="${p1}"]`);
     check('Otro toque lo deshace', pag() === false && !c().classList.contains('on') && orden() === o0);
     click(`.cobrar-pay[data-pid="${be}"][data-id="${p1}"]`);
-    click(`[data-act="entrar-primada"][data-id="${nueva.id}"]`); irHome();
-    check('Al volver al inicio, quien ya pagó sale de la lista', !c());
+    click('[data-act="close-overlay"]'); check('Al cerrar y abrir la hoja, quien ya pagó sale de la lista', !(q('[data-act="open-cobrar"]') && (click('[data-act="open-cobrar"]'), c())));
     Store.actions.setPagado(p1, be, false);
+    if (!q('.cobrar-list')) { if (!q('#overlay').hidden) click('[data-act="close-overlay"]'); click('[data-act="open-cobrar"]'); }
   }
   click(`[data-act="open-cuenta"][data-pid="${be}"]`);
   check('La cuenta muestra la llave del anfitrión de esa primada', /ana@bre-b/.test(q('#overlay').textContent));
@@ -1339,7 +1324,7 @@ section('Wizard › Como {la anterior} · Home › Por persona › cuenta');
   click(`[data-act="cuenta-pagado"][data-id="${p1}"]`);
   check('Ya pagué saca esa primada de la cuenta', !q(`[data-act="cuenta-pagado"][data-id="${p1}"]`));
   check('Sin más deuda cerrada: Todo cobrado', /Todo cobrado/.test(q('#overlay').textContent));
-  click('[data-act="close-overlay"]');
+  click('[data-act="close-overlay"]'); click('[data-act="close-overlay"]');
 }
 
 section('Detalle: el nombre de la primada configura; el engranaje es solo de Ajustes');
@@ -1463,30 +1448,29 @@ section('Inicio: "¿Quién sos?" una vez, mi cuenta arriba; "Primada de …"');
   A.renombrarPrimada(p1, 'Año nuevo'); A.seleccionarPrimada(p3);
   irHome(); if (q('[data-act="yo-saltar"]')) click('[data-act="yo-saltar"]'); else { click('#topbar [data-act="open-ajustes"]'); click('[data-act="open-yo"]'); click(`[data-act="set-yo"][data-pid="${an}"]`); click('[data-act="open-yo"]'); click('#overlay [data-act="yo-saltar"]'); }
   check('"Ahora no": no se vuelve a preguntar y queda guardado', !q('.yo-card') && window.localStorage.getItem('laPrimada_yo') === '-');
-  check('Lista de primadas: solo el nombre, sin repetir "Primada de"', q(`.hist-fila[data-id="${p2}"] .hist-name`).textContent === 'Caro' && !/Primada de/.test(q('.hist-list').textContent));
-  check('La activa, que va sola, sí: "Primada de Ana"', q('.hero-name').textContent === 'Primada de Ana');
+  irPrimadas();
+  check('Lista de primadas: solo el nombre, sin repetir "Primada de"', q(`.hist-fila[data-id="${p2}"] .hist-name`).textContent === 'Caro' && !/Primada de/.test(q('.prims').textContent));
   check('Nombre propio se respeta', q(`.hist-fila[data-id="${p1}"] .hist-name`).textContent === 'Año nuevo');
+  irHome(); check('La de la tarjeta grande, que va sola, sí: "Primada de Ana"', q('.hero-name').textContent === 'Primada de Ana');
   const debe = Store.select.cuentaDe(be).reduce((t, x) => t + x.saldo, 0);
   click('#topbar [data-act="open-ajustes"]'); click('[data-act="open-yo"]'); click(`[data-act="set-yo"][data-pid="${be}"]`);
-  check('Con identidad: mi cuenta arriba, con el total', /Hola, Beto/.test(q('.yo-card').textContent) && q('.yo-monto').textContent === window.Util.peso(debe));
+  check('En plena primada, lo que debo de antes va al frente del saludo', /Hola, Beto/.test(q('.yo-linea').textContent) && q('.yo-debe').textContent.includes(window.Util.peso(debe)) && !q('.yo-aldia'));
   check('Sin día y con consumos: la tarjeta muestra mi consumo y mi total, sin hablar de deuda',
-    /🍺 ×1/.test(q('.hero-cons').textContent) && q('.hero-tot').textContent === window.Util.peso(Store.select.totalAsistencia(prm(), prm().asistencias.find(a => a.personaId === be))) && !/sin pagar|llevás/.test(q('.hero-card').textContent));
+    /🍺 ×1/.test(q('.hero-cons').textContent) && q('.hero-tot').textContent === window.Util.peso(Store.select.totalAsistencia(prm(), prm().asistencias.find(a => a.personaId === be))) && !/sin pagar|llevás/.test(q('.mom').textContent));
   { const hoy = window.Util.diaDeFiesta(), mas = n => { const d = new Date(hoy + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
     const f0 = prm().fecha;
-    A.setFecha(p3, mas(-1)); A.seleccionarPrimada(p3); check('Al otro día: el consumo se va (manda lo que se debe)', !q('.hero-cons'));
+    A.setFecha(p3, mas(-1)); A.seleccionarPrimada(p3); check('Al otro día: manda lo que se debe', !q('.hero-cons') && /Tu cuenta/.test(q('.mom').textContent) && q('.yo-monto').textContent === window.Util.peso(Store.select.cuentaDe(be).reduce((t, x) => t + x.saldo, 0)));
     A.setFecha(p3, hoy); A.seleccionarPrimada(p3); check('El mismo día: el consumo está', !!q('.hero-cons'));
     const c0 = prm().consumos.slice(); A.replaceConsumos(p3, []); check('El mismo día sin consumos: el renglón ya está (nada se mueve después)', !!q('.hero-cons'));
     A.setFecha(p3, mas(7)); A.seleccionarPrimada(p3); check('Una semana antes, sin consumos: no aparece', !q('.hero-cons'));
     A.replaceConsumos(p3, c0); A.setFecha(p3, f0); A.seleccionarPrimada(p3); }
-  check('Lo de todos queda plegado', !q('.cobrar-list') && !q('.hist-fila') && !!q('[data-act="toggle-home-cobrar"]'));
-  click('[data-act="toggle-home-cobrar"]'); click('[data-act="toggle-home-pasadas"]');
-  check('…y se despliega', !!q('.cobrar-list') && qa('.hist-fila').length === 2);
-  click('.yo-pagar');
+  check('Fichas: solo un dato cada una, y un invitado sin "Tus ganancias"', qa('.ficha').length >= 2 && !q('[data-act="open-ganancias"]') && !q('.cobrar-list') && !q('.hist-fila'));
+  click('.yo-debe');
   check('"Ver y pagar" abre mi cuenta, sin botón de cobrarme a mí', /Tu cuenta/.test(q('#overlay').textContent) && !!q('[data-act="cuenta-pagado"]') && !q('[data-act="enviar-cuenta"]'));
   qa('[data-act="cuenta-pagado"]').forEach(() => click('[data-act="cuenta-pagado"]'));
   if (!q('#overlay').hidden) click('[data-act="close-overlay"]');
   check('Debe la de hoy: solo el saludo, sin "Al día" (se contradecía con "sin pagar")',
-    !q('.yo-card') && /Hola, Beto/.test(q('.yo-linea').textContent) && !q('.yo-aldia') && !!q('.hero-cons'));
+    !q('.yo-debe') && /Hola, Beto/.test(q('.yo-linea').textContent) && !q('.yo-aldia') && !!q('.hero-cons'));
   A.setPagado(p3, be, true);
   check('Todo pagado → una línea: saludo + "Al día"', !q('.yo-card') && /Hola, Beto.*Al día/.test(q('.yo-linea').textContent));
   check('Cambiar de persona NO está en el inicio', !q('[data-act="open-yo"]'));
@@ -1522,31 +1506,36 @@ section('Te deben: lo ve de una quien organizó');
 {
   const A = Store.actions, ui = window.Controller._ui, act0 = st().activePrimadaId, P = x => st().primadas.find(p => p.id === x);
   const host = A.addPersona({ nombre: 'Hostia Prueba', estado: 'ahorrador' }), d1 = A.addPersona({ nombre: 'Uno Prueba', estado: 'invitado' }), d2 = A.addPersona({ nombre: 'Dos Prueba', estado: 'invitado' });
+  st().primadas.filter(p => p.estado === 'abierta' && Store.select.enVivo() && !Store.select.porVenir(p)).forEach(p => A.cerrarPrimada(p.id));   // sin fiesta en curso: mandaría en la tarjeta
   const pr = A.createPrimada({ principalId: host, mesContable: '2020-06', fecha: '2020-06-06' }); A.addAsistencia(pr, d1); A.addAsistencia(pr, d2);
-  const home = yo => { Object.assign(ui, { yo, view: 'home', overlay: null, cobrarFijo: null, homeCobrar: false }); A.seleccionarPrimada(pr); }, asis = x => P(pr).asistencias.find(a => a.personaId === x), card = () => q('.cobrar-card');
+  const home = yo => { Object.assign(ui, { yo, view: 'home', overlay: null, cobrarFijo: null }); A.seleccionarPrimada(pr); }, asis = x => P(pr).asistencias.find(a => a.personaId === x), card = () => q('#overlay .cobrar-card');
   home(host);
-  check('Ve quiénes le deben sin desplegar nada', !!card() && /Te deben/.test(card().textContent) && card().querySelectorAll('.cobrar-pay').length === 2);
+  check('La tarjeta grande dice cuánto le deben', /Te deben/.test(q('.mom').textContent) && q('.yo-monto').textContent === window.Util.peso(Store.select.informePrincipal(P(pr)).saldoPendiente));
+  click('.mom-bot[data-act="open-cobrar"]');
+  check('…y al tocarla, quiénes, con sus círculos', card().querySelectorAll('.cobrar-pay[data-id="' + pr + '"]').length === 2);
+  click('[data-act="close-overlay"]');
   check('Avisa que falta su llave', !!q('.falta-llave'));
   click('.falta-llave'); q('#llave-breb').value = ''; click('[data-act="guardar-mi-llave"]');
   check('Vacía: no guarda ni cierra', !!q('#llave-breb') && !P(pr).pago.breB);
   q('#llave-breb').value = '@hostia'; click('[data-act="guardar-mi-llave"]');
   check('Queda en la primada y en su ficha, y el aviso se va', P(pr).pago.breB === '@hostia' && Store.select.persona(host).breB === '@hostia' && !q('.falta-llave') && q('#overlay').hidden);
-  click(`.cobrar-card .cobrar-pay[data-pid="${d1}"]`); click(`.cobrar-card .cobrar-pay[data-pid="${d2}"]`);
+  click('.mom-bot[data-act="open-cobrar"]'); click(`.cobrar-card .cobrar-pay[data-pid="${d1}"]`); click(`.cobrar-card .cobrar-pay[data-pid="${d2}"]`);
   check('Marcado por quien cobra: sin aviso', asis(d1).pagado && asis(d1).aviso === null);
-  check('Con todo cobrado la lista sigue ahí y recuerda la entrega', card().querySelectorAll('.cobrar-pay.on').length === 2 && /Todo cobrado/.test(card().textContent) && /Falta entregar/.test(card().textContent) && !/Falta entregar/.test(q('.hero-card').textContent));
-  home(host); check('Al volver, el recordatorio está en la tarjeta', !card() && /Falta entregar/.test(q('.hero-card').textContent));
+  check('Con todo cobrado la lista sigue ahí y recuerda la entrega', card().querySelectorAll('.cobrar-pay.on').length === 2 && /Falta entregar/.test(card().textContent));
+  const recordar = v => { const u = Store.select.ultima, rr = Store.select.recapDeHoy; Store.select.ultima = () => P(pr); Store.select.recapDeHoy = () => null; home(host); const t = q('.mom').textContent; Store.select.ultima = u; Store.select.recapDeHoy = rr; return /Falta entregar/.test(t) === v; };
+  check('Al volver, el recordatorio está en la tarjeta grande', recordar(true)); home(host);
   entrarDetalle(pr); click('[data-act="toggle-entrega"]');
   check('Se marca entregada en el Balance', !!P(pr).entrega && q('[data-act="toggle-entrega"]').getAttribute('aria-pressed') === 'true');
   check('El círculo lleva su estado: tras el login no se repite sobre algo que ya cambió', q('[data-act="toggle-entrega"]').dataset.estado === 'ya' && qa('.bal-pay').every(b => b.dataset.estado === 'ya'));
   { const v = A.createPrimada({ principalId: host, mesContable: '2020-02' }); A.addAsistencia(v, d1); A.setEntrega(pr, false); home(host);
-    check('Le deben en otra: igual recuerda entregar esta', /Te deben/.test(card().textContent) && /Falta entregar/.test(q('.hero-card').textContent));
+    check('Le deben en otra: primero eso', /Te deben/.test(q('.mom').textContent));
     A.setPagado(v, d1, true); check('Sin día y de un mes pasado: también toca entregar', !!Store.select.entregaDe(P(v)));
     A.borrarPrimada(v); A.seleccionarPrimada(pr); A.setEntrega(pr, true); }
   { A.setLlavePrimada(pr, null); A.setBreBPersona(host, ''); Object.assign(ui, { overlay: 'llave', llaveId: pr }); A.seleccionarPrimada(pr); q('#llave-breb').value = '@tarde';
     P(pr).pago.breB = '@otro'; click('[data-act="guardar-mi-llave"]'); check('No pisa una llave que ya pusieron desde otro celular', P(pr).pago.breB === '@otro' && q('#overlay').hidden); }
-  irHome(); check('Entregada: nada que recordar', !/Falta entregar/.test(q('.hero-card').textContent));
+  irHome(); check('Entregada: nada que recordar', recordar(false));
   A.setPagado(pr, d1, false); A.setLlavePrimada(pr, null); A.setBreBPersona(host, ''); home(d1);
-  check('Quien debe no ve "Te deben"', !card() || !/Te deben/.test(card().textContent));
+  check('Quien debe no ve "Te deben", ve su cuenta', /Tu cuenta/.test(q('.mom').textContent));
   click('.yo-pagar');
   check('Sin llave: lo principal es pedirla', q('[data-act="pedir-llave"]').className === 'btn' && q('[data-act="cuenta-pagado"]').classList.contains('ghost'));
   click('[data-act="cuenta-pagado"]'); check('"Ya pagué" propio deja el día', asis(d1).pagado && asis(d1).aviso === window.Util.diaDeFiesta());
@@ -1556,7 +1545,7 @@ section('Te deben: lo ve de una quien organizó');
 }
 
 /* ---------- Tus ganancias ---------- */
-section('Tus ganancias: una línea bajo el saludo');
+section('Tus ganancias: una ficha del inicio');
 {
   const A = Store.actions, ui = window.Controller._ui;
   const g = A.addPersona({ nombre: 'Gana Prueba', estado: 'ahorrador' }), i = A.addPersona({ nombre: 'Invi Prueba', estado: 'invitado' });
@@ -1570,11 +1559,24 @@ section('Tus ganancias: una línea bajo el saludo');
 }
 
 /* ---------- Quién va a la próxima ---------- */
+section('La próxima y La última dicen de quién son, no solo el mes');
+{
+  const A = Store.actions, ui = window.Controller._ui, U = window.Util, fic = () => qa('.ficha').find(f => /^La (próxima|última)$/.test(f.querySelector('.ficha-t').textContent));
+  const antes = { yo: ui.yo, recapVisto: ui.recapVisto }, act = st().activePrimadaId, sig = (+U.currentMonth().slice(0, 4) + 1) + '-02';
+  const quien = A.addPersona({ nombre: 'Rosalba Prueba', estado: 'ahorrador' });
+  const propias = [A.createPrimada({ principalId: quien, mesContable: '2020-06', fecha: '2020-06-06' }), A.createPrimada({ principalId: quien, mesContable: sig })];
+  Object.assign(ui, { yo: '-', recapVisto: '9999' }); irHome(); A.seleccionarPrimada(propias[0]);
+  const f = fic(), p = f && Store.select.state().primadas.find(x => x.id === f.dataset.id);
+  check('En grande va el nombre', !!p && !/^(ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)[a-z]*$|\d/i.test(f.querySelector('.ficha-v').textContent.trim()));
+  check('La fecha va abajo', !!p && f.querySelector('.ficha-s').textContent.startsWith(p.fecha ? U.diaMes(p.fecha) : U.monthName(p.mesContable)));
+  propias.forEach(A.borrarPrimada); Object.assign(ui, antes); if (act) A.seleccionarPrimada(act);
+}
+
 section('La próxima: Voy / No voy, sin Balance hasta el día');
 {
   const A = Store.actions, ui = window.Controller._ui, antes = st().activePrimadaId, y = +window.Util.currentMonth().slice(0, 4) + 1;
   const h = A.addPersona({ nombre: 'Casa Prueba', estado: 'ahorrador' }), yo = A.addPersona({ nombre: 'Voy Prueba', estado: 'ahorrador' });
-  const pr = A.createPrimada({ principalId: h, mesContable: y + '-05', fecha: y + '-05-09' });
+  const pr = A.createPrimada({ principalId: h, mesContable: y + '-05', fecha: y + '-05-09' }), P2 = x => st().primadas.find(p => p.id === x);
   Object.assign(ui, { yo, overlay: null, view: 'detalle' }); A.seleccionarPrimada(pr);
   check('Pregunta por el nombre y no hay Balance', /Voy Prueba, ¿vas/.test(q('#screen').textContent) && !q('[data-act="toggle-balance-panel"]') && !q('[data-act="compartir-informe"]'));
   click('[data-act="responder"][data-estado="va"]');
@@ -1583,14 +1585,18 @@ section('La próxima: Voy / No voy, sin Balance hasta el día');
   check('Se puede cambiar', Store.select.respuestaDe(Store.select.activePrimada(), yo) === 'no' && /No van/.test(q('#screen').textContent));
   A.setDiaPrimada(pr, ''); A.seleccionarPrimada(pr);
   check('Sin día es una tentativa: no pregunta, ofrece poner el día', !/¿vas|¿Vas|Sin responder/.test(q('#screen').textContent) && !q('[data-act="responder"]') && !q('[data-act="preguntar-grupo"]') && !q('[data-act="toggle-balance-panel"]') && /Poné el día/.test(q('#screen').textContent));
-  irHome(); check('En el inicio dice "sin día" y no "¿Vas?"', /sin día/i.test(q('#screen').textContent) && !/¿Vas\?|No vas/.test(q('#screen').textContent));
+  irPrimadas(); check('En Primadas dice "Sin día" y no "¿Vas?"', (t => /Sin día/.test(t) && !/¿Vas\?|No vas/.test(t))(q(`.hist-fila[data-id="${pr}"]`).textContent)); irHome();
   A.setDiaPrimada(pr, 9); ui.view = 'detalle'; A.seleccionarPrimada(pr);
   let mandado = null; window.navigator.share = o => { mandado = o; return Promise.resolve(); };
   click('[data-act="preguntar-grupo"]');
   check('"Preguntar en el grupo" manda la pregunta con el link', !!mandado && /¿Vas\?/.test(mandado.text) && mandado.url.includes('?primada=' + pr));
   check('Antes del día no se puede apuntar ni pagar', !q('.por-venir [data-act="activar-asis"]'));
-  ui.view = 'home'; A.seleccionarPrimada(antes);
-  check('En el inicio la fila lo dice', [...document.querySelectorAll('.hist-row')].some(n => /van 1/.test(n.textContent) && /No vas/.test(n.textContent)));
+  const px = Store.select.proxima; Store.select.proxima = () => P2(pr); ui.view = 'home'; A.seleccionarPrimada(antes);
+  const mm = Store.select.momento; Store.select.momento = () => ({ tipo: 'proxima', primada: P2(pr) }); A.seleccionarPrimada(antes);
+  click('.mom [data-act="responder"][data-estado="va"]');
+  check('En la tarjeta del inicio se responde ahí mismo, aunque la abierta sea otra', Store.select.respuestaDe(P2(pr), yo) === 'va' && !enDetalle() && /Vas/.test(q('.mom [aria-pressed="true"]').textContent));
+  click('.mom [data-act="responder"][data-estado="no"]'); Store.select.momento = mm; Store.select.proxima = px; irPrimadas();
+  check('En Primadas la fila lo dice', [...document.querySelectorAll('.hist-row')].some(n => /va 1$|va 1\D/.test(n.textContent) && /No vas/.test(n.textContent)));
   ui.yo = '-'; A.borrarPrimada(pr);
 }
 
@@ -1646,10 +1652,52 @@ section('Avisos: los programa el teléfono, pocos y solo con permiso');
   click('[data-act="close-overlay"]'); delete window.Capacitor; window.Controller._ui.yo = null; irHome();
 }
 
+/* ---------- Pidió después de pagar · El recap ---------- */
+{
+  const A = Store.actions, an = q => A.addPersona({ nombre: q, estado: 'ahorrador' });
+  const [x, y] = [an('Rosa'), an('Tulio')], hoy = window.Util.diaDeFiesta();
+  const id = A.createPrimada({ principalId: x, mesContable: hoy.slice(0, 7), fecha: hoy, asistentes: [y] });
+  const pr = () => Store.select.state().primadas.find(p => p.id === id), prod = pr().productos[0].id, pago = () => q('.pay').textContent.replace(/\s+/g, ' ').trim();
+  A.changeItem(id, y, prod, 1); A.setPagado(id, y, true); irHome(); entrarDetalle(id); activar(y);
+  check('Pagado: "Pagado · Deshacer"', /Pagado Deshacer/.test(pago()));
+  click(`[data-act="item-plus"][data-pid="${y}"][data-prod="${prod}"]`);
+  check('Pide algo después de pagar: la línea lo dice y NO cambia el pago sola', pago() === 'Ya había pagado Vuelve a deber' && pr().asistencias.find(a => a.personaId === y).pagado === true);
+  click(`[data-act="item-minus"][data-pid="${y}"][data-prod="${prod}"]`);
+  check('Si se quita, vuelve a "Pagado"', /Pagado Deshacer/.test(pago()));
+  click(`[data-act="item-plus"][data-pid="${y}"][data-prod="${prod}"]`); click('.pay-debe');
+  check('"Vuelve a deber" devuelve la cuenta y avisa con la cifra', pr().asistencias.find(a => a.personaId === y).pagado === false && /Tulio vuelve a deber \$/.test(q('#toast').textContent));
+  A.setPagado(id, y, true);
+  check('Pagada de nuevo, no queda la marca vieja', !q('.pay-debe'));
+  activar(y); click(`[data-act="item-minus"][data-pid="${y}"][data-prod="${prod}"]`); click(`[data-act="item-plus"][data-pid="${y}"][data-prod="${prod}"]`);
+  check('Corregir (−1 y +1) no inventa deuda', /Pagado Deshacer/.test(pago()));
+  A.applyRemoteConsumo(id, { op: 'INSERT', consumo: { id: 'cnsRemoto1', personaId: y, productoId: prod, cantidad: 1 } });
+  check('Lo apuntado desde otro celular también cuenta', !!q('.pay-debe'));
+
+  const m = n => '2019-0' + n, p1 = A.createPrimada({ principalId: x, mesContable: m(3), fecha: m(3) + '-02', asistentes: [y] });
+  const p2 = A.createPrimada({ principalId: y, mesContable: m(5), fecha: m(5) + '-02', asistentes: [x] });
+  let realMom; const real = Store.select.recapDeHoy; Store.select.recapDeHoy = () => '2019';
+  window.Controller._ui.yo = y; irHome(); window.Controller._ui.view = 'home'; A.seleccionarPrimada(p2); irHome();
+  Store.select.momento = (f => (a, b) => { const m = f(a, b); return m && m.tipo === 'recap' ? m : { tipo: 'recap', anio: '2019' }; })(realMom = Store.select.momento); A.seleccionarPrimada(p2);
+  click('.mom [data-act="open-recap"]');
+  check('El recap abre desde el inicio con lo de esa persona', !!q('.rc') && /Tulio, este año/.test(q('.rc').textContent) && /dos veces/.test(q('.rc h1').textContent));
+  q('.rc .cerrar').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+  check('La X lo cierra', !q('.rc') && !window.Controller._ui.recap);
+  check('Queda visto: la tarjeta grande no insiste', window.Controller._ui.recapVisto === '2019' && window.localStorage.getItem('laPrimada_recapVisto') === '2019');
+  irPrimadas(); check('…y sigue en Primadas, dentro de su año', !!q('.prims-recap[data-id="2019"]'));
+  click('.prims-recap[data-id="2019"]'); q('.rc .cerrar').dispatchEvent(new window.MouseEvent('click', { bubbles: true })); check('Al cerrarlo desde ahí, se queda ahí', !!q('.prims'));
+  window.Controller._ui.yo = null; irHome(); A.seleccionarPrimada(p2); click('.mom [data-act="open-recap"]');
+  check('Sin nombre, primero pregunta quién sos', !q('.rc') && /mirá tu 2019/.test(q('#overlay').textContent));
+  click('[data-act="recap-general"]');
+  check('"No estoy en la lista" muestra el general', !!q('.rc') && !/te viste con/.test(q('.rc').textContent));
+  q('.rc .cerrar').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+  Store.select.recapDeHoy = real; Store.select.momento = realMom; [id, p1, p2].forEach(i => A.borrarPrimada(i)); irHome();
+}
+
 /* ---------- Resumen ---------- */
 console.log(`\n${'='.repeat(50)}`);
 console.log(`E2E: ${pass} pasaron, ${fail} fallaron`);
 if (fail) { console.log('Fallaron:\n  - ' + fails.join('\n  - ')); process.exit(1); }
 console.log('E2E verde ✓');
+process.exit(0);   // el reintento de la cola (cada 10 s) sigue vivo en jsdom y no dejaba terminar
 
 }   // fin runTests
