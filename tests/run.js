@@ -42,7 +42,7 @@ const CONFIG = require(JS('config.js')).CONFIG;
 
 /* ---------- Forma v4 ---------- */
 function assertFormaV4(name, s) {
-  eq(name + ': schemaVersion 7', s.schemaVersion, 7);
+  eq(name + ': schemaVersion 8', s.schemaVersion, 8);
   check(name + ': personas[]', Array.isArray(s.personas));
   check(name + ': primadas[]', Array.isArray(s.primadas));
   check(name + ': sin natilleras', !('natilleras' in s));
@@ -511,8 +511,8 @@ section("Migración: 'programada' (histórica) → 'abierta' con autosana");
 /* ============================================================ 8. Robustez */
 section('Robustez');
 {
-  const a = migrate(null); check('null → defaultState v7', a.schemaVersion === 7 && a.primadas.length === 0 && a.personas.length === 0);
-  const b = migrate(42); check('basura → defaultState v7', b.schemaVersion === 7 && Array.isArray(b.primadas));
+  const a = migrate(null); check('null → defaultState v8', a.schemaVersion === 8 && a.primadas.length === 0 && a.personas.length === 0);
+  const b = migrate(42); check('basura → defaultState v8', b.schemaVersion === 8 && Array.isArray(b.primadas));
   const d = defaultState(); check('defaultState forma v6', 'personas' in d && 'primadas' in d && 'settings' in d && !('ahorrosMensuales' in d));
   eq('defaultState cover sugerido 15000/10000', d.settings.cover.ahorrador + '/' + d.settings.cover.invitado, '15000/10000');
 }
@@ -603,7 +603,7 @@ section('Migración v5 → v6 (items{} → consumos[] filas)');
   };
   const s = migrate(v5);
   const p = s.primadas[0];
-  eq('v5→v6: schemaVersion 7', s.schemaVersion, 7);
+  eq('v5→v6: schemaVersion 8', s.schemaVersion, 8);
   eq('v5→v6: 3 filas de consumo (2 de Ana + 1 de Beto)', p.consumos.length, 3);
   check('v5→v6: asistencias sin items', p.asistencias.every(a => !('items' in a)));
   eq('v5→v6: Ana 2 cz', p.consumos.filter(c => c.personaId === 'per_a' && c.productoId === 'cz').length, 2);
@@ -725,7 +725,7 @@ section('Registro histórico: cover propio de la primada + estadoEnEseMomento po
       pago: { breB: null }, cover: { ahorrador: 8000, invitado: 12000 }, productos: [], asistencias: [], consumos: [], estado: 'cerrada' }],
     activePrimadaId: 'pm' };
   const mig = migrate(v6);
-  eq('Migración: schemaVersion = 7', mig.schemaVersion, 7);
+  eq('Migración: schemaVersion = 8', mig.schemaVersion, 8);
   eq('Migración v6→v7: coverPropio default false (tolerante)', mig.primadas[0].coverPropio, false);
   eq('Migración: cover histórico preservado', mig.primadas[0].cover.invitado, 12000);
 
@@ -1170,6 +1170,47 @@ section('deudoresPorPersona / cuentaDe / primadaAnterior / createPrimada({asiste
   eq('…solo en su año', sel.sinCerrar('2021').length, 0);
   A.cerrarPrimada(id);
   eq('Cerrada: ya no falta', sel.sinCerrar('2020').length, 0);
+}
+
+/* ---------- Lo que le ha tocado a cada quien ---------- */
+{
+  Store.actions.replaceState(Store.migrate(null));
+  const A = Store.actions, sel = Store.select, h = A.addPersona({ nombre: 'Hosti', estado: 'ahorrador' }), a = A.addPersona({ nombre: 'Aho', estado: 'ahorrador' }), v = A.addPersona({ nombre: 'Invi', estado: 'invitado' });
+  const crear = (mes, gente) => { const id = A.createPrimada({ principalId: h, mesContable: mes, fecha: mes + '-05' }); gente.forEach(x => A.addAsistencia(id, x)); return id; };
+  eq('Sin cerradas: null', sel.gananciasDe(a), null);
+  const p1 = crear('2020-02', [a, v]), p2 = crear('2020-04', [v]), p3 = crear('2020-06', [a, v]); crear('2019-03', [a, v]);
+  A.cerrarPrimada(p1); A.cerrarPrimada(p2); A.cerrarPrimada(st0().primadas.find(p => p.mesContable === '2019-03').id);
+  function st0() { return sel.state(); }
+  const P = id => st0().primadas.find(p => p.id === id), g = sel.gananciasDe(a);
+  eq('Año más reciente con algo recibido', g.anio, '2020');
+  eq('Suma solo donde asistió, cerradas', g.total, sel.parteIgual(P(p1)));
+  check('…y su parte no es cero', g.total > 0);
+  eq('La abierta ya pasada queda como "falta"', g.faltan.map(p => p.id).join(), p3);
+  eq('Un invitado no tiene ganancias', sel.gananciasDe(v), null);
+  A.setEstadoPersona(a, 'invitado');
+  eq('Cambiar de estado hoy no borra lo que ya le tocó', sel.gananciasDe(a).total, g.total);
+}
+
+/* ---------- Quién va a la próxima (v8) ---------- */
+{
+  Store.actions.replaceState(Store.migrate(null));
+  const A = Store.actions, sel = Store.select, U = global.Util || Util, h = A.addPersona({ nombre: 'Hosti', estado: 'ahorrador' }), a = A.addPersona({ nombre: 'Aho', estado: 'ahorrador' }), v = A.addPersona({ nombre: 'Invi', estado: 'invitado' }), lejano = A.addPersona({ nombre: 'Una Vez', estado: 'invitado' });
+  const y = +U.currentMonth().slice(0, 4), P = id => sel.state().primadas.find(p => p.id === id);
+  const vieja = A.createPrimada({ principalId: h, mesContable: '2020-01', fecha: '2020-01-05' }); A.addAsistencia(vieja, lejano);
+  ['2020-02', '2020-03'].forEach(m => { const x = A.createPrimada({ principalId: h, mesContable: m, fecha: m + '-05' }); A.addAsistencia(x, v); });
+  const f = A.createPrimada({ principalId: h, mesContable: (y + 1) + '-03', fecha: (y + 1) + '-03-10' });
+  check('Futura: por venir; pasada: no', sel.porVenir(P(f)) && !sel.porVenir(P(vieja)));
+  eq('Sin responder: ahorradores y quienes fueron hace poco', sel.sinResponder(P(f)).slice().sort().join(), [a, v].sort().join());
+  A.responderAsistencia(f, a, true); check('Voy = queda en la lista', sel.respuestaDe(P(f), a) === 'va' && P(f).asistencias.some(x => x.personaId === a));
+  A.responderAsistencia(f, a, false); check('Cambiar a No voy lo saca', sel.respuestaDe(P(f), a) === 'no' && !P(f).asistencias.some(x => x.personaId === a));
+  eq('Quien ya respondió no aparece como pendiente', sel.sinResponder(P(f)).join(), v);
+  A.addAsistencia(f, a); eq('Agregarlo a mano borra el "no"', P(f).noVan.length, 0);
+  eq('El anfitrión no se quita solo', A.responderAsistencia(f, h, false), false);
+  check('Por venir nunca cae en Pasadas, aunque la activa sea más lejana', (() => { const g = A.createPrimada({ principalId: h, mesContable: (y + 1) + '-08', fecha: (y + 1) + '-08-10' }); return sel.primadasProximas(g).some(p => p.id === f); })());
+  check('La que viene no es molde de "Igual que"', !sel.porVenir(sel.primadaAnterior()));
+  eq('En una que ya pasó no se responde', A.responderAsistencia(vieja, a, true), false);
+  const m = Store.migrate({ schemaVersion: 7, personas: [], primadas: [{ id: 'z', nombre: 'Z', mesContable: '2020-01', asistencias: [] }] });
+  check('v7 → v8: sube con noVan vacío', m.schemaVersion === 8 && m.primadas[0].noVan.length === 0);
 }
 
 /* ---------- Resumen ---------- */

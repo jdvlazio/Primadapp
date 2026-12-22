@@ -20,6 +20,7 @@
   'use strict';
 
   const CONFIG = root.CONFIG || (typeof require !== 'undefined' ? require('./config.js').CONFIG : {});
+  const Util   = root.Util   || (typeof require !== 'undefined' ? require('./util.js').Util     : null);
   const KEY = (CONFIG && CONFIG.storageKey) || 'laPrimada';
 
   /* ---------- Serializadores: modelo v4 (camelCase) <-> filas Supabase (snake_case) ---------- */
@@ -47,7 +48,7 @@
       // `coverPropio` (v7) DEBE ir al jsonb: marca el cover como HISTÓRICO propio (registro de primadas pasadas).
       // Si no se persiste, al recargar vuelve a false → coverDe usa el cover VIGENTE y el ajuste "Cómo fue en su
       // momento" se PIERDE (se veía en memoria pero no sobrevivía al reload).
-      data: { pago: p.pago, cover: p.cover, coverPropio: p.coverPropio, productos: p.productos, asistencias: p.asistencias, fecha: p.fecha },
+      data: { pago: p.pago, cover: p.cover, coverPropio: p.coverPropio, productos: p.productos, asistencias: p.asistencias, noVan: p.noVan || [], fecha: p.fecha },
     };
   }
   function rowToPrimada(r) {
@@ -66,6 +67,7 @@
       coverPropio: d.coverPropio,   // v7: lo lee de vuelta para que el normalizador conserve el cover histórico
       productos: d.productos,
       asistencias: d.asistencias,
+      noVan: d.noVan,
     };
   }
   function settingsToRow(s) {
@@ -193,7 +195,7 @@
      del otro, reabría una cuenta cerrada y revivía una primada eliminada. Ahora: parche contra la última versión que
      este celular conoce (`sombras`) → al enviar se lee la fila, se aplica el parche y se escribe SOLO si nadie la
      tocó en medio (`data.rev`); si la tocaron, se relee y se repite. */
-  const LISTAS = { productos: 'id', asistencias: 'personaId' };
+  const LISTAS = { productos: 'id', asistencias: 'personaId', noVan: 'personaId' };
   const sombras = {};
   let normalizar = function (p) { return p; };   // el Store pasa su normalizador (Api no conoce el modelo)
   const copia = function (x) { return x === undefined ? undefined : JSON.parse(JSON.stringify(x)); };
@@ -228,6 +230,7 @@
     if (q.cols && 'organizador_principal_id' in q.cols) { delete q.cols.organizador_principal_id; if (q.data) delete q.data.pago; quito = true; }
     ['cover', 'coverPropio'].forEach(function (k) { if (q.data && k in q.data) { delete q.data[k]; quito = true; } });
     if (q.productos) { delete q.productos; quito = true; }
+    if (q.noVan) { delete q.noVan; quito = true; }
     if (q.asistencias) {
       const a = q.asistencias; if (a.add.length || a.del.length) quito = true; a.add = []; a.del = [];
       Object.keys(a.set).forEach(function (id) {
@@ -237,10 +240,29 @@
     }
     return { patch: q, quito: quito };
   }
-  function aplicarParche(fila, patch) {
+  // VOY / NO VOY: vale la última respuesta (una persona no queda en las dos listas). Pero un "No voy" que llega tarde no
+  // puede llevarse a quien ya pagó u organiza, ni a nadie si la primada ya empezó (su día llegó o alguien ya consumió):
+  // borraba pagos, dejaba consumos sin dueño y sacaba de la cuenta a quien sí estaba en la fiesta.
+  function resolverNoVan(r, patch, hayConsumos) {
+    if (!patch.noVan && !(patch.asistencias && patch.asistencias.add.length)) return { patch: patch, quito: false };
+    const q = copia(patch), van = r.data.asistencias || []; let quito = false;
+    const empezo = !!hayConsumos || (/^\d{4}-\d{2}-\d{2}$/.test(r.data.fecha || '') && r.data.fecha <= Util.diaDeFiesta());
+    if (q.asistencias) { const s = q.asistencias.add.map(function (x) { return x.personaId; }); r.data.noVan = (r.data.noVan || []).filter(function (x) { return s.indexOf(x.personaId) < 0; }); }
+    if (q.noVan) q.noVan.add = q.noVan.add.filter(function (n) {
+      const id = n.personaId, a = van.find(function (x) { return x.personaId === id; });
+      if (!a) return true;
+      const d = q.asistencias || (q.asistencias = { set: {}, add: [], del: [] });
+      if (a.pagado || a.rol !== 'asistente' || empezo) { d.del = d.del.filter(function (x) { return x !== id; }); quito = true; return false; }
+      if (d.del.indexOf(id) < 0) d.del.push(id);
+      return true;
+    });
+    return { patch: q, quito: quito };
+  }
+  function aplicarParche(fila, patch, hayConsumos) {
     const r = copia(fila); r.data = r.data || {};
     let quito = false;
     if (r.estado === 'cerrada' && !(patch.cols && patch.cols.estado)) { const s = soloLoPermitido(patch); patch = s.patch; quito = s.quito; }
+    let tarde = false; { const s = resolverNoVan(r, patch, hayConsumos); patch = s.patch; tarde = s.quito; }
     Object.assign(r, copia(patch.cols || {})); Object.assign(r.data, copia(patch.data || {}));
     Object.keys(LISTAS).forEach(function (l) {
       const d = patch[l]; if (!d) return;
@@ -253,7 +275,7 @@
     // INVARIANTE #3: dos celulares pueden elegir anfitrión a la vez; queda uno, el último.
     const pr = r.organizador_principal_id;
     if (pr) (r.data.asistencias || []).forEach(function (a) { if (a.rol === 'principal' && a.personaId !== pr) a.rol = 'organizador'; });
-    return { fila: r, quito: quito };
+    return { fila: r, quito: quito, tarde: tarde };
   }
   function filaNormal(f) { return primadaToRow(normalizar(rowToPrimada(f))); }
   function sombrear(primadas) {
@@ -269,13 +291,16 @@
       const rev = (leida.data && leida.data.rev) || null;
       if (i && rev === previa) throw new Error('row-level: no se pudo escribir primadas');   // nadie la tocó y aun así no entró: es permiso
       previa = rev;
-      const r = aplicarParche(filaNormal(leida), o.patch), fila = r.fila;
+      let cons = [];
+      if (o.patch.noVan && o.patch.noVan.add.length) cons = (await run(client.from('consumos').select('id').eq('primada_id', o.id).limit(1), 'q.leer.consumos')).data || [];
+      const r = aplicarParche(filaNormal(leida), o.patch, cons.length > 0), fila = r.fila;
+      fila.data = Object.assign({}, leida.data, fila.data);   // lo que una versión más nueva guarde en el PRIMER nivel se conserva (dentro de una asistencia o producto, no)
       fila.data.rev = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
       delete fila.id;
       let q = client.from('primadas').update(fila).eq('id', o.id);
       q = rev ? q.eq('data->>rev', rev) : q.is('data->>rev', null);
       const w = await run(q.select('id'), 'q.update.primadas');
-      if (w.data && w.data.length) { if (r.quito) rechazar({ t: 'congelado' }); return; }
+      if (w.data && w.data.length) { if (r.quito) rechazar({ t: 'congelado' }); if (r.tarde) rechazar({ t: 'tarde' }); return; }
     }
     throw new Error('muchos cambios a la vez');   // no es definitivo: se reintenta
   }
@@ -290,7 +315,7 @@
       const i = v.findIndex(function (x) { return x.id === o.id || (o.row && x.id === o.row.id); });
       if (o.op === 'upsert') { if (i >= 0) v[i] = Object.assign({}, v[i], copia(o.row)); else v.push(copia(o.row)); }
       else if (o.op === 'insert') { if (i < 0) v.push(copia(o.row)); }
-      else if (o.op === 'patch') { if (i >= 0) v[i] = aplicarParche(filaNormal(v[i]), o.patch).fila; else if (o.alta) v.push(copia(o.alta)); }
+      else if (o.op === 'patch') { if (i >= 0) v[i] = aplicarParche(filaNormal(v[i]), o.patch, (filas.consumos || []).some(function (c) { return c.primada_id === o.id; })).fila; else if (o.alta) v.push(copia(o.alta)); }
       else if (o.op === 'delete') { if (i >= 0) v.splice(i, 1); }
       else if (o.op === 'delete-where') filas[o.t] = v.filter(function (x) { return !o.where.every(function (w) { return x[w[0]] === w[1]; }); });
       else if (o.op === 'rpc') { const p = v.find(function (x) { return x.id === o.args.p_id; }); if (p) p.breb = o.args.p_breb || null; }
@@ -333,6 +358,7 @@
     const n = r.filter(function (o) { return o.t === 'consumos'; }).length;
     const msg = n ? 'La cuenta ya estaba cerrada: no ' + (n === 1 ? 'quedó 1 consumo' : 'quedaron ' + n + ' consumos')
       : r.some(function (o) { return o.t === 'congelado'; }) ? 'La cuenta ya estaba cerrada: ese cambio no quedó'
+      : r.some(function (o) { return o.t === 'tarde'; }) ? 'La primada ya empezó, o esa persona ya organiza o pagó: sigue en la lista'
       : r.some(function (o) { return o.t === 'primadas'; }) ? 'Esa primada ya no está: el cambio no quedó'
       : 'Ese cambio solo lo puede hacer quien administra la app';
     rechazoListeners.forEach(function (fn) { fn(msg); });
@@ -531,7 +557,7 @@
     setMode: function (m) { mode = (m === 'supabase' && client) ? 'supabase' : 'local'; return mode; },
     client: function () { return client; },   // el módulo Auth reusa ESTE client (un solo GoTrueClient)
     // expuestos para tests (round-trip / serialización):
-    _ser: { personaToRow, rowToPersona, primadaToRow, rowToPrimada, settingsToRow, consumoToRow, rowToConsumo, fromRows },
+    _ser: { personaToRow, rowToPersona, primadaToRow, rowToPrimada, settingsToRow, consumoToRow, rowToConsumo, fromRows, difPrimada, aplicarParche },
     _cacheRead: cacheRead, _cacheWrite: cacheWrite,
   };
 

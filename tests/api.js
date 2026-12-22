@@ -121,7 +121,7 @@ function sampleState() {
     ],
     primadas: [{
       id: 'prm_1', nombre: 'Primada Ana', fecha: '2026-05-31', mesContable: '2026-06',
-      organizadorPrincipalId: 'per_a', pago: { breB: 'ana@bre-b' }, cover: { ahorrador: 15000, invitado: 10000 }, coverPropio: true,
+      organizadorPrincipalId: 'per_a', pago: { breB: 'ana@bre-b' }, cover: { ahorrador: 15000, invitado: 10000 }, coverPropio: true, noVan: [{ personaId: 'per_z' }],
       productos: [{ id: 'cz', nombre: 'Costeñita', emoji: '🍺', costoNeto: 2500, precioVenta: 3500, aportadoPor: 'per_a' }],
       asistencias: [
         { personaId: 'per_a', estadoEnEseMomento: 'ahorrador', rol: 'principal', coverExonerado: false, pagado: true },
@@ -207,7 +207,7 @@ section('fromRows: filas → AppState crudo');
     consumos: s.primadas[0].consumos.map(c => consumoRowOf('prm_1', c)),
   };
   const app = Api._ser.fromRows(rows);
-  eq('fromRows: schemaVersion 7', app.schemaVersion, 7);
+  eq('fromRows: schemaVersion 8', app.schemaVersion, 8);
   eq('fromRows: 2 personas', app.personas.length, 2);
   eq('fromRows: 1 primada', app.primadas.length, 1);
   eq('fromRows: activePrimadaId null (local por dispositivo, no se sincroniza)', app.activePrimadaId, null);
@@ -462,6 +462,30 @@ section('load() async contra Supabase (fake en memoria)');
     await Api.commit(st, { kind: 'llave', id: 'per_ana' });
     fake._setRpcResult({ data: null, error: null });
     check('función inexistente: se descarta y la cola queda vacía (no se atasca)', Api._colaLen ? Api._colaLen() === 0 : true);
+  }
+
+  /* ====================== 12. Voy / No voy desde dos celulares ====================== */
+  section('noVan: dos respuestas a la vez no se pisan; con la cuenta cerrada no entra');
+  {
+    const ser = Api._ser;
+    if (ser.difPrimada && ser.aplicarParche) {
+      const base = ser.primadaToRow(Object.assign({}, sampleState().primadas[0], { estado: 'abierta', noVan: [], fecha: '2099-01-23', mesContable: '2099-01' }));
+      const con = id => { const r = JSON.parse(JSON.stringify(base)); r.data.noVan = [{ personaId: id }]; return ser.difPrimada(base, r); };
+      let f = ser.aplicarParche(base, con('per_x')).fila; f = ser.aplicarParche(f, con('per_y')).fila;
+      eq('quedan las dos', f.data.noVan.map(x => x.personaId).join(), 'per_x,per_y');
+      const van = ids => { const r = JSON.parse(JSON.stringify(base)); r.data.asistencias = ids.map(([id, pagado]) => ({ personaId: id, estadoEnEseMomento: 'invitado', rol: 'asistente', coverExonerado: false, pagado })); r.data.noVan = []; return r; };
+      const ids = r => r.data.asistencias.map(x => x.personaId).join() + '/' + r.data.noVan.map(x => x.personaId).join();
+      eq('"No voy" después de "Voy" (otro celular): vale el último', ids(ser.aplicarParche(van([['per_x', false]]), con('per_x')).fila), '/per_x');
+      const voy = ser.difPrimada(van([]), van([['per_x', false]])), dijoNo = van([]); dijoNo.data.noVan = [{ personaId: 'per_x' }];
+      eq('"Voy" después de "No voy": vale el último', ids(ser.aplicarParche(dijoNo, voy).fila), 'per_x/');
+      const t1 = ser.aplicarParche(van([['per_x', true]]), con('per_x')), t2 = ser.aplicarParche(van([['per_x', false]]), con('per_x'), true);
+      check('"No voy" tardío no se lleva a quien ya pagó o consumió', ids(t1.fila) === 'per_x/' && t1.tarde && ids(t2.fila) === 'per_x/' && t2.tarde);
+      const cerr = Object.assign({}, base, { estado: 'cerrada' });
+      const hoy = van([['per_x', false]]); hoy.data.fecha = '2020-01-01';
+      const t3 = ser.aplicarParche(hoy, con('per_x'));
+      check('"No voy" que llega cuando su día ya llegó: sigue en la cuenta', t3.tarde && ids(t3.fila) === 'per_x/');
+      eq('cerrada: no entra', ser.aplicarParche(cerr, con('per_x')).fila.data.noVan.length, 0);
+    } else check('difPrimada/aplicarParche accesibles para la prueba', false);
   }
 
   /* ---------- Resumen ---------- */

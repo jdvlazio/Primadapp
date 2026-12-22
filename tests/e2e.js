@@ -911,7 +911,7 @@ entrarDetalle();   // re-entrar: los tests siguientes operan sobre el detalle/mo
 /* ---------- 10. Persistencia (lo escrito quedó en localStorage v4) ---------- */
 section('Persistencia');
 const saved = JSON.parse(window.localStorage.getItem('laPrimada'));
-check('localStorage tiene schemaVersion 7', saved && saved.schemaVersion === 7);
+check('localStorage tiene schemaVersion 8', saved && saved.schemaVersion === 8);
 check('Persistió la primada con sus 2 asistencias', saved.primadas[0].asistencias.length === 2);
 check('v6: el espejo local guarda consumos[] en la primada', Array.isArray(saved.primadas[0].consumos));
 
@@ -1307,6 +1307,10 @@ section('Wizard › Como {la anterior} · Home › Por persona › cuenta');
   setVal('#wz-principal', ca);
   click(`[data-act="wz-toggle-inv"][data-pid="${an}"]`);   // Ana no viene
   click('[data-act="wz-crear"]');
+  check('De este mes sin día: lo pide en vez de dar a todos por confirmados', !!q('#wz-dia'));
+  q('#wz-dia').value = String(+window.Util.diaDeFiesta().slice(8));
+  q('#wz-mes').value = window.Util.diaDeFiesta().slice(0, 7);
+  click('[data-act="wz-crear"]');
   const nueva = Store.select.activePrimada();
   check('Creada con Caro de anfitrión', nueva.organizadorPrincipalId === ca);
   check('Entra Beto, no Ana', nueva.asistencias.some(a => a.personaId === be) && !nueva.asistencias.some(a => a.personaId === an));
@@ -1495,6 +1499,58 @@ section('Link de cobro: pensado para quien paga');
     check('Desde la lista de cobro: sigue "Enviar cuenta de cobro"', !!q('[data-act="enviar-cuenta"]') && !/Hola/.test(q('#overlay .sheet-title').textContent));
     click('[data-act="close-overlay"]');
   }
+}
+
+/* ---------- Tus ganancias ---------- */
+section('Tus ganancias: una línea bajo el saludo');
+{
+  const A = Store.actions, ui = window.Controller._ui;
+  const g = A.addPersona({ nombre: 'Gana Prueba', estado: 'ahorrador' }), i = A.addPersona({ nombre: 'Invi Prueba', estado: 'invitado' });
+  const pr = A.createPrimada({ principalId: g, mesContable: '2020-07', fecha: '2020-07-09' }); A.addAsistencia(pr, i); A.cerrarPrimada(pr);
+  const como = pid => { Object.assign(ui, { yo: pid, overlay: null, view: 'home' }); A.seleccionarPrimada(st().activePrimadaId); };
+  como(i); check('Un invitado no la ve', !q('[data-act="open-ganancias"]'));
+  como(g); check('Un ahorrador ve su cifra', q('[data-act="open-ganancias"]').textContent.includes(window.Util.peso(Store.select.gananciasDe(g).total)));
+  click('[data-act="open-ganancias"]');
+  check('Al tocarla: de dónde sale y el fondo', /Tus ganancias 2020/.test(q('#overlay').textContent) && /El fondo/.test(q('#overlay').textContent) && !/undefined|NaN/.test(q('#overlay').textContent));
+  click('[data-act="close-overlay"]'); ui.yo = '-';
+}
+
+/* ---------- Quién va a la próxima ---------- */
+section('La próxima: Voy / No voy, sin Balance hasta el día');
+{
+  const A = Store.actions, ui = window.Controller._ui, antes = st().activePrimadaId, y = +window.Util.currentMonth().slice(0, 4) + 1;
+  const h = A.addPersona({ nombre: 'Casa Prueba', estado: 'ahorrador' }), yo = A.addPersona({ nombre: 'Voy Prueba', estado: 'ahorrador' });
+  const pr = A.createPrimada({ principalId: h, mesContable: y + '-05', fecha: y + '-05-09' });
+  Object.assign(ui, { yo, overlay: null, view: 'detalle' }); A.seleccionarPrimada(pr);
+  check('Pregunta por el nombre y no hay Balance', /Voy Prueba, ¿vas/.test(q('#screen').textContent) && !q('[data-act="toggle-balance-panel"]') && !q('[data-act="compartir-informe"]'));
+  click('[data-act="responder"][data-estado="va"]');
+  check('"Voy" lo deja en la lista', Store.select.respuestaDe(Store.select.activePrimada(), yo) === 'va' && /Vas el/.test(q('#screen').textContent));
+  click('[data-act="responder"][data-estado="no"]');
+  check('Se puede cambiar', Store.select.respuestaDe(Store.select.activePrimada(), yo) === 'no' && /No van/.test(q('#screen').textContent));
+  let mandado = null; window.navigator.share = o => { mandado = o; return Promise.resolve(); };
+  click('[data-act="preguntar-grupo"]');
+  check('"Preguntar en el grupo" manda la pregunta con el link', !!mandado && /¿Vas\?/.test(mandado.text) && mandado.url.includes('?primada=' + pr));
+  check('Antes del día no se puede apuntar ni pagar', !q('.por-venir [data-act="activar-asis"]'));
+  ui.view = 'home'; A.seleccionarPrimada(antes);
+  check('En el inicio la fila lo dice', [...document.querySelectorAll('.hist-row')].some(n => /van 1/.test(n.textContent) && /No vas/.test(n.textContent)));
+  ui.yo = '-'; A.borrarPrimada(pr);
+}
+
+/* ---------- "Igual que" para una que todavía no llega ---------- */
+section('Igual que {la anterior}, con fecha futura: se pregunta, no se da por hecho');
+{
+  const A = Store.actions; A.replaceState(null);
+  const an = A.addPersona({ nombre: 'Ana', estado: 'ahorrador' }), be = A.addPersona({ nombre: 'Beto', estado: 'invitado' });
+  A.createPrimada({ principalId: an, mesContable: '2020-08', fecha: '2020-08-08', asistentes: [be] });
+  irHome(); click('[data-act="new-primada"]'); click('[data-act="wz-como"]');
+  setVal('#wz-principal', an);
+  const y = +window.Util.currentMonth().slice(0, 4) + 1, mes = q('#wz-mes');
+  check('Con el mes actual se eligen asistentes', !q('#wz-van').hidden && q('#wz-preg').hidden);
+  mes.value = y + '-03'; mes.dispatchEvent(new window.Event('input', { bubbles: true }));
+  check('Con un mes futuro avisa que les va a preguntar', q('#wz-van').hidden && !q('#wz-preg').hidden);
+  click('[data-act="wz-crear"]');
+  const p = Store.select.activePrimada();
+  check('Solo entra el anfitrión; Beto queda sin responder', p.asistencias.length === 1 && Store.select.sinResponder(p).join() === be);
 }
 
 /* ---------- Resumen ---------- */

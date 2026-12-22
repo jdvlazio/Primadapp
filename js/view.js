@@ -748,6 +748,39 @@
     if (ui && ui.asisOpen != null) return !!ui.asisOpen;
     return !faseCobro(p);
   }
+  /* LA QUE VIENE (dic 2026): antes de la fiesta importa quién va. Se responde acá, "Voy" ya lo deja en la lista, y no hay
+     Balance: mostraba "Por cobrar" y ofrecía enviar la cuenta de algo que no ha pasado. */
+  function vasCard(p, ui) {
+    const pid = yoId(ui), dia = p.fecha ? 'el ' + Util.diaMes(p.fecha) : 'a la de ' + Util.monthName(p.mesContable).toLowerCase();
+    if (!pid) return `<div class="yo-card"><div class="yo-hola">¿Vas ${e(dia)}?</div><div class="yo-acc"><button class="mini" data-act="open-yo">Elegir mi nombre</button></div></div>`;
+    const r = S().respuestaDe(p, pid), a = p.asistencias.find(x => x.personaId === pid);
+    if (a && a.rol !== 'asistente') return '';   // quien organiza va
+    const bot = (va, cls) => `<button class="${cls}" data-act="responder" data-pid="${pid}" data-estado="${va ? 'va' : 'no'}">${va ? 'Voy' : 'No voy'}</button>`;
+    if (r) return `<div class="yo-linea vas-linea"><span class="yo-hola">${r === 'va' ? 'Vas ' : 'No vas '}${e(dia)}</span>${bot(r !== 'va', 'mini')}</div>`;
+    return `<div class="yo-card"><div class="yo-hola">${e(nombrePersona(pid))}, ¿vas ${e(dia)}?</div><div class="vas-acc">${bot(true, 'btn')}${bot(false, 'mini')}</div></div>`;
+  }
+  // Antes del día la fila no se abre: no hay nada que apuntar ni que pagar (un "+" sin querer la volvía una fiesta en curso).
+  function asistenteQuieto(a) {
+    return `<div class="asis"><div class="asis-fila"><span class="asis-fila-stack"><span class="asis-fila-id"><b>${e(nombrePersona(a.personaId))}</b></span>
+      <span class="asis-sub">${rolTag(a.estadoEnEseMomento)}${a.rol === 'principal' ? '<span class="dot prin"></span><span class="rol-tag">Anfitrión</span>' : ''}</span></span></div></div>`;
+  }
+  function porVenirBody(p, ui) {
+    const nombres = ids => ids.map(nombrePersona).sort((x, y) => x.localeCompare(y, 'es')).map(e).join(', ');
+    const falta = S().sinResponder(p), no = (p.noVan || []).map(x => x.personaId).filter(id => S().persona(id));
+    const grupo = (t, n) => `<div class="grp-head"><span class="grp-titulo">${t} <span class="grp-n">${n}</span></span></div>`;
+    return `${vasCard(p, ui)}<div class="por-venir">${grupo('Van', p.asistencias.length)}
+      <div class="asis-list">${S().asistenciasLista(p).map(asistenteQuieto).join('') || '<div class="empty-soft">Nadie todavía</div>'}</div>
+      <div class="asis-add">${pickerAsistentes(p, ui)}</div>
+      ${falta.length ? `${grupo('Sin responder', falta.length)}<div class="vas-nombres">${nombres(falta)}</div>
+      <button class="add-link" data-act="preguntar-grupo" data-id="${p.id}">${icon('share-2')}Preguntar en el grupo</button>` : ''}
+      ${no.length ? `${grupo('No van', no.length)}<div class="vas-nombres">${nombres(no)}</div>` : ''}</div>`;
+  }
+  // Sin día no se sabe si es la de esta noche o la que viene. Con el primer consumo deja de verse pero CONSERVA SU HUECO:
+  // si se quita, la página se acorta y los productos se corren bajo el dedo (arriba siempre; al final, con el scroll en el fondo).
+  function pedirDia(p) {
+    return p.estado === 'abierta' && !p.fecha && p.mesContable === Util.currentMonth()
+      ? `<button class="add-link al-ras${(p.consumos || []).length ? ' hueco' : ''}" data-act="open-config-primada">${icon('calendar')}Poné el día para preguntar quién va</button>` : '';
+  }
   function primadaDetalle(p, ui) {
     // CTA contextual para CERRAR (P5 lote visual): NO vive en Configuración. Aparece como banner arriba
     // de la operación SOLO cuando ya hubo plata y TODOS saldaron (saldoPendiente 0 = nadie debe; el
@@ -975,10 +1008,10 @@
       .map(g => ({ anio: g.anio, primadas: g.primadas.filter(p => p.id !== activeId && !sel.esFutura(p, activeId)) }))
       .filter(g => g.primadas.length);
     const secProx = proximas.length
-      ? `<div class="home-sub">Próximas</div><div class="hist-list">${proximas.map(historialFila).join('')}</div>` : '';
+      ? `<div class="home-sub">Próximas</div><div class="hist-list">${proximas.map(p => historialFila(p, ui)).join('')}</div>` : '';
     const secPas = pasadas.length
       ? `<div class="home-sub">Pasadas</div>` + pasadas.map(g =>
-          `<div class="home-anio">${e(g.anio)}</div><div class="hist-list">${g.primadas.map(historialFila).join('')}</div>`).join('')
+          `<div class="home-anio">${e(g.anio)}</div><div class="hist-list">${g.primadas.map(p => historialFila(p, ui)).join('')}</div>`).join('')
       : '';
     const stats = estadisticasCard(state, ui), hero = activa ? heroCard(activa, ui) : '';
     if (!yoId(ui)) return `<div class="home">${yoPregunta(state, ui)}${hero}${porCobrarCard()}${secProx}${secPas}${stats}</div>`;
@@ -989,7 +1022,7 @@
     const oC = !!ui.homeCobrar, oP = !!ui.homePasadas;
     const todos = (nD || tP) ? `<div class="home-sub">Todos</div>
       ${nD ? linea('toggle-home-cobrar', oC, 'Por cobrar', '', $peso(sel.deudaTotal())) + (oC ? `<div class="home-det">${deudoresLista()}</div>` : '') : ''}
-      ${tP ? linea('toggle-home-pasadas', oP, 'Primadas pasadas', '', '') + (oP ? `<div class="home-det">${pasadas.map(g => `<div class="home-anio">${e(g.anio)}</div><div class="hist-list">${g.primadas.map(historialFila).join('')}</div>`).join('')}</div>` : '') : ''}` : '';
+      ${tP ? linea('toggle-home-pasadas', oP, 'Primadas pasadas', '', '') + (oP ? `<div class="home-det">${pasadas.map(g => `<div class="home-anio">${e(g.anio)}</div><div class="hist-list">${g.primadas.map(p => historialFila(p, ui)).join('')}</div>`).join('')}</div>` : '') : ''}` : '';
     return `<div class="home">${yoCard(ui)}${hero}${secProx}${todos}${stats}</div>`;
   }
 
@@ -1030,9 +1063,30 @@
   }
   function debeEnActiva(pid) {
     const p = S().activePrimada(), a = p && (p.asistencias || []).find(x => x.personaId === pid);
-    return !!a && S().saldoDe(p, a) > 0;
+    return !!a && !S().porVenir(p) && S().saldoDe(p, a) > 0;   // por una que no ha pasado no se debe nada
   }
-  function yoCard(ui) {
+  // Lo que me ha tocado del fondo: una línea bajo el saludo. Quien nunca entró a un reparto (invitados) no la ve.
+  function yoGanancias(pid) {
+    const g = S().gananciasDe(pid);
+    return g ? `<button class="cobrar-fila home-linea yo-gan" data-act="open-ganancias">
+        <span class="cobrar-id"><span class="cobrar-name">Tus ganancias ${e(g.anio)}</span></span><span class="cobrar-monto">${$peso(g.total)}</span><span class="acc-caret">${icon('chevron-down', 'sm')}</span></button>` : '';
+  }
+  function gananciasSheet(state, ui) {
+    const pid = yoId(ui), g = pid && S().gananciasDe(pid);
+    const head = t => `<div class="sheet-head"><div class="sheet-title">${t}</div>
+      <button class="gear" data-act="close-overlay" aria-label="Cerrar">${icon('x')}</button></div>`;
+    if (!g) return `<div class="sheet">${head('Tus ganancias')}<div class="empty-soft">Todavía no hay primadas cerradas con tu parte</div></div>`;
+    const fila = (t, sub, v, cls) => `<div class="cfg-fila gan-fila"><span class="cfg-id"><span class="cfg-t">${e(t)}</span><span class="cfg-s">${e(sub)}</span></span><span class="cfg-v ${cls || ''}">${v}</span></div>`;
+    const st = S().estadisticas(g.anio);
+    return `<div class="sheet">${head('Tus ganancias ' + e(g.anio))}<div class="sheet-body">
+      <div class="cuenta-tot gan-tot"><span class="home-sub">Llevás</span><b>${$peso(g.total)}</b><span class="hist-mes">en ${g.filas.length} ${g.filas.length === 1 ? 'primada' : 'primadas'}</span></div>
+      <div class="cfg-lista">${g.faltan.map(p => fila(enLista(p), cuandoDe(p) + ' · se suma al cerrar la cuenta', '')).join('')}${g.filas.map(x => fila(enLista(x.primada), cuandoDe(x.primada), $peso(x.monto))).join('')}</div>
+      <div class="grp-head"><span class="grp-titulo">El fondo</span></div>
+      <div class="cfg-lista">${fila('Ganancia de todos', st.nPrimadas === 1 ? "1 primada cerrada" : st.nPrimadas + " primadas cerradas", $peso(st.ganancia), 'ac')}</div>
+    </div></div>`;
+  }
+  function yoCard(ui) { const pid = yoId(ui); return pid ? yoSaludo(ui) + yoGanancias(pid) : ''; }
+  function yoSaludo(ui) {
     const pid = yoId(ui); if (!pid) return '';
     const cta = S().cuentaDe(pid), total = cta.reduce((t, x) => t + x.saldo, 0);
     const hola = `<span class="yo-hola">Hola, ${e(nombrePersona(pid))}</span>`;
@@ -1119,14 +1173,14 @@
 
   // Hero card de la primada activa: nombre + mes + dot de estado. SIN monto (decisión de producto). "···" en la esquina.
   function heroCard(p, ui) {
-    const yo = yoId(ui), falta = yo && yo === p.organizadorPrincipalId && S().faseCobro(p) ? faltanDe(p) : 0;   // solo al anfitrión: es la plata que le toca recibir. Para el resto, el total vive en "Por cobrar"
+    const viene = S().porVenir(p), yo = yoId(ui), falta = yo && yo === p.organizadorPrincipalId && S().faseCobro(p) ? faltanDe(p) : 0;   // solo al anfitrión: es la plata que le toca recibir. Para el resto, el total vive en "Por cobrar"
     return `<div class="hero-row">
       <button class="hero-card" data-act="entrar-primada" data-id="${p.id}" aria-label="Abrir ${e(primadaDe(p))}">
         <span class="hero-dot dot ${dotClase(p)}"></span>
         <span class="hero-id">
           <span class="hero-name">${e(primadaDe(p))}</span>
-          <span class="hero-mes">${e(p.fecha ? Util.fechaCompleta(p.fecha) : Util.monthYear(p.mesContable))}${falta > 0 ? ` · <span class="faltan">faltan ${$peso(falta)}</span>` : ''}</span>
-          ${miConsumo(p, ui)}
+          <span class="hero-mes">${e(p.fecha ? Util.fechaCompleta(p.fecha) : Util.monthYear(p.mesContable))}${falta > 0 ? ` · <span class="faltan">faltan ${$peso(falta)}</span>` : ''}${viene ? ` · van ${p.asistencias.length}` : ''}</span>
+          ${viene && yo ? `<span class="hero-vas${S().respuestaDe(p, yo) ? ' ya' : ''}">${{ va: 'Vas', no: 'No vas' }[S().respuestaDe(p, yo)] || '¿Vas?'}</span>` : miConsumo(p, ui)}
         </span>
       </button>
       ${rowMenuBtn(p)}
@@ -1134,12 +1188,13 @@
   }
 
   // Fila compacta de historial: dot + nombre + mes + GANANCIA + "···". Sin chevron (el tap entra).
-  function historialFila(p) {
+  function historialFila(p, ui) {
     const falta = S().enCobro(p) ? faltanDe(p) : 0;
+    const viene = S().porVenir(p), voy = viene && yoId(ui) ? S().respuestaDe(p, yoId(ui)) : undefined;
     return `<div class="hist-row">
       <button class="hist-fila" data-act="entrar-primada" data-id="${p.id}" aria-label="Abrir ${e(primadaDe(p))}">
-        <span class="dot ${dotClase(p)}"></span><span class="hist-id"><span class="hist-name">${e(enLista(p))}</span><span class="hist-sub"><span class="hist-mes">${e(p.fecha ? Util.diaMes(p.fecha) : Util.monthName(p.mesContable))}</span>${falta > 0 ? ` · <span class="faltan">faltan ${$peso(falta)}</span>` : ''}</span></span>
-        <span class="hist-gan">${$peso(S().ganancia(p))}</span>
+        <span class="dot ${dotClase(p)}"></span><span class="hist-id"><span class="hist-name">${e(enLista(p))}</span><span class="hist-sub"><span class="hist-mes">${e(p.fecha ? Util.diaMes(p.fecha) : Util.monthName(p.mesContable))}</span>${falta > 0 ? ` · <span class="faltan">faltan ${$peso(falta)}</span>` : ''}${viene ? ` · van ${p.asistencias.length}` : ''}</span></span>
+        <span class="hist-gan${voy ? ' ya' : ''}">${!viene ? $peso(S().ganancia(p)) : voy === 'va' ? 'Vas' : voy === 'no' ? 'No vas' : '¿Vas?'}</span>
       </button>
       ${rowMenuBtn(p)}
     </div>`;
@@ -1176,6 +1231,7 @@
   function detalleBody(state, ui) {
     const activa = S().activePrimada();
     if (!activa) return homeBody(state, ui);
+    if (S().porVenir(activa)) return presenciaLinea(ui) + porVenirBody(activa, ui);
     const abierto = balanceAbierto(activa, ui);
     // El chip lleva el DATO CLAVE (DESIGN §0: el elemento de arriba comunica el número; el detalle vive dentro).
     // Con deuda → "· Por cobrar $X" (ámbar), abierta O cerrada (cerrar no la esconde: es plata que aún falta);
@@ -1215,7 +1271,7 @@
       ? `<div class="cerrar-zona"><div class="cerrar-hint">Reabrir permite volver a apuntar consumos.</div><button class="cerrar-link" data-act="reabrir-primada" data-id="${activa.id}">${icon('rotate-ccw')}Reabrir la cuenta</button></div>`
       : `<div class="cerrar-zona"><div class="cerrar-hint">¿Terminó la fiesta? Cerrar congela los consumos. Los pagos se siguen marcando después.</div><button class="cerrar-link" data-act="cerrar-primada" data-id="${activa.id}">${icon('check')}Cerrar la cuenta</button></div>`;
     const panel = abierto ? `<div class="balance-panel">${balancePrimada(activa, ui, enviar)}${cerrar}</div>` : '';
-    return `${primadaDetalle(activa, ui)}<div class="balance-dock">${chip}${abierto ? '' : enviar}${panel}</div>`;
+    return `${primadaDetalle(activa, ui)}<div class="balance-dock">${chip}${abierto ? '' : enviar}${panel}</div>${pedirDia(activa)}`;
   }
 
   // Hoja "···" de configuración de la primada activa (re-wrap de configPrimadaBody: Asistentes | Productos).
@@ -1521,21 +1577,23 @@
       const per = S().persona(id), on = w.invitar.indexOf(id) >= 0;
       return `<button class="chip ${on ? 'on' : ''}" data-act="wz-toggle-inv" data-pid="${id}" aria-pressed="${on}">${on ? icon('check', 'sm') : ''}${e(per.nombre)} <i>${cap(per.estado)}</i></button>`;
     }).join('');
+    const viene = S().porVenir({ fecha: w.fecha, mesContable: w.mesContable });
     const prods = w.productos.map(x => `${x.emoji ? x.emoji + ' ' : ''}${e(x.nombre)}`).join(' · ');
     const dia = (/^\d{4}-\d{2}-(\d{2})$/.exec(String(w.fecha)) || [])[1] || '';
     return `<div class="wz-step">
       <label class="fld"><span>Anfitrión</span>${sel}</label>
-      <div class="sub">Asistentes</div>
-      <div class="muted small wz-hint">Tocá a quien no viene para quitarlo. En la fiesta se puede agregar gente; los co-organizadores se asignan en Configurar.</div>
-      <div class="chips wz-chips">${chips || '<span class="muted small">Sin personas</span>'}</div>
-      <div class="sub">Productos · ${w.productos.length}</div>
-      <div class="small wz-prods">${prods}</div>
-      <div class="muted small">Con los mismos precios. Se ajustan después en Configurar.</div>
       <div class="sub">Fecha</div>
       <div class="grid2 cfg-fecha">
         <label class="fld"><span>Mes</span><input class="ti" type="month" id="wz-mes" value="${e(w.mesContable)}"></label>
         <label class="fld"><span>Día</span><input class="ti" type="number" min="1" max="31" inputmode="numeric" placeholder="—" id="wz-dia" value="${dia}"></label>
       </div>
+      <div class="sub">Asistentes</div>
+      <div class="muted small wz-hint" id="wz-preg"${viene ? '' : ' hidden'}>Como todavía no llega el día, no se da a nadie por hecho: la app les pregunta si van.</div>
+      <div id="wz-van"${viene ? ' hidden' : ''}><div class="muted small wz-hint">Tocá a quien no viene para quitarlo. En la fiesta se puede agregar gente; los co-organizadores se asignan en Configurar.</div>
+      <div class="chips wz-chips">${chips || '<span class="muted small">Sin personas</span>'}</div></div>
+      <div class="sub">Productos · ${w.productos.length}</div>
+      <div class="small wz-prods">${prods}</div>
+      <div class="muted small">Con los mismos precios. Se ajustan después en Configurar.</div>
     </div>`;
   }
 
@@ -1648,6 +1706,7 @@
     else if (ui.overlay === 'pagar')                           els.overlay.innerHTML = pagarSheet(state, ui);
     else if (ui.overlay === 'ronda')                           els.overlay.innerHTML = rondaSheet(state, ui);
     else if (ui.overlay === 'yo')                              els.overlay.innerHTML = yoSheet(state, ui);
+    else if (ui.overlay === 'ganancias')                       els.overlay.innerHTML = gananciasSheet(state, ui);
     else if (ui.overlay === 'cuenta')                          els.overlay.innerHTML = cuentaSheet(state, ui);
     else if (ui.overlay === 'config-primada')                  els.overlay.innerHTML = configPrimadaSheet(state, ui);
     else if (ui.overlay === 'primada-menu')                    els.overlay.innerHTML = primadaMenuSheet(state, ui);
@@ -1960,6 +2019,6 @@
     return Math.round(n.getBoundingClientRect().top - topAntes);
   }
 
-  root.View = { ordenBalance, enVivoDe, gananciaAbierta, anclarNodo, cache, render, showAppChrome, renderAuthButton, renderSync, balanceAbierto, asisAbierto, toast, shareInforme, informeTemplateHTML, acomodarInforme, flashConsumo, anclarFila, subirFicha, mostrarFicha, llaveDe };
+  root.View = { primadaDe, ordenBalance, enVivoDe, gananciaAbierta, anclarNodo, cache, render, showAppChrome, renderAuthButton, renderSync, balanceAbierto, asisAbierto, toast, shareInforme, informeTemplateHTML, acomodarInforme, flashConsumo, anclarFila, subirFicha, mostrarFicha, llaveDe };
   if (typeof module !== 'undefined' && module.exports) module.exports = { View: root.View };
 })(typeof window !== 'undefined' ? window : globalThis);

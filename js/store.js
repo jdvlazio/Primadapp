@@ -79,6 +79,12 @@
     const em = emojiReal(emoji); if (!em) return null;
     return (primada.productos || []).find(x => x.id !== exceptId && emojiReal(x.emoji) === em) || null;
   }
+  // v8: quienes avisaron que NO van. Nadie puede estar en las dos listas: si asiste, manda la asistencia.
+  function normNoVan(lista, asistencias) {
+    const van = new Set((Array.isArray(asistencias) ? asistencias : []).map(a => a && a.personaId)), vistos = new Set();
+    return (Array.isArray(lista) ? lista : []).filter(x => x && x.personaId && !van.has(x.personaId) && !vistos.has(x.personaId) && vistos.add(x.personaId))
+      .map(x => ({ personaId: x.personaId }));
+  }
   function normCover(c)  { return { ahorrador: Number((c || {}).ahorrador) || 0, invitado: Number((c || {}).invitado) || 0 }; }
   function normFecha(f) {
     const s = String(f || '');
@@ -245,6 +251,7 @@
         pago: { breB: null },
         cover: normCover(p.cover),                     // SNAPSHOT preservado (no se reescribe historia)
         coverPropio: !!p.coverPropio,                  // v7: default false (idempotencia con normV4)
+        noVan: normNoVan(p.noVan, p.asistencias),
         productos,
         asistencias,
         consumos: p.consumos,                          // v3 no trae → ensureV6 los deriva de items
@@ -320,6 +327,7 @@
         pago: { breB: (p.pago && p.pago.breB != null && p.pago.breB !== '') ? String(p.pago.breB) : null },
         cover: normCover(p.cover),
         coverPropio: !!p.coverPropio,                  // v7: cover HISTÓRICO propio (registro de primadas pasadas)
+        noVan: normNoVan(p.noVan, p.asistencias),
         productos,
         asistencias,
         consumos: p.consumos,                          // v6: se respetan; v4/v5: undefined → ensureV6 deriva de items
@@ -542,7 +550,18 @@
     parteIgual(primada) { const n = select.asistenciasAhorradoras(primada).length; return n ? Math.floor(select.ganancia(primada) / n) : 0; },
     sobranteFondo(primada) { const n = select.asistenciasAhorradoras(primada).length; return select.ganancia(primada) - select.parteIgual(primada) * n; },
     repartoPorPersona(primada) { const pi = select.parteIgual(primada); const r = {}; select.asistenciasAhorradoras(primada).forEach(a => { r[a.personaId] = pi; }); return r; },
-
+    // LO QUE LE HA TOCADO A ALGUIEN en un año: su parte de cada primada CERRADA donde entró al reparto. Sin `anio`, el más
+    // reciente en que recibió algo (en enero todavía interesa el año que pasó). Mira el estado de ENTONCES, no el vigente.
+    // `faltan`: ya pasaron y le van a sumar cuando se cierre la cuenta. null = nunca ha recibido nada.
+    gananciasDe(personaId, anio) {
+      const suma = p => p.estado === 'cerrada' ? (select.repartoPorPersona(p)[personaId] || 0) : 0;
+      const todas = (state ? state.primadas : []).slice().sort((a, b) => String(b.fecha || b.mesContable).localeCompare(String(a.fecha || a.mesContable)));
+      const an = anio ? String(anio) : todas.filter(p => suma(p) > 0).map(p => select.anioContable(p)).sort().pop();
+      if (!an) return null;
+      const filas = todas.filter(p => select.anioContable(p) === an && suma(p) > 0).map(p => ({ primada: p, monto: suma(p) }));
+      return { anio: an, filas, total: filas.reduce((t, x) => t + x.monto, 0),
+        faltan: select.sinCerrar(an).filter(p => select.repartoPorPersona(p)[personaId] > 0) };
+    },
     recuperaDe(primada, personaId) {
       return primada.productos.reduce((sum, prod) =>
         aportanteEfectivo(primada, prod) === personaId ? sum + (prod.costoNeto || 0) * unidadesVendidas(primada, prod) : sum, 0);
@@ -631,7 +650,7 @@
     // La primada más reciente (por mes y día): base del "Como {primada}" del asistente de creación.
     // Solo las que tienen gente además del anfitrión (una futura recién creada no sirve de molde).
     primadaAnterior() {
-      const ps = (state.primadas || []).filter(p => (p.asistencias || []).length > 1);
+      const ps = (state.primadas || []).filter(p => (p.asistencias || []).length > 1 && !select.porVenir(p));   // la que viene todavía no es molde de nada
       if (!ps.length) return null;
       const k = p => String(mesAncla(p)) + '|' + String(p.fecha || '');
       return ps.sort((a, b) => k(b).localeCompare(k(a)))[0];
@@ -666,9 +685,29 @@
     // PRÓXIMAS: primadas de mes POSTERIOR al de la primada ACTIVA (referencia), excepto la activa, en orden
     // ASCENDENTE (la más próxima primero). Una primada futura (p.ej. Julio cuando la activa es Mayo) NO es
     // "pasada": va en "Próximas". Relativo a la ACTIVA (no al reloj) → determinista. `esFutura` comparte el criterio.
+    // POR VENIR: su día no llegó y nadie ha apuntado nada → la pregunta es quién va, no cuánto falta por cobrar. Sin día
+    // puesto solo cuenta un mes futuro: el asistente crea sin día, y la de este mes puede ser la de esta noche.
+    porVenir(p) {
+      if (!p || p.estado === 'cerrada' || (p.consumos || []).length) return false;
+      return p.fecha ? p.fecha > Util.diaDeFiesta() : String(p.mesContable || '') > Util.currentMonth();
+    },
+    // 'va' | 'no' | null (sin responder)
+    respuestaDe(p, personaId) {
+      if ((p.asistencias || []).some(a => a.personaId === personaId)) return 'va';
+      return (p.noVan || []).some(x => x.personaId === personaId) ? 'no' : null;
+    },
+    // A quién vale la pena esperar: los ahorradores y quienes fueron a alguna de las dos últimas primadas. No todo el
+    // directorio, que trae invitados de una sola vez.
+    sinResponder(p) {
+      const ult = state.primadas.filter(x => x.id !== p.id && !select.porVenir(x) && (x.asistencias || []).length)
+        .sort((a, b) => String(b.fecha || b.mesContable).localeCompare(String(a.fecha || a.mesContable))).slice(0, 2);
+      const cerca = new Set(); ult.forEach(x => x.asistencias.forEach(a => cerca.add(a.personaId)));
+      return state.personas.filter(x => (x.estado === 'ahorrador' || cerca.has(x.id)) && !select.respuestaDe(p, x.id)).map(x => x.id);
+    },
     esFutura(primada, activeId) {
       const act = state ? state.primadas.find(p => p.id === activeId) : null;
       const ref = act ? String(act.mesContable || '') : '';
+      if (primada.id !== activeId && select.porVenir(primada)) return true;   // su día no llegó: nunca va en "Pasadas"
       return !!ref && primada.id !== activeId && !select.enCobro(primada) && String(primada.mesContable || '') > ref;   // lo que ya pasó no es próximo
     },
     primadasProximas(activeId) {
@@ -875,6 +914,7 @@
         pago: { breB: principalPer ? principalPer.breB : null },
         cover: { ...state.settings.cover },        // SNAPSHOT del cover vigente
         coverPropio: false,                        // v7: cover propio OFF (usa el vigente como cualquier primada nueva)
+        noVan: [],
         productos: productos_, asistencias, consumos: [],
         estado: 'abierta',
       };
@@ -977,7 +1017,20 @@
       if (p.asistencias.some(a => a.personaId === personaId)) return;
       const per = select.persona(personaId); if (!per) return;
       p.asistencias.push({ personaId, estadoEnEseMomento: normEstado(per.estado), rol: 'asistente', coverExonerado: false, pagado: false });
+      p.noVan = (p.noVan || []).filter(x => x.personaId !== personaId);
       commit({ kind: 'primada', id: primadaId });
+    },
+    // "Voy" / "No voy" a una que todavía no llega. Decir que sí ES ser asistente (la lista ya queda armada). false = no se
+    // puede: quien organiza o ya pagó no se quita solo. Devuelve true si quedó respondido.
+    responderAsistencia(primadaId, personaId, va) {
+      const p = findPrimada(primadaId); if (!p || !select.porVenir(p) || !select.persona(personaId)) return false;
+      if (va) { actions.addAsistencia(primadaId, personaId); return true; }
+      const a = p.asistencias.find(x => x.personaId === personaId);
+      if (a && (a.rol !== 'asistente' || a.pagado)) return false;
+      p.asistencias = p.asistencias.filter(x => x.personaId !== personaId);
+      if (!(p.noVan || []).some(x => x.personaId === personaId)) p.noVan = (p.noVan || []).concat({ personaId });
+      commit({ kind: 'primada', id: primadaId });
+      return true;
     },
     removeAsistencia(primadaId, personaId) {
       const p = findPrimada(primadaId); if (!p || p.estado === 'cerrada') return;

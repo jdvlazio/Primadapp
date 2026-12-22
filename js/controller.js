@@ -82,7 +82,7 @@
     'new-primada', 'wz-crear', 'cerrar-primada', 'reabrir-primada', 'borrar-primada',
     'add-asistencia', 'hacer-principal', 'remove-asistencia', 'toggle-exonerado', 'item-plus', 'item-minus',
     'remove-producto', 'add-producto', 'marcar-pagado', 'set-no-pagado', 'toggle-pagado', 'add-persona', 'set-estado-persona',
-    'set-estado-momento', 'borrar-mi-cuenta', 'add-asis-nuevo', 'guardar-llave-enviar', 'cuenta-pagado', 'open-ronda', 'apuntar-ronda',
+    'set-estado-momento', 'borrar-mi-cuenta', 'add-asis-nuevo', 'guardar-llave-enviar', 'cuenta-pagado', 'open-ronda', 'apuntar-ronda', 'responder',
   ]);
   // Ventana corta tras un cambio de persona en el que la lista se movió: descarta consumos accidentales.
   let bloqueoConsumoHasta = 0;
@@ -100,8 +100,8 @@
   }
   let bloqueoPagoHasta = 0;   // ídem para los checks de pago, si la lista de cobro se movió
   // ?cuenta=<personaId> del link personal: se lee UNA vez al cargar y se aplica tras hidratar.
-  let cuentaDelLink = null;
-  try { cuentaDelLink = new URLSearchParams(location.search).get('cuenta'); } catch (_) {}
+  let cuentaDelLink = null, primadaDelLink = null;   // ?primada=<id>: la invitación a la próxima
+  try { const q = new URLSearchParams(location.search); cuentaDelLink = q.get('cuenta'); primadaDelLink = q.get('primada'); } catch (_) {}
   // Quién sos EN ESTE CELULAR (personaId, '-' = "Ahora no", null = sin responder). Preferencia del aparato, no dato
   // de dominio: por eso no pasa por el Store ni viaja a Supabase.
   const YO_KEY = 'laPrimada_yo';
@@ -110,12 +110,22 @@
   function backendOn() { return !!(Auth && Auth.enabled()); }     // hay backend Supabase (RLS es la frontera real)
   // Acciones que vale la pena REPETIR tras iniciar sesión: frecuentes, de un toque y sin confirmación.
   // Las destructivas (cerrar/borrar) NO se repiten solas: el usuario vuelve a pedirlas a conciencia.
-  const REPETIBLES = { 'item-plus': 'apuntar', 'item-minus': 'apuntar', 'toggle-pagado': 'marcar pagos', 'add-asistencia': 'agregar asistentes', 'cuenta-pagado': 'marcar pagos', 'open-ronda': 'apuntar' };
+  const REPETIBLES = { 'item-plus': 'apuntar', 'item-minus': 'apuntar', 'toggle-pagado': 'marcar pagos', 'add-asistencia': 'agregar asistentes', 'cuenta-pagado': 'marcar pagos', 'open-ronda': 'apuntar', 'responder': 'responder' };
   // El login saltaba MUDO ("Entrar · Te enviamos un código") y además se COMÍA el toque: el anfitrión tocaba
   // 🍺 + en la fiesta, veía una pantalla de correo sin explicación y, al volver, la cerveza no estaba apuntada
   // (auditoría de producto, sep 2026). Ahora la hoja dice a qué venía y el toque se reanuda solo.
   // Nombre visible de una persona; un nombre de puros espacios no puede dejar un aviso "✓    pagó".
   function nomDe(pid, resp) { return String(((Store.select.persona(pid) || {}).nombre) || '').trim() || resp; }
+  // Comparte un texto con su link (menú del teléfono; si no hay, al portapapeles).
+  function compartirLink(text, query) {
+    const url = location.origin + location.pathname + query;
+    const copiar = () => {
+      try { navigator.clipboard.writeText(text + '\n' + url).then(() => View.toast('Link copiado', 'ok')).catch(() => View.toast(url)); }
+      catch (_) { View.toast(url); }
+    };
+    if (navigator.share) navigator.share({ title: 'La Primada', text, url }).catch(err => { if (!err || err.name !== 'AbortError') copiar(); });
+    else copiar();
+  }
   function enfocar(id) { setTimeout(() => { const n = document.getElementById(id); if (n) n.focus(); }, 50); }
   function totalDe(pid) {
     const ap = Store.select.activePrimada(); const a = ap && (ap.asistencias || []).find(x => x.personaId === pid);
@@ -136,7 +146,7 @@
     // El intento se guarda como SELECTOR, no como nodo: tras el login la app recarga y re-renderiza, así que
     // el botón original ya no existe. Se vuelve a buscar y se dispara el camino real (mismo click).
     ui.intentoSel = (b && REPETIBLES[act])
-      ? `[data-act="${act}"]` + ['pid', 'prod', 'id'].map(k => (b.dataset && b.dataset[k]) ? `[data-${k}="${b.dataset[k]}"]` : '').join('')
+      ? `[data-act="${act}"]` + ['pid', 'prod', 'id', 'estado'].map(k => (b.dataset && b.dataset[k]) ? `[data-${k}="${b.dataset[k]}"]` : '').join('')
       : null;
     rerender();
   }
@@ -486,10 +496,13 @@
           if (!w.principalId) { View.toast('Elegí el anfitrión', 'err'); return; }
           const per = Store.select.persona(w.principalId);
           if (!per) { View.toast('Elegí el anfitrión', 'err'); return; }
+          // De este mes y sin día no se sabe si ya fue (se marcan asistentes) o si viene (se les pregunta): daba a todos por confirmados.
+          if (!w.fecha && w.mesContable === Util.currentMonth()) { View.toast('Poné el día: así sabemos si preguntar quién va', 'err'); enfocar('wz-dia'); return; }
         }
         try {
           const id = A.createPrimada({
-            asistentes: w.paso === 'rev' ? w.invitar.slice() : [],
+            // La que todavía no llega: a los de la anterior se les PREGUNTA (quedan "Sin responder"), no se dan por hechos.
+            asistentes: w.paso === 'rev' && !Store.select.porVenir({ fecha: w.fecha, mesContable: w.mesContable }) ? w.invitar.slice() : [],
             principalId: w.principalId,
             organizadores: [w.principalId].concat(w.coorg),
             productos: w.productos.filter(p => (p.nombre || '').trim()),
@@ -714,6 +727,20 @@
         return;
       }
       // ----- La cuenta de UNA persona (todas sus primadas) -----
+      case 'responder': {
+        const va = b.dataset.estado === 'va';
+        if (!A.responderAsistencia(prm, pid, va)) {
+          if (Store.select.porVenir(Store.select.activePrimada())) View.toast('Ya pagaste: pedile al anfitrión que te quite', 'err');
+          else { View.toast('Esa primada ya empezó', 'err'); rerender(); }
+          return;
+        }
+        View.toast(va ? '✓ Quedaste en la lista' : 'Listo: no vas', 'ok'); return;
+      }
+      case 'preguntar-grupo': {
+        const q = Store.select.activePrimada(); if (!q) return;
+        compartirLink(View.primadaDe(q) + (q.fecha ? ', el ' + Util.diaMes(q.fecha) : ', en ' + Util.monthName(q.mesContable).toLowerCase()) + '. ¿Vas? Respondé acá:', '?primada=' + encodeURIComponent(q.id)); return;
+      }
+      case 'open-ganancias': ui.overlay = 'ganancias'; rerender(); return;
       case 'open-yo':       ui.overlay = 'yo'; rerender(); return;
       case 'set-yo':        guardarYo(pid); ui.overlay = null; rerender(); return;
       case 'yo-saltar':     guardarYo('-'); ui.overlay = null; rerender(); return;
@@ -733,14 +760,7 @@
       case 'enviar-cuenta': {
         const filas = Store.select.cuentaDe(pid);
         const total = filas.reduce((t, x) => t + x.saldo, 0);
-        const url = location.origin + location.pathname + '?cuenta=' + encodeURIComponent(pid);
-        const text = nomDe(pid, '') + ', tu cuenta de La Primada: ' + Util.peso(total) + '. Tocá el link para ver el detalle y pagar.';
-        const copiar = () => {
-          try { navigator.clipboard.writeText(text + '\n' + url).then(() => View.toast('Link copiado', 'ok')).catch(() => View.toast(url)); }
-          catch (_) { View.toast(url); }
-        };
-        if (navigator.share) navigator.share({ title: 'La Primada', text, url }).catch(err => { if (!err || err.name !== 'AbortError') copiar(); });
-        else copiar();
+        compartirLink(nomDe(pid, '') + ', tu cuenta de La Primada: ' + Util.peso(total) + '. Tocá el link para ver el detalle y pagar.', '?cuenta=' + encodeURIComponent(pid));
         return;
       }
       case 'copiar-llave': {
@@ -854,6 +874,13 @@
   // lo marca manual. Escribe DIRECTO el value del input hermano → NO re-renderiza (no pierde foco),
   // igual de seguro que commitQuiet. wzSync/add-producto leen ese value del DOM al confirmar.
   function onInput(ev) {
+    // "Igual que": según la fecha, se marcan asistentes o se les pregunta. Se alterna sin re-dibujar: hay un campo con foco.
+    if (ui.wizard && ui.wizard.paso === 'rev' && ev.target && /^wz-(mes|dia)$/.test(ev.target.id)) {
+      wzSync();
+      const viene = Store.select.porVenir({ fecha: ui.wizard.fecha, mesContable: ui.wizard.mesContable });
+      const a = document.getElementById('wz-preg'), b = document.getElementById('wz-van'); if (a && b) { a.hidden = !viene; b.hidden = viene; }
+      return;
+    }
     const t = ev.target; if (!t || !t.dataset) return;
     // Cover PROPIO en vivo (Configurar › "Cover de ese mes"): commitea el modelo EN CADA TECLA (evento `input`, no
     // espera al `change`/blur que en Android se PERDÍA), sin re-render → no pierde foco. La lista de Configurar lo
@@ -961,10 +988,25 @@
     // Link personal (?cuenta=<id>): abre la cuenta de esa persona encima del home.
     if (cuentaDelLink && Store.select.persona(cuentaDelLink)) { ui.overlay = 'cuenta'; ui.cuentaPid = ui.cuentaLink = cuentaDelLink; cuentaDelLink = null;
       try { history.replaceState(history.state, '', location.pathname); } catch (_) {} }
+    if (primadaDelLink && !abrirPrimadaDelLink(false)) {     // puede ser que la copia de este celular sea vieja: se pregunta a la nube
+      Store.refrescar().then(ok => { if (!ok) View.toast('No pudimos abrir la primada: revisá la señal', 'err'); abrirPrimadaDelLink(ok); });
+    }
     rerender();
     try { root.__appReady = true; } catch (_) {}   // señal para los tests (la app terminó de bootear)
     // App lista → cerrar el splash (idempotente; respeta el min-display; tiene su propio fallback a 6s).
     try { if (root.__hideSplash) root.__hideSplash(); } catch (_) {}
+  }
+
+  // Link ?primada=<id>. Solo se da por perdido cuando lo dice la NUBE (seguro); sin señal queda pendiente y se abre al volver.
+  function abrirPrimadaDelLink(seguro) {
+    const id = primadaDelLink; if (!id) return true;
+    const esta = Store.select.state().primadas.some(p => p.id === id);
+    if (!esta && !seguro) return false;
+    if (esta && (ui.overlay || ui.view === 'detalle')) return false;   // está en otra cosa: no se la quitamos de las manos
+    primadaDelLink = null;
+    try { history.replaceState(history.state, '', location.pathname); } catch (_) {}
+    if (esta) entrarDetalle(id); else View.toast('Esa primada ya no está');
+    return true;
   }
 
   let ultimoUid, soltarCambios = null, alDiaTimer = null, alDiaTodo = false;
@@ -977,7 +1019,7 @@
       if (!yaCargo || root.Api.mode() !== 'supabase') return;
       await root.Api.flush();
       const abierta = ui.view === 'detalle' ? activeId() : null;
-      await Store.refrescar(todo ? undefined : { sinConsumos: true });
+      abrirPrimadaDelLink(await Store.refrescar(todo ? undefined : { sinConsumos: true }));
       if (abierta && !Store.select.state().primadas.some(p => p.id === abierta)) { volverHome(); View.toast('Esa primada la eliminaron desde otro celular'); }
     }, 300);
   }

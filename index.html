@@ -17,7 +17,7 @@
 <meta name="apple-mobile-web-app-title" content="Primadapp">
 <!-- build de ESTE HTML (sellado por scripts/stamp-sw.js). Verdad de tierra de qué versión corre:
      el check de versión compara version.json contra ESTO (no contra localStorage, que podía mentir). -->
-<meta name="build" content="20261222-062234-b7fbaeb">
+<meta name="build" content="20261222-071933-c030e0f">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -291,6 +291,19 @@
   .yo-pagar{flex:1 0 auto;padding-left:var(--space-4);padding-right:var(--space-4)}   /* llena lo que deja el monto; si no cabe, baja a todo el ancho */
   .yo-linea{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0 var(--space-3)}
   .home>.yo-linea{margin-bottom:var(--space-3)}
+  .vas-acc{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-3);margin-top:var(--space-3)}
+  .vas-acc .btn,.vas-acc .mini,.vas-linea .mini{margin:0;min-height:var(--tap-input);justify-content:center}
+  .vas-nombres{color:var(--ink-soft);font-size:14px;line-height:1.5}
+  .por-venir .asis-fila{cursor:default}
+  .hero-vas.ya{color:var(--ink-soft)}
+  .por-venir>.add-link{margin-left:calc(var(--space-2) * -1)}
+  .por-venir{margin-top:var(--space-5)}
+  .por-venir .grp-head{margin-bottom:var(--space-2)}
+  .hero-vas{color:var(--accent);font-weight:700;font-size:14px;margin-top:var(--space-1)}
+  .hist-gan.ya{color:var(--ink-soft)}
+  .home>.yo-gan{margin-bottom:var(--space-3)}
+  .yo-gan .cobrar-monto{color:var(--accent)}
+  .cuenta-tot.gan-tot b{color:var(--accent)}
   .yo-linea .yo-hola{min-width:0;overflow-wrap:anywhere}
   .yo-linea .yo-sub{flex:none;margin:0}
   .yo-aldia{flex:none;display:inline-flex;align-items:center;gap:var(--space-1);color:var(--accent);font-weight:500;font-size:14px}
@@ -316,7 +329,8 @@
   .fld .seg-nav{align-self:flex-start}
   .fld .seg-nav .seg{min-height:var(--tap-input)}
   .fld+.cfg-hint{margin-top:var(--space-2)}
-  .sheet .add-link.al-ras{margin-left:calc(var(--space-2) * -1)}
+  .add-link.al-ras{margin-left:calc(var(--space-2) * -1)}
+  .add-link.hueco{visibility:hidden}
   .grp-n{font-weight:400}
   /* Una ronda: el botón queda siempre a la vista aunque la lista de gente sea larga. */
   .sheet.ronda{padding-bottom:0}   /* el aire de abajo lo pone el pie: si lo pone la hoja, asoman chips debajo del botón */
@@ -985,14 +999,14 @@
   <!-- ?v=__BUILD__ lo estampa scripts/stamp-sw.js (hook pre-commit), sincronizado con CACHE_VERSION.
        En iOS WKWebView el HTML recarga fresco pero el .js puede servirse del HTTP cache si la URL no
        cambia; el ?v= fuerza una URL distinta por build → cada deploy trae el código nuevo. -->
-  <script src="js/config.js?v=20261222-062234-b7fbaeb"></script>
-  <script src="js/util.js?v=20261222-062234-b7fbaeb"></script>
-  <script src="js/emojis.js?v=20261222-062234-b7fbaeb"></script>
-  <script src="js/api.js?v=20261222-062234-b7fbaeb"></script>
-  <script src="js/auth.js?v=20261222-062234-b7fbaeb"></script>
-  <script src="js/store.js?v=20261222-062234-b7fbaeb"></script>
-  <script src="js/view.js?v=20261222-062234-b7fbaeb"></script>
-  <script src="js/controller.js?v=20261222-062234-b7fbaeb"></script>
+  <script src="js/config.js?v=20261222-071933-c030e0f"></script>
+  <script src="js/util.js?v=20261222-071933-c030e0f"></script>
+  <script src="js/emojis.js?v=20261222-071933-c030e0f"></script>
+  <script src="js/api.js?v=20261222-071933-c030e0f"></script>
+  <script src="js/auth.js?v=20261222-071933-c030e0f"></script>
+  <script src="js/store.js?v=20261222-071933-c030e0f"></script>
+  <script src="js/view.js?v=20261222-071933-c030e0f"></script>
+  <script src="js/controller.js?v=20261222-071933-c030e0f"></script>
 
   <!-- PWA + propagación de versión (modelo de Otrofestiv) — fuerza la versión nueva en iOS SIN
        depender solo del SW (WKWebView lo termina entre sesiones, su controllerchange es flaky).

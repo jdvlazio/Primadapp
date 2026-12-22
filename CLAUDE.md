@@ -304,14 +304,15 @@ El JS vive en módulos separados. **Respetar la separación es la regla #1.**
   (el modelo lo soporta vía `createPrimada`/acciones; el editor simple los mueve juntos).
 - Toda feature nueva debe caber en esta IA (home ↔ detalle). Si no cabe → **pausar y consultar**.
 
-## Modelo de datos (esquema v7 — DEFINITIVO)
+## Modelo de datos (esquema v8 — DEFINITIVO)
 ```
-AppState  { schemaVersion:7, settings{cover{ahorrador,invitado}, defaultProducts[]},
+AppState  { schemaVersion:8, settings{cover{ahorrador,invitado}, defaultProducts[]},
             personas[], primadas[], activePrimadaId }
 Persona   { id, nombre, estado:'ahorrador'|'invitado', breB:string|null }
 Primada   { id, nombre, fecha:'YYYY-MM-DD', mesContable:'YYYY-MM',
             organizadorPrincipalId:personaId|null, pago{ breB:string|null },
-            cover{ahorrador,invitado}, coverPropio:bool, productos[], asistencias[], consumos[], estado:'abierta'|'cerrada' }
+            cover{ahorrador,invitado}, coverPropio:bool, productos[], asistencias[], consumos[], noVan[{personaId}], estado:'abierta'|'cerrada' }
+            // noVan (v8): avisaron que NO van. Quien va es una asistencia normal; nadie está en las dos (manda la asistencia).
             // coverPropio (v7): cover HISTÓRICO propio (registro de primadas pasadas). coverDe usa primada.cover
             //   aunque esté abierta; cerrar no lo pisa. Default false = usa el cover vigente como cualquier primada.
 Producto  { id, nombre, emoji, costoNeto, precioVenta, aportadoPor:personaId|null }   // default aportadoPor = principal
@@ -377,6 +378,7 @@ Consumo   { id, personaId, productoId, cantidad:1, apuntadoPor, createdAt }   //
 
 ### Migración v1 → … → v7 (implementada)
 `migrate()` detecta la versión y converge a la actual (normalizador tolerante).
+- **Salto v7 → v8 (quién va):** se agrega `Primada.noVan` (default `[]`, `normNoVan`). Va en el jsonb y se parcha por persona (`LISTAS`).
 - **Salto v6 → v7 (cover histórico):** se agrega `Primada.coverPropio:bool`. El normalizador (`normV4` y
   `migrateV3toV4`) lo rellena con `!!p.coverPropio` (default **false**) → todo dato viejo sube sin cambios y la
   migración es **idempotente**. No reescribe el cover ni los snapshots históricos.
@@ -673,6 +675,18 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   (`ui.intentoSel`, un **selector** —no el nodo: tras el login la app recarga y re-renderiza—). Al volver con
   sesión, `reanudarIntento()` **re-dispara el click real**. Solo se repiten las **frecuentes y de un toque**
   (`item-plus`, `item-minus`, `toggle-pagado`, `add-asistencia`): las **destructivas NO** se repiten solas.
+- **¿QUIÉN VA A LA PRÓXIMA? (dic 2026).** `select.porVenir(p)`: abierta, sin consumos y su día no ha llegado (sin día: solo un mes futuro).
+  Su detalle NO tiene Balance ni "Enviar cuenta" (mostraba "Por cobrar" de algo que no pasó): pregunta "Felo, ¿vas el 23 ene?" → Voy / No
+  voy, y listas Van / Sin responder / No van. **"Voy" = asistencia normal**, así la lista ya está armada esa noche. "Sin responder" = ahorradores
+  + quienes fueron a una de las dos últimas. Quien organiza o ya pagó no se quita solo. "Preguntar en el grupo" comparte `?primada=<id>`.
+  El primer consumo o la llegada del día la vuelven una primada normal. Responder pide login (escribe).
+  Las filas no se abren (nada que apuntar ni pagar). **Vale la última respuesta** entre celulares, pero un "No voy" que llega tarde no quita a
+  quien ya pagó u organiza, ni a nadie si la primada ya empezó (`resolverNoVan`). La de este mes SIN día no pregunta: ofrece "Poné el día…"
+  al final, y tras el primer consumo ese botón deja de verse pero CONSERVA SU HUECO (quitarlo corría los productos bajo el dedo). La que viene nunca cae en Pasadas ni es molde de "Igual que".
+- **TUS GANANCIAS (dic 2026).** Línea bajo el saludo, solo para quien ya entró a un reparto → hoja con cada primada cerrada, las que faltan por
+  cerrar y la ganancia del fondo (`select.gananciasDe`; año más reciente con algo; estado de ENTONCES).
+- **DESCARTADO por el PM (22 dic 2026), no volver a proponer:** mensaje de cobro para todo el grupo · gastos de la primada (cada producto
+  ya lleva su costo) · código QR para entrar.
 - **ENVIAR LA CUENTA ≠ CERRAR LA CUENTA (fricción en una primada real, oct 2026).** Son dos acciones
   independientes: **enviar** (`compartir-informe` → PNG por WhatsApp) sirve **en cualquier momento**, abierta o
   cerrada; **cerrar** solo congela consumos y no envía nada. "Compartir informe" vivía **al fondo del panel de
@@ -692,6 +706,8 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   gente (`primadaAnterior`): sus productos con precios y sus asistentes ya marcados, en UNA pantalla "Revisá y creá"
   (anfitrión —se elige, rota cada mes—, chips de asistentes, resumen de productos, mes/día). `createPrimada({asistentes})`
   los mete en un solo commit con su estado vigente como snapshot. NO copia organizadores (se asignan en Configurar).
+  Si la fecha es futura (`porVenir`) entra SOLO el anfitrión: a los demás se les pregunta (Juan, 22 dic 2026).
+  Si es de este mes, pide el día: sin él no se sabe si marcar gente o preguntar.
 - **CINCO MEJORAS DE UX (dic 2026, aprobadas por el PM con antes/después).** Detalle visual en DESIGN.md.
   - **Cobrar primero:** ver Balance arriba.
   - **Apuntar una ronda:** `rondaSheet` (link sobre la lista de asistentes) → un producto + varias personas →

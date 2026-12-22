@@ -483,6 +483,11 @@ pie dice exactamente lo que va a pasar ("Apuntar 5 Club Colombia") y está apaga
 Los productos van en el orden del catálogo. Los `:hover` de chips viven bajo `@media(hover:hover)`: en táctil el
 hover se queda pegado y un chip sin marcar parecía marcado.
 
+### 2.11.3 · La próxima y Tus ganancias (✅ CANÓNICO · dic 2026)
+- **Pregunta:** `.yo-card` con dos botones iguales de ancho ("Voy" primario, "No voy" secundario). Respondida, se pliega a UNA línea con la
+  opción contraria a la derecha. Grupos con `.grp-head`; la gente sin responder va como texto corrido, no como filas. Sin montos.
+- **Tus ganancias:** una `.home-linea`, cifra en teal. En la hoja la única cifra grande es el total.
+
 ### 2.12 · Pago BINARIO — "Pagar" + hoja con la llave Bre-B (✅ CANÓNICO)
 
 **No hay "Abonar" ni pagos parciales.** Cada asistencia está `pagado` o no. El que paga **se autosirve**.
