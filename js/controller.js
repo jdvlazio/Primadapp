@@ -196,7 +196,6 @@
   function rerender(opts) {
     ui.sesion = sesionActiva;
     ui.avisos = root.Avisos && root.Avisos.hay() ? (root.Avisos.pref() || 'no') : null;
-    ui.probarAvisos = !!ui.avisos && root.Avisos.enIphone();   // TEMPORAL: solo la versión 6 de iPhone trae el plugin, y solo la tiene Juan
     ui.authEstado = backendOn() ? (sesionActiva ? 'in' : 'out') : 'placeholder';
     fijarOrdenBalance();
     View.render(Store.select.state(), ui, opts);
@@ -768,12 +767,6 @@
       case 'preguntar-grupo': {
         const q = Store.select.activePrimada(); if (!q) return;
         compartirLink(View.primadaDe(q) + (q.fecha ? ', el ' + Util.diaMes(q.fecha) : ', en ' + Util.monthName(q.mesContable).toLowerCase()) + '. ¿Vas? Respondé acá:', '?primada=' + encodeURIComponent(q.id)); return;
-      }
-      case 'probar-avisos': {   // TEMPORAL: no toca datos, solo programa tres avisos en este celular
-        const act = Store.select.activePrimada(), p = act && act.fecha ? act : Store.select.state().primadas.filter(x => x.fecha).sort((a, b) => a.fecha < b.fecha ? 1 : -1)[0];
-        if (!p) { View.toast('Hace falta una primada con día', 'err'); return; }
-        (Avisos.pref() === 'si' ? Promise.resolve(true) : Avisos.encender()).then(si => si && Avisos.probar(['vas', 'hoy', 'pago'].map(tipo => Object.assign({ tipo, primadaId: p.id }, View.textoAviso({ tipo, primada: p })))))
-          .then(ok => { View.toast(ok ? 'Bloqueá el celular: llegan en 10 segundos' : 'Activá los avisos en los ajustes del teléfono', ok ? 'ok' : 'err'); rerender(); }); return;
       }
       case 'toggle-avisos':
         if (Avisos.pref() === 'si') { Avisos.apagar(); avisosYa(); View.toast('Avisos apagados'); rerender(); return; }

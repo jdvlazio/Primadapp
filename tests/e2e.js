@@ -1580,13 +1580,6 @@ section('Avisos: los programa el teléfono, pocos y solo con permiso');
   check('A las 11 a. m. del día', pend[0].schedule.at.getHours() === 11 && pend[0].schedule.at.getDate() === 20);
   A.setPagado(id, be, true); await esperar(1700);
   check('Si ya pagó, el recordatorio de pago se cancela', pend.map(x => x.extra.tipo).join() === 'hoy');
-  // TEMPORAL: "Probar avisos"
-  irHome(); click('[data-act="open-ajustes"]'); check('"Probar avisos" no sale fuera de iPhone', !!q('[data-act="toggle-avisos"]') && !q('[data-act="probar-avisos"]')); click('[data-act="close-overlay"]');
-  { const antes = JSON.stringify(Store.select.state()), b = window.document.createElement('button'); b.dataset.act = 'probar-avisos'; q('#screen').appendChild(b); const t0 = Date.now(); b.click(); await esperar(50);
-    const pr = pend.filter(x => x.id <= 3);
-    check('La prueba manda los tres, en segundos y con los textos reales', pr.map(x => x.body.replace(/\d+ \w+/, 'D')).join('|') === 'Es el D. ¿Vas?|Es hoy.|¿Ya pagaste tu cuenta?' && pr.every((x, i) => Math.abs(x.schedule.at - t0 - 10000 - i * 8000) < 1000));
-    irHome(); await esperar(1700);
-    check('Sincronizar no cancela la prueba, y la prueba no toca los datos', pend.filter(x => x.id <= 3).length === 3 && pend.some(x => x.id > 3) && antes === JSON.stringify(Store.select.state())); pend = pend.filter(x => x.id > 3); }
   irHome(); click('[data-act="open-ajustes"]'); click('[data-act="toggle-avisos"]'); await esperar(1700);
   check('Apagarlos en Ajustes borra lo programado', pend.length === 0 && /Activar avisos/.test(q('[data-act="toggle-avisos"]').textContent));
   permiso = 'denied'; click('[data-act="toggle-avisos"]'); await esperar(1700);
