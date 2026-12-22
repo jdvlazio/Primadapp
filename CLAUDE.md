@@ -677,6 +677,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   sesión, `reanudarIntento()` **re-dispara el click real**. Solo se repiten las **frecuentes y de un toque**
   (`item-plus`, `item-minus`, `toggle-pagado`, `add-asistencia`): las **destructivas NO** se repiten solas.
 - **¿QUIÉN VA A LA PRÓXIMA? (dic 2026).** `select.porVenir(p)`: abierta, sin consumos y su día no ha llegado (sin día: solo un mes futuro).
+  **Solo pregunta si tiene DÍA** (`preguntaVas`; Juan, 22 dic 2026): con el mes solo es una tentativa → "Sin día" en el inicio y "Poné el día…" en el detalle.
   Su detalle NO tiene Balance ni "Enviar cuenta" (mostraba "Por cobrar" de algo que no pasó): pregunta "Felo, ¿vas el 23 ene?" → Voy / No
   voy, y listas Van / Sin responder / No van. **"Voy" = asistencia normal**, así la lista ya está armada esa noche. "Sin responder" = ahorradores
   + quienes fueron a una de las dos últimas. Quien organiza o ya pagó no se quita solo. "Preguntar en el grupo" comparte `?primada=<id>`.

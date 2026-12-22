@@ -752,7 +752,7 @@
   /* LA QUE VIENE (dic 2026): antes de la fiesta importa quién va. Se responde acá, "Voy" ya lo deja en la lista, y no hay
      Balance: mostraba "Por cobrar" y ofrecía enviar la cuenta de algo que no ha pasado. */
   function vasCard(p, ui) {
-    const pid = yoId(ui), dia = p.fecha ? 'el ' + Util.diaMes(p.fecha) : 'a la de ' + Util.monthName(p.mesContable).toLowerCase();
+    const pid = yoId(ui), dia = 'el ' + Util.diaMes(p.fecha);
     if (!pid) return `<div class="yo-card"><div class="yo-hola">¿Vas ${e(dia)}?</div><div class="yo-acc"><button class="mini" data-act="open-yo">Elegir mi nombre</button></div></div>`;
     const r = S().respuestaDe(p, pid), a = p.asistencias.find(x => x.personaId === pid);
     if (a && a.rol !== 'asistente') return '';   // quien organiza va
@@ -767,19 +767,19 @@
   }
   function porVenirBody(p, ui) {
     const nombres = ids => ids.map(nombrePersona).sort((x, y) => x.localeCompare(y, 'es')).map(e).join(', ');
-    const falta = S().sinResponder(p), no = (p.noVan || []).map(x => x.personaId).filter(id => S().persona(id));
+    const pregunta = S().preguntaVas(p), falta = pregunta ? S().sinResponder(p) : [], no = (p.noVan || []).map(x => x.personaId).filter(id => S().persona(id));
     const grupo = (t, n) => `<div class="grp-head"><span class="grp-titulo">${t} <span class="grp-n">${n}</span></span></div>`;
-    return `${vasCard(p, ui)}<div class="por-venir">${grupo('Van', p.asistencias.length)}
+    return `${pregunta ? vasCard(p, ui) : pedirDia(p)}<div class="por-venir">${grupo('Van', p.asistencias.length)}
       <div class="asis-list">${S().asistenciasLista(p).map(asistenteQuieto).join('') || '<div class="empty-soft">Nadie todavía</div>'}</div>
       <div class="asis-add">${pickerAsistentes(p, ui)}</div>
       ${falta.length ? `${grupo('Sin responder', falta.length)}<div class="vas-nombres">${nombres(falta)}</div>
       <button class="add-link" data-act="preguntar-grupo" data-id="${p.id}">${icon('share-2')}Preguntar en el grupo</button>` : ''}
       ${no.length ? `${grupo('No van', no.length)}<div class="vas-nombres">${nombres(no)}</div>` : ''}</div>`;
   }
-  // Sin día no se sabe si es la de esta noche o la que viene. Con el primer consumo deja de verse pero CONSERVA SU HUECO:
+  // Sin día es una tentativa (o la de esta noche): no se pregunta, se ofrece poner el día. Con el primer consumo deja de verse pero CONSERVA SU HUECO:
   // si se quita, la página se acorta y los productos se corren bajo el dedo (arriba siempre; al final, con el scroll en el fondo).
   function pedirDia(p) {
-    return p.estado === 'abierta' && !p.fecha && p.mesContable === Util.currentMonth()
+    return p.estado === 'abierta' && !p.fecha && String(p.mesContable || '') >= Util.currentMonth()
       ? `<button class="add-link al-ras${(p.consumos || []).length ? ' hueco' : ''}" data-act="open-config-primada">${icon('calendar')}Poné el día para preguntar quién va</button>` : '';
   }
   // Texto de cada aviso del celular (Store.select.avisosDe dice cuáles). La primada va de título: sirve con cualquier nombre.
@@ -1182,14 +1182,14 @@
 
   // Hero card de la primada activa: nombre + mes + dot de estado. SIN monto (decisión de producto). "···" en la esquina.
   function heroCard(p, ui) {
-    const viene = S().porVenir(p), yo = yoId(ui), falta = yo && yo === p.organizadorPrincipalId && S().faseCobro(p) ? faltanDe(p) : 0;   // solo al anfitrión: es la plata que le toca recibir. Para el resto, el total vive en "Por cobrar"
+    const viene = S().porVenir(p), pregunta = S().preguntaVas(p), yo = yoId(ui), falta = yo && yo === p.organizadorPrincipalId && S().faseCobro(p) ? faltanDe(p) : 0;   // solo al anfitrión: es la plata que le toca recibir. Para el resto, el total vive en "Por cobrar"
     return `<div class="hero-row">
       <button class="hero-card" data-act="entrar-primada" data-id="${p.id}" aria-label="Abrir ${e(primadaDe(p))}">
         <span class="hero-dot dot ${dotClase(p)}"></span>
         <span class="hero-id">
           <span class="hero-name">${e(primadaDe(p))}</span>
-          <span class="hero-mes">${e(p.fecha ? Util.fechaCompleta(p.fecha) : Util.monthYear(p.mesContable))}${falta > 0 ? ` · <span class="faltan">faltan ${$peso(falta)}</span>` : ''}${viene ? ` · van ${p.asistencias.length}` : ''}</span>
-          ${viene && yo ? `<span class="hero-vas${S().respuestaDe(p, yo) ? ' ya' : ''}">${{ va: 'Vas', no: 'No vas' }[S().respuestaDe(p, yo)] || '¿Vas?'}</span>` : miConsumo(p, ui)}
+          <span class="hero-mes">${e(p.fecha ? Util.fechaCompleta(p.fecha) : Util.monthYear(p.mesContable))}${falta > 0 ? ` · <span class="faltan">faltan ${$peso(falta)}</span>` : ''}${pregunta ? ` · van ${p.asistencias.length}` : viene ? ' · sin día' : ''}</span>
+          ${pregunta && yo ? `<span class="hero-vas${S().respuestaDe(p, yo) ? ' ya' : ''}">${{ va: 'Vas', no: 'No vas' }[S().respuestaDe(p, yo)] || '¿Vas?'}</span>` : viene ? '' : miConsumo(p, ui)}
         </span>
       </button>
       ${rowMenuBtn(p)}
@@ -1199,11 +1199,11 @@
   // Fila compacta de historial: dot + nombre + mes + GANANCIA + "···". Sin chevron (el tap entra).
   function historialFila(p, ui) {
     const falta = S().enCobro(p) ? faltanDe(p) : 0;
-    const viene = S().porVenir(p), voy = viene && yoId(ui) ? S().respuestaDe(p, yoId(ui)) : undefined;
+    const viene = S().porVenir(p), pregunta = S().preguntaVas(p), voy = pregunta && yoId(ui) ? S().respuestaDe(p, yoId(ui)) : undefined;
     return `<div class="hist-row">
       <button class="hist-fila" data-act="entrar-primada" data-id="${p.id}" aria-label="Abrir ${e(primadaDe(p))}">
-        <span class="dot ${dotClase(p)}"></span><span class="hist-id"><span class="hist-name">${e(enLista(p))}</span><span class="hist-sub"><span class="hist-mes">${e(p.fecha ? Util.diaMes(p.fecha) : Util.monthName(p.mesContable))}</span>${falta > 0 ? ` · <span class="faltan">faltan ${$peso(falta)}</span>` : ''}${viene ? ` · van ${p.asistencias.length}` : ''}</span></span>
-        <span class="hist-gan${voy ? ' ya' : ''}">${!viene ? $peso(S().ganancia(p)) : voy === 'va' ? 'Vas' : voy === 'no' ? 'No vas' : '¿Vas?'}</span>
+        <span class="dot ${dotClase(p)}"></span><span class="hist-id"><span class="hist-name">${e(enLista(p))}</span><span class="hist-sub"><span class="hist-mes">${e(p.fecha ? Util.diaMes(p.fecha) : Util.monthName(p.mesContable))}</span>${falta > 0 ? ` · <span class="faltan">faltan ${$peso(falta)}</span>` : ''}${pregunta ? ` · van ${p.asistencias.length}` : ''}</span></span>
+        <span class="hist-gan${voy || (viene && !pregunta) ? ' ya' : ''}">${!viene ? $peso(S().ganancia(p)) : !pregunta ? 'Sin día' : voy === 'va' ? 'Vas' : voy === 'no' ? 'No vas' : '¿Vas?'}</span>
       </button>
       ${rowMenuBtn(p)}
     </div>`;
@@ -1600,7 +1600,7 @@
         <label class="fld"><span>Día</span><input class="ti" type="number" min="1" max="31" inputmode="numeric" placeholder="—" id="wz-dia" value="${dia}"></label>
       </div>
       <div class="sub">Asistentes</div>
-      <div class="muted small wz-hint" id="wz-preg"${viene ? '' : ' hidden'}>Como todavía no llega el día, no se da a nadie por hecho: la app les pregunta si van.</div>
+      <div class="muted small wz-hint" id="wz-preg"${viene ? '' : ' hidden'}>Como todavía no llega el día, no se da a nadie por hecho: la app les pregunta si van cuando tenga día.</div>
       <div id="wz-van"${viene ? ' hidden' : ''}><div class="muted small wz-hint">Tocá a quien no viene para quitarlo. En la fiesta se puede agregar gente; los co-organizadores se asignan en Configurar.</div>
       <div class="chips wz-chips">${chips || '<span class="muted small">Sin personas</span>'}</div></div>
       <div class="sub">Productos · ${w.productos.length}</div>

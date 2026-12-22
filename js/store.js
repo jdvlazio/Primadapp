@@ -691,6 +691,8 @@
       if (!p || p.estado === 'cerrada' || (p.consumos || []).length) return false;
       return p.fecha ? p.fecha > Util.diaDeFiesta() : String(p.mesContable || '') > Util.currentMonth();
     },
+    // ¿Ya se puede preguntar "¿vas?"? Solo con DÍA puesto: con el mes solo es una tentativa (Juan, 22 dic 2026).
+    preguntaVas(p) { return !!(p && p.fecha) && select.porVenir(p); },
     // 'va' | 'no' | null (sin responder)
     respuestaDe(p, personaId) {
       if ((p.asistencias || []).some(a => a.personaId === personaId)) return 'va';
@@ -1043,7 +1045,7 @@
     // "Voy" / "No voy" a una que todavía no llega. Decir que sí ES ser asistente (la lista ya queda armada). false = no se
     // puede: quien organiza o ya pagó no se quita solo. Devuelve true si quedó respondido.
     responderAsistencia(primadaId, personaId, va) {
-      const p = findPrimada(primadaId); if (!p || !select.porVenir(p) || !select.persona(personaId)) return false;
+      const p = findPrimada(primadaId); if (!p || !select.preguntaVas(p) || !select.persona(personaId)) return false;
       if (va) { actions.addAsistencia(primadaId, personaId); return true; }
       const a = p.asistencias.find(x => x.personaId === personaId);
       if (a && (a.rol !== 'asistente' || a.pagado)) return false;
