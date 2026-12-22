@@ -88,7 +88,12 @@
   }
   // DÍA OPCIONAL: una fecha completa YYYY-MM-DD conserva el día; cualquier otra cosa = SIN día ('').
   // El ancla es el MES (mesContable); la fecha (día) es opcional. Reemplaza al viejo '' → hoy en la carga.
-  function fechaOpcional(f) { return /^\d{4}-\d{2}-\d{2}$/.test(String(f || '')) ? String(f) : ''; }
+  // Un día que ese mes no tiene (31 de febrero) baja al último: la base de datos rechaza una fecha imposible.
+  function fechaOpcional(f) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(f || '')); if (!m) return '';
+    const ultimo = new Date(+m[1], +m[2], 0).getDate();
+    return m[1] + '-' + m[2] + '-' + String(Math.min(+m[3], ultimo)).padStart(2, '0');
+  }
   function diaDeFecha(f) { const m = /^\d{4}-\d{2}-(\d{2})$/.exec(String(f || '')); return m ? Number(m[1]) : null; }
   function mesPrefijo(s) { const m = /^(\d{4}-\d{2})/.exec(String(s || '')); return m ? m[1] : null; }
   // Mes ancla de una primada: el mesContable explícito, o el de su fecha (con día), o el prefijo de su fecha, o el mes actual.
@@ -274,7 +279,7 @@
       // vigentes (settings) o el catálogo base. Esto AUTOSANA: la migrada queda como una abierta completa,
       // igual que hacía el viejo abrirPrimada (productos + fecha de hoy si estaba por definir).
       const defs = (s.settings.defaultProducts && s.settings.defaultProducts.length) ? s.settings.defaultProducts : catalogoBase();
-      const productos = normProducts(p.productos && p.productos.length ? p.productos : defs);
+      const productos = normProducts(Array.isArray(p.productos) && (p.productos.length || p.estado !== 'programada') ? p.productos : defs);   // [] = los quitaron todos: no reaparecen
       const fecha = fechaOpcional(p.fecha);          // día OPCIONAL: fecha completa conserva día; resto = '' (sin día)
       const asisRaw = Array.isArray(p.asistencias) ? p.asistencias : (Array.isArray(p.asistentes) ? p.asistentes : []);
       const asistencias = asisRaw.map(a => {
@@ -335,7 +340,7 @@
 
   // --- estado de sincronización (alimenta el indicador "sin sincronizar" del header) ---
   const sync = { pendientes: 0, error: null };
-  function emitSync() { const snap = { pendientes: sync.pendientes, error: sync.error }; syncListeners.forEach(fn => fn(snap)); }
+  function emitSync() { const snap = { pendientes: sync.pendientes, error: sync.error, tipo: sync.tipo }; syncListeners.forEach(fn => fn(snap)); }
   function subscribeSync(fn) { syncListeners.push(fn); }
   function syncState() { return { pendientes: sync.pendientes, error: sync.error }; }
 
@@ -355,22 +360,46 @@
     Api.commit(state, target);
   }
   if (Api && Api.onQueueChange) {
-    Api.onQueueChange(function (snap) { sync.pendientes = snap.pendientes; sync.error = snap.error; emitSync(); });
+    Api.onQueueChange(function (snap) { sync.pendientes = snap.pendientes; sync.error = snap.error; sync.tipo = snap.tipo; emitSync(); });
   }
+  // Api compara y mezcla filas con la MISMA forma que usa el modelo.
+  if (Api && Api.usarNormalizador) Api.usarNormalizador(p => migrate({ settings: state ? state.settings : null, personas: [], primadas: [p] }).primadas[0]);
 
   // load() ASYNC: hidrata el AppState desde Api (Supabase o espejo local) y le aplica migrate()
   // (reusa el normalizador tolerante). Superpone el activePrimadaId local. Nunca rompe al cargar.
   async function load() {
     try {
-      const raw = Api ? await Api.load() : null;
+      const raw = Api ? await Api.load({ antes: flushQuiet }) : null;
       state = migrate(raw);
+      if (Api && Api.sombrear) Api.sombrear(state.primadas);
     } catch (e) { state = defaultState(); }
     const localActive = loadLocalActiveId();
     if (localActive && state.primadas.some(p => p.id === localActive)) state.activePrimadaId = localActive;
+    if (state.primadas.length) mirrorLocal();   // quien solo miró también la tiene al reabrir sin red
     return state;
   }
 
-  function notify() { listeners.forEach(fn => fn(state)); }
+  // Relee la nube SIN perder lo local (Api reaplica lo que falta enviar). La disparan el aviso de otro celular, volver a
+  // la app y un cambio rechazado. No redibuja si no cambió nada. false = sin red: queda lo que había.
+  let pedido = 0, aplicado = 0;
+  async function refrescar(opts) {
+    if (!Api || !state) return false;
+    const n = ++pedido; let raw;
+    try { raw = await Api.load(Object.assign({ antes: flushQuiet, sinCache: true }, opts)); } catch (e) { return false; }
+    if (!raw || n < aplicado) return false;     // ya se aplicó una lectura más nueva
+    aplicado = n;
+    raw.primadas.forEach(p => { if (p.consumos == null) { const q = findPrimada(p.id); p.consumos = q ? q.consumos : []; } });
+    const activa = state.activePrimadaId, antes = JSON.stringify(state);
+    state = migrate(raw);
+    if (state.primadas.some(p => p.id === activa)) state.activePrimadaId = activa;
+    if (Api.sombrear) Api.sombrear(state.primadas);
+    mirrorLocal();
+    if (JSON.stringify(state) !== antes) notify(true);
+    return true;
+  }
+
+  // remoto = el cambio viene de otro celular: la Vista no toca una hoja donde se está escribiendo.
+  function notify(remoto) { listeners.forEach(fn => fn(state, { remoto: !!remoto })); }
 
   // Refresca el espejo local (caché de lectura) sin tocar la red. Para cambios LOCALES
   // (p.ej. activePrimadaId) que igual deben sobrevivir a un refresh en este dispositivo.
@@ -546,7 +575,13 @@
       return p.estado === 'cerrada' || (/^\d{4}-\d{2}-\d{2}$/.test(String(p.fecha || '')) && p.fecha < Util.diaDeFiesta());
     },
     // ¿Su saldo cuenta como deuda? Las que NO tienen día no se pueden ubicar en el tiempo: cuentan salvo que sea la activa.
-    enCobro(p) { return select.faseCobro(p) || (!!p && !p.fecha && p.id !== state.activePrimadaId); },
+    // De un mes ya pasado, en cobro; de un mes que no llegó, no.
+    enCobro(p) {
+      if (select.faseCobro(p)) return true;
+      if (!p || p.fecha) return false;
+      const mes = String(p.mesContable || ''), hoy = Util.currentMonth();
+      return mes === hoy ? p.id !== state.activePrimadaId : mes < hoy;
+    },
     deudores(primada) {
       return (primada.asistencias || [])
         .map(a => ({ personaId: a.personaId, saldo: select.saldoDe(primada, a) }))
@@ -624,7 +659,7 @@
     esFutura(primada, activeId) {
       const act = state ? state.primadas.find(p => p.id === activeId) : null;
       const ref = act ? String(act.mesContable || '') : '';
-      return !!ref && primada.id !== activeId && String(primada.mesContable || '') > ref;
+      return !!ref && primada.id !== activeId && !select.enCobro(primada) && String(primada.mesContable || '') > ref;   // lo que ya pasó no es próximo
     },
     primadasProximas(activeId) {
       return (state ? state.primadas : []).filter(p => select.esFutura(p, activeId))
@@ -756,7 +791,16 @@
     // Ajustes no hay total in-place que dependa del cover, así que no hace falta re-renderizar por tecla (los
     // totales del detalle se refrescan al cerrar Ajustes). Esto BLINDA contra el `change` perdido en Android:
     // el valor queda guardado aunque el blur nunca dispare. Sin quiet (change/blur): commit normal (re-render).
+    // Una cuenta que YA se está cobrando no cambia de precio: antes de tocar el vigente, conserva el que tenía.
     setCover({ ahorrador, invitado } = {}, opts = {}) {
+      const nuevo = { ahorrador: ahorrador != null ? Number(ahorrador) || 0 : state.settings.cover.ahorrador, invitado: invitado != null ? Number(invitado) || 0 : state.settings.cover.invitado };
+      const cambia = nuevo.ahorrador !== state.settings.cover.ahorrador || nuevo.invitado !== state.settings.cover.invitado;
+      if (cambia) state.primadas.forEach(p => {
+        // Sin mirar cuál está activa (eso es de cada celular): solo si su día o su mes ya pasó.
+        if (p.estado === 'cerrada' || p.coverPropio || !(select.faseCobro(p) || (!p.fecha && String(p.mesContable) < Util.currentMonth()))) return;
+        p.cover = { ...state.settings.cover }; p.coverPropio = true;
+        pushUpsert({ kind: 'primada', id: p.id });
+      });
       if (ahorrador != null) state.settings.cover.ahorrador = Number(ahorrador) || 0;
       if (invitado != null) state.settings.cover.invitado = Number(invitado) || 0;
       if (opts.quiet) commitQuiet({ kind: 'settings' });   // input en vivo: modelo + upsert debounced, sin re-render
@@ -832,7 +876,7 @@
       if (!/^\d{4}-\d{2}$/.test(String(mes))) return;
       p.mesContable = mes;
       const d = diaDeFecha(p.fecha);
-      p.fecha = d ? (mes + '-' + String(d).padStart(2, '0')) : '';
+      p.fecha = d ? fechaOpcional(mes + '-' + String(d).padStart(2, '0')) : '';
       commitQuiet({ kind: 'primada', id });
     },
     // Editar el DÍA (opcional) dentro del mes de la primada. Vacío/0/fuera de rango = SIN día (''); 1–31 = fecha completa.
@@ -840,13 +884,14 @@
       const p = findPrimada(id); if (!p) return;
       const mes = mesPrefijo(p.mesContable); if (!mes) return;
       const n = Number(dia);
-      p.fecha = (dia !== '' && dia != null && n >= 1 && n <= 31) ? (mes + '-' + String(n).padStart(2, '0')) : '';
+      p.fecha = (dia !== '' && dia != null && n >= 1 && n <= 31) ? fechaOpcional(mes + '-' + String(n).padStart(2, '0')) : '';
       commitQuiet({ kind: 'primada', id });
     },
     // Al CERRAR se SELLA el cover vigente en el snapshot (historia congelada): de ahí en más coverDe usa
     // primada.cover, ya no settings. Antes de cerrar, una abierta deriva del cover vigente (ver coverDe).
     cerrarPrimada(id) { const p = findPrimada(id); if (!p) return; if (!p.coverPropio) p.cover = { ...state.settings.cover }; p.estado = 'cerrada'; commit({ kind: 'primada', id }); },
-    reabrirPrimada(id) { const p = findPrimada(id); if (!p) return; p.estado = 'abierta'; commit({ kind: 'primada', id }); },
+    // Reabrir conserva el cover con que se cerró (si no, tomaba el de hoy y al cerrar de nuevo se perdía el original).
+    reabrirPrimada(id) { const p = findPrimada(id); if (!p) return; if (p.estado === 'cerrada') p.coverPropio = true; p.estado = 'abierta'; commit({ kind: 'primada', id }); },
     borrarPrimada(id) {
       state.primadas = state.primadas.filter(p => p.id !== id);
       if (state.activePrimadaId === id) state.activePrimadaId = state.primadas[0] ? state.primadas[0].id : null;
@@ -1030,14 +1075,14 @@
         const i = p.consumos.findIndex(c => c.id === evt.consumo.id);
         if (i >= 0) { p.consumos[i] = evt.consumo; cambio = true; }
       }
-      if (cambio) { notify(); mirrorLocal(); }
+      if (cambio) { notify(true); mirrorLocal(); }
     },
     // replaceConsumos: SNAPSHOT de reconciliación (al (re)conectar el canal). Reemplaza la lista de
     // consumos de la primada con la verdad de la nube → recupera eventos perdidos durante una desconexión.
     replaceConsumos(primadaId, consumos) {
       const p = findPrimada(primadaId); if (!p) return;
       p.consumos = Array.isArray(consumos) ? consumos.slice() : [];
-      notify(); mirrorLocal();
+      notify(true); mirrorLocal();
     },
 
     // ----- infra -----
@@ -1046,7 +1091,7 @@
     replaceState(raw) { state = migrate(raw); commit({ local: true }); },
   };
 
-  const Store = { load, subscribe, subscribeSync, syncState, flushQuiet, select, actions, defaultState, migrate };
+  const Store = { load, refrescar, subscribe, subscribeSync, syncState, flushQuiet, select, actions, defaultState, migrate };
   root.Store = Store;
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = { Store, defaultState, migrate, select, actions, normProducts };

@@ -17,7 +17,7 @@
 <meta name="apple-mobile-web-app-title" content="Primadapp">
 <!-- build de ESTE HTML (sellado por scripts/stamp-sw.js). Verdad de tierra de qué versión corre:
      el check de versión compara version.json contra ESTO (no contra localStorage, que podía mentir). -->
-<meta name="build" content="20261221-184208-556ea90">
+<meta name="build" content="20261221-193405-35e88ee">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -58,7 +58,7 @@
   body{
     height:100%;
     overflow:hidden;                 /* el scroll vive en .app-scroll; el body no scrollea */
-    touch-action:pan-y;
+    touch-action:pan-y pinch-zoom;   /* pan-y solo BLOQUEABA ampliar con dos dedos */
     overscroll-behavior:none;
     font-family:"Instrument Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--paper);
     line-height:1.4;-webkit-font-smoothing:antialiased;
@@ -109,7 +109,8 @@
   /* ---------- Encabezado ---------- */
   .topbar{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);padding:var(--space-2) 0 var(--space-3);margin-bottom:var(--space-4)}
   /* Detalle: "‹ Inicio" arriba y el nombre de la primada como TÍTULO debajo, a la izquierda. */
-  .topbar.det{flex-wrap:wrap;gap:var(--space-2);margin-bottom:var(--space-3)}
+  .topbar{flex-wrap:wrap}   /* letra del sistema grande: los botones bajan, no se salen */
+  .topbar.det{gap:var(--space-2);margin-bottom:var(--space-3)}
   /* Header bajo el Dynamic Island: suma el safe-area-inset-top SOLO donde el inset existe
      (PWA standalone / nativo). El @supports evita agregar espacio de más en Safari normal. */
   @supports (padding-top: env(safe-area-inset-top)){
@@ -350,7 +351,9 @@
   .toast.over-sheet.show{transform:translateX(-50%) translateY(0)}
 
   /* Indicador de sincronización con la nube (lo crea View.renderSync). Discreto, esquina superior. */
-  .sync-indicator{position:fixed;top:var(--space-2);right:var(--space-2);z-index:1300;font-size:11px;font-weight:700;padding:var(--space-1) var(--space-3);border-radius:var(--radius-xl);background:var(--paper-3);color:var(--ink-soft);border:1px solid var(--line);box-shadow:0 6px 18px -10px rgba(0,0,0,.6)}
+  .login-sent .add-link{align-self:center}
+  .login-err{color:var(--alert);font-size:16px;font-weight:500;line-height:1.4}
+  .sync-indicator{pointer-events:none;position:fixed;top:var(--space-2);right:var(--space-2);z-index:1300;font-size:11px;font-weight:700;padding:var(--space-1) var(--space-3);border-radius:var(--radius-xl);background:var(--paper-3);color:var(--ink-soft);border:1px solid var(--line);box-shadow:0 6px 18px -10px rgba(0,0,0,.6)}
   .sync-indicator.err{background:var(--alert-bg);color:var(--alert);border-color:var(--alert)}
 
   /* Pantalla de login (auth gate, magic link) */
@@ -396,6 +399,12 @@
      texto centrado → parecen botones grandes. appearance:none los ciñe al alto real del .ti (el picker
      sigue abriéndose al tocar) y text-align:left los vuelve campo, no botón. */
   .ti[type="date"],.ti[type="month"]{-webkit-appearance:none;appearance:none;text-align:left}
+  .grid2.cfg-fecha{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}   /* que el año del mes no se corte */
+  /* Sin adornos del navegador: ni flechitas en los números ni su ícono de calendario. El mes lleva el mismo chevron que .sel. */
+  input[type="number"]{-moz-appearance:textfield;appearance:textfield}
+  input[type="number"]::-webkit-inner-spin-button,input[type="number"]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+  .ti[type="month"]{position:relative;padding-right:calc(var(--space-3) + 22px);background:var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%238aa3a0' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") no-repeat right var(--space-3) center;background-size:16px}
+  .ti[type="month"]::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0}
   .ti:focus{outline:none;border-color:var(--accent)}
   .ti.name{font-family:"Instrument Sans",sans-serif;font-weight:700;font-size:18px}
   .ti:disabled{opacity:.6}
@@ -975,14 +984,14 @@
   <!-- ?v=__BUILD__ lo estampa scripts/stamp-sw.js (hook pre-commit), sincronizado con CACHE_VERSION.
        En iOS WKWebView el HTML recarga fresco pero el .js puede servirse del HTTP cache si la URL no
        cambia; el ?v= fuerza una URL distinta por build → cada deploy trae el código nuevo. -->
-  <script src="js/config.js?v=20261221-184208-556ea90"></script>
-  <script src="js/util.js?v=20261221-184208-556ea90"></script>
-  <script src="js/emojis.js?v=20261221-184208-556ea90"></script>
-  <script src="js/api.js?v=20261221-184208-556ea90"></script>
-  <script src="js/auth.js?v=20261221-184208-556ea90"></script>
-  <script src="js/store.js?v=20261221-184208-556ea90"></script>
-  <script src="js/view.js?v=20261221-184208-556ea90"></script>
-  <script src="js/controller.js?v=20261221-184208-556ea90"></script>
+  <script src="js/config.js?v=20261221-193405-35e88ee"></script>
+  <script src="js/util.js?v=20261221-193405-35e88ee"></script>
+  <script src="js/emojis.js?v=20261221-193405-35e88ee"></script>
+  <script src="js/api.js?v=20261221-193405-35e88ee"></script>
+  <script src="js/auth.js?v=20261221-193405-35e88ee"></script>
+  <script src="js/store.js?v=20261221-193405-35e88ee"></script>
+  <script src="js/view.js?v=20261221-193405-35e88ee"></script>
+  <script src="js/controller.js?v=20261221-193405-35e88ee"></script>
 
   <!-- PWA + propagación de versión (modelo de Otrofestiv) — fuerza la versión nueva en iOS SIN
        depender solo del SW (WKWebView lo termina entre sesiones, su controllerchange es flaky).

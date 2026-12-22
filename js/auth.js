@@ -30,6 +30,18 @@
     return s ? s.user : null;
   }
 
+  // Los errores del servicio llegan en inglés: acá se dicen en castellano y con el siguiente paso.
+  function enCastellano(msg, resp) {
+    const m = String(msg || ''), seg = /after (\d+) second/i.exec(m);
+    if (seg) return 'Esperá ' + seg[1] + ' segundos y volvé a intentar.';
+    if (/rate limit|too many/i.test(m)) return 'Se pidieron muchos códigos seguidos. Probá de nuevo en un rato.';
+    if (/fetch|network|load failed|conexi/i.test(m)) return 'No hay conexión. Probá de nuevo en un momento.';
+    if (/signups? not allowed|not authorized/i.test(m)) return 'Ese correo no tiene acceso.';
+    if (/expired|invalid.*(token|otp)|(token|otp).*invalid/i.test(m)) return 'Ese código no sirve o ya venció. Pedí otro.';
+    if (/email.*invalid|invalid.*email|validate email/i.test(m)) return 'Revisá el correo: algo no está bien escrito.';
+    return resp;
+  }
+
   // Envía el magic link al email. redirectTo = la propia app (vuelve aquí autenticado).
   // No crea cuentas nuevas si el proyecto está en "invite only"; con signups abiertos, crea al entrar.
   // Envía el CÓDIGO por correo. COPIA EXACTA de Otrofestiv: SIN emailRedirectTo (pasarlo hace que
@@ -38,7 +50,7 @@
   async function signIn(email) {
     const c = client(); if (!c) throw new Error('Auth no disponible');
     const { error } = await c.auth.signInWithOtp({ email: String(email || '').trim(), options: { shouldCreateUser: true } });
-    if (error) throw new Error(error.message || 'No se pudo enviar el código');
+    if (error) throw new Error(enCastellano(error.message, 'No se pudo enviar el código. Probá de nuevo.'));
     return true;
   }
 
@@ -48,7 +60,7 @@
   async function verifyOtp(email, token) {
     const c = client(); if (!c) throw new Error('Auth no disponible');
     const { error } = await c.auth.verifyOtp({ email: String(email || '').trim(), token: String(token || '').trim(), type: 'email' });
-    if (error) throw new Error(error.message || 'Código inválido o vencido');
+    if (error) throw new Error(enCastellano(error.message, 'No se pudo revisar el código. Probá de nuevo.'));
     return true;
   }
 

@@ -121,7 +121,15 @@
     const ap = Store.select.activePrimada(); const a = ap && (ap.asistencias || []).find(x => x.personaId === pid);
     return a ? Store.select.totalAsistencia(ap, a) : 0;
   }
+  // El error queda escrito en la hoja (un toast de 2 segundos no se alcanza a leer) y el foco vuelve al campo.
+  function loginFalla(msg) { ui.loginError = msg || 'Algo falló. Probá de nuevo.'; rerender(); enfocar(ui.loginEstado === 'sent' ? 'login-codigo' : 'login-email'); }
+  function pedirCodigo(otro) {
+    Promise.resolve(Auth && Auth.signIn(ui.loginEmail))
+      .then(() => { ui.loginEstado = 'sent'; ui.loginError = null; ui.loginCodigo = ''; rerender(); if (otro) View.toast('Te mandamos otro código', 'ok'); enfocar('login-codigo'); })
+      .catch((err) => loginFalla(err && err.message));
+  }
   function pedirLogin(b, act) {
+    ui.loginError = null; ui.loginCodigo = '';
     ui.overlayPrevio = ui.overlay;   // la hoja de cuenta vuelve tras entrar (su "Ya pagué" se reanuda ahí)
     ui.overlay = 'login'; ui.loginEstado = 'form';
     ui.loginMotivo = REPETIBLES[act] || null;
@@ -175,11 +183,11 @@
     est.precioManual = true; est.precioDe = '';
     notaPrecio(caja, w);
   }
-  function rerender() {
+  function rerender(opts) {
     ui.sesion = sesionActiva;
     ui.authEstado = backendOn() ? (sesionActiva ? 'in' : 'out') : 'placeholder';
     fijarOrdenBalance();
-    View.render(Store.select.state(), ui);
+    View.render(Store.select.state(), ui, opts);
     emparejarHistory();
     sincronizarVivo(); sincronizarPresencia(); refrescarSync();
   }
@@ -240,7 +248,7 @@
     if (!id) { if (ui.presentes && ui.presentes.length) { ui.presentes = []; } return; }
     presencia = root.Api.subscribePresence(id, { nombre: miNombre(), apuntando: 0 }, (lista, ownKey) => {
       ui.presentes = (lista || []).filter(m => m._key !== ownKey);
-      rerender();
+      rerender({ remoto: true });
     });
   }
   // Avisa "estoy apuntando" al registrar consumo (se apaga solo a los ~3s).
@@ -295,7 +303,7 @@
       if (Auth && Auth.enabled()) {
         if (sesionActiva) {
           if (!root.confirm || root.confirm('¿Cerrar sesión?')) { Auth.signOut(); View.toast('Sesión cerrada'); }
-        } else { ui.overlay = 'login'; ui.loginEstado = 'form'; rerender(); }
+        } else { ui.overlay = 'login'; ui.loginEstado = 'form'; ui.loginError = null; ui.loginCodigo = ''; rerender(); }
       } else { View.toast('Sesión no disponible'); }
       return;
     }
@@ -331,31 +339,23 @@
       case 'login-enviar': {
         const inp = document.getElementById('login-email');
         const email = (inp && inp.value || '').trim();
-        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { View.toast('Correo no válido', 'err'); return; }
-        b.disabled = true;
         ui.loginEmail = email;
-        Promise.resolve(Auth && Auth.signIn(email))
-          .then(() => { ui.loginEstado = 'sent'; rerender(); })
-          .catch((err) => { View.toast(err && err.message ? err.message : 'No se pudo enviar el código', 'err'); ui.loginEstado = 'form'; rerender(); });
-        return;
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { loginFalla('Revisá el correo: algo no está bien escrito.'); return; }
+        b.disabled = true; pedirCodigo(); return;
       }
+      case 'login-reenviar': b.disabled = true; pedirCodigo(true); return;
       // Verifica el CÓDIGO pegado → sesión EN ESTE dispositivo. El onChange (gate) cierra la hoja y carga.
       case 'login-verificar': {
         const inp = document.getElementById('login-codigo');
-        const code = (inp && inp.value || '').replace(/\s/g, '').trim();
-        if (!/^\d{4,10}$/.test(code)) { View.toast('Revisá el código: son los números del correo', 'err'); return; }   // Supabase OTP = 6–10 dígitos
+        const code = ui.loginCodigo = (inp && inp.value || '').replace(/\s/g, '').trim();
+        if (!/^\d{4,10}$/.test(code)) { loginFalla('Escribí los números que llegaron al correo.'); return; }   // Supabase OTP = 6–10 dígitos
         b.disabled = true;
         Promise.resolve(Auth && Auth.verifyOtp(ui.loginEmail, code))
-          .then(() => { View.toast('Sesión iniciada'); /* onChange cierra y recarga */ })
-          .catch((err) => {
-            b.disabled = false;
-            // Un fallo de RED no es un código vencido: decirlo distinto evita que pidan códigos sin sentido.
-            const red = /fetch|network|failed to|conexi/i.test(String((err && err.message) || ''));
-            View.toast(red ? 'No hay conexión. Probá de nuevo en un momento.' : 'Ese código no sirve o ya venció. Tocá «Otro correo» y pedí uno nuevo.', 'err');
-          });
+          .then(() => { ui.loginError = null; ui.loginCodigo = ''; View.toast('Sesión iniciada', 'ok'); /* onChange cierra y recarga */ })
+          .catch((err) => loginFalla(err && err.message));
         return;
       }
-      case 'login-reset': ui.loginEstado = 'form'; rerender(); return;
+      case 'login-reset': ui.loginEstado = 'form'; ui.loginError = null; ui.loginCodigo = ''; rerender(); enfocar('login-email'); return;
 
       // Borrar mi cuenta (Apple 5.1.1(v)): revoca el login + anonimiza la auditoría; el libro colectivo
       // (primadas/consumos) se CONSERVA. RPC delete_own_account. Tras el éxito, signOut → el onChange
@@ -638,7 +638,12 @@
       }
 
       // ----- gestión de productos del evento (en el overlay Configurar) -----
-      case 'remove-producto': A.removeProducto(prm, id); break;
+      case 'remove-producto': {
+        const p = Store.select.activePrimada(), pr = p && p.productos.find(x => x.id === id); if (!pr) return;
+        const n = p.consumos.filter(c => c.productoId === id).reduce((s, c) => s + c.cantidad, 0);
+        if (n && root.confirm && !root.confirm(`¿Quitar ${pr.nombre}? Se ${n === 1 ? 'borra 1 consumo ya apuntado' : 'borran ' + n + ' consumos ya apuntados'}: ${Util.peso(n * pr.precioVenta)} menos en la cuenta.`)) return;
+        A.removeProducto(prm, id); break;
+      }
       case 'add-producto': {
         // Sugerido (no puesto a mano) → lo decide el Store al guardar, con lo que haya en ESE momento: nunca choca.
         const emojiEl = document.getElementById('pn-emoji') || { value: '', dataset: {} };
@@ -915,6 +920,8 @@
       const sig = { 'pn-emoji': 'pn-nombre', 'pn-nombre': 'pn-costo', 'pn-costo': 'pn-venta' }[id];
       if (sig) { const n = document.getElementById(sig); if (n) { ev.preventDefault(); n.focus(); } return; }
       const act = id === 'na-nombre' ? 'add-asis-nuevo'
+        : id === 'login-email' ? 'login-enviar'
+        : id === 'login-codigo' ? 'login-verificar'
         : id === 'pn-venta' ? 'add-producto'
         : id === 'llave-breb' ? 'guardar-llave-enviar'
         : id === 'np-nombre' ? 'add-persona' : null;
@@ -958,6 +965,29 @@
     try { if (root.__hideSplash) root.__hideSplash(); } catch (_) {}
   }
 
+  let ultimoUid, soltarCambios = null, alDiaTimer = null, alDiaTodo = false;
+  // Releer la nube sin perder lo local. Se junta en una sola lectura si llegan varios avisos seguidos.
+  function ponerAlDia(opts) {
+    if (!(opts && opts.sinConsumos)) alDiaTodo = true;
+    clearTimeout(alDiaTimer);
+    alDiaTimer = setTimeout(async () => {
+      const todo = alDiaTodo; alDiaTodo = false;
+      if (!yaCargo || root.Api.mode() !== 'supabase') return;
+      await root.Api.flush();
+      const abierta = ui.view === 'detalle' ? activeId() : null;
+      await Store.refrescar(todo ? undefined : { sinConsumos: true });
+      if (abierta && !Store.select.state().primadas.some(p => p.id === abierta)) { volverHome(); View.toast('Esa primada la eliminaron desde otro celular'); }
+    }, 300);
+  }
+  // Sin SDK (el CDN no bajó): se vuelve a pedir y, cuando llega, la app se conecta sola y vacía la cola.
+  function pedirSdk(cred) {
+    if (pedirSdk.en || typeof document === 'undefined') return; pedirSdk.en = true;
+    const t = document.createElement('script'); t.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+    t.onerror = () => { t.remove(); setTimeout(() => { pedirSdk.en = false; pedirSdk(cred); }, 10000); };
+    t.onload = () => { root.Api.init(cred); appIniciada = false; gate(); };
+    document.head.appendChild(t);
+  }
+
   // Auth OPT-IN (no gate): la app SIEMPRE entra; el login se abre desde el ícono de perfil.
   // Con sesión, los datos vienen de Supabase; sin sesión, lo que el backend permita (RLS). Al cambiar
   // Carga el email de la sesión (presencia). Al obtenerlo, re-render → re-suscribe la presencia con el nombre real.
@@ -976,6 +1006,11 @@
       // (RLS rechaza al anon). Al iniciar/cerrar sesión recargamos (para traer/soltar lo que RLS permita).
       if (root.Api && root.Api.setMode) root.Api.setMode('supabase');
       Auth.onChange((session) => {
+        // El SDK avisa también al renovar la sesión o al volver a la app: si es la misma persona no hay nada que recargar.
+        const uid = (session && session.user && session.user.id) || null;
+        if (uid) setTimeout(() => root.Api.flush(), 0);   // lo que quedó esperando a que hubiera sesión
+        if (uid === ultimoUid) return;
+        ultimoUid = uid;
         sesionActiva = !!session;
         cargarMiEmail();                        // para la presencia ("quién está apuntando")
         if (View.renderAuthButton) View.renderAuthButton(sesionActiva ? 'in' : 'out');
@@ -985,7 +1020,8 @@
         Promise.resolve(iniciarApp()).then(() => { if (sesionActiva) reanudarIntento(); });
       });
       const session = await Auth.getSession();
-      sesionActiva = !!session;
+      sesionActiva = !!session; ultimoUid = (session && session.user && session.user.id) || null;
+      if (!soltarCambios) soltarCambios = root.Api.subscribeCambios(() => ponerAlDia({ sinConsumos: true }));
       cargarMiEmail();
     }
     await iniciarApp();                         // entra directo en LECTURA (login solo al editar)
@@ -998,9 +1034,14 @@
     // (CONFIG.backendEnabled). Con backend → modo 'supabase' + auth gate. Sin backend (flag false, o
     // sin SDK en tests/offline) → modo 'local': la app corre sobre localStorage, sin login, usable ya.
     if (root.CONFIG && root.CONFIG.backendEnabled && root.Api && root.CONFIG.supabase) {
-      root.Api.init({ url: root.CONFIG.supabase.url, anonKey: root.CONFIG.supabase.anonKey });
+      const cred = { url: root.CONFIG.supabase.url, anonKey: root.CONFIG.supabase.anonKey };
+      root.Api.onSinSdk = () => pedirSdk(cred);
+      root.Api.onRechazo((msg) => { View.toast(msg, 'err'); ponerAlDia(); });
+      root.Api.init(cred);
+      root.addEventListener('online', () => ponerAlDia());
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') ponerAlDia(); });
     }
-    Store.subscribe(rerender);                 // re-render completo en cada commit del Store
+    Store.subscribe((_s, o) => rerender(o));                 // re-render completo en cada commit del Store
     if (Store.subscribeSync) Store.subscribeSync(s => { ultimoSync = s; refrescarSync(); });
     init();
     await gate();                              // auth gate: login o app

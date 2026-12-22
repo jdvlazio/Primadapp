@@ -48,10 +48,26 @@ function makeFakeSupabase() {
   const tablas = { personas: new Map(), primadas: new Map(), settings: new Map(), consumos: new Map() };
   function thenable(result) { return { then: (res) => Promise.resolve(result).then(res) }; }
   function write(store, rowOrRows) { const arr = Array.isArray(rowOrRows) ? rowOrRows : [rowOrRows]; arr.forEach(r => store.set(r.id, JSON.parse(JSON.stringify(r)))); return thenable({ data: arr, error: null }); }
+  const val = (r, col) => { const m = /^data->>(.+)$/.exec(col); const v = m ? (r.data || {})[m[1]] : r[col]; return v === undefined ? null : v; };
+  const tope = { n: Infinity };
+  function consulta(store, fin) {
+    const f = []; let rango = null, desde = null; const q = {
+      gt(c, v) { desde = v; return q; }, limit() { return q; },
+      eq(c, v) { f.push([c, v]); return q; }, is(c, v) { f.push([c, v]); return q; }, select() { return q; },
+      order() { return q; }, range(a, b) { rango = [a, b]; return q; },
+      then(res, rej) {
+        let rows = Array.from(store.values()).filter(r => f.every(([c, v]) => val(r, c) === v));
+        rows.sort((a, b) => (a.id < b.id ? -1 : 1)); if (desde != null) rows = rows.filter(r => r.id > desde);
+        if (rango) rows = rows.slice(rango[0], rango[1] + 1);
+        rows = JSON.parse(JSON.stringify(rows.slice(0, tope.n)));
+        return Promise.resolve({ data: fin(rows), error: null }).then(res, rej);
+      },
+    }; return q;
+  }
   const channels = [];
   const rpcCalls = []; let rpcResult = { data: null, error: null };
   return {
-    _tablas: tablas,
+    _tablas: tablas, _tope: tope,
     _channels: channels,
     // RPC fake (delete_own_account, etc.): registra la llamada y devuelve el resultado configurado.
     _rpcCalls: rpcCalls,
@@ -76,14 +92,9 @@ function makeFakeSupabase() {
       const store = tablas[nombre];
       if (!store) return { select: () => thenable({ data: null, error: { message: 'tabla desconocida ' + nombre } }) };
       return {
-        // select() es awaitable Y encadenable con .eq() (filtro por columnas).
-        select() {
-          const filtros = []; const q = {
-            eq(col, val) { filtros.push([col, val]); return q; },
-            then(res) { const rows = Array.from(store.values()).filter(r => filtros.every(([c, v]) => r[c] === v)).map(r => JSON.parse(JSON.stringify(r))); return Promise.resolve({ data: rows, error: null }).then(res); },
-          };
-          return q;
-        },
+        // select()/update() son awaitables Y encadenables, como el SDK. `_tope` imita el máximo de filas por consulta.
+        select() { return consulta(store, rows => rows); },
+        update(cambio) { return consulta(store, rows => { rows.forEach(r => store.set(r.id, Object.assign({}, store.get(r.id), JSON.parse(JSON.stringify(cambio))))); return rows; }); },
         upsert(rowOrRows) { return write(store, rowOrRows); },
         insert(rowOrRows) { return write(store, rowOrRows); },   // consumos usan insert (no upsert)
         delete() {
@@ -316,6 +327,47 @@ section('load() async contra Supabase (fake en memoria)');
     await Api.flush();
     check('al reconectar → la cola se vacía (0 pendientes)', Api.queueState().pendientes === 0);
     check('al reconectar → la fila llegó al backend', net._store.has('per_a'));
+  }
+
+  /* ====================== 6c. Dos celulares: se envía solo lo que cambió ====================== */
+  section('Dos celulares sobre la misma primada: ninguno pisa al otro');
+  {
+    const cp = o => JSON.parse(JSON.stringify(o));
+    const fake = makeFakeSupabase(), T = fake._tablas.primadas;
+    Api.init({ client: fake });
+    const st = sampleState(), p = st.primadas[0], id = p.id;
+    p.estado = 'abierta'; p.asistencias.forEach(a => { a.pagado = false; });
+    Api.sombrear([]); await Api.commit(st, { kind: 'primada', id }); await Api.flush();
+    const otro = fn => { const f = cp(T.get(id)); fn(f); f.data.rev = 'otro' + Math.random(); T.set(id, f); };
+    const [x, y] = p.asistencias;
+    // Otro celular marca un pago y agrega un producto; este, que no se enteró, marca otro pago.
+    otro(f => { f.data.asistencias[0].pagado = true; f.data.productos.push({ id: 'nuevo', nombre: 'Ron', emoji: '🍹', costoNeto: 1, precioVenta: 2, aportadoPor: null }); });
+    y.pagado = true; await Api.commit(st, { kind: 'primada', id }); await Api.flush();
+    let f = T.get(id);
+    check('quedan los dos pagos', f.data.asistencias.every(a => a.personaId !== x.personaId && a.personaId !== y.personaId || a.pagado));
+    check('queda el producto del otro', f.data.productos.some(q => q.id === 'nuevo'));
+    // El otro cerró la cuenta: entra el pago, no el precio.
+    const avisos = []; Api.onRechazo(m => avisos.push(m));
+    otro(g => { g.estado = 'cerrada'; }); const antes = f.data.productos[0].precioVenta;
+    y.pagado = false; p.productos[0].precioVenta = 999999; await Api.commit(st, { kind: 'primada', id }); await Api.flush();
+    f = T.get(id);
+    check('sigue cerrada y el pago entra', f.estado === 'cerrada' && f.data.asistencias.find(a => a.personaId === y.personaId).pagado === false);
+    eq('…pero el precio no', f.data.productos[0].precioVenta, antes);
+    check('y se avisa en castellano', avisos.length === 1 && /ya estaba cerrada/.test(avisos[0]));
+    // Alguien la eliminó: no revive.
+    T.delete(id); y.pagado = true; await Api.commit(st, { kind: 'primada', id }); await Api.flush();
+    check('eliminada no revive', !T.has(id) && /ya no está/.test(avisos[1] || ''));
+    eq('cola vacía', Api.queueState().pendientes, 0);
+    // Dos celulares agregan a la misma persona y uno ya le marcó el pago: no se pierde.
+    p.productos.length = 0; Api.sombrear([]); T.delete(id); await Api.commit(st, { kind: 'primada', id }); await Api.flush();
+    otro(g => { g.data.asistencias.push({ personaId: 'zoe', estadoEnEseMomento: 'invitado', rol: 'asistente', coverExonerado: false, pagado: true }); });
+    p.asistencias.push({ personaId: 'zoe', estadoEnEseMomento: 'invitado', rol: 'asistente', coverExonerado: false, pagado: false });
+    await Api.commit(st, { kind: 'primada', id }); await Api.flush();
+    check('agregada en los dos: queda una vez y con su pago', T.get(id).data.asistencias.filter(a => a.personaId === 'zoe' && a.pagado).length === 1 && T.get(id).data.asistencias.length === p.asistencias.length);
+    // El servicio corta en un máximo de filas: se pide por páginas.
+    fake._tope.n = 2;
+    for (let i = 0; i < 5; i++) fake._tablas.consumos.set('k' + i, consumoRowOf(id, { id: 'k' + i, personaId: x.personaId, productoId: 'cz', cantidad: 1, apuntadoPor: null, createdAt: null }));
+    eq('trae todos los consumos aunque la nube corte', (await Api.fetchConsumos(id)).length, 5);
   }
 
   /* ====================== 7. Fallback a 'local' (Node/jsdom sin SDK) ====================== */

@@ -333,7 +333,7 @@
   }
   function asisDe(p, pid) { return (p.asistencias || []).find(a => a.personaId === pid) || null; }
   // Primada de un MES PASADO y abierta: se puede anotar el cover de entonces (registro histórico, v7).
-  function coverDeEntonces(p) { return p.estado !== 'cerrada' && String(p.mesContable || '') < Util.currentMonth(); }
+  function coverDeEntonces(p) { return p.estado !== 'cerrada' && (String(p.mesContable || '') < Util.currentMonth() || S().enCobro(p)); }
   function porNombre(a, b) {
     return nombrePersona(a.personaId).localeCompare(nombrePersona(b.personaId), (root.CONFIG || {}).locale, { sensitivity: 'base' });
   }
@@ -1475,7 +1475,7 @@
   function wizardPaso3(state, w) {
     const dia = (/^\d{4}-\d{2}-(\d{2})$/.exec(String(w.fecha)) || [])[1] || '';
     return `<div class="wz-step">
-      <div class="grid2">
+      <div class="grid2 cfg-fecha">
         <label class="fld"><span>Mes</span>
           <input class="ti" type="month" id="wz-mes" value="${e(w.mesContable)}"></label>
         <label class="fld"><span>Día</span>
@@ -1488,7 +1488,7 @@
   // "Como {la anterior}" en UNA pantalla: anfitrión (cambia cada mes), asistentes de la anterior ya
   // marcados (tocar quita), productos con sus precios (resumen) y fecha. Crear sale de aquí mismo.
   function wizardRevisar(state, w) {
-    const ahorradores = S().ahorradores();
+    const ahorradores = S().ahorradores().concat(S().state().personas.filter(x => x.estado !== 'ahorrador'));   // el anfitrión puede ser invitado
     const sel = `<select class="sel" id="wz-principal"><option value="">—</option>
       ${ahorradores.map(p => `<option value="${p.id}" ${w.principalId === p.id ? 'selected' : ''}>${e(p.nombre)}</option>`).join('')}</select>`;
     const chips = (w.candidatos || []).filter(id => id !== w.principalId && S().persona(id)).map(id => {
@@ -1506,7 +1506,7 @@
       <div class="small wz-prods">${prods}</div>
       <div class="muted small">Con los mismos precios. Se ajustan después en Configurar.</div>
       <div class="sub">Fecha</div>
-      <div class="grid2">
+      <div class="grid2 cfg-fecha">
         <label class="fld"><span>Mes</span><input class="ti" type="month" id="wz-mes" value="${e(w.mesContable)}"></label>
         <label class="fld"><span>Día</span><input class="ti" type="number" min="1" max="31" inputmode="numeric" placeholder="—" id="wz-dia" value="${dia}"></label>
       </div>
@@ -1581,7 +1581,14 @@
      (consumos, roles, abonos, navegación) sí re-renderizan.
      ============================================================ */
   let lastOverlayKey = null;   // overlay del último render (para preservar el scroll del .sheet entre re-renders)
-  function render(state, ui) {
+  // ¿Alguien está llenando la hoja abierta? (campo con foco, o algo escrito sin guardar)
+  function hojaEnUso() {
+    const f = document.activeElement;
+    if (f && els.overlay.contains(f) && /^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName)) return true;
+    return Array.from(els.overlay.querySelectorAll('input')).some(i => i.value !== i.defaultValue);
+  }
+  // opts.remoto: el cambio vino de otro celular → si la hoja está en uso no se redibuja (borraba lo que escribías).
+  function render(state, ui, opts) {
     ui = ui || { view: 'home', overlay: null, activaPid: null, editPersonaId: null };
 
     // IA LISTA→DETALLE (estilo Tricount): la app tiene DOS vistas, `ui.view` ∈ {'home','detalle'}.
@@ -1607,6 +1614,8 @@
     const overlayKey = ui.wizard ? 'wizard' : (ui.overlay ? ui.overlay + (ui.overlay === 'config-primada' ? ':' + (ui.configSub || '') : '') : null);
     const prevSheet = els.overlay.querySelector('.sheet');
     const keepScroll = (prevSheet && overlayKey && overlayKey === lastOverlayKey) ? prevSheet.scrollTop : 0;
+
+    if (opts && opts.remoto && overlayKey && overlayKey === lastOverlayKey && hojaEnUso()) return;
 
     if (ui.wizard)                                              els.overlay.innerHTML = wizardSheet(state, ui);
     else if (ui.overlay === 'login')                           els.overlay.innerHTML = loginSheet(state, ui);
@@ -1773,14 +1782,17 @@
   function loginSheet(state, ui) {
     const enviado = ui && ui.loginEstado === 'sent';
     const email = (ui && ui.loginEmail) || '';
+    const err = (ui && ui.loginError) ? `<p class="login-err" role="alert">${e(ui.loginError)}</p>` : '';   // queda a la vista, no se va solo
     const cuerpo = enviado
       ? `<div class="login-sent">
            <div class="login-emoji">📧</div>
            <p>Código enviado a<br><b>${e(email || 'tu correo')}</b></p>
            <input class="ti login-code" id="login-codigo" inputmode="numeric" autocomplete="one-time-code"
-                  pattern="[0-9]*" maxlength="10" placeholder="Código" aria-label="Código del correo">
+                  pattern="[0-9]*" maxlength="10" placeholder="Código" aria-label="Código del correo" value="${e((ui && ui.loginCodigo) || '')}">
+           ${err}
            <button class="btn" data-act="login-verificar">Verificar</button>
-           <button class="btn ghost" data-act="login-reset">Otro correo</button>
+           <button class="btn ghost" data-act="login-reenviar">Pedir otro código</button>
+           <button class="add-link" data-act="login-reset">Otro correo</button>
          </div>`
       : `<div class="login-form">
            <p class="muted small">${(ui && ui.loginMotivo)
@@ -1788,6 +1800,7 @@
               : 'Te mandamos un código al correo; pegalo acá.'}</p>
            <input class="ti" id="login-email" type="email" inputmode="email" autocomplete="email"
                   placeholder="tu@correo.com" value="${e(email)}" aria-label="Correo">
+           ${err}
            <button class="btn" data-act="login-enviar">Enviar código</button>
          </div>`;
     return `<div class="sheet login-sheet">
@@ -1826,13 +1839,14 @@
   function renderSync(s, visible) {
     if (typeof document === 'undefined') return;
     let el = document.getElementById('syncIndicator');
-    const hayError = s && s.error;
+    const hayError = s && s.error && s.tipo !== 'rechazo';   // el rechazo se avisa una vez, con toast
     const hayPend = s && s.pendientes > 0;
     if (visible === false || (!hayError && !hayPend)) { if (el) el.remove(); return; }
     if (!el) { el = document.createElement('div'); el.id = 'syncIndicator'; el.className = 'sync-indicator'; document.body.appendChild(el); }
+    const n = s.pendientes;
     el.classList.toggle('err', !!hayError);
-    el.textContent = hayError ? ('⚠ ' + s.error) : '⟳ Guardando…';
-    if (hayError) toast(s.error);
+    el.textContent = s.tipo === 'red' ? `Sin conexión · ${n} por enviar`
+      : s.tipo === 'sesion' ? `Entrá para guardar ${n} ${n === 1 ? 'cambio' : 'cambios'}` : 'Guardando…';
   }
 
   // Actualización QUIRÚRGICA del header de cover de un grupo (Ahorradores/Invitados) en Configurar.

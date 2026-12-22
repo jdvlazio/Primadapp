@@ -1039,14 +1039,15 @@ check('Cancelar el wizard cierra sin crear', q('#overlay').hidden && st().primad
 section('Dot por actividad (en el HOME): abierta sin consumos = ámbar (idle); con consumos = verde; cerrada = gris');
 // PRÓXIMAS vs PASADAS en el HOME son RELATIVAS a la activa (por fecha, no por estado): una primada de mes
 // POSTERIOR a la activa va en "Próximas", NO en "Pasadas" (bug reportado: Julio caía en Pasadas con Mayo activa).
-const idMay13 = Store.actions.createPrimada({ principalId: ana.id, organizadores: [ana.id], mesContable: '2026-05', fecha: '2026-05-10' });
-const idJul13 = Store.actions.createPrimada({ principalId: ana.id, organizadores: [ana.id], mesContable: '2026-07', fecha: '2026-07-10' });
-Store.actions.seleccionarPrimada(idMay13);   // Mayo activa
-check('Modelo: Julio es FUTURA relativo a Mayo (esFutura) y está en primadasProximas',
+function mesDesdeHoy(n) { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }
+const idMay13 = Store.actions.createPrimada({ principalId: ana.id, organizadores: [ana.id], mesContable: mesDesdeHoy(0) });
+const idJul13 = Store.actions.createPrimada({ principalId: ana.id, organizadores: [ana.id], mesContable: mesDesdeHoy(1), fecha: mesDesdeHoy(1) + '-10' });
+Store.actions.seleccionarPrimada(idMay13);   // la de este mes, activa
+check('Modelo: la del mes que viene es FUTURA relativo a la de este mes (esFutura) y está en primadasProximas',
   Store.select.esFutura(st().primadas.find(p => p.id === idJul13), idMay13) === true
   && Store.select.primadasProximas(idMay13).some(p => p.id === idJul13));
 irHome();
-check('Home: con Mayo activa, Julio aparece en "Próximas" (no "Pasadas")',
+check('Home: con la de este mes activa, la del mes que viene aparece en "Próximas" (no "Pasadas")',
   /home-sub">Próximas/.test(q('#screen').innerHTML)
   && new RegExp('home-sub">Próximas[^]*entrar-primada" data-id="' + idJul13 + '"').test(q('#screen').innerHTML));
 Store.actions.borrarPrimada(idJul13); Store.actions.borrarPrimada(idMay13);   // limpiar (no afectar el resto)
@@ -1438,7 +1439,7 @@ section('Inicio: "¿Quién sos?" una vez, mi cuenta arriba; "Primada de …"');
   const crear = (h, mes) => { const id = A.createPrimada({ ...base, principalId: h, organizadores: [h], mesContable: mes });
     A.addAsistencia(id, be); A.changeItem(id, be, st().primadas.find(x => x.id === id).productos[0].id, 1); return id; };
   const p1 = crear(an, '2020-01'), p2 = crear(ca, '2020-02'); A.cerrarPrimada(p1); A.cerrarPrimada(p2);
-  const p3 = crear(an, '2020-03');
+  const p3 = crear(an, window.Util.currentMonth());
   A.renombrarPrimada(p1, 'Año nuevo'); A.seleccionarPrimada(p3);
   irHome(); if (q('[data-act="yo-saltar"]')) click('[data-act="yo-saltar"]'); else { click('#topbar [data-act="open-ajustes"]'); click('[data-act="open-yo"]'); click(`[data-act="set-yo"][data-pid="${an}"]`); click('[data-act="open-yo"]'); click('#overlay [data-act="yo-saltar"]'); }
   check('"Ahora no": no se vuelve a preguntar y queda guardado', !q('.yo-card') && window.localStorage.getItem('laPrimada_yo') === '-');

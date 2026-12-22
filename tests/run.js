@@ -338,7 +338,7 @@ section('Acciones e invariantes');
   // cambio AL INSTANTE, sin re-sellar ni persistir un snapshot por primada (robusto ante recargas). Las
   // CERRADAS usan su snapshot CONGELADO (historia, INVARIANTE #4). pid3 está CERRADA.
   const coverCerradaAntes = pr3().cover.invitado;
-  const pidAb = Store.actions.createPrimada({ principalId: ahorrA, organizadores: [ahorrA], fecha: '2026-07-01' });
+  const pidAb = Store.actions.createPrimada({ principalId: ahorrA, organizadores: [ahorrA], mesContable: Util.currentMonth() });   // en curso: todavía no se cobra
   const invX = Store.actions.addPersona({ nombre: 'InvX', estado: 'invitado' });
   Store.actions.addAsistencia(pidAb, invX);
   const pAb = () => Store.select.state().primadas.find(p => p.id === pidAb);
@@ -456,10 +456,14 @@ section('Nombre automático de la primada + agrupación del selector');
   // PRÓXIMAS / PASADAS son RELATIVAS a la primada ACTIVA (por mes contable, NO al reloj → determinista).
   // Una primada de mes POSTERIOR a la activa es "futura" (sección Próximas); una anterior, "pasada".
   Store.actions.seleccionarPrimada(idOv);   // activa = 2026-04
+  const mesMas = n => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+  const f2 = Store.actions.createPrimada({ principalId: null, mesContable: mesMas(2) }), f1 = Store.actions.createPrimada({ principalId: null, mesContable: mesMas(1) });
+  Store.actions.seleccionarPrimada(idOv);
   const prox = Store.select.primadasProximas(idOv).map(p => p.mesContable);
-  eq('primadasProximas(activa 2026-04): meses posteriores (05, 06) ascendente', prox.join(','), '2026-05,2026-06');
+  eq('primadasProximas: solo las que no pasaron, ascendente (abrir una vieja no vuelve "próximas" a las pasadas)', prox.join(','), mesMas(1) + ',' + mesMas(2));
   const byMes = m => Store.select.state().primadas.find(p => p.mesContable === m);
-  check('esFutura(2026-06 | activa 2026-04) === true', Store.select.esFutura(byMes('2026-06'), idOv) === true);
+  check('esFutura: el mes que viene sí, un mes pasado no', Store.select.esFutura(byMes(mesMas(1)), idOv) === true && Store.select.esFutura(byMes('2026-06'), idOv) === false);
+  Store.actions.borrarPrimada(f1); Store.actions.borrarPrimada(f2); Store.actions.seleccionarPrimada(idOv);
   check('esFutura(2025-12 | activa 2026-04) === false (es pasada)', Store.select.esFutura(byMes('2025-12'), idOv) === false);
   check('La activa nunca es "futura" de sí misma', Store.select.esFutura(Store.select.state().primadas.find(p => p.id === idOv), idOv) === false);
 }
@@ -985,7 +989,7 @@ section('deudasPendientes: la plata que falta por entrar, en cualquier primada (
     deu[0].deudores.length === 1 && deu[0].deudores[0].personaId === d1);
   check('deudaTotal = el saldo de esa primada', Store.select.deudaTotal() === deu[0].saldo);
   // Segunda primada, más RECIENTE (septiembre) y ABIERTA, también con deuda.
-  const nueva = Store.actions.createPrimada({ principalId: anf, organizadores: [anf], mesContable: '2026-09' });
+  const nueva = Store.actions.createPrimada({ principalId: anf, organizadores: [anf], mesContable: Util.currentMonth() });
   Store.actions.addAsistencia(nueva, d2);
   Store.actions.changeItem(nueva, d2, Store.select.state().primadas.find(p => p.id === nueva).productos[0].id, 1);
   // La recién creada queda ACTIVA y ABIERTA = la fiesta en curso: NO es "por cobrar" todavía (su cifra cambia
@@ -1058,7 +1062,7 @@ section('deudoresPorPersona / cuentaDe / primadaAnterior / createPrimada({asiste
   check('cuentaDe total = deudoresPorPersona total', cu.reduce((t, x) => t + x.saldo, 0) === beto.total);
   check('El anfitrión no tiene cuenta propia', Store.select.cuentaDe(an).length === 0);
   // La activa ABIERTA entra en la cuenta personal (marcada en curso) aunque no en Por cobrar.
-  const p3 = Store.actions.createPrimada({ principalId: an, organizadores: [an], mesContable: '2026-10', asistentes: [be] });
+  const p3 = Store.actions.createPrimada({ principalId: an, organizadores: [an], mesContable: Util.currentMonth(), asistentes: [be] });
   Store.actions.changeItem(p3, be, P(p3).productos[0].id, 1);
   const cu3 = Store.select.cuentaDe(be);
   check('Activa abierta NO entra (misma cifra que el home)', cu3.length === 2 && cu3.reduce((t, x) => t + x.saldo, 0) === Store.select.deudoresPorPersona().find(x => x.personaId === be).total);
@@ -1111,11 +1115,40 @@ section('deudoresPorPersona / cuentaDe / primadaAnterior / createPrimada({asiste
 {
   Store.actions.replaceState(null);
   const A = Store.actions, a = A.addPersona({ nombre: 'Ana', estado: 'ahorrador' });
+  A.setCover({ ahorrador: 20000, invitado: 12000 });
   const id = A.createPrimada({ principalId: a, organizadores: [a], mesContable: '2020-01' });
-  A.setCover({ ahorrador: 20000, invitado: 12000 });   // el vigente cambió después de crearla
   A.setCoverPrimada(id, { ahorrador: 18000 });
   const c = Store.select.state().primadas.find(x => x.id === id).cover;
   check('Cover propio: editar ahorrador conserva el de invitados que se veía (12.000)', c.ahorrador === 18000 && c.invitado === 12000);
+}
+
+/* Una cuenta que ya se cobra no cambia porque se toque el cover de hoy */
+{
+  Store.actions.replaceState(null);
+  const A = Store.actions, S = Store.select, a = A.addPersona({ nombre: 'Ana', estado: 'ahorrador' }), b = A.addPersona({ nombre: 'Beto', estado: 'ahorrador' });
+  A.setCover({ ahorrador: 15000, invitado: 10000 });
+  const vieja = A.createPrimada({ principalId: a, organizadores: [a], mesContable: '2020-01', asistentes: [b] });
+  const cerr = A.createPrimada({ principalId: a, organizadores: [a], mesContable: '2020-02', asistentes: [b] }); A.cerrarPrimada(cerr);
+  const hoy = A.createPrimada({ principalId: a, organizadores: [a], mesContable: Util.currentMonth(), asistentes: [b] });
+  const g = id => S.ganancia(S.state().primadas.find(p => p.id === id));
+  A.setCover({ ahorrador: 2 }, { quiet: true }); A.setCover({ ahorrador: 20000 }, { quiet: true });   // tecla por tecla
+  eq('Cover nuevo: la que ya se cobra conserva el suyo', g(vieja), 15000);
+  eq('Cover nuevo: la que está en curso sí lo toma', g(hoy), 20000);
+  A.reabrirPrimada(cerr); eq('Reabrir una vieja conserva su cover', g(cerr), 15000);
+  A.cerrarPrimada(cerr); eq('…y cerrarla de nuevo también', g(cerr), 15000);
+  const total = S.deudaTotal(); A.seleccionarPrimada(vieja);
+  eq('Mirar una primada vieja no cambia el total por cobrar', S.deudaTotal() - total, 20000);   // solo entra la de este mes, que ya no es la activa
+}
+
+/* Un día que el mes no tiene baja al último; quitar todos los productos no los hace reaparecer */
+{
+  Store.actions.replaceState(null);
+  const A = Store.actions, a = A.addPersona({ nombre: 'Ana', estado: 'ahorrador' });
+  const id = A.createPrimada({ principalId: a, organizadores: [a], mesContable: '2027-01' }), P = () => Store.select.state().primadas.find(p => p.id === id);
+  A.setDiaPrimada(id, 31); A.setMesContable(id, '2027-02');
+  eq('31 de enero movido a febrero = 28', P().fecha, '2027-02-28');
+  P().productos.map(x => x.id).forEach(x => A.removeProducto(id, x));
+  eq('Sin productos, sigue sin productos al recargar', Store.migrate(JSON.parse(JSON.stringify(Store.select.state()))).primadas.find(p => p.id === id).productos.length, 0);
 }
 
 /* ---------- Resumen ---------- */

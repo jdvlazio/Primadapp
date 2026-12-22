@@ -185,6 +185,15 @@ alrededor de cada primada mensual, no a diario.
   reconectar (evento `online`) y se descarta si el backend la rechaza definitivamente (RLS/validación). Vive **dentro de
   `js/api.js`** (el Store no la conoce; solo recibe el estado `{pendientes,error}` vía `Api.onQueueChange` para el indicador).
   Esto resuelve "una primada es una fiesta con red mala": el que apunta no reintenta a mano (render optimista + sync al volver).
+- **DOS CELULARES NO SE PISAN (dic 2026).** Antes cada cambio subía la fila ENTERA de la primada: un celular desactualizado borraba
+  pagos y productos ajenos, reabría cuentas cerradas y revivía primadas eliminadas. Hoy `Api` guarda la última versión conocida
+  (`sombras`), envía **solo lo que cambió** (parche por columna, producto y asistencia) y escribe **si nadie tocó la fila en medio**
+  (`data.rev`); si la tocaron, relee y repite. ⚠️ **NUNCA volver a hacer `upsert` de una primada existente.** Si llega tarde a una cuenta
+  cerrada entran solo pagos, llave, nombre y fecha (INV#4), y se avisa. Toda lectura **reaplica lo pendiente** encima (`reaplicar`).
+  Un aviso Realtime sin datos (`subscribeCambios`, canal `cambios`) hace releer a los demás (`Store.refrescar`); también al volver a la app.
+- **La cola no bota nada por falta de sesión o de señal:** reintenta cada 10 s, espera a que alguien entre y, si el SDK del CDN no bajó,
+  encola y lo vuelve a pedir. Los consumos se leen por páginas (Supabase corta callado en 1.000).
+- **Un cambio de OTRO celular no redibuja la hoja donde se está escribiendo** (`notify(true)` → `render(…, {remoto})` → `hojaEnUso`).
 - **View pura intacta** (sin cambios). **Controller** solo cambia el **bootstrap** (auth gate + carga async).
 
 ## Estructura de archivos
@@ -338,7 +347,7 @@ Consumo   { id, personaId, productoId, cantidad:1, apuntadoPor, createdAt }   //
   por primada con saldo > 0, de la más reciente a la más vieja; excluye las **incompletas** —sin anfitrión no
   hay a quién pagarle— y las que **no están en cobro** (`enCobro`). **En cobro** = cerrada, o abierta con su **día ya
   pasado** (Juan, 21 dic 2026: se paga en los días siguientes y casi nunca se cierra esa noche). El día termina a las
-  **6 a. m.** (`Util.diaDeFiesta`): de madrugada la fiesta sigue. Sin día puesto: cuenta salvo que sea la activa),
+  **6 a. m.** (`Util.diaDeFiesta`): de madrugada la fiesta sigue. Sin día puesto: un mes pasado cuenta, uno futuro no, y el actual cuenta salvo que sea la activa),
   `aniosEstadisticas`, `estadisticas(anio)` (agregado ANUAL del HOME: **Ganancia** + promedio, asistencia promedio,
   "Más vendido"/"Más rentable" (producto) y "Mayor consumo" (persona) — sin encabezados "estrella" (revisión UX) —
   **solo primadas CERRADAS del año**; `anio` opcional = todas;
@@ -612,7 +621,8 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   **$15.000 / $10.000**. El cover de una asistencia (`coverDe`) se **DERIVA según el estado**: primada **ABIERTA →
   usa el cover VIGENTE** (`settings.cover`, en vivo) → editar el cover en Ajustes refleja los totales de **todas las
   abiertas al instante**, sin depender de re-sellar/persistir un snapshot por primada (robusto ante recargas);
-  primada **CERRADA → usa su snapshot CONGELADO** (`primada.cover`, historia, INVARIANTE #4). El **snapshot se sella
+  primada **CERRADA → usa su snapshot CONGELADO** (`primada.cover`, historia, INVARIANTE #4). **Una primada que ya está EN COBRO no cambia de precio:** `setCover` le deja
+  antes el cover que tenía (`coverPropio`), y reabrir una cerrada conserva el suyo. El **snapshot se sella
   al CERRAR** (`cerrarPrimada` copia el cover vigente). `setCover` solo guarda `settings` + re-render (no toca primadas).
 - **REGISTRO DE PRIMADAS PASADAS (v7) — `coverPropio` + estado histórico.** Para anotar una primada de un mes anterior
   (cuando el cover y los estados eran otros): **cover PROPIO** (`setCoverPrimada` → `primada.cover` + `coverPropio=true`;
@@ -717,7 +727,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
     anterior vivía en el gear › Calendario; ese ger/selector se ELIMINÓ.) Históricamente también se quitaron
     "Programar próxima", `programarSheet`, `createProgramada`, `abrirPrimada` y el flujo `prog-*`/`open-programar`.
     El **HOME** agrupa en 3 secciones **RELATIVAS a la activa** (por mes, NO al reloj → determinista): hero **Activa** ·
-    **Próximas** (mes > activa, `primadasProximas`) · **Pasadas** (mes ≤ activa, por año). Una primada futura
+    **Próximas** (mes > activa y que aún no esté en cobro ni cerrada, `primadasProximas`) · **Pasadas** (mes ≤ activa, por año). Una primada futura
     (Julio con Mayo activa) va en **Próximas**, no en Pasadas. Estado vacío (0 primadas) orienta al "+" del home.
   - **MIGRACIÓN (tolerancia hacia atrás):** `normEstadoPrimada` mapea cualquier `'programada'` histórica → `'abierta'`.
     Como `Store.load()` aplica `migrate()` también a los datos de Supabase, esto **auto-convierte** las filas viejas en

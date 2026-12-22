@@ -115,6 +115,7 @@
   /* ---------- Estado del adaptador ---------- */
   let client = null;
   let mode = 'local';
+  let sinSdk = false;
 
   // init({ url, anonKey }) en producción · init({ client }) en tests (fake en memoria).
   // Sin client utilizable → backend 'local'. Devuelve el modo elegido.
@@ -125,7 +126,9 @@
       client = root.supabase.createClient(opts.url, opts.anonKey);
       mode = 'supabase';
     } else { client = null; mode = 'local'; }
-    if (mode === 'supabase') {
+    // Hay nube configurada pero el SDK (CDN) no bajó: NO es "modo local". Lo que se apunte se ENCOLA y sale después.
+    sinSdk = !client && !!(opts.url && opts.anonKey);
+    if (mode === 'supabase' || sinSdk) {
       if (!init._online && typeof root.addEventListener === 'function') { init._online = true; root.addEventListener('online', function () { flush(); }); }
       flush();   // vacía lo que haya quedado encolado de una sesión anterior (offline → reconectó)
     }
@@ -142,25 +145,157 @@
   /* ---------- load(): hidrata el AppState (async) ----------
      supabase → trae las 3 tablas y ensambla. local → lee el espejo.
      Devuelve un AppState CRUDO (o null); el Store le aplica migrate(). */
-  async function load() {
+  // opts.antes: se llama JUSTO antes de armar el resultado (el Store manda ahí lo que se esté tecleando).
+  // opts.sinConsumos: lectura liviana (consumos = null) · opts.sinCache: si la red falla, lanza en vez de dar el espejo.
+  // Lo leído puede ser anterior a lo recién hecho acá: se le reaplica la cola y lo enviado durante la lectura.
+  async function load(opts) {
+    opts = opts || {};
     if (mode === 'supabase' && client) {
+      const desde = abrirLectura();
       try {
         const [pe, pr, se, co] = await Promise.all([
           run(client.from('personas').select('*'), 'load.personas'),
           run(client.from('primadas').select('*'), 'load.primadas'),
           run(client.from('settings').select('*'), 'load.settings'),
-          run(client.from('consumos').select('*'), 'load.consumos'),
+          opts.sinConsumos ? null : leerConsumos(function (q) { return q; }),
         ]);
-        return fromRows({ personas: pe.data, primadas: pr.data, settings: se.data, consumos: co.data });
+        if (opts.antes) opts.antes();
+        const filas = reaplicar({ personas: pe.data || [], primadas: pr.data || [], settings: se.data || [], consumos: co }, desde);
+        const app = fromRows(filas);
+        if (opts.sinConsumos) app.primadas.forEach(function (p) { p.consumos = null; });
+        return app;
       } catch (e) {
         // Resiliencia de LECTURA: si la red/Supabase falla, cae al espejo local (caché solo-lectura,
         // CLAUDE.md). No deja la app en blanco por un parpadeo de red. La escritura sigue siendo nube.
-        const cache = cacheRead();
+        const cache = opts.sinCache ? null : cacheRead();
         if (cache) return cache;
         throw e;
-      }
+      } finally { cerrarLectura(); }
     }
     return cacheRead();
+  }
+  // Supabase corta CALLADO en un máximo de filas por consulta (1.000 por defecto): se pide por páginas hasta una vacía.
+  // No se corta por "página incompleta": el tope del proyecto puede ser menor que la página. Se avanza por id y no por
+  // posición: si entra una fila mientras se lee, ninguna se repite ni se salta.
+  async function leerConsumos(filtro) {
+    const todas = [];
+    for (;;) {
+      let q = filtro(client.from('consumos').select('*'));
+      if (todas.length) q = q.gt('id', todas[todas.length - 1].id);
+      const r = await run(q.order('id').limit(1000), 'load.consumos');
+      if (!r.data || !r.data.length) return todas;
+      todas.push.apply(todas, r.data);
+    }
+  }
+
+  /* ---------- PRIMADAS: se envía SOLO LO QUE CAMBIÓ (dic 2026) ----------
+     Antes cada cambio subía la fila ENTERA: un celular con la app abierta desde antes borraba los pagos y productos
+     del otro, reabría una cuenta cerrada y revivía una primada eliminada. Ahora: parche contra la última versión que
+     este celular conoce (`sombras`) → al enviar se lee la fila, se aplica el parche y se escribe SOLO si nadie la
+     tocó en medio (`data.rev`); si la tocaron, se relee y se repite. */
+  const LISTAS = { productos: 'id', asistencias: 'personaId' };
+  const sombras = {};
+  let normalizar = function (p) { return p; };   // el Store pasa su normalizador (Api no conoce el modelo)
+  const copia = function (x) { return x === undefined ? undefined : JSON.parse(JSON.stringify(x)); };
+  function mismo(a, b) {   // jsonb no conserva el orden de las claves: se compara por contenido
+    if (a === b) return true;
+    if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return (a == null && b == null);
+    const ks = Object.keys(a).concat(Object.keys(b));
+    return ks.every(function (k) { return mismo(a[k], b[k]); });
+  }
+  function difCampos(a, b, saltar) {
+    const o = {}; Object.keys(b).forEach(function (k) { if (!(saltar && saltar[k]) && !mismo(a[k], b[k])) o[k] = b[k] === undefined ? null : b[k]; });
+    return Object.keys(o).length ? o : null;
+  }
+  function difPrimada(a, b) {
+    const p = {};
+    const cols = difCampos(a, b, { data: 1, id: 1 }); if (cols) p.cols = cols;
+    const data = difCampos(a.data, b.data, LISTAS); if (data) p.data = data;
+    Object.keys(LISTAS).forEach(function (l) {
+      const k = LISTAS[l], va = a.data[l] || [], vb = b.data[l] || [], d = { set: {}, add: [], del: [] };
+      vb.forEach(function (x) {
+        const y = va.find(function (z) { return z[k] === x[k]; });
+        if (!y) d.add.push(x); else { const c = difCampos(y, x); if (c) d.set[x[k]] = c; }
+      });
+      va.forEach(function (y) { if (!vb.some(function (x) { return x[k] === y[k]; })) d.del.push(y[k]); });
+      if (d.add.length || d.del.length || Object.keys(d.set).length) p[l] = d;
+    });
+    return Object.keys(p).length ? copia(p) : null;
+  }
+  // INVARIANTE #4 también al llegar tarde: si otro ya cerró la cuenta, de un parche solo entran pagos, llave, nombre y fecha.
+  function soloLoPermitido(p) {
+    const q = copia(p); let quito = false;
+    if (q.cols && 'organizador_principal_id' in q.cols) { delete q.cols.organizador_principal_id; if (q.data) delete q.data.pago; quito = true; }
+    ['cover', 'coverPropio'].forEach(function (k) { if (q.data && k in q.data) { delete q.data[k]; quito = true; } });
+    if (q.productos) { delete q.productos; quito = true; }
+    if (q.asistencias) {
+      const a = q.asistencias; if (a.add.length || a.del.length) quito = true; a.add = []; a.del = [];
+      Object.keys(a.set).forEach(function (id) {
+        const v = a.set[id]; if (Object.keys(v).some(function (k) { return k !== 'pagado'; })) quito = true;
+        if ('pagado' in v) a.set[id] = { pagado: v.pagado }; else delete a.set[id];
+      });
+    }
+    return { patch: q, quito: quito };
+  }
+  function aplicarParche(fila, patch) {
+    const r = copia(fila); r.data = r.data || {};
+    let quito = false;
+    if (r.estado === 'cerrada' && !(patch.cols && patch.cols.estado)) { const s = soloLoPermitido(patch); patch = s.patch; quito = s.quito; }
+    Object.assign(r, copia(patch.cols || {})); Object.assign(r.data, copia(patch.data || {}));
+    Object.keys(LISTAS).forEach(function (l) {
+      const d = patch[l]; if (!d) return;
+      const k = LISTAS[l]; let v = r.data[l] || [];
+      v = v.filter(function (x) { return d.del.indexOf(x[k]) < 0; });
+      v.forEach(function (x) { if (d.set[x[k]]) Object.assign(x, copia(d.set[x[k]])); });   // si otro lo quitó, no se resucita
+      d.add.forEach(function (n) { const y = v.find(function (x) { return x[k] === n[k]; }); if (!y) v.push(copia(n)); });   // si otro ya lo agregó, vale lo que haya allá (puede haber pagado)
+      r.data[l] = v;
+    });
+    // INVARIANTE #3: dos celulares pueden elegir anfitrión a la vez; queda uno, el último.
+    const pr = r.organizador_principal_id;
+    if (pr) (r.data.asistencias || []).forEach(function (a) { if (a.rol === 'principal' && a.personaId !== pr) a.rol = 'organizador'; });
+    return { fila: r, quito: quito };
+  }
+  function filaNormal(f) { return primadaToRow(normalizar(rowToPrimada(f))); }
+  function sombrear(primadas) {
+    Object.keys(sombras).forEach(function (k) { delete sombras[k]; });
+    (primadas || []).forEach(function (p) { sombras[p.id] = copia(primadaToRow(p)); });
+  }
+  async function guardarParche(o) {
+    let previa;
+    for (let i = 0; i < 6; i++) {
+      const leida = (await run(client.from('primadas').select('*').eq('id', o.id), 'q.leer.primadas')).data[0];
+      if (!leida && o.alta) return run(client.from('primadas').insert(copia(o.alta)), 'q.insert.primadas');
+      if (!leida) throw new Error('primada inexistente (violates)');
+      const rev = (leida.data && leida.data.rev) || null;
+      if (i && rev === previa) throw new Error('row-level: no se pudo escribir primadas');   // nadie la tocó y aun así no entró: es permiso
+      previa = rev;
+      const r = aplicarParche(filaNormal(leida), o.patch), fila = r.fila;
+      fila.data.rev = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      delete fila.id;
+      let q = client.from('primadas').update(fila).eq('id', o.id);
+      q = rev ? q.eq('data->>rev', rev) : q.is('data->>rev', null);
+      const w = await run(q.select('id'), 'q.update.primadas');
+      if (w.data && w.data.length) { if (r.quito) rechazar({ t: 'congelado' }); return; }
+    }
+    throw new Error('muchos cambios a la vez');   // no es definitivo: se reintenta
+  }
+
+  /* ---------- REAPLICAR: lo local que la lectura todavía no trae ---------- */
+  let lecturas = 0, hechas = [];
+  function abrirLectura() { lecturas++; return hechas.length; }
+  function cerrarLectura() { if (!--lecturas) hechas = []; }
+  function reaplicar(filas, desde) {
+    hechas.slice(desde).concat(cola).forEach(function (o) {
+      const v = filas[o.t]; if (!v) return;
+      const i = v.findIndex(function (x) { return x.id === o.id || (o.row && x.id === o.row.id); });
+      if (o.op === 'upsert') { if (i >= 0) v[i] = Object.assign({}, v[i], copia(o.row)); else v.push(copia(o.row)); }
+      else if (o.op === 'insert') { if (i < 0) v.push(copia(o.row)); }
+      else if (o.op === 'patch') { if (i >= 0) v[i] = aplicarParche(filaNormal(v[i]), o.patch).fila; else if (o.alta) v.push(copia(o.alta)); }
+      else if (o.op === 'delete') { if (i >= 0) v.splice(i, 1); }
+      else if (o.op === 'delete-where') filas[o.t] = v.filter(function (x) { return !o.where.every(function (w) { return x[w[0]] === w[1]; }); });
+      else if (o.op === 'rpc') { const p = v.find(function (x) { return x.id === o.args.p_id; }); if (p) p.breb = o.args.p_breb || null; }
+    });
+    return filas;
   }
 
   /* ---------- COLA DE TRÁNSITO OFFLINE (Fase C) ----------
@@ -171,18 +306,46 @@
   const COLA_KEY = KEY + '_cola';
   let cola = colaRead();
   let colaError = null;
-  let flushing = false;
+  let colaTipo = null;      // 'red' | 'sesion' | 'rechazo' | null
+  let vaciando = null;      // la pasada en curso (una sola a la vez)
+  let reintento = null;
+  let parado = false;       // la pasada se detuvo a propósito (sin red / sin sesión)
+  let rechazos = [];
+  const rechazoListeners = [];
   const colaListeners = [];
-  function colaRead() { try { return (typeof localStorage !== 'undefined') ? (JSON.parse(localStorage.getItem(COLA_KEY)) || []) : []; } catch (e) { return []; } }
+  function colaRead() { try { return (typeof localStorage !== 'undefined') ? (JSON.parse(localStorage.getItem(COLA_KEY)) || []).map(deVersionVieja) : []; } catch (e) { return []; } }
+  // La versión anterior encolaba la primada ENTERA. No se sabe qué cambió: se SUMA (pagos hechos, gente y productos que falten), sin pisar.
+  function deVersionVieja(o) {
+    if (o.t !== 'primadas' || o.op !== 'upsert') return o;
+    const d = o.row.data || {}, asis = d.asistencias || [], set = {};
+    asis.forEach(function (a) { if (a.pagado) set[a.personaId] = { pagado: true }; });
+    return { t: 'primadas', op: 'patch', id: o.row.id, alta: o.row, patch: { asistencias: { set: set, add: asis, del: [] }, productos: { set: {}, add: d.productos || [], del: [] } } };
+  }
   function colaWrite() { try { if (typeof localStorage !== 'undefined') localStorage.setItem(COLA_KEY, JSON.stringify(cola)); } catch (e) {} }
-  function emitCola() { const snap = { pendientes: cola.length, error: colaError }; colaListeners.forEach(fn => fn(snap)); }
+  function emitCola() { const snap = { pendientes: cola.length, error: colaError, tipo: colaTipo }; colaListeners.forEach(fn => fn(snap)); }
   function onQueueChange(fn) { colaListeners.push(fn); }
+  // Lo que la nube no aceptó: se avisa UNA vez, en castellano, y quien escuche recarga para sacarlo de la pantalla.
+  function onRechazo(fn) { rechazoListeners.push(fn); }
+  function rechazar(o) { rechazos.push(o); }
+  function avisarRechazos() {
+    if (!rechazos.length) return;
+    const r = rechazos; rechazos = [];
+    const n = r.filter(function (o) { return o.t === 'consumos'; }).length;
+    const msg = n ? 'La cuenta ya estaba cerrada: no ' + (n === 1 ? 'quedó 1 consumo' : 'quedaron ' + n + ' consumos')
+      : r.some(function (o) { return o.t === 'congelado'; }) ? 'La cuenta ya estaba cerrada: ese cambio no quedó'
+      : r.some(function (o) { return o.t === 'primadas'; }) ? 'Esa primada ya no está: el cambio no quedó'
+      : 'Ese cambio solo lo puede hacer quien administra la app';
+    rechazoListeners.forEach(function (fn) { fn(msg); });
+  }
 
   // buildOp: traduce (state, target) a una operación Supabase AUTOCONTENIDA (no depende del state futuro).
   function buildOp(state, target) {
     const kind = target.kind, id = target.id, del = target.op === 'delete';
     if (kind === 'persona') { if (del) return { t: 'personas', op: 'delete', id }; const p = (state.personas || []).find(x => x.id === id); return p ? { t: 'personas', op: 'upsert', row: personaToRow(p) } : null; }
-    if (kind === 'primada') { if (del) return { t: 'primadas', op: 'delete', id }; const p = (state.primadas || []).find(x => x.id === id); return p ? { t: 'primadas', op: 'upsert', row: primadaToRow(p) } : null; }
+    if (kind === 'primada') { if (del) delete sombras[id]; if (del) return { t: 'primadas', op: 'delete', id }; const p = (state.primadas || []).find(x => x.id === id); if (!p) return null;
+      const fila = copia(primadaToRow(p)), antes = sombras[id]; sombras[id] = fila;
+      if (!antes) return { t: 'primadas', op: 'insert', id, row: copia(fila) };   // nueva
+      const patch = difPrimada(antes, fila); return patch ? { t: 'primadas', op: 'patch', id, patch } : null; }
     if (kind === 'settings') return { t: 'settings', op: 'upsert', row: settingsToRow(state.settings) };
     // Llave Bre-B: RPC que solo toca esa columna (cualquier autenticado). Autocontenida: lleva el valor.
     if (kind === 'llave') { const p = (state.personas || []).find(x => x.id === id); return p ? { t: 'personas', op: 'rpc', fn: 'set_llave_persona', args: { p_id: id, p_breb: p.breB || '' } } : null; }
@@ -198,35 +361,80 @@
   function execOp(o) {
     const tbl = client.from(o.t);
     if (o.op === 'upsert') return run(tbl.upsert(o.row), 'q.upsert.' + o.t);
-    if (o.op === 'insert') return run(tbl.insert(o.row), 'q.insert.' + o.t);
+    if (o.op === 'patch') return guardarParche(o);
+    // "duplicate" = ya había entrado y se perdió la respuesta: está guardado, no es un rechazo.
+    if (o.op === 'insert') return run(tbl.insert(o.row), 'q.insert.' + o.t).catch(function (e) { if (!/duplicate|already exists|23505/i.test(e.message)) throw e; });
     if (o.op === 'delete') return run(tbl.delete().eq('id', o.id), 'q.delete.' + o.t);
     if (o.op === 'rpc') return run(client.rpc(o.fn, o.args), 'q.rpc.' + o.fn);
     if (o.op === 'delete-where') { let q = tbl.delete(); o.where.forEach(([c, v]) => { q = q.eq(c, v); }); return run(q, 'q.deletewhere.' + o.t); }
   }
   // Un error es DEFINITIVO (descartar) si es de RLS/validación/duplicado; si no, es de RED (reintentar).
-  function esDefinitivo(msg) { return /row-level|\bRLS\b|no autoriz|not authorized|unauthorized|permission denied|violates|duplicate|already exists|invalid input|42501|23505|23502|23503|22P02|PGRST202|could not find the function/i.test(String(msg || '')); }
-  async function flush() {
-    if (flushing || mode !== 'supabase' || !client) return;
-    if (!cola.length) { if (colaError) { colaError = null; emitCola(); } return; }
-    flushing = true;
-    try {
-      while (cola.length) {
-        try { await execOp(cola[0]); cola.shift(); colaWrite(); colaError = null; emitCola(); }
-        catch (e) {
-          const msg = (e && e.message) || '';
-          if (esDefinitivo(msg)) { cola.shift(); colaWrite(); colaError = 'Un cambio fue rechazado (' + msg + ')'; emitCola(); }
-          else { colaError = 'Sin conexión — se sincroniza al volver'; emitCola(); break; }
-        }
-      }
-    } finally { flushing = false; }
+  function esDefinitivo(msg) { return /row-level|\bRLS\b|no autoriz|not authorized|unauthorized|permission denied|violates|duplicate|already exists|invalid input|42501|23505|23502|23503|22P02|PGRST202|could not find the function|out of range|22008/i.test(String(msg || '')); }
+  function flush() {
+    if (!vaciando) {
+      parado = false;
+      vaciando = vaciar().catch(function () {}).then(function () {
+        vaciando = null; avisarRechazos();
+        if (cola.length && !parado && client && mode === 'supabase') return flush();   // algo entró justo al terminar: no queda varado
+      });
+    }
+    return vaciando;
   }
+  function parar(tipo, msg) { parado = true; colaTipo = tipo; colaError = msg; emitCola(); programarReintento(); }
+  // El evento 'online' no llega cuando el wifi está conectado pero sin internet: mientras haya cola, se reintenta.
+  function programarReintento() {
+    if (reintento) return;
+    reintento = setTimeout(function () { reintento = null; flush(); }, 10000);
+    if (reintento && reintento.unref) reintento.unref();   // Node (tests): no retener el proceso
+  }
+  async function vaciar() {
+    if (!client && sinSdk && Api.onSinSdk) Api.onSinSdk();
+    if (!cola.length) { if (colaError) { colaError = null; colaTipo = null; emitCola(); } return; }
+    if (!client) { if (sinSdk) parar('red', 'Sin conexión — se sincroniza al volver'); return; }
+    if (mode !== 'supabase') return;
+    // Sin sesión la nube rechaza todo: NO se bota lo apuntado, se guarda hasta que alguien entre.
+    if (client.auth && client.auth.getSession) {
+      let ses = null; try { ses = (await client.auth.getSession()).data.session; } catch (e) {}
+      if (!ses) { const off = typeof navigator !== 'undefined' && navigator.onLine === false; parar(off ? 'red' : 'sesion', off ? 'Sin conexión — se sincroniza al volver' : 'Entrá para guardar lo pendiente'); return; }
+    }
+    let avisar = false;
+    while (cola.length) {
+      const o = cola[0];
+      try {
+        await execOp(o); cola.shift(); if (lecturas) hechas.push(o);
+        if (o.t !== 'consumos') avisar = true;
+        colaWrite(); colaError = null; colaTipo = null; emitCola();
+      } catch (e) {
+        const msg = (e && e.message) || '';
+        if (!esDefinitivo(msg)) { parar('red', 'Sin conexión — se sincroniza al volver'); break; }
+        cola.shift(); colaWrite(); rechazar(o); colaTipo = 'rechazo'; colaError = 'Un cambio fue rechazado (' + msg + ')'; emitCola();
+      }
+    }
+    if (avisar) avisarCambio();
+  }
+
+  /* ---------- AVISO ENTRE CELULARES: "algo cambió, releé" ----------
+     Broadcast de Realtime (no toca la base de datos). No lleva datos: cada celular relee de la nube. */
+  let canalCambios = null;
+  function subscribeCambios(fn) {
+    if (mode !== 'supabase' || !client || typeof client.channel !== 'function') return function () {};
+    const ch = client.channel('cambios'); let ya = false; canalCambios = ch;
+    ch.on('broadcast', { event: 'cambio' }, function () { fn(); }).subscribe(function (st) {
+      if (st !== 'SUBSCRIBED') return;
+      if (ya) fn();   // el canal se cayó y volvió: pudo perderse un aviso
+      ya = true;
+    });
+    return function () { canalCambios = null; try { client.removeChannel(ch); } catch (e) {} };
+  }
+  function avisarCambio() { try { if (canalCambios && canalCambios.send) canalCambios.send({ type: 'broadcast', event: 'cambio', payload: {} }); } catch (e) {} }
 
   /* ---------- commit(state, target): ENCOLA + intenta vaciar (Fase C) ----------
      Render OPTIMISTA: el Store ya mutó y renderizó; aquí solo persistimos. NO lanza: la durabilidad la
      da la cola; el estado (pendientes/error) se reporta por onQueueChange. target {local:true} → solo espejo. */
   async function commit(state, target) {
     cacheWrite(state);                                  // espejo de lectura (offline / cold start)
-    if (mode !== 'supabase' || !client || !target || target.local) return;
+    if (!(mode === 'supabase' && client) && !sinSdk) return;
+    if (!target || target.local) return;
     const o = buildOp(state, target);
     if (!o) return;
     cola.push(o); colaWrite(); emitCola();
@@ -239,8 +447,11 @@
      onSubscribed dispara en cada (re)conexión del canal → el controller re-snapshota (no pierde eventos). */
   async function fetchConsumos(primadaId) {
     if (mode !== 'supabase' || !client) return null;
-    const res = await run(client.from('consumos').select('*').eq('primada_id', primadaId), 'fetch.consumos');
-    return (res.data || []).map(rowToConsumo);
+    const desde = abrirLectura();
+    try {
+      const filas = await leerConsumos(function (q) { return q.eq('primada_id', primadaId); });
+      return reaplicar({ consumos: filas }, desde).consumos.filter(function (r) { return r.primada_id === primadaId; }).map(rowToConsumo);
+    } finally { cerrarLectura(); }
   }
   // Mapa user_id(uuid) → email, para el detalle de AUDITORÍA ("quién apuntó"). profiles tiene SELECT
   // solo autenticado → anon obtiene {} (mostrará "—"). Tolerante: cualquier fallo → {}.
@@ -274,11 +485,13 @@
           const op = payload.eventType || payload.type;
           if (op === 'DELETE') {
             const id = payload.old && payload.old.id;
+            if (id != null && lecturas) hechas.push({ t: 'consumos', op: 'delete', id: id });   // más nuevo que la lectura en curso
             if (id != null && opts.onChange) opts.onChange({ op: 'DELETE', id: id });
             return;
           }
           const row = payload.new;
           if (!row || row.primada_id !== primadaId) return;   // INSERT/UPDATE: fila completa → filtro por primada
+          if (lecturas) hechas.push({ t: 'consumos', op: 'upsert', row: row });
           if (opts.onChange) opts.onChange({ op: op, consumo: rowToConsumo(row), id: row.id });
         } catch (e) {}
       })
@@ -310,7 +523,8 @@
 
   const Api = {
     init, load, commit, fetchConsumos, fetchApuntadores, deleteOwnAccount, subscribeConsumos, subscribePresence,
-    onQueueChange, flush, queueState: function () { return { pendientes: cola.length, error: colaError }; },
+    subscribeCambios, sombrear, usarNormalizador: function (fn) { normalizar = fn; },
+    onQueueChange, onRechazo, flush, queueState: function () { return { pendientes: cola.length, error: colaError, tipo: colaTipo }; },
     mode: function () { return mode; },
     // Cambia el modo de DATOS sin tocar el client de auth: 'supabase' solo si hay client. Permite
     // tener el client (para el magic link) pero leer/escribir LOCAL hasta que haya sesión.

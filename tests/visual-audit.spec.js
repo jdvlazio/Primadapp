@@ -430,18 +430,19 @@ test.describe('Home lista→detalle + nombre automático', () => {
   test('F3 — home con secciones Próximas · Pasadas (relativas a la activa) + hero', async ({ page }) => {
     await abrirApp(page);
     await sembrarPersonas(page, [{ nombre: 'Ana', estado: 'ahorrador' }, { nombre: 'Beto', estado: 'invitado' }]);
-    // tres primadas: pasada (2025-12), activa (2026-06, mes medio), futura (2026-09). Determinista (relativo a la activa).
+    // tres primadas relativas a hoy: un mes que pasó, el actual (activa) y el que viene.
     const ids = await page.evaluate(() => {
       const S = window.Store, st = S.select.state();
       const ana = st.personas.find(p => p.nombre === 'Ana').id;
-      const pas = S.actions.createPrimada({ principalId: ana, organizadores: [ana], mesContable: '2025-12' });
-      const fut = S.actions.createPrimada({ principalId: ana, organizadores: [ana], mesContable: '2026-09' });
-      const act = S.actions.createPrimada({ principalId: ana, organizadores: [ana], mesContable: '2026-06' });
-      S.actions.seleccionarPrimada(act);   // 2026-06 activa
+      const mes = n => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+      const pas = S.actions.createPrimada({ principalId: ana, organizadores: [ana], mesContable: mes(-2) });
+      const fut = S.actions.createPrimada({ principalId: ana, organizadores: [ana], mesContable: mes(1) });
+      const act = S.actions.createPrimada({ principalId: ana, organizadores: [ana], mesContable: mes(0) });
+      S.actions.seleccionarPrimada(act);
       return { pas, fut, act };
     });
     await irHome(page);
-    // El home: hero = la activa (2026-06); secciones RELATIVAS: Próximas (2026-09) · Pasadas (2025-12).
+    // El home: hero = la activa; Próximas (el mes que viene) · Pasadas (hace dos meses).
     await expect(page.locator('#screen .hero-card')).toHaveCount(1);
     await expect(page.locator('#screen .home-sub', { hasText: 'Próximas' })).toHaveCount(1);
     await expect(page.locator('#screen .home-sub', { hasText: 'Pasadas' })).toHaveCount(1);
