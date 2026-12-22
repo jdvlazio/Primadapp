@@ -686,9 +686,10 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   quien ya pagó u organiza, ni a nadie si la primada ya empezó (`resolverNoVan`). La de este mes SIN día no pregunta: ofrece "Poné el día…"
   al final, y tras el primer consumo ese botón deja de verse pero CONSERVA SU HUECO (quitarlo corría los productos bajo el dedo). La que viene nunca cae en Pasadas ni es molde de "Igual que".
 - **AVISOS DEL CELULAR (dic 2026).** Los programa el MISMO teléfono con el plugin LocalNotifications de la app instalada (`js/avisos.js`), sin
-  servidor ni Firebase: en la web no existen. `select.avisosDe` dice cuáles: "¿Vas?" (5 días antes, si no respondió), "Está programada para hoy" (si va) y
-  "¿Ya pagaste?" (al día siguiente), a las 11 a. m., solo con día puesto y nunca al anfitrión. El teléfono solo sabe lo que vio la última vez que
+  servidor ni Firebase: en la web no existen. `select.avisosDe` dice cuáles: "¿Vas?" (5 días antes, si no respondió), "Es hoy." (si va) y
+  "¿Ya pagaste tu cuenta?" (al día siguiente), a las 11 a. m., solo con día puesto y nunca al anfitrión. El teléfono solo sabe lo que vio la última vez que
   se abrió la app: por eso el de pago PREGUNTA y no dice cifra. Al salir de la app se programan ya, sin espera. El permiso se pide una vez, tras responder o "Ya pagué"; se apagan en Ajustes.
+  **TEMPORAL:** "Probar avisos" en Ajustes (solo la cuenta de Juan en iPhone) manda los tres en segundos; quitarlo tras la prueba (`probar-avisos`).
 - **TUS GANANCIAS (dic 2026).** Línea bajo el saludo, solo para quien ya entró a un reparto → hoja con cada primada cerrada, las que faltan por
   cerrar y la ganancia del fondo (`select.gananciasDe`; año más reciente con algo; estado de ENTONCES).
 - **DESCARTADO por el PM (22 dic 2026), no volver a proponer:** mensaje de cobro para todo el grupo · gastos de la primada (cada producto

@@ -9,6 +9,7 @@ const Avisos = (() => {
   };
   const pref = () => { try { return localStorage.getItem(KEY); } catch (_) { return null; } };
   const guardar = v => { try { localStorage.setItem(KEY, v); } catch (_) {} };
+  const PRUEBAS = 3;                                   // los números 1 a 3 son de la prueba: sincronizar no los cancela
   let cola = Promise.resolve(), primera = true;
   // Número estable: el MISMO aviso lleva siempre el mismo; si cambia el día o el texto, es otro.
   function numero(a) { let h = 7; const t = [a.tipo, a.primadaId, a.cuando, a.titulo, a.cuerpo].join('|'); for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return (h & 0x7fffffff) || 1; }
@@ -18,7 +19,7 @@ const Avisos = (() => {
     const N = plugin(); if (!N) return;
     const quiere = (pref() === 'si' ? lista : []).map(a => Object.assign({ id: numero(a) }, a));
     const hay = (((await N.getPending()) || {}).notifications || []).map(n => +n.id);
-    const sobran = hay.filter(id => !quiere.some(a => a.id === id));
+    const sobran = hay.filter(id => id > PRUEBAS && !quiere.some(a => a.id === id));
     // Al abrir la app van TODOS: al forzar el cierre, Android borra las alarmas y el plugin las sigue contando como puestas.
     const faltan = primera ? quiere : quiere.filter(a => hay.indexOf(a.id) < 0);
     if (sobran.length) await N.cancel({ notifications: sobran.map(id => ({ id })) });
@@ -46,11 +47,24 @@ const Avisos = (() => {
     try { if (((await N.checkPermissions()) || {}).display === 'granted') return false; } catch (_) { return false; }
     guardar('no'); return true;
   }
+  // TEMPORAL (22 dic 2026): los avisos de verdad en unos segundos, para verlos llegar en el iPhone de Juan. Quitar tras la prueba.
+  const enIphone = () => !!plugin() && !!window.Capacitor.getPlatform && window.Capacitor.getPlatform() === 'ios';
+  async function probar(lista) {
+    const N = plugin(); if (!N) return false;
+    try {
+      const t = Date.now();
+      await N.schedule({ notifications: lista.slice(0, PRUEBAS).map((a, i) => ({
+        id: i + 1, title: a.titulo, body: a.cuerpo, schedule: { at: new Date(t + 10000 + i * 8000), allowWhileIdle: true },
+        extra: { tipo: a.tipo, primada: a.primadaId },
+      })) });
+      return true;
+    } catch (_) { return false; }
+  }
   function apagar() { guardar('no'); }
   function alTocar(fn) {
     const N = plugin(); if (!N || !N.addListener) return;
     try { N.addListener('localNotificationActionPerformed', a => { const x = a && a.notification && a.notification.extra; if (x) fn(x); }); } catch (_) {}
   }
-  return { hay: () => !!plugin(), pref, encender, apagar, revisar, sincronizar, alTocar };
+  return { hay: () => !!plugin(), pref, encender, apagar, revisar, sincronizar, alTocar, enIphone, probar };
 })();
 if (typeof window !== 'undefined') window.Avisos = Avisos;
