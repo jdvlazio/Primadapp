@@ -579,9 +579,11 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   el build INCRUSTADO (no `localStorage`, que podía "mentir") contra `version.json` no-store al abrir/volver de background → reload
   duro si difiere. **Con la app ABIERTA (oct 2026):** además chequea cada 2 min mientras está visible (y al volver
   la red), pero la recarga se aplica **solo cuando es segura** —sin hoja abierta, sin campo con foco y tras 15 s sin
-  tocar la pantalla—; si no, reintenta cada 5 s. Antes un teléfono con la app en pantalla (típico en plena
+  tocar la pantalla—; si no, reintenta cada segundo. Antes un teléfono con la app en pantalla (típico en plena
   primada) nunca tomaba un deploy. Recargar no pierde datos (Supabase + cola offline); solo se pierde la
   persona desplegada. Verificado simulando un build nuevo: recarga sola en reposo y NO recarga con un campo enfocado. ⚙ **Ajustes muestra el build vigente** para confirmar a ojo qué versión corre en el celular.
+  **Al abrir o volver a la app, si todavía no la tocaron, se actualiza de una** (dic 2026: antes esperaba 15 s y quien la usaba enseguida seguía en la vieja).
+  Tope por versión: 3 intentos y luego uno cada 5 min.
 - **Cold-start en iOS PWA — alto fiable (RESUELTO):** el fix nació por la tabbar "muy arriba" al lanzar; con la IA
   list→detalle **ya NO hay tab bar**, pero el principio del alto se conserva. CAUSA: en PWA standalone el viewport no está
   asentado en el cold-start → `100dvh`, `position:fixed;bottom:0` y hasta `window.innerHeight` dan un alto CORTO. FIX:
@@ -769,7 +771,8 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
 - **RECAP DEL AÑO (dic 2026, `js/recap.js`).** Pantalla completa, para celebrar habernos juntado: sin rankings, sin comparar, sin culpa por faltar,
   la plata en UNA sola pantalla. `select.recap(anio, personaId)` lo calcula todo; `recapListo` = todas las del año ya pasaron (`enCobro`), nadie tiene que
   cerrar. Entrada: la tarjeta grande desde el día siguiente a la primada de diciembre hasta el 31 de enero, o hasta el día de la primera del año nuevo
-  (`recapDeHoy`); una vez visto cede el lugar (`laPrimada_recapVisto`, del celular) y queda siempre en Primadas, en su año (`recapGuardado`). Nunca se abre solo. Link `?recap=<año>` para el grupo: sin cuenta y
+  (`recapDeHoy`). Ya visto (`laPrimada_recapVisto`, del celular) SIGUE en la tarjeta (Juan, 22 dic 2026: escondido parecía que faltaba) y cede solo a la
+  entrega al Tesorero o a la próxima con día ("¿Vas?"). Queda siempre en Primadas, en su año (`recapGuardado`). Nunca se abre solo. Link `?recap=<año>` para el grupo: sin cuenta y
   sin instalar; pregunta quién sos y "No estoy en la lista" abre el general. `casaDe` incluye a quien nombra el título de la primada aunque no figure
   como organizador ("Ana + Caro"), sin cambiarle el rol. "Atrás" lo cierra (`ui.recap`) y no se recarga la app mientras está abierto.
 - **PIDIÓ DESPUÉS DE PAGAR (dic 2026).** La línea del pago pasa a "Ya había pagado · Vuelve a deber" (`ui.pagadoCon`: con cuánto

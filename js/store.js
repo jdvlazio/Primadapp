@@ -760,7 +760,7 @@
       return (state ? state.primadas : []).filter(p => p !== viva && !select.porHacer(p)).sort((a, b) => k(b).localeCompare(k(a)))[0] || null;
     },
     // LA TARJETA GRANDE: lo primero que aplique. La fiesta, lo que debés, lo que te deben, el recap sin ver, la entrega al
-    // Tesorero, la que viene y, si no hay ninguna, la última.
+    // Tesorero, la que viene si ya tiene día, el recap ya visto, la que viene sin día y, si no hay ninguna, la última.
     momento(personaId, recapVisto) {
       const viva = select.enVivo(); if (viva) return { tipo: 'vivo', primada: viva };
       if (personaId) {
@@ -769,10 +769,13 @@
         const mias = select.deudasPendientes().filter(x => x.primada.organizadorPrincipalId === personaId);
         if (mias.length) return { tipo: 'teDeben', monto: mias.reduce((t, x) => t + x.saldo, 0), personas: new Set(mias.flatMap(x => x.deudores.map(d => d.personaId))).size, primada: mias.length === 1 ? mias[0].primada : null, primadas: mias.map(x => x.primada) };
       }
-      const anio = select.recapDeHoy(); if (anio && String(recapVisto || '') !== anio) return { tipo: 'recap', anio };
+      const anio = select.recapDeHoy(), recap = { tipo: 'recap', anio }; if (anio && String(recapVisto || '') !== anio) return recap;
       const ult = select.ultima(), ent = ult && personaId && ult.organizadorPrincipalId === personaId ? select.entregaDe(ult) : null;   // solo la última: de las viejas no se avisa
       if (ent && !ent.hecha) return { tipo: 'entrega', monto: ent.monto, primada: ult };
-      const prox = select.proxima(); if (prox) return { tipo: 'proxima', primada: prox };
+      const prox = select.proxima();
+      // Ya visto, el recap sigue en el inicio toda la temporada (Juan, 22 dic 2026: escondido parecía que faltaba); cede cuando la próxima ya tiene día y pregunta quién va.
+      if (anio && !(prox && personaId && select.preguntaVas(prox))) return recap;
+      if (prox) return { tipo: 'proxima', primada: prox };
       return ult ? { tipo: 'ultima', primada: ult } : null;
     },
     // Primadas agrupadas por AÑO → (dentro) por MES, más reciente arriba. Para el historial del selector

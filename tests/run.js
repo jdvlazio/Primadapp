@@ -460,6 +460,12 @@ section('Nombre automático de la primada + agrupación del selector');
   eq('La próxima es la primera que viene, aunque esté abierta una vieja', Store.select.proxima().id, f1);
   eq('La última es la más reciente que pasó', Store.select.ultima().mesContable, '2026-06');
   check('Una pasada no está por hacerse', !Store.select.porHacer(Store.select.ultima()));
+  // El recap ya visto sigue en el inicio; cede solo cuando la próxima tiene día.
+  { const real = Store.select.recapDeHoy, viva = Store.select.enVivo, quien = Store.actions.addPersona({ nombre: 'Recap Prueba', estado: 'ahorrador' });
+    Store.select.recapDeHoy = () => '2026'; Store.select.enVivo = () => null; const tipo = v => Store.select.momento(quien, v).tipo;
+    eq('Recap sin ver: en la tarjeta', tipo(null), 'recap'); eq('Ya visto y la próxima sin día: sigue ahí', tipo('2026'), 'recap');
+    Store.actions.setFecha(f1, mesMas(1) + '-15'); eq('Ya visto y la próxima con día: pregunta si va', tipo('2026'), 'proxima'); eq('Sin ver, manda el recap', tipo(null), 'recap');
+    Store.select.recapDeHoy = real; Store.select.enVivo = viva; }
   Store.actions.borrarPrimada(f1); Store.actions.borrarPrimada(f2); Store.actions.seleccionarPrimada(idOv);
 }
 
@@ -1300,7 +1306,7 @@ section('Recap: quiénes se juntaron');
   A.setPagado(v, beto, true); eq('Todo cobrado: falta entregar al Tesorero', t(ana), 'entrega'); eq('…solo a quien organizó', t(beto), 'ultima');
   A.setEntrega(v, true); eq('Entregado: la última', t(ana), 'ultima');
   const f = A.createPrimada({ principalId: beto, mesContable: y + '-04' }); eq('Hay una programada: la próxima', t(ana) + S.momento(ana).primada.id, 'proxima' + f);
-  S.recapDeHoy = () => '2019'; eq('En temporada: el recap', t(ana, null), 'recap'); eq('Ya visto: cede el lugar', t(ana, '2019'), 'proxima');
+  S.recapDeHoy = () => '2019'; eq('En temporada: el recap', t(ana, null), 'recap'); eq('Ya visto: sigue ahí', t(ana, '2019'), 'recap');
   A.setPagado(v, beto, false); eq('Una cuenta pendiente va antes que el recap', t(beto, null), 'debes');
   const h = A.createPrimada({ principalId: ana, mesContable: hoy.slice(0, 7), fecha: hoy, asistentes: [beto] });
   A.seleccionarPrimada(v); eq('El día de la primada manda la fiesta, aunque esté abierta otra', t(beto) + S.momento(beto).primada.id, 'vivo' + h);

@@ -411,7 +411,7 @@ y cabe en una pantalla. ⚠️ **Lo nuevo no suma un renglón:** o es un momento
 
 **La tarjeta grande** (`momentoCard`, `.mom`, alto mínimo 236px): muestra lo primero que aplique (`Store.select.momento`):
 1. **vivo**: "● Hoy", nombre, "Lo tuyo: 🍺 ×3" (más de 3 productos → los 2 mayores y `+N`), **Apuntar** + total. 2. **debes**: "Tu cuenta", monto a 48px
-en ámbar, **Pagar**. 3. **teDeben**: monto, **Ver quiénes** (y **Poner mi llave** si falta). 4. **recap**: fondo ámbar con la P de puntos; una vez visto, cede el lugar.
+en ámbar, **Pagar**. 3. **teDeben**: monto, **Ver quiénes** (y **Poner mi llave** si falta). 4. **recap**: fondo ámbar con la P de puntos; ya visto, sigue ahí y cede solo a 5 y a una próxima con día.
 5. **entrega**: "Falta entregar al Tesorero" (solo de la última). 6. **proxima**: con día, **Voy / No voy** (al responder los botones no cambian de sitio ni de ancho).
 7. **ultima**. Toda la tarjeta se toca (`.hero-card::after`); los botones van encima.
 

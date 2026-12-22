@@ -17,7 +17,7 @@
 <meta name="apple-mobile-web-app-title" content="Primadapp">
 <!-- build de ESTE HTML (sellado por scripts/stamp-sw.js). Verdad de tierra de qué versión corre:
      el check de versión compara version.json contra ESTO (no contra localStorage, que podía mentir). -->
-<meta name="build" content="20261222-163629-212b704">
+<meta name="build" content="20261222-181847-d7f811e">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1052,16 +1052,16 @@
   <!-- ?v=__BUILD__ lo estampa scripts/stamp-sw.js (hook pre-commit), sincronizado con CACHE_VERSION.
        En iOS WKWebView el HTML recarga fresco pero el .js puede servirse del HTTP cache si la URL no
        cambia; el ?v= fuerza una URL distinta por build → cada deploy trae el código nuevo. -->
-  <script src="js/config.js?v=20261222-163629-212b704"></script>
-  <script src="js/util.js?v=20261222-163629-212b704"></script>
-  <script src="js/emojis.js?v=20261222-163629-212b704"></script>
-  <script src="js/api.js?v=20261222-163629-212b704"></script>
-  <script src="js/auth.js?v=20261222-163629-212b704"></script>
-  <script src="js/store.js?v=20261222-163629-212b704"></script>
-  <script src="js/avisos.js?v=20261222-163629-212b704"></script>
-  <script src="js/recap.js?v=20261222-163629-212b704"></script>
-  <script src="js/view.js?v=20261222-163629-212b704"></script>
-  <script src="js/controller.js?v=20261222-163629-212b704"></script>
+  <script src="js/config.js?v=20261222-181847-d7f811e"></script>
+  <script src="js/util.js?v=20261222-181847-d7f811e"></script>
+  <script src="js/emojis.js?v=20261222-181847-d7f811e"></script>
+  <script src="js/api.js?v=20261222-181847-d7f811e"></script>
+  <script src="js/auth.js?v=20261222-181847-d7f811e"></script>
+  <script src="js/store.js?v=20261222-181847-d7f811e"></script>
+  <script src="js/avisos.js?v=20261222-181847-d7f811e"></script>
+  <script src="js/recap.js?v=20261222-181847-d7f811e"></script>
+  <script src="js/view.js?v=20261222-181847-d7f811e"></script>
+  <script src="js/controller.js?v=20261222-181847-d7f811e"></script>
 
   <!-- PWA + propagación de versión (modelo de Otrofestiv) — fuerza la versión nueva en iOS SIN
        depender solo del SW (WKWebView lo termina entre sesiones, su controllerchange es flaky).
@@ -1103,6 +1103,7 @@
             var server = (v && v.build) || '';
             if (!server) return;
             if (server !== BUILD) {
+              nuevo = server;
               // El HTML que corre NO es el del servidor → recargar para traerlo. Compara contra el build
               // INCRUSTADO (no localStorage) → se autosana cuando el reload trae el HTML nuevo (no se atasca).
               pendiente = true;
@@ -1131,21 +1132,24 @@
       // abierta, sin un campo con foco y tras 15 s sin tocar la pantalla. Así nunca recarga a mitad de un toque
       // ni borra lo que alguien está escribiendo. Los consumos ya están guardados (Supabase + cola offline en
       // localStorage), así que recargar no pierde datos; solo se pierde qué persona estaba desplegada.
-      var pendiente = false, ultimoToque = Date.now();
+      var pendiente = false, ultimoToque = 0, nuevo = '';   // 0 = todavía no la tocó desde que la abrió (o volvió): se actualiza YA
       ['pointerdown', 'keydown', 'touchstart'].forEach(function (ev) {
         document.addEventListener(ev, function () { ultimoToque = Date.now(); }, { passive: true, capture: true });
       });
       function aplicarSiSeguro() {
         if (!pendiente || reloading) return;
-        var tries = +(sessionStorage.getItem(TRY) || 0);
-        if (tries >= 3) return;       // tope por sesión: si el CDN aún sirve viejo, sin loop infinito
+        if (document.readyState !== 'complete') return;   // nunca a mitad del arranque
+        // Tope por versión: 3 intentos seguidos y después uno cada 5 min (si el CDN aún sirve viejo, sin loop y sin rendirse).
+        var t = (sessionStorage.getItem(TRY) || '').split('|');
+        var tries = t[0] === nuevo ? +t[1] || 0 : 0;
+        if (tries >= 3 && Date.now() - (+t[2] || 0) < 300000) return;
         var oculto = document.visibilityState !== 'visible';
         var ov = document.getElementById('overlay');
         var a = document.activeElement;
         var escribiendo = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
         var seguro = oculto || ((!ov || ov.hidden) && !document.querySelector('.rc') && !escribiendo && Date.now() - ultimoToque > 15000);
         if (!seguro) return;          // se reintenta en el próximo tick
-        sessionStorage.setItem(TRY, tries + 1);
+        sessionStorage.setItem(TRY, nuevo + '|' + (tries + 1) + '|' + Date.now());
         reloading = true;
         location.reload();
       }
@@ -1154,13 +1158,14 @@
           if (document.visibilityState !== 'visible') return;
           if (pendiente) aplicarSiSeguro(); else checkVersion();
         }, 120000);
-        setInterval(aplicarSiSeguro, 5000);   // si ya hay versión nueva, aplicarla apenas sea seguro
+        setInterval(aplicarSiSeguro, 1000);   // si ya hay versión nueva, aplicarla apenas sea seguro
         window.addEventListener('online', checkVersion);
       }
 
       checkVersion();                               // 1) cold start
       document.addEventListener('visibilitychange', function () {   // 1+3) volver de background
         if (document.visibilityState === 'visible' && !reloading) {
+          ultimoToque = 0;
           checkVersion();
           if ('serviceWorker' in navigator) {
             navigator.serviceWorker.ready.then(function (reg) { reg.update(); }).catch(function () {});

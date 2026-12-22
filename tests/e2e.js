@@ -1682,7 +1682,7 @@ section('Avisos: los programa el teléfono, pocos y solo con permiso');
   check('El recap abre desde el inicio con lo de esa persona', !!q('.rc') && /Tulio, este año/.test(q('.rc').textContent) && /dos veces/.test(q('.rc h1').textContent));
   q('.rc .cerrar').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
   check('La X lo cierra', !q('.rc') && !window.Controller._ui.recap);
-  check('Queda visto: la tarjeta grande no insiste', window.Controller._ui.recapVisto === '2019' && window.localStorage.getItem('laPrimada_recapVisto') === '2019');
+  check('Queda anotado que ya lo vio', window.Controller._ui.recapVisto === '2019' && window.localStorage.getItem('laPrimada_recapVisto') === '2019');
   irPrimadas(); check('…y sigue en Primadas, dentro de su año', !!q('.prims-recap[data-id="2019"]'));
   click('.prims-recap[data-id="2019"]'); q('.rc .cerrar').dispatchEvent(new window.MouseEvent('click', { bubbles: true })); check('Al cerrarlo desde ahí, se queda ahí', !!q('.prims'));
   window.Controller._ui.yo = null; irHome(); A.seleccionarPrimada(p2); click('.mom [data-act="open-recap"]');
