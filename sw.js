@@ -10,7 +10,7 @@
    ============================================================ */
 'use strict';
 
-const CACHE_VERSION = '20261222-071933-c030e0f';
+const CACHE_VERSION = '20261222-073711-232186f';
 const CACHE_NAME = 'primadapp-' + CACHE_VERSION;
 
 // Núcleo a precachear (todo servido por GitHub Pages, rutas relativas al scope).
@@ -24,6 +24,7 @@ const CORE = [
   './js/api.js',
   './js/auth.js',
   './js/store.js',
+  './js/avisos.js',
   './js/view.js',
   './js/controller.js',
   './icons/icon-192.png',

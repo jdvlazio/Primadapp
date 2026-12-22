@@ -47,7 +47,7 @@ ready().then(async () => {
   // Stub que confirma siempre (simula que el usuario acepta el diálogo).
   window.confirm = () => true;
   // Orden real de carga (incluye el adaptador): config → util → api → store → view → controller.
-  ['js/config.js', 'js/util.js', 'js/emojis.js', 'js/api.js', 'js/auth.js', 'js/store.js', 'js/view.js', 'js/controller.js'].forEach(rel => {
+  ['js/config.js', 'js/util.js', 'js/emojis.js', 'js/api.js', 'js/auth.js', 'js/store.js', 'js/avisos.js', 'js/view.js', 'js/controller.js'].forEach(rel => {
     const s = document.createElement('script');
     s.textContent = fs.readFileSync(path.join(ROOT, rel), 'utf8');
     document.body.appendChild(s);   // ejecuta sincrónicamente (runScripts:'dangerously')
@@ -57,10 +57,10 @@ ready().then(async () => {
   for (let i = 0; i < 400 && !window.__appReady; i++) {
     await new Promise(r => setTimeout(r, 10));
   }
-  runTests();
+  await runTests();
 });
 
-function runTests() {
+async function runTests() {
 
 /* ---------- helpers de interacción ---------- */
 const Store = window.Store;
@@ -1551,6 +1551,41 @@ section('Igual que {la anterior}, con fecha futura: se pregunta, no se da por he
   click('[data-act="wz-crear"]');
   const p = Store.select.activePrimada();
   check('Solo entra el anfitrión; Beto queda sin responder', p.asistencias.length === 1 && Store.select.sinResponder(p).join() === be);
+}
+
+/* ---------- Avisos del celular ---------- */
+section('Avisos: los programa el teléfono, pocos y solo con permiso');
+{
+  const A = Store.actions; A.replaceState(null);
+  const an = A.addPersona({ nombre: 'Ana', estado: 'ahorrador' }), be = A.addPersona({ nombre: 'Beto', estado: 'ahorrador' });
+  const y = +window.Util.currentMonth().slice(0, 4) + 1, f = y + '-03-20';
+  const id = A.createPrimada({ principalId: an, mesContable: y + '-03', fecha: f });
+  const esperar = ms => new Promise(r => setTimeout(r, ms));
+  irHome(); click('[data-act="open-ajustes"]');
+  check('En la web no se ofrecen', !q('[data-act="toggle-avisos"]')); click('[data-act="close-overlay"]');
+  let pend = [], permiso = 'granted', pedidos = 0, tocar = null;
+  window.Capacitor = { isNativePlatform: () => true, Plugins: { LocalNotifications: {
+    getPending: async () => ({ notifications: pend.slice() }), cancel: async o => { pend = pend.filter(x => !o.notifications.some(n => n.id === x.id)); },
+    schedule: async o => { pend = pend.filter(x => !o.notifications.some(n => n.id === x.id)).concat(o.notifications); }, requestPermissions: async () => { pedidos++; return { display: permiso }; },
+    addListener: (_e, fn) => { tocar = fn; } } } };
+  window.Controller._ui.yo = be; irHome(); await esperar(1700);
+  check('Sin permiso no programa nada', pend.length === 0 && pedidos === 0);
+  entrarDetalle(id); click('[data-act="responder"][data-estado="va"]'); await esperar(1700);
+  check('Al responder pide permiso una vez y programa hoy + pago', pedidos === 1 && pend.map(x => x.extra.tipo).join() === 'hoy,pago');
+  check('Textos con el nombre de la primada y sin cifras', pend.every(x => x.title === 'Primada de Ana' && !/\$/.test(x.body)));
+  check('A las 11 a. m. del día', pend[0].schedule.at.getHours() === 11 && pend[0].schedule.at.getDate() === 20);
+  A.setPagado(id, be, true); await esperar(1700);
+  check('Si ya pagó, el recordatorio de pago se cancela', pend.map(x => x.extra.tipo).join() === 'hoy');
+  irHome(); click('[data-act="open-ajustes"]'); click('[data-act="toggle-avisos"]'); await esperar(1700);
+  check('Apagarlos en Ajustes borra lo programado', pend.length === 0 && /Activar avisos/.test(q('[data-act="toggle-avisos"]').textContent));
+  permiso = 'denied'; click('[data-act="toggle-avisos"]'); await esperar(1700);
+  check('Con el permiso negado siguen apagados', pend.length === 0 && /Activar avisos/.test(q('[data-act="toggle-avisos"]').textContent));
+  click('[data-act="close-overlay"]'); window.Avisos.alTocar(window.Controller._abrirAviso);
+  tocar({ notification: { extra: { tipo: 'hoy', primada: id } } });
+  check('Tocar el aviso abre esa primada', window.Controller._ui.view === 'detalle' && Store.select.activePrimada().id === id);
+  tocar({ notification: { extra: { tipo: 'pago', primada: id } } });
+  check('Tocar el de pago abre su cuenta', window.Controller._ui.overlay === 'cuenta' && window.Controller._ui.cuentaPid === be);
+  click('[data-act="close-overlay"]'); delete window.Capacitor; window.Controller._ui.yo = null; irHome();
 }
 
 /* ---------- Resumen ---------- */

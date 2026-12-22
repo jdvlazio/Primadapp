@@ -195,11 +195,39 @@
   }
   function rerender(opts) {
     ui.sesion = sesionActiva;
+    ui.avisos = root.Avisos && root.Avisos.hay() ? (root.Avisos.pref() || 'no') : null;
     ui.authEstado = backendOn() ? (sesionActiva ? 'in' : 'out') : 'placeholder';
     fijarOrdenBalance();
     View.render(Store.select.state(), ui, opts);
     emparejarHistory();
-    sincronizarVivo(); sincronizarPresencia(); refrescarSync();
+    sincronizarVivo(); sincronizarPresencia(); refrescarSync(); programarAvisos();
+  }
+
+  /* ---------- Avisos del celular (solo la app instalada; ver js/avisos.js) ---------- */
+  const Avisos = root.Avisos || null;
+  let avisosTimer = null;
+  function programarAvisos() {
+    if (!Avisos || !Avisos.hay()) return;
+    clearTimeout(avisosTimer);
+    avisosTimer = setTimeout(avisosYa, 1500);
+  }
+  function avisosYa() {
+    clearTimeout(avisosTimer);
+    if (!Avisos || !Avisos.hay() || !yaCargo || (Avisos.pref() === 'si' && !Store.select.state().primadas.length)) return;   // sin datos no se sabe nada: no se borra lo ya programado
+    Avisos.sincronizar(Store.select.avisosDe(ui.yo).map(a => Object.assign({ tipo: a.tipo, primadaId: a.primada.id, cuando: a.cuando }, View.textoAviso(a))));
+  }
+  // El permiso se pide UNA vez y cuando se entiende para qué: tras responder si vas o avisar que pagaste.
+  async function ofrecerAvisos(pid) {
+    if (!Avisos || !Avisos.hay() || Avisos.pref() || pid !== ui.yo) return;
+    await Avisos.encender(); avisosYa(); rerender();
+  }
+  function abrirAviso(x) {
+    if (!yaCargo) { if (x.tipo === 'pago') cuentaDelLink = ui.yo; else primadaDelLink = x.primada; return; }   // la app arrancó con el toque
+    if (x.tipo === 'pago') { ui.overlay = 'cuenta'; ui.cuentaPid = ui.cuentaLink = ui.yo; rerender(); return; }
+    ui.overlay = null;
+    // Directo, sin pasar por el inicio: volverHome() deja un "atrás" en camino que cerraba la primada recién abierta.
+    if (Store.select.state().primadas.some(p => p.id === x.primada)) { entrarDetalle(x.primada); return; }
+    primadaDelLink = x.primada; rerender(); ponerAlDia();
   }
 
   /* ---------- Navegación list→detalle + back stack (history.pushState/popstate) ----------
@@ -734,12 +762,15 @@
           else { View.toast('Esa primada ya empezó', 'err'); rerender(); }
           return;
         }
-        View.toast(va ? '✓ Quedaste en la lista' : 'Listo: no vas', 'ok'); return;
+        View.toast(va ? '✓ Quedaste en la lista' : 'Listo: no vas', 'ok'); ofrecerAvisos(pid); return;
       }
       case 'preguntar-grupo': {
         const q = Store.select.activePrimada(); if (!q) return;
         compartirLink(View.primadaDe(q) + (q.fecha ? ', el ' + Util.diaMes(q.fecha) : ', en ' + Util.monthName(q.mesContable).toLowerCase()) + '. ¿Vas? Respondé acá:', '?primada=' + encodeURIComponent(q.id)); return;
       }
+      case 'toggle-avisos':
+        if (Avisos.pref() === 'si') { Avisos.apagar(); avisosYa(); View.toast('Avisos apagados'); rerender(); return; }
+        Avisos.encender().then(ok => { avisosYa(); View.toast(ok ? '✓ Avisos activados' : 'Activalos en los ajustes del teléfono', ok ? 'ok' : 'err'); rerender(); }); return;
       case 'open-ganancias': ui.overlay = 'ganancias'; rerender(); return;
       case 'open-yo':       ui.overlay = 'yo'; rerender(); return;
       case 'set-yo':        guardarYo(pid); ui.overlay = null; rerender(); return;
@@ -754,6 +785,7 @@
         const monto = Store.select.totalAsistencia(p, a);
         A.setPagado(id, pid, true);
         View.toast('✓ ' + nomDe(pid, 'Alguien') + ' pagó ' + Util.peso(monto), 'ok');
+        ofrecerAvisos(pid);
         rerender(); return;
       }
       // Link PERSONAL: abre esta misma hoja en el teléfono de quien debe, sin buscar nada.
@@ -1085,13 +1117,20 @@
       root.addEventListener('online', () => ponerAlDia());
       document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') ponerAlDia(); });
     }
+    if (Avisos) {
+      Avisos.alTocar(abrirAviso);
+      const revisar = () => Avisos.revisar().then(cambio => { if (cambio) rerender(); });
+      revisar();
+      // Al salir se programa YA: con la espera, apagar los avisos (o pagar) y cerrar la app los dejaba puestos.
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') avisosYa(); else revisar(); });
+    }
     Store.subscribe((_s, o) => rerender(o));                 // re-render completo en cada commit del Store
     if (Store.subscribeSync) Store.subscribeSync(s => { ultimoSync = s; refrescarSync(); });
     init();
     await gate();                              // auth gate: login o app
   }
 
-  root.Controller = { init, start, _ui: ui };
+  root.Controller = { init, start, _ui: ui, _abrirAviso: abrirAviso };
 
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);

@@ -1215,6 +1215,23 @@ section('deudoresPorPersona / cuentaDe / primadaAnterior / createPrimada({asiste
 
 /* ---------- Resumen ---------- */
 console.log(`\n${'='.repeat(50)}`);
+section('Avisos: qué se le avisa a cada quien');
+{
+  const A = Store.actions, S = Store.select; A.replaceState(null);  const { Util } = require(JS('util.js'));
+  const an = A.addPersona({ nombre: 'Ana', estado: 'ahorrador' }), be = A.addPersona({ nombre: 'Beto', estado: 'ahorrador' });
+  const y = +Util.currentMonth().slice(0, 4) + 1, id = A.createPrimada({ principalId: an, mesContable: y + '-03', fecha: y + '-03-20' });
+  const P = () => S.state().primadas.find(p => p.id === id), t = (pid, d) => S.avisosDe(pid, d).map(a => a.tipo).join();
+  check('Sin responder: solo pregunta', t(be) === 'vas' && new Date(S.avisosDe(be)[0].cuando).getDate() === 15);
+  check('Ya pasaron los 5 días antes: no pregunta tarde', t(be, new Date(y, 2, 16)) === '');
+  check('Al anfitrión no se le avisa', t(an) === '');
+  A.responderAsistencia(id, be, false); check('Dijo que no: nada', t(be) === '');
+  A.responderAsistencia(id, be, true); check('Dijo que va: hoy y pago', t(be) === 'hoy,pago');
+  A.setPagado(id, be, true); check('Ya pagó: sin recordatorio de pago', t(be) === 'hoy');
+  A.setPagado(id, be, false); A.toggleCoverExonerado(id, be); check('Sin cover ni consumos: no se le pregunta si pagó', t(be) === 'hoy'); A.toggleCoverExonerado(id, be);
+  A.setPagado(id, be, false); A.setDiaPrimada(id, ''); check('Sin día: nada', t(be) === '');
+  check('Sin elegir quién soy: nada', t(null) === '' && t('-') === '');
+}
+
 console.log(`Resultado: ${pass} pasaron, ${fail} fallaron`);
 if (fail) { console.log('Fallaron:\n  - ' + fails.join('\n  - ')); process.exit(1); }
 console.log('Todo verde ✓');

@@ -696,6 +696,26 @@
       if ((p.asistencias || []).some(a => a.personaId === personaId)) return 'va';
       return (p.noVan || []).some(x => x.personaId === personaId) ? 'no' : null;
     },
+    // QUÉ AVISARLE a esta persona en su celular (Juan, 22 dic 2026: pocos y puntuales). Solo primadas CON día y solo lo que
+    // todavía no pasó: 'vas' (5 días antes, si no respondió), 'hoy' (si va) y 'pago' (al día siguiente). A las 11 a. m.
+    // El teléfono solo sabe lo que vio la última vez que se abrió la app: por eso 'pago' pregunta y no afirma una deuda.
+    avisosDe(personaId, ahora) {
+      if (!personaId || !select.persona(personaId)) return [];
+      const t = (ahora || new Date()).getTime(), sale = [];
+      state.primadas.forEach(p => {
+        const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(p.fecha || ''); if (!m) return;
+        const poner = (tipo, dias) => {
+          const c = new Date(+m[1], +m[2] - 1, +m[3] + dias, 11).getTime();
+          if (c > t) sale.push({ tipo, primada: p, cuando: c });
+        };
+        const a = (p.asistencias || []).find(x => x.personaId === personaId), viene = select.porVenir(p);
+        if (viene && select.sinResponder(p).indexOf(personaId) >= 0) poner('vas', -5);
+        if (!a || a.rol === 'principal') return;            // al anfitrión no se le recuerda su propia primada
+        if (p.estado === 'abierta') poner('hoy', 0);
+        if (!select.primadaIncompleta(p) && select.saldoDe(p, a) > 0) poner('pago', 1);   // sin cover y sin consumos no hay nada que pagar
+      });
+      return sale.sort((x, y) => x.cuando - y.cuando);
+    },
     // A quién vale la pena esperar: los ahorradores y quienes fueron a alguna de las dos últimas primadas. No todo el
     // directorio, que trae invitados de una sola vez.
     sinResponder(p) {

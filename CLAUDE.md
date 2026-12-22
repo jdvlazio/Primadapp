@@ -211,12 +211,13 @@ js/config.js       ← CONFIG (constantes y valores por defecto)
 js/util.js         ← Util (uid, esc, peso, fechas) — sin estado
 js/emojis.js       ← Emojis (qué emoji le toca a cada producto según su nombre; catálogo de marcas de acá) — sin estado
 js/store.js        ← Store (MODELO: estado, migraciones, selectores, acciones, invariantes, persistencia)
+js/avisos.js       ← Avisos (programa los avisos en el celular; solo en la app instalada)
 js/view.js         ← View (VISTA: render puro estado→DOM)            [PASO 1: mínimo · tabs en PASO 2]
 js/controller.js   ← Controller (eventos por delegación → Store.actions) + bootstrap [PASO 1: mínimo]
 tests/run.js       ← runner de pruebas (npm test / node tests/run.js)
 package.json       ← solo para npm test; jsdom como devDependency (no entra a producción)
 ```
-Orden de carga de los `<script>`: **config → util → emojis → store → view → controller**.
+Orden de carga de los `<script>`: **config → util → emojis → api → auth → store → avisos → view → controller**.
 
 ## Arquitectura MVC (regla central)
 El JS vive en módulos separados. **Respetar la separación es la regla #1.**
@@ -683,6 +684,10 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   Las filas no se abren (nada que apuntar ni pagar). **Vale la última respuesta** entre celulares, pero un "No voy" que llega tarde no quita a
   quien ya pagó u organiza, ni a nadie si la primada ya empezó (`resolverNoVan`). La de este mes SIN día no pregunta: ofrece "Poné el día…"
   al final, y tras el primer consumo ese botón deja de verse pero CONSERVA SU HUECO (quitarlo corría los productos bajo el dedo). La que viene nunca cae en Pasadas ni es molde de "Igual que".
+- **AVISOS DEL CELULAR (dic 2026).** Los programa el MISMO teléfono con el plugin LocalNotifications de la app instalada (`js/avisos.js`), sin
+  servidor ni Firebase: en la web no existen. `select.avisosDe` dice cuáles: "¿Vas?" (5 días antes, si no respondió), "Está programada para hoy" (si va) y
+  "¿Ya pagaste?" (al día siguiente), a las 11 a. m., solo con día puesto y nunca al anfitrión. El teléfono solo sabe lo que vio la última vez que
+  se abrió la app: por eso el de pago PREGUNTA y no dice cifra. Al salir de la app se programan ya, sin espera. El permiso se pide una vez, tras responder o "Ya pagué"; se apagan en Ajustes.
 - **TUS GANANCIAS (dic 2026).** Línea bajo el saludo, solo para quien ya entró a un reparto → hoja con cada primada cerrada, las que faltan por
   cerrar y la ganancia del fondo (`select.gananciasDe`; año más reciente con algo; estado de ENTONCES).
 - **DESCARTADO por el PM (22 dic 2026), no volver a proponer:** mensaje de cobro para todo el grupo · gastos de la primada (cada producto

@@ -308,6 +308,7 @@
     'wallet':     '<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>',
     'landmark':   '<line x1="3" x2="21" y1="22" y2="22"/><line x1="6" x2="6" y1="18" y2="11"/><line x1="10" x2="10" y1="18" y2="11"/><line x1="14" x2="14" y1="18" y2="11"/><line x1="18" x2="18" y1="18" y2="11"/><polygon points="12 2 20 7 4 7"/>',
     'coins':      '<circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/>',
+    'bell':       '<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>',
     'calendar':   '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
     'package':    '<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><path d="m3.3 7 7.703 4.734a2 2 0 0 0 2.094 0L20.7 7"/>',
     'share-2':    '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/>',
@@ -781,6 +782,14 @@
     return p.estado === 'abierta' && !p.fecha && p.mesContable === Util.currentMonth()
       ? `<button class="add-link al-ras${(p.consumos || []).length ? ' hueco' : ''}" data-act="open-config-primada">${icon('calendar')}Poné el día para preguntar quién va</button>` : '';
   }
+  // Texto de cada aviso del celular (Store.select.avisosDe dice cuáles). La primada va de título: sirve con cualquier nombre.
+  function textoAviso(a) {
+    const cuerpo = a.tipo === 'vas' ? `Es el ${Util.diaMes(a.primada.fecha)}. ¿Vas?`
+      : a.tipo === 'hoy' ? 'Está programada para hoy. Tocá para ver.'
+      : '¿Ya pagaste? Tocá para ver tu cuenta.';
+    return { titulo: primadaDe(a.primada), cuerpo };
+  }
+
   function primadaDetalle(p, ui) {
     // CTA contextual para CERRAR (P5 lote visual): NO vive en Configuración. Aparece como banner arriba
     // de la operación SOLO cuando ya hubo plata y TODOS saldaron (saldoPendiente 0 = nadie debe; el
@@ -1493,7 +1502,10 @@
     const versionBody = `<div class="muted small">${e(build)}</div>`;
     const yo = state.personas.length
       ? `<button class="add-link al-ras" data-act="open-yo">${icon('user')}${yoId(ui) ? `Soy ${e(nombrePersona(yoId(ui)))} · Cambiar` : 'Elegir quién soy en este celular'}</button>` : '';
-    return `${yo}${accAjustes('cover', 'Cover', '', ajustesSecAbierta(ui, 'cover'), coverBody)}
+    // Solo en la app instalada que ya sabe avisar (ui.avisos: 'si' | 'no'; en la web no existe).
+    const avisos = ui && ui.avisos && yoId(ui)
+      ? `<button class="add-link al-ras" data-act="toggle-avisos" aria-pressed="${ui.avisos === 'si'}">${icon('bell')}${ui.avisos === 'si' ? 'Avisos activados · Apagar' : 'Activar avisos'}</button>` : '';
+    return `${yo}${avisos}${accAjustes('cover', 'Cover', '', ajustesSecAbierta(ui, 'cover'), coverBody)}
       ${accAjustes('legal', 'Legal', '', ajustesSecAbierta(ui, 'legal'), legalBody)}
       ${accAjustes('version', 'Versión', '', ajustesSecAbierta(ui, 'version'), versionBody)}
       ${cuenta}`;
@@ -2019,6 +2031,6 @@
     return Math.round(n.getBoundingClientRect().top - topAntes);
   }
 
-  root.View = { primadaDe, ordenBalance, enVivoDe, gananciaAbierta, anclarNodo, cache, render, showAppChrome, renderAuthButton, renderSync, balanceAbierto, asisAbierto, toast, shareInforme, informeTemplateHTML, acomodarInforme, flashConsumo, anclarFila, subirFicha, mostrarFicha, llaveDe };
+  root.View = { primadaDe, textoAviso, ordenBalance, enVivoDe, gananciaAbierta, anclarNodo, cache, render, showAppChrome, renderAuthButton, renderSync, balanceAbierto, asisAbierto, toast, shareInforme, informeTemplateHTML, acomodarInforme, flashConsumo, anclarFila, subirFicha, mostrarFicha, llaveDe };
   if (typeof module !== 'undefined' && module.exports) module.exports = { View: root.View };
 })(typeof window !== 'undefined' ? window : globalThis);
