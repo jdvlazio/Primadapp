@@ -1581,7 +1581,7 @@ section('Avisos: los programa el teléfono, pocos y solo con permiso');
   A.setPagado(id, be, true); await esperar(1700);
   check('Si ya pagó, el recordatorio de pago se cancela', pend.map(x => x.extra.tipo).join() === 'hoy');
   // TEMPORAL: "Probar avisos"
-  irHome(); click('[data-act="open-ajustes"]'); check('"Probar avisos" no lo ve cualquiera', !!q('[data-act="toggle-avisos"]') && !q('[data-act="probar-avisos"]')); click('[data-act="close-overlay"]');
+  irHome(); click('[data-act="open-ajustes"]'); check('"Probar avisos" no sale fuera de iPhone', !!q('[data-act="toggle-avisos"]') && !q('[data-act="probar-avisos"]')); click('[data-act="close-overlay"]');
   { const antes = JSON.stringify(Store.select.state()), b = window.document.createElement('button'); b.dataset.act = 'probar-avisos'; q('#screen').appendChild(b); const t0 = Date.now(); b.click(); await esperar(50);
     const pr = pend.filter(x => x.id <= 3);
     check('La prueba manda los tres, en segundos y con los textos reales', pr.map(x => x.body.replace(/\d+ \w+/, 'D')).join('|') === 'Es el D. ¿Vas?|Es hoy.|¿Ya pagaste tu cuenta?' && pr.every((x, i) => Math.abs(x.schedule.at - t0 - 10000 - i * 8000) < 1000));

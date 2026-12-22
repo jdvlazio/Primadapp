@@ -1504,8 +1504,9 @@
       ? `<button class="add-link al-ras" data-act="open-yo">${icon('user')}${yoId(ui) ? `Soy ${e(nombrePersona(yoId(ui)))} · Cambiar` : 'Elegir quién soy en este celular'}</button>` : '';
     // Solo en la app instalada que ya sabe avisar (ui.avisos: 'si' | 'no'; en la web no existe).
     const avisos = ui && ui.avisos && yoId(ui)
-      ? `<button class="add-link al-ras" data-act="toggle-avisos" aria-pressed="${ui.avisos === 'si'}">${icon('bell')}${ui.avisos === 'si' ? 'Avisos activados · Apagar' : 'Activar avisos'}</button>${ui.probarAvisos ? `<button class="add-link al-ras" data-act="probar-avisos">${icon('bell')}Probar avisos</button>` : ''}` : '';   // TEMPORAL: "Probar avisos" (ver js/avisos.js)
-    return `${yo}${avisos}${accAjustes('cover', 'Cover', '', ajustesSecAbierta(ui, 'cover'), coverBody)}
+      ? `<button class="add-link al-ras" data-act="toggle-avisos" aria-pressed="${ui.avisos === 'si'}">${icon('bell')}${ui.avisos === 'si' ? 'Avisos activados · Apagar' : 'Activar avisos'}</button>` : '';
+    const probar = ui && ui.probarAvisos ? `<button class="add-link al-ras" data-act="probar-avisos">${icon('bell')}Probar avisos</button>` : '';   // TEMPORAL (ver js/avisos.js)
+    return `${yo}${avisos}${probar}${accAjustes('cover', 'Cover', '', ajustesSecAbierta(ui, 'cover'), coverBody)}
       ${accAjustes('legal', 'Legal', '', ajustesSecAbierta(ui, 'legal'), legalBody)}
       ${accAjustes('version', 'Versión', '', ajustesSecAbierta(ui, 'version'), versionBody)}
       ${cuenta}`;
