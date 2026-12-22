@@ -309,20 +309,21 @@ El JS vive en módulos separados. **Respetar la separación es la regla #1.**
   (el modelo lo soporta vía `createPrimada`/acciones; el editor simple los mueve juntos).
 - Toda feature nueva debe caber en esta IA (home ↔ detalle). Si no cabe → **pausar y consultar**.
 
-## Modelo de datos (esquema v8 — DEFINITIVO)
+## Modelo de datos (esquema v9 — DEFINITIVO)
 ```
-AppState  { schemaVersion:8, settings{cover{ahorrador,invitado}, defaultProducts[]},
+AppState  { schemaVersion:9, settings{cover{ahorrador,invitado}, defaultProducts[]},
             personas[], primadas[], activePrimadaId }
 Persona   { id, nombre, estado:'ahorrador'|'invitado', breB:string|null }
 Primada   { id, nombre, fecha:'YYYY-MM-DD', mesContable:'YYYY-MM',
             organizadorPrincipalId:personaId|null, pago{ breB:string|null },
-            cover{ahorrador,invitado}, coverPropio:bool, productos[], asistencias[], consumos[], noVan[{personaId}], estado:'abierta'|'cerrada' }
+            cover{ahorrador,invitado}, coverPropio:bool, productos[], asistencias[], consumos[], noVan[{personaId}], entrega:{fecha,monto}|null, estado:'abierta'|'cerrada' }
             // noVan (v8): avisaron que NO van. Quien va es una asistencia normal; nadie está en las dos (manda la asistencia).
             // coverPropio (v7): cover HISTÓRICO propio (registro de primadas pasadas). coverDe usa primada.cover
             //   aunque esté abierta; cerrar no lo pisa. Default false = usa el cover vigente como cualquier primada.
 Producto  { id, nombre, emoji, costoNeto, precioVenta, aportadoPor:personaId|null }   // default aportadoPor = principal
 Asistencia{ personaId, estadoEnEseMomento:'ahorrador'|'invitado', rol:'principal'|'organizador'|'asistente',
-            coverExonerado:bool, pagado:bool }   // pagado = saldó su total (binario). SIN items (v6).
+            coverExonerado:bool, pagado:bool, aviso:'YYYY-MM-DD'|null }   // pagado = saldó su total (binario). SIN items (v6).
+            // aviso (v9): el pago lo marcó la MISMA persona que debía. entrega (v9): ganancia ya dada al Tesorero.
 Consumo   { id, personaId, productoId, cantidad:1, apuntadoPor, createdAt }   // 1 fila = 1 pedido (v6, append-only)
 ```
 - **CONSUMOS COMO FILAS (v6, decisión Supabase #1):** cada pedido es una **fila** (no un contador `items{}`).
@@ -383,6 +384,8 @@ Consumo   { id, personaId, productoId, cantidad:1, apuntadoPor, createdAt }   //
 
 ### Migración v1 → … → v7 (implementada)
 `migrate()` detecta la versión y converge a la actual (normalizador tolerante).
+- **Salto v8 → v9 (cobro):** se agregan `Asistencia.aviso` y `Primada.entrega` (default `null`; no se inventa nada de lo ya pagado). En una
+  cerrada también entran si llegan tarde (`soloLoPermitido`).
 - **Salto v7 → v8 (quién va):** se agrega `Primada.noVan` (default `[]`, `normNoVan`). Va en el jsonb y se parcha por persona (`LISTAS`).
 - **Salto v6 → v7 (cover histórico):** se agrega `Primada.coverPropio:bool`. El normalizador (`normV4` y
   `migrateV3toV4`) lo rellena con `!!p.coverPropio` (default **false**) → todo dato viejo sube sin cambios y la
@@ -752,6 +755,17 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   olvida el toque pendiente.
   **Para quien PAGA** (dic 2026: es su cuenta o llegó por el link, `ui.cuentaLink`): "Hola, X", llave + "Ya pagué" grande primero y el
   detalle debajo, sin "Enviar cuenta de cobro".
+- **CUATRO MEJORAS DE COBRO (22 dic 2026, pedidas por Juan tras ver el antes/después).**
+  - **"Te deben" (`teDebenCard`):** quien organizó ve en el inicio, sin desplegar nada, quién le debe y los círculos. Es la MISMA lista de "Por
+    cobrar" partida en dos (`filasCobrar(ui, mias)`): lo suyo arriba, "Por cobrar de otras" abajo; nadie sale dos veces. La tarjeta de la
+    primada ya no dice "faltan $X". La lista queda fija mientras se ve, también con todo cobrado.
+  - **Llave que falta:** quien organiza ve "Falta tu llave Bre-B · Ponerla" (`open-mi-llave`: guarda en todas sus primadas en cobro sin llave y
+    en su ficha, sin enviar nada). A quien debe se le ofrece "Pedirle la llave" (link `?llave=<primada>`, que abre esa hoja) y "Ya pagué" pasa a secundario.
+  - **"Avisó que pagó · 20 dic"** bajo el nombre en el Balance si el pago lo marcó quien debía (`esPropio`: es su celular o su link).
+    Los círculos marcados por otro no lo ponen. Solo informa: sigue siendo todo o nada.
+  - **Entrega al Tesorero (`select.entregaDe`, `setEntrega`):** con todo cobrado, fila con círculo en el Balance y recordatorio en el inicio de quien
+    organizó. Es UNA entrega (supuesto dicho a Juan, sin confirmar). Guarda el monto: si la ganancia cambia, vuelve a pendiente y dice "Ya diste $X".
+    De primadas viejas no se avisa: el recordatorio es solo de la activa o de las que acaba de cobrar ahí.
 - **ESTADÍSTICAS DICEN QUÉ FALTA (`select.sinCerrar(anio)`, dic 2026):** solo suman las cerradas; una línea nombra las que ya pasaron,
   dejaron ganancia y siguen abiertas. En el informe, con deuda dice "Total de la cuenta"; "Total recogido" solo si pagaron todos.
 - **CERRAR LA CUENTA SE PUEDE SIEMPRE, DESDE EL DETALLE (auditoría de producto, sep 2026).** El único cerrar

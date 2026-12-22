@@ -82,7 +82,7 @@
     'new-primada', 'wz-crear', 'cerrar-primada', 'reabrir-primada', 'borrar-primada',
     'add-asistencia', 'hacer-principal', 'remove-asistencia', 'toggle-exonerado', 'item-plus', 'item-minus',
     'remove-producto', 'add-producto', 'marcar-pagado', 'set-no-pagado', 'toggle-pagado', 'add-persona', 'set-estado-persona',
-    'set-estado-momento', 'borrar-mi-cuenta', 'add-asis-nuevo', 'guardar-llave-enviar', 'cuenta-pagado', 'cobrar-pagado', 'open-ronda', 'apuntar-ronda', 'responder',
+    'set-estado-momento', 'borrar-mi-cuenta', 'add-asis-nuevo', 'guardar-llave-enviar', 'cuenta-pagado', 'cobrar-pagado', 'open-ronda', 'apuntar-ronda', 'responder', 'guardar-mi-llave', 'toggle-entrega',
   ]);
   // Ventana corta tras un cambio de persona en el que la lista se movió: descarta consumos accidentales.
   let bloqueoConsumoHasta = 0;
@@ -100,8 +100,8 @@
   }
   let bloqueoPagoHasta = 0;   // ídem para los checks de pago, si la lista de cobro se movió
   // ?cuenta=<personaId> del link personal: se lee UNA vez al cargar y se aplica tras hidratar.
-  let cuentaDelLink = null, primadaDelLink = null;   // ?primada=<id>: la invitación a la próxima
-  try { const q = new URLSearchParams(location.search); cuentaDelLink = q.get('cuenta'); primadaDelLink = q.get('primada'); } catch (_) {}
+  let cuentaDelLink = null, llaveDelLink = null, primadaDelLink = null;   // ?primada=<id>: la invitación a la próxima
+  try { const q = new URLSearchParams(location.search); cuentaDelLink = q.get('cuenta'); llaveDelLink = q.get('llave'); primadaDelLink = q.get('primada'); } catch (_) {}
   // Quién sos EN ESTE CELULAR (personaId, '-' = "Ahora no", null = sin responder). Preferencia del aparato, no dato
   // de dominio: por eso no pasa por el Store ni viaja a Supabase.
   const YO_KEY = 'laPrimada_yo';
@@ -110,7 +110,7 @@
   function backendOn() { return !!(Auth && Auth.enabled()); }     // hay backend Supabase (RLS es la frontera real)
   // Acciones que vale la pena REPETIR tras iniciar sesión: frecuentes, de un toque y sin confirmación.
   // Las destructivas (cerrar/borrar) NO se repiten solas: el usuario vuelve a pedirlas a conciencia.
-  const REPETIBLES = { 'item-plus': 'apuntar', 'item-minus': 'apuntar', 'toggle-pagado': 'marcar pagos', 'add-asistencia': 'agregar asistentes', 'cuenta-pagado': 'marcar pagos', 'cobrar-pagado': 'marcar pagos', 'open-ronda': 'apuntar', 'responder': 'responder' };
+  const REPETIBLES = { 'item-plus': 'apuntar', 'item-minus': 'apuntar', 'toggle-pagado': 'marcar pagos', 'add-asistencia': 'agregar asistentes', 'cuenta-pagado': 'marcar pagos', 'cobrar-pagado': 'marcar pagos', 'open-ronda': 'apuntar', 'responder': 'responder', 'guardar-mi-llave': 'guardar tu llave', 'toggle-entrega': 'marcar la entrega' };
   // El login saltaba MUDO ("Entrar · Te enviamos un código") y además se COMÍA el toque: el anfitrión tocaba
   // 🍺 + en la fiesta, veía una pantalla de correo sin explicación y, al volver, la cerveza no estaba apuntada
   // (auditoría de producto, sep 2026). Ahora la hoja dice a qué venía y el toque se reanuda solo.
@@ -127,6 +127,8 @@
     else copiar();
   }
   function enfocar(id) { setTimeout(() => { const n = document.getElementById(id); if (n) n.focus(); }, 50); }
+  // ¿El pago lo está marcando quien debe? (es su celular, o llegó por su link personal)
+  function esPropio(pid) { return ui.yo === pid || (ui.overlay === 'cuenta' && ui.cuentaLink === pid); }
   function totalDe(pid) {
     const ap = Store.select.activePrimada(); const a = ap && (ap.asistencias || []).find(x => x.personaId === pid);
     return a ? Store.select.totalAsistencia(ap, a) : 0;
@@ -173,7 +175,10 @@
   function fijarCobrar() {
     if (!Store.select.state()) { ui.cobrarFijo = null; return; }   // primer pintado, sin datos todavía
     const yo = ui.yo && ui.yo !== '-' && Store.select.persona(ui.yo);
-    ui.cobrarFijo = ui.view === 'home' && (!yo || ui.homeCobrar) ? View.cobrarFilas(ui.cobrarFijo) : null;
+    if (ui.view !== 'home') { ui.cobrarFijo = null; return; }
+    // Con identidad, "Te deben" siempre está a la vista (fijo); lo de otras primadas solo mientras esté desplegado.
+    const previo = !yo || ui.homeCobrar ? ui.cobrarFijo : (ui.cobrarFijo || []).map(f => ({ pid: f.pid, ids: f.ids.filter(id => View.esMia(id, ui)) })).filter(f => f.ids.length);
+    ui.cobrarFijo = View.cobrarFilas(previo);
   }
   // Un cambio de OTRO celular puede agrandar una fila o achicar lo de arriba justo cuando alguien va a tocar un círculo: se
   // sostiene el del medio y, si alguno igual se corrió, se ignoran los pagos por un instante.
@@ -388,6 +393,7 @@
 
     // GATE INVERTIDO (decisión #5): la app carga en LECTURA para cualquiera con el link; el login salta
     // SOLO al intentar ESCRIBIR. La frontera real es RLS (rechaza al anon); esto es el aviso amable.
+    if (act === 'guardar-mi-llave') ui.llaveTxt = ((document.getElementById('llave-breb') || {}).value || '').trim();   // sobrevive al login
     if (WRITE_ACTS.has(act) && backendOn() && !sesionActiva) { pedirLogin(b, act); return; }
 
     // GUARDA ANTI-TOQUE-FANTASMA: si la lista acaba de moverse bajo el dedo al cambiar de persona (ver
@@ -471,7 +477,7 @@
       case 'compartir-informe': {
         const p = Store.select.activePrimada(); if (!p || !View.shareInforme) return;
         const inf = Store.select.informePrincipal(p);
-        if (!inf.incompleta && inf.saldoPendiente > 0 && !View.llaveDe(p)) { ui.overlay = 'llave'; rerender(); setTimeout(() => { const i = document.getElementById('llave-breb'); if (i) i.focus(); }, 50); return; }
+        if (!inf.incompleta && inf.saldoPendiente > 0 && !View.llaveDe(p)) { ui.overlay = 'llave'; ui.llaveId = null; rerender(); setTimeout(() => { const i = document.getElementById('llave-breb'); if (i) i.focus(); }, 50); return; }
         View.shareInforme(p); return;
       }
       case 'guardar-llave-enviar': {
@@ -484,6 +490,24 @@
         if (apL && apL.organizadorPrincipalId) A.setBreBPersona(apL.organizadorPrincipalId, v);
         ui.overlay = null; rerender();
         View.shareInforme(Store.select.activePrimada()); return;
+      }
+      // La llave SIN enviar nada: desde "Falta tu llave" del inicio o por el link con que la piden (?llave=<primada>).
+      case 'open-mi-llave': ui.overlay = 'llave'; ui.llaveId = id; ui.llaveTxt = ''; rerender(); enfocar('llave-breb'); return;
+      case 'guardar-mi-llave': {
+        const v = ui.llaveTxt, pl = Store.select.state().primadas.find(x => x.id === id);
+        if (!v) { View.toast('Escribí la llave', 'err'); return; }
+        if (!pl || !pl.organizadorPrincipalId) return;
+        // La pusieron desde otro celular mientras tanto: no se pisa, decide a dónde va la plata.
+        if (View.llaveDe(pl)) { ui.overlay = null; ui.llaveId = null; ui.llaveTxt = ''; rerender(); View.toast('Esa llave ya está puesta: ' + View.llaveDe(pl)); return; }
+        const anf = pl.organizadorPrincipalId;
+        // En todas sus primadas en cobro que no la tenían, y en su ficha para las próximas.
+        Store.select.state().primadas.filter(x => x.id === id || (x.organizadorPrincipalId === anf && Store.select.enCobro(x) && !View.llaveDe(x))).forEach(x => A.setLlavePrimada(x.id, v));
+        A.setBreBPersona(anf, v);
+        ui.overlay = null; ui.llaveId = null; ui.llaveTxt = ''; rerender(); View.toast('✓ Llave guardada', 'ok'); return;
+      }
+      case 'pedir-llave': {
+        const pl = Store.select.state().primadas.find(x => x.id === id); if (!pl) return;
+        compartirLink(nomDe(pl.organizadorPrincipalId, 'Hola') + ', para pagarte la primada ' + (pl.fecha ? 'del ' + Util.diaMes(pl.fecha) : 'de ' + Util.monthName(pl.mesContable).toLowerCase()) + ' necesito tu llave Bre-B. Ponela acá:', '?llave=' + encodeURIComponent(id)); return;
       }
       case 'enviar-sin-llave': { ui.overlay = null; rerender(); View.shareInforme(Store.select.activePrimada()); return; }
 
@@ -741,7 +765,7 @@
       case 'open-pagar':    ui.overlay = 'pagar'; ui.pagarPid = pid; rerender(); return;
       case 'marcar-pagado': {
         const antes = Store.select.informePrincipal(Store.select.activePrimada()).saldoPendiente;
-        A.setPagado(prm, pid, true); ui.overlay = null; ui.pagarPid = null;
+        A.setPagado(prm, pid, true, { aviso: esPropio(pid) }); ui.overlay = null; ui.pagarPid = null;
         const nom = nomDe(pid, 'Alguien');   // confirmación VISIBLE: saldó su cuenta
         View.toast('✓ ' + nom + ' pagó ' + Util.peso(totalDe(pid)), 'ok');
         // Si este pago SALDÓ la última deuda (saldoPendiente >0 → 0): cierra la ficha del asistente,
@@ -763,7 +787,7 @@
         if (Date.now() < bloqueoPagoHasta) return;
         const topAntes = b.getBoundingClientRect ? b.getBoundingClientRect().top : null;
         const antes = Store.select.informePrincipal(ap).saldoPendiente;
-        A.setPagado(prm, pid, !eraPagado);
+        A.setPagado(prm, pid, !eraPagado, { aviso: esPropio(pid) });
         const nom = nomDe(pid, 'Alguien');
         // Con la CIFRA: el riesgo del toque accidental en el Balance se asumió porque "avisa con toast";
         // con el monto a la vista, el error se ve en el momento.
@@ -776,6 +800,12 @@
         // bajo el dedo; si no hubo scroll para compensar, se ignora un segundo toque inmediato.
         if (View.anclarNodo(`.bal-pay[data-pid="${pid}"]`, topAntes)) bloqueoPagoHasta = Date.now() + 300;
         return;
+      }
+      case 'toggle-entrega': {
+        if (Date.now() < bloqueoPagoHasta) return;
+        const ent = Store.select.entregaDe(Store.select.activePrimada()); if (!ent) return;
+        A.setEntrega(prm, !ent.hecha);
+        View.toast(ent.hecha ? 'Falta entregar ' + Util.peso(ent.monto) + ' al Tesorero' : '✓ Entregaste ' + Util.peso(ent.monto) + ' al Tesorero', ent.hecha ? undefined : 'ok'); return;
       }
       // ----- La cuenta de UNA persona (todas sus primadas) -----
       case 'responder': {
@@ -796,8 +826,8 @@
         Avisos.encender().then(ok => { avisosYa(); View.toast(ok ? '✓ Avisos activados' : 'Activalos en los ajustes del teléfono', ok ? 'ok' : 'err'); rerender(); }); return;
       case 'open-ganancias': ui.overlay = 'ganancias'; rerender(); return;
       case 'open-yo':       ui.overlay = 'yo'; rerender(); return;
-      case 'set-yo':        guardarYo(pid); ui.overlay = null; rerender(); return;
-      case 'yo-saltar':     guardarYo('-'); ui.overlay = null; rerender(); return;
+      case 'set-yo':        ui.cobrarFijo = null; guardarYo(pid); ui.overlay = null; rerender(); return;
+      case 'yo-saltar':     ui.cobrarFijo = null; guardarYo('-'); ui.overlay = null; rerender(); return;
       case 'toggle-home-cobrar':  ui.homeCobrar = !ui.homeCobrar; rerender(); return;
       case 'toggle-home-pasadas': ui.homePasadas = !ui.homePasadas; rerender(); return;
       case 'open-cuenta':   ui.overlay = 'cuenta'; ui.cuentaPid = pid; ui.cuentaLink = null; rerender(); return;
@@ -809,7 +839,7 @@
         if (!a) return;
         const era = !!a.pagado, monto = Util.peso(Store.select.totalAsistencia(p, a)), nom = nomDe(pid, 'Alguien');
         const topAntes = b.getBoundingClientRect ? b.getBoundingClientRect().top : null;
-        A.setPagado(id, pid, !era);
+        A.setPagado(id, pid, !era, { aviso: esPropio(pid) });
         View.toast(era ? nom + ' vuelve a deber ' + monto : '✓ ' + nom + ' pagó ' + monto, era ? undefined : 'ok');
         rerender();
         if (View.anclarNodo(`.cobrar-pay[data-pid="${pid}"][data-id="${id}"]`, topAntes)) bloqueoPagoHasta = Date.now() + 300;
@@ -820,7 +850,7 @@
         const a = p && (p.asistencias || []).find(x => x.personaId === pid);
         if (!a) return;
         const monto = Store.select.totalAsistencia(p, a);
-        A.setPagado(id, pid, true);
+        A.setPagado(id, pid, true, { aviso: esPropio(pid) });
         View.toast('✓ ' + nomDe(pid, 'Alguien') + ' pagó ' + Util.peso(monto), 'ok');
         ofrecerAvisos(pid);
         rerender(); return;
@@ -1021,7 +1051,7 @@
         : id === 'login-email' ? 'login-enviar'
         : id === 'login-codigo' ? 'login-verificar'
         : id === 'pn-venta' ? 'add-producto'
-        : id === 'llave-breb' ? 'guardar-llave-enviar'
+        : id === 'llave-breb' ? (ui.llaveId ? 'guardar-mi-llave' : 'guardar-llave-enviar')
         : id === 'np-nombre' ? 'add-persona' : null;
       if (!act) return;
       const btn = document.querySelector(`#overlay [data-act="${act}"]`) || document.querySelector(`[data-act="${act}"]`);
@@ -1057,6 +1087,9 @@
     // Link personal (?cuenta=<id>): abre la cuenta de esa persona encima del home.
     if (cuentaDelLink && Store.select.persona(cuentaDelLink)) { ui.overlay = 'cuenta'; ui.cuentaPid = ui.cuentaLink = cuentaDelLink; cuentaDelLink = null;
       try { history.replaceState(history.state, '', location.pathname); } catch (_) {} }
+    if (llaveDelLink && !abrirLlaveDelLink(false)) {
+      Store.refrescar().then(ok => { if (!ok) View.toast('No pudimos abrir el link: revisá la señal', 'err'); abrirLlaveDelLink(ok); });
+    }
     if (primadaDelLink && !abrirPrimadaDelLink(false)) {     // puede ser que la copia de este celular sea vieja: se pregunta a la nube
       Store.refrescar().then(ok => { if (!ok) View.toast('No pudimos abrir la primada: revisá la señal', 'err'); abrirPrimadaDelLink(ok); });
     }
@@ -1066,6 +1099,19 @@
     try { if (root.__hideSplash) root.__hideSplash(); } catch (_) {}
   }
 
+  // Link ?llave=<primada>: quien debe le pide la llave a quien organizó. Mismo trato que ?primada.
+  function abrirLlaveDelLink(seguro) {
+    const id = llaveDelLink; if (!id) return true;
+    const pl = Store.select.state().primadas.find(p => p.id === id);
+    if (!pl && !seguro) return false;
+    if (pl && ui.overlay) return false;   // está en otra cosa: no se la quitamos de las manos
+    llaveDelLink = null;
+    try { history.replaceState(history.state, '', location.pathname); } catch (_) {}
+    if (!pl || !pl.organizadorPrincipalId) View.toast('Esa primada ya no está');
+    else if (View.llaveDe(pl)) View.toast('Esa llave ya está puesta', 'ok');
+    else { ui.overlay = 'llave'; ui.llaveId = id; ui.llaveTxt = ''; rerender(); }
+    return true;
+  }
   // Link ?primada=<id>. Solo se da por perdido cuando lo dice la NUBE (seguro); sin señal queda pendiente y se abre al volver.
   function abrirPrimadaDelLink(seguro) {
     const id = primadaDelLink; if (!id) return true;
@@ -1088,7 +1134,8 @@
       if (!yaCargo || root.Api.mode() !== 'supabase') return;
       await root.Api.flush();
       const abierta = ui.view === 'detalle' ? activeId() : null;
-      abrirPrimadaDelLink(await Store.refrescar(todo ? undefined : { sinConsumos: true }));
+      const ok = await Store.refrescar(todo ? undefined : { sinConsumos: true });
+      abrirLlaveDelLink(ok); abrirPrimadaDelLink(ok);
       if (abierta && !Store.select.state().primadas.some(p => p.id === abierta)) { volverHome(); View.toast('Esa primada la eliminaron desde otro celular'); }
     }, 300);
   }
@@ -1127,7 +1174,7 @@
         sesionActiva = !!session;
         cargarMiEmail();                        // para la presencia ("quién está apuntando")
         if (View.renderAuthButton) View.renderAuthButton(sesionActiva ? 'in' : 'out');
-        if (ui.overlay === 'login' && sesionActiva) ui.overlay = ui.overlayPrevio === 'cuenta' || (ui.overlayPrevio === 'ronda' && ui.ronda) ? ui.overlayPrevio : null;   // cerrar la hoja al iniciar sesión
+        if (ui.overlay === 'login' && sesionActiva) ui.overlay = ui.overlayPrevio === 'cuenta' || (ui.overlayPrevio === 'llave' && ui.llaveId) || (ui.overlayPrevio === 'ronda' && ui.ronda) ? ui.overlayPrevio : null;   // cerrar la hoja al iniciar sesión
         appIniciada = false;
         // Recargar y, YA con los datos frescos pintados, repetir el toque que disparó el login.
         Promise.resolve(iniciarApp()).then(() => { if (sesionActiva) reanudarIntento(); });

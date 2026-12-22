@@ -913,7 +913,7 @@ entrarDetalle();   // re-entrar: los tests siguientes operan sobre el detalle/mo
 /* ---------- 10. Persistencia (lo escrito quedó en localStorage v4) ---------- */
 section('Persistencia');
 const saved = JSON.parse(window.localStorage.getItem('laPrimada'));
-check('localStorage tiene schemaVersion 8', saved && saved.schemaVersion === 8);
+check('localStorage tiene schemaVersion 9', saved && saved.schemaVersion === 9);
 check('Persistió la primada con sus 2 asistencias', saved.primadas[0].asistencias.length === 2);
 check('v6: el espejo local guarda consumos[] en la primada', Array.isArray(saved.primadas[0].consumos));
 
@@ -1515,6 +1515,44 @@ section('Link de cobro: pensado para quien paga');
     check('Desde la lista de cobro: sigue "Enviar cuenta de cobro"', !!q('[data-act="enviar-cuenta"]') && !/Hola/.test(q('#overlay .sheet-title').textContent));
     click('[data-act="close-overlay"]');
   }
+}
+
+/* ---------- Te deben, llave que falta, aviso y entrega ---------- */
+section('Te deben: lo ve de una quien organizó');
+{
+  const A = Store.actions, ui = window.Controller._ui, act0 = st().activePrimadaId, P = x => st().primadas.find(p => p.id === x);
+  const host = A.addPersona({ nombre: 'Hostia Prueba', estado: 'ahorrador' }), d1 = A.addPersona({ nombre: 'Uno Prueba', estado: 'invitado' }), d2 = A.addPersona({ nombre: 'Dos Prueba', estado: 'invitado' });
+  const pr = A.createPrimada({ principalId: host, mesContable: '2020-06', fecha: '2020-06-06' }); A.addAsistencia(pr, d1); A.addAsistencia(pr, d2);
+  const home = yo => { Object.assign(ui, { yo, view: 'home', overlay: null, cobrarFijo: null, homeCobrar: false }); A.seleccionarPrimada(pr); }, asis = x => P(pr).asistencias.find(a => a.personaId === x), card = () => q('.cobrar-card');
+  home(host);
+  check('Ve quiénes le deben sin desplegar nada', !!card() && /Te deben/.test(card().textContent) && card().querySelectorAll('.cobrar-pay').length === 2);
+  check('Avisa que falta su llave', !!q('.falta-llave'));
+  click('.falta-llave'); q('#llave-breb').value = ''; click('[data-act="guardar-mi-llave"]');
+  check('Vacía: no guarda ni cierra', !!q('#llave-breb') && !P(pr).pago.breB);
+  q('#llave-breb').value = '@hostia'; click('[data-act="guardar-mi-llave"]');
+  check('Queda en la primada y en su ficha, y el aviso se va', P(pr).pago.breB === '@hostia' && Store.select.persona(host).breB === '@hostia' && !q('.falta-llave') && q('#overlay').hidden);
+  click(`.cobrar-card .cobrar-pay[data-pid="${d1}"]`); click(`.cobrar-card .cobrar-pay[data-pid="${d2}"]`);
+  check('Marcado por quien cobra: sin aviso', asis(d1).pagado && asis(d1).aviso === null);
+  check('Con todo cobrado la lista sigue ahí y recuerda la entrega', card().querySelectorAll('.cobrar-pay.on').length === 2 && /Todo cobrado/.test(card().textContent) && /Falta entregar/.test(card().textContent) && !/Falta entregar/.test(q('.hero-card').textContent));
+  home(host); check('Al volver, el recordatorio está en la tarjeta', !card() && /Falta entregar/.test(q('.hero-card').textContent));
+  entrarDetalle(pr); click('[data-act="toggle-entrega"]');
+  check('Se marca entregada en el Balance', !!P(pr).entrega && q('[data-act="toggle-entrega"]').getAttribute('aria-pressed') === 'true');
+  check('El círculo lleva su estado: tras el login no se repite sobre algo que ya cambió', q('[data-act="toggle-entrega"]').dataset.estado === 'ya' && qa('.bal-pay').every(b => b.dataset.estado === 'ya'));
+  { const v = A.createPrimada({ principalId: host, mesContable: '2020-02' }); A.addAsistencia(v, d1); A.setEntrega(pr, false); home(host);
+    check('Le deben en otra: igual recuerda entregar esta', /Te deben/.test(card().textContent) && /Falta entregar/.test(q('.hero-card').textContent));
+    A.setPagado(v, d1, true); check('Sin día y de un mes pasado: también toca entregar', !!Store.select.entregaDe(P(v)));
+    A.borrarPrimada(v); A.seleccionarPrimada(pr); A.setEntrega(pr, true); }
+  { A.setLlavePrimada(pr, null); A.setBreBPersona(host, ''); Object.assign(ui, { overlay: 'llave', llaveId: pr }); A.seleccionarPrimada(pr); q('#llave-breb').value = '@tarde';
+    P(pr).pago.breB = '@otro'; click('[data-act="guardar-mi-llave"]'); check('No pisa una llave que ya pusieron desde otro celular', P(pr).pago.breB === '@otro' && q('#overlay').hidden); }
+  irHome(); check('Entregada: nada que recordar', !/Falta entregar/.test(q('.hero-card').textContent));
+  A.setPagado(pr, d1, false); A.setLlavePrimada(pr, null); A.setBreBPersona(host, ''); home(d1);
+  check('Quien debe no ve "Te deben"', !card() || !/Te deben/.test(card().textContent));
+  click('.yo-pagar');
+  check('Sin llave: lo principal es pedirla', q('[data-act="pedir-llave"]').className === 'btn' && q('[data-act="cuenta-pagado"]').classList.contains('ghost'));
+  click('[data-act="cuenta-pagado"]'); check('"Ya pagué" propio deja el día', asis(d1).pagado && asis(d1).aviso === window.Util.diaDeFiesta());
+  if (!q('#overlay').hidden) click('[data-act="close-overlay"]');
+  entrarDetalle(pr); check('El Balance dice que avisó', /Avisó que pagó/.test(q('.bal-aviso, .bal-lista .bal-aviso') ? q('#screen').textContent : ''));
+  irHome(); ui.yo = '-'; A.borrarPrimada(pr); if (act0) A.seleccionarPrimada(act0);
 }
 
 /* ---------- Tus ganancias ---------- */

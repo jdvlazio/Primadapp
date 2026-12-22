@@ -405,9 +405,13 @@ La app **arranca en el HOME** (`ui.view='home'`): la lista de primadas ES la pan
 encabezado ya lo dice → `enLista(p)`, "Sofía"; y cada deudor dice la fecha (`19 nov`), no el nombre de la primada. Un nombre propio ("Año nuevo") se respeta.
 
 **Hero card de la ACTIVA** (`.hero-card`): nombre + **fecha exacta** + **dot** (`dotClase`). **Lo que se debe NO va acá** (ya lo dicen
-la cuenta de arriba o "Por cobrar"); solo el anfitrión ve `faltan $X` cuando toca cobrar. **Mi consumo** (`.hero-cons`, con identidad y SOLO
+la cuenta de arriba o "Por cobrar"); el anfitrión lee la deuda en **Te deben**, no en la tarjeta. **Mi consumo** (`.hero-cons`, con identidad y SOLO
 en curso): `🍺 ×3  🌭 ×1` y a la derecha el total; más de 3 productos → los 2 mayores y `+N`; "Solo cover" en cero (el renglón
 ya está, nada se mueve al apuntar). Es el único sitio del inicio con esa cifra. Tap = entrar. En la esquina, **"···"**.
+
+**Te deben** (`teDebenCard`, solo para quien organizó): bajo la tarjeta, abierta, con las mismas filas y círculos de "Por cobrar"; esa línea
+pasa a "Por cobrar de otras". Sin llave: fila `.falta-llave` de dos líneas con "Ponerla" en acento. `.cobrar-entrega` ("Falta entregar $X al
+Tesorero") va DEBAJO de la lista mientras se ve, y en la tarjeta (`.hero-vas`) al volver: así marcar el último pago no corre nada.
 
 **Por cobrar — UNA sola lista, por PERSONA** (`porCobrarCard`): total y una fila por deudor con el subtexto de qué primada es;
 tap en el nombre (con `›` al lado) → su cuenta (`open-cuenta`); a la derecha, el **mismo círculo del Balance** (`.cobrar-pay`, 48px) marca el
@@ -463,6 +467,8 @@ la topbar del detalle → el panel **no repite cabecera**.
 
 0. **UNA CIFRA MANDA** (PM, dic 2026): el titular va a **48px/700** y es lo ÚNICO en ámbar. En las filas, quien debe va en `--ink`/500 con aro
    vacío `--ink-soft`; quien pagó, atenuado con ✓ teal. Lo mismo en Asistentes, "Tu cuenta" y "Por cobrar" del inicio.
+0. **Subtexto y entrega (`.bal-aviso`, 13px `--ink-soft`):** "Avisó que pagó · 20 dic" bajo el nombre. Con todo cobrado, la fila
+   `.bal-entrega` ("Entregar al Tesorero $X" + círculo) ocupa el alto que ya reservaba el titular: la lista no se mueve.
 1. **TITULAR** `.bal-hero`: "Por cobrar" + `.bal-amount.por-cobrar` (ámbar) + `.bal-note` "5 de 15 ya pagaron"; sin deuda,
    `.bal-cobro-ok` "Todo cobrado" (teal).
 2. **Enviar cuenta** (`.cobro-cta`): dentro del panel cuando está abierto, bajo el chip cuando está plegado. Siempre UNO.

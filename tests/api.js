@@ -113,7 +113,7 @@ function makeFakeSupabase() {
 /* ---------- Datos v4 de muestra ---------- */
 function sampleState() {
   return {
-    schemaVersion: 6,
+    schemaVersion: 9,
     settings: { cover: { ahorrador: 15000, invitado: 10000 }, defaultProducts: [{ id: 'cz', nombre: 'Costeñita', emoji: '🍺', costoNeto: 2500, precioVenta: 3500, aportadoPor: null }] },
     personas: [
       { id: 'per_a', nombre: 'Ana', estado: 'ahorrador', breB: 'ana@bre-b' },
@@ -121,11 +121,11 @@ function sampleState() {
     ],
     primadas: [{
       id: 'prm_1', nombre: 'Primada Ana', fecha: '2026-05-31', mesContable: '2026-06',
-      organizadorPrincipalId: 'per_a', pago: { breB: 'ana@bre-b' }, cover: { ahorrador: 15000, invitado: 10000 }, coverPropio: true, noVan: [{ personaId: 'per_z' }],
+      organizadorPrincipalId: 'per_a', pago: { breB: 'ana@bre-b' }, cover: { ahorrador: 15000, invitado: 10000 }, coverPropio: true, noVan: [{ personaId: 'per_z' }], entrega: { fecha: '2026-06-02', monto: 13000 },
       productos: [{ id: 'cz', nombre: 'Costeñita', emoji: '🍺', costoNeto: 2500, precioVenta: 3500, aportadoPor: 'per_a' }],
       asistencias: [
-        { personaId: 'per_a', estadoEnEseMomento: 'ahorrador', rol: 'principal', coverExonerado: false, pagado: true },
-        { personaId: 'per_b', estadoEnEseMomento: 'invitado', rol: 'asistente', coverExonerado: false, pagado: true },
+        { personaId: 'per_a', estadoEnEseMomento: 'ahorrador', rol: 'principal', coverExonerado: false, pagado: true, aviso: null },
+        { personaId: 'per_b', estadoEnEseMomento: 'invitado', rol: 'asistente', coverExonerado: false, pagado: true, aviso: '2026-06-01' },
       ],
       // v6: consumos como filas (per_a 2 cz, per_b 1 cz)
       consumos: [
@@ -207,7 +207,7 @@ section('fromRows: filas → AppState crudo');
     consumos: s.primadas[0].consumos.map(c => consumoRowOf('prm_1', c)),
   };
   const app = Api._ser.fromRows(rows);
-  eq('fromRows: schemaVersion 8', app.schemaVersion, 8);
+  eq('fromRows: schemaVersion 9', app.schemaVersion, 9);
   eq('fromRows: 2 personas', app.personas.length, 2);
   eq('fromRows: 1 primada', app.primadas.length, 1);
   eq('fromRows: activePrimadaId null (local por dispositivo, no se sincroniza)', app.activePrimadaId, null);
@@ -349,9 +349,10 @@ section('load() async contra Supabase (fake en memoria)');
     // El otro cerró la cuenta: entra el pago, no el precio.
     const avisos = []; Api.onRechazo(m => avisos.push(m));
     otro(g => { g.estado = 'cerrada'; }); const antes = f.data.productos[0].precioVenta;
-    y.pagado = false; p.productos[0].precioVenta = 999999; await Api.commit(st, { kind: 'primada', id }); await Api.flush();
+    y.pagado = false; p.entrega = { fecha: '2026-06-03', monto: 5 }; x.aviso = '2026-06-03'; p.productos[0].precioVenta = 999999; await Api.commit(st, { kind: 'primada', id }); await Api.flush();
     f = T.get(id);
     check('sigue cerrada y el pago entra', f.estado === 'cerrada' && f.data.asistencias.find(a => a.personaId === y.personaId).pagado === false);
+    check('…también el aviso de pago y la entrega al Tesorero', f.data.entrega.monto === 5 && f.data.asistencias.find(a => a.personaId === x.personaId).aviso === '2026-06-03');
     eq('…pero el precio no', f.data.productos[0].precioVenta, antes);
     check('y se avisa en castellano', avisos.length === 1 && /ya estaba cerrada/.test(avisos[0]));
     // Alguien la eliminó: no revive.

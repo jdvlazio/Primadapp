@@ -42,7 +42,7 @@ const CONFIG = require(JS('config.js')).CONFIG;
 
 /* ---------- Forma v4 ---------- */
 function assertFormaV4(name, s) {
-  eq(name + ': schemaVersion 8', s.schemaVersion, 8);
+  eq(name + ': schemaVersion 9', s.schemaVersion, 9);
   check(name + ': personas[]', Array.isArray(s.personas));
   check(name + ': primadas[]', Array.isArray(s.primadas));
   check(name + ': sin natilleras', !('natilleras' in s));
@@ -511,8 +511,8 @@ section("Migración: 'programada' (histórica) → 'abierta' con autosana");
 /* ============================================================ 8. Robustez */
 section('Robustez');
 {
-  const a = migrate(null); check('null → defaultState v8', a.schemaVersion === 8 && a.primadas.length === 0 && a.personas.length === 0);
-  const b = migrate(42); check('basura → defaultState v8', b.schemaVersion === 8 && Array.isArray(b.primadas));
+  const a = migrate(null); check('null → defaultState v9', a.schemaVersion === 9 && a.primadas.length === 0 && a.personas.length === 0);
+  const b = migrate(42); check('basura → defaultState v9', b.schemaVersion === 9 && Array.isArray(b.primadas));
   const d = defaultState(); check('defaultState forma v6', 'personas' in d && 'primadas' in d && 'settings' in d && !('ahorrosMensuales' in d));
   eq('defaultState cover sugerido 15000/10000', d.settings.cover.ahorrador + '/' + d.settings.cover.invitado, '15000/10000');
 }
@@ -603,7 +603,7 @@ section('Migración v5 → v6 (items{} → consumos[] filas)');
   };
   const s = migrate(v5);
   const p = s.primadas[0];
-  eq('v5→v6: schemaVersion 8', s.schemaVersion, 8);
+  eq('v5→v6: schemaVersion 9', s.schemaVersion, 9);
   eq('v5→v6: 3 filas de consumo (2 de Ana + 1 de Beto)', p.consumos.length, 3);
   check('v5→v6: asistencias sin items', p.asistencias.every(a => !('items' in a)));
   eq('v5→v6: Ana 2 cz', p.consumos.filter(c => c.personaId === 'per_a' && c.productoId === 'cz').length, 2);
@@ -725,7 +725,7 @@ section('Registro histórico: cover propio de la primada + estadoEnEseMomento po
       pago: { breB: null }, cover: { ahorrador: 8000, invitado: 12000 }, productos: [], asistencias: [], consumos: [], estado: 'cerrada' }],
     activePrimadaId: 'pm' };
   const mig = migrate(v6);
-  eq('Migración: schemaVersion = 8', mig.schemaVersion, 8);
+  eq('Migración: schemaVersion = 9', mig.schemaVersion, 9);
   eq('Migración v6→v7: coverPropio default false (tolerante)', mig.primadas[0].coverPropio, false);
   eq('Migración: cover histórico preservado', mig.primadas[0].cover.invitado, 12000);
 
@@ -1210,7 +1210,7 @@ section('deudoresPorPersona / cuentaDe / primadaAnterior / createPrimada({asiste
   check('La que viene no es molde de "Igual que"', !sel.porVenir(sel.primadaAnterior()));
   eq('En una que ya pasó no se responde', A.responderAsistencia(vieja, a, true), false);
   const m = Store.migrate({ schemaVersion: 7, personas: [], primadas: [{ id: 'z', nombre: 'Z', mesContable: '2020-01', asistencias: [] }] });
-  check('v7 → v8: sube con noVan vacío', m.schemaVersion === 8 && m.primadas[0].noVan.length === 0);
+  check('v7 → v8: sube con noVan vacío', m.schemaVersion === 9 && m.primadas[0].noVan.length === 0);
 }
 
 /* ---------- Resumen ---------- */
@@ -1230,6 +1230,34 @@ section('Avisos: qué se le avisa a cada quien');
   A.setPagado(id, be, false); A.toggleCoverExonerado(id, be); check('Sin cover ni consumos: no se le pregunta si pagó', t(be) === 'hoy'); A.toggleCoverExonerado(id, be);
   A.setPagado(id, be, false); A.setDiaPrimada(id, ''); check('Sin día: nada', t(be) === '');
   check('Sin elegir quién soy: nada', t(null) === '' && t('-') === '');
+}
+
+section('v9: aviso de pago y entrega al Tesorero');
+{
+  const A = Store.actions, S = Store.select, U = globalThis.Util || require('../js/util.js').Util, P = x => S.state().primadas.find(p => p.id === x);
+  const an = A.addPersona({ nombre: 'Anfi Nueve', estado: 'ahorrador' }), be = A.addPersona({ nombre: 'Beto Nueve', estado: 'invitado' });
+  const id = A.createPrimada({ principalId: an, mesContable: '2020-03', fecha: '2020-03-14' }); A.addAsistencia(id, be);
+  const a = () => P(id).asistencias.find(x => x.personaId === be);
+  check('Nace sin aviso ni entrega', a().aviso === null && P(id).entrega === null);
+  check('Falta plata: todavía no toca entregar', S.entregaDe(P(id)) === null && A.setEntrega(id, true) === false);
+  A.setPagado(id, be, true); check('Lo marcó otro: sin aviso', a().pagado && a().aviso === null);
+  A.setPagado(id, be, false); A.setPagado(id, be, true, { aviso: true });
+  check('Lo marcó quien debía: queda el día', a().aviso === U.diaDeFiesta());
+  const g = S.ganancia(P(id));
+  check('Todos pagaron: toca entregar la ganancia', S.entregaDe(P(id)).monto === g && g > 0 && !S.entregaDe(P(id)).hecha);
+  A.cerrarPrimada(id); A.setEntrega(id, true);
+  check('Se marca aun cerrada, con monto y día', S.entregaDe(P(id)).hecha && P(id).entrega.monto === g && P(id).entrega.fecha === U.diaDeFiesta());
+  const m = Store.migrate(JSON.parse(JSON.stringify(S.state()))).primadas.find(p => p.id === id);
+  check('Sobreviven a recargar', m.entrega.monto === g && m.asistencias.find(x => x.personaId === be).aviso === a().aviso);
+  A.setPagado(id, be, false); check('Deshacer un pago borra el aviso y esconde la entrega', a().aviso === null && S.entregaDe(P(id)) === null);
+  A.setPagado(id, be, true); check('…y al volver a pagar sigue entregada', S.entregaDe(P(id)).hecha);
+  A.reabrirPrimada(id); A.addProducto(id, { nombre: 'Rifa Nueve', emoji: '🦄', costoNeto: 0, precioVenta: 5000 });
+  A.changeItem(id, be, P(id).productos.slice(-1)[0].id, 1); A.setPagado(id, be, true);
+  const e = S.entregaDe(P(id)); check('Si la ganancia cambia, vuelve a quedar pendiente y dice cuánto se dio', !e.hecha && e.monto === g + 5000 && e.antes === g);
+  A.setEntrega(id, true); A.setEntrega(id, false); check('Se deshace', P(id).entrega === null);
+  const v8 = JSON.parse(JSON.stringify(S.state())); v8.schemaVersion = 8; v8.primadas.forEach(p => { delete p.entrega; p.asistencias.forEach(x => delete x.aviso); });
+  const q = Store.migrate(v8).primadas.find(p => p.id === id); check('Datos v8 suben sin inventar nada', q.entrega === null && q.asistencias.every(x => x.aviso === null));
+  A.borrarPrimada(id);
 }
 
 console.log(`Resultado: ${pass} pasaron, ${fail} fallaron`);

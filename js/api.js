@@ -48,7 +48,7 @@
       // `coverPropio` (v7) DEBE ir al jsonb: marca el cover como HISTÓRICO propio (registro de primadas pasadas).
       // Si no se persiste, al recargar vuelve a false → coverDe usa el cover VIGENTE y el ajuste "Cómo fue en su
       // momento" se PIERDE (se veía en memoria pero no sobrevivía al reload).
-      data: { pago: p.pago, cover: p.cover, coverPropio: p.coverPropio, productos: p.productos, asistencias: p.asistencias, noVan: p.noVan || [], fecha: p.fecha },
+      data: { pago: p.pago, cover: p.cover, coverPropio: p.coverPropio, productos: p.productos, asistencias: p.asistencias, noVan: p.noVan || [], entrega: p.entrega || null, fecha: p.fecha },
     };
   }
   function rowToPrimada(r) {
@@ -68,6 +68,7 @@
       productos: d.productos,
       asistencias: d.asistencias,
       noVan: d.noVan,
+      entrega: d.entrega,
     };
   }
   function settingsToRow(s) {
@@ -224,7 +225,7 @@
     });
     return Object.keys(p).length ? copia(p) : null;
   }
-  // INVARIANTE #4 también al llegar tarde: si otro ya cerró la cuenta, de un parche solo entran pagos, llave, nombre y fecha.
+  // INVARIANTE #4 también al llegar tarde: si otro ya cerró la cuenta, de un parche solo entran pagos, entrega al Tesorero, llave, nombre y fecha.
   function soloLoPermitido(p) {
     const q = copia(p); let quito = false;
     if (q.cols && 'organizador_principal_id' in q.cols) { delete q.cols.organizador_principal_id; if (q.data) delete q.data.pago; quito = true; }
@@ -234,8 +235,9 @@
     if (q.asistencias) {
       const a = q.asistencias; if (a.add.length || a.del.length) quito = true; a.add = []; a.del = [];
       Object.keys(a.set).forEach(function (id) {
-        const v = a.set[id]; if (Object.keys(v).some(function (k) { return k !== 'pagado'; })) quito = true;
-        if ('pagado' in v) a.set[id] = { pagado: v.pagado }; else delete a.set[id];
+        const v = a.set[id]; if (Object.keys(v).some(function (k) { return k !== 'pagado' && k !== 'aviso'; })) quito = true;
+        const w = {}; ['pagado', 'aviso'].forEach(function (k) { if (k in v) w[k] = v[k]; });
+        if (Object.keys(w).length) a.set[id] = w; else delete a.set[id];
       });
     }
     return { patch: q, quito: quito };

@@ -146,18 +146,26 @@
     return ((p.pago && p.pago.breB) || (pid ? (S().persona(pid) || {}).breB : null) || '').toString().trim();
   }
 
+  // Sin llave no hay a dónde pagar: lo útil es pedirla, no "Ya pagué". A quien organiza se le ofrece ponerla.
+  function sinLlaveHTML(p, ui) {
+    const pr = p.organizadorPrincipalId, mia = pr && yoId(ui) === pr;
+    return `<div class="muted small">${mia ? 'Todavía no pusiste tu llave Bre-B.' : e(pr ? nombrePersona(pr) : 'El anfitrión') + ' no ha puesto su llave Bre-B.'}</div>
+      ${pr ? `<button class="btn" data-act="${mia ? 'open-mi-llave' : 'pedir-llave'}" data-id="${p.id}">${mia ? 'Poner mi llave' : icon('share-2') + 'Pedirle la llave'}</button>` : ''}`;
+  }
   // Hoja que pide la llave Bre-B ANTES de enviar la cuenta (solo aparece si alguien debe y no hay llave).
   function llaveSheet(state, ui) {
-    const p = S().activePrimada();
+    const sola = ui && ui.llaveId;   // abierta desde el inicio o por el link "pedir la llave": solo guarda, no envía nada
+    const p = sola ? state.primadas.find(x => x.id === sola) : S().activePrimada();
     const anf = p && p.organizadorPrincipalId ? nombrePersona(p.organizadorPrincipalId) : 'el anfitrión';
     return `<div class="sheet">
       <div class="sheet-head"><div class="sheet-title">🔑 Llave Bre-B de ${e(anf)}</div>
         <button class="gear" data-act="close-overlay" aria-label="Cerrar">${icon('x')}</button></div>
       <div class="sheet-body llave-body">
-        <p class="muted small">Va en la cuenta de cobro para que cada quien pague directo, sin preguntar.</p>
-        <input class="ti" id="llave-breb" placeholder="Celular, correo o llave" autocomplete="off" enterkeyhint="send" autocapitalize="off" maxlength="80" aria-label="Llave Bre-B">
-        <button class="btn" data-act="guardar-llave-enviar">${icon('share-2')}Guardar y enviar</button>
-        <button class="btn ghost" data-act="enviar-sin-llave">Enviar sin llave</button>
+        <p class="muted small">${sola ? 'Quien te debe la ve en su cuenta y te paga directo.' : 'Va en la cuenta de cobro para que cada quien pague directo, sin preguntar.'}</p>
+        <input class="ti" id="llave-breb" placeholder="Celular, correo o llave" autocomplete="off" enterkeyhint="send" autocapitalize="off" maxlength="80" aria-label="Llave Bre-B"${sola && ui.llaveTxt ? ` value="${e(ui.llaveTxt)}"` : ''}>
+        ${sola ? `<button class="btn" data-act="guardar-mi-llave" data-id="${e(sola)}">${icon('check')}Guardar</button>`
+          : `<button class="btn" data-act="guardar-llave-enviar">${icon('share-2')}Guardar y enviar</button>
+        <button class="btn ghost" data-act="enviar-sin-llave">Enviar sin llave</button>`}
         <div class="alta-hint">Queda guardada para las próximas primadas.</div>
       </div>
     </div>`;
@@ -614,15 +622,14 @@
            <span class="pagar-llave-val breb-val">${e(llave)}</span>
            <button class="mini ghost" data-act="copiar-llave" data-llave="${e(llave)}">${icon('copy')}Copiar</button>
          </div>`
-      : `<div class="muted small">El anfitrión aún no tiene una llave Bre-B.
-           <button class="link-inline" data-act="open-personas">Agregar en Personas</button></div>`;
+      : sinLlaveHTML(p, ui);
     const desg = desgloseHTML(p, a, 'bal-row', 'pagar-desglose');   // qué está pagando, justo cuando va a transferir
     const cuerpo = `
       <div class="pagar-amount">${$peso(total)}</div>
       ${desg}
-      <div class="pagar-to">Llave Bre-B</div>
+      ${llave ? '<div class="pagar-to">Llave Bre-B</div>' : ''}
       ${llaveBlock}
-      <button class="btn" data-act="marcar-pagado" data-pid="${a.personaId}">${icon('check')}Ya pagué</button>`;
+      <button class="btn${llave ? '' : ' ghost'}" data-act="marcar-pagado" data-pid="${a.personaId}">${icon('check')}Ya pagué</button>`;
     return `<div class="sheet">${head('Pagar a ' + e(nombrePrin))}<div class="sheet-body pagar">${cuerpo}</div></div>`;
   }
 
@@ -1025,14 +1032,14 @@
     const stats = estadisticasCard(state, ui), hero = activa ? heroCard(activa, ui) : '';
     if (!yoId(ui)) return `<div class="home">${yoPregunta(state, ui)}${hero}${porCobrarCard(ui)}${secProx}${secPas}${stats}</div>`;
     // Con identidad: primero lo MÍO; lo de TODOS queda en dos líneas que se despliegan.
-    const nD = cobrarFijas(ui).length, tP = pasadas.reduce((t, g) => t + g.primadas.length, 0);
+    const teDeben = teDebenCard(ui), nD = filasCobrar(ui, false).length, tOtras = sel.deudaTotal() - state.primadas.filter(p => esMia(p.id, ui) && sel.enCobro(p)).reduce((t, p) => t + faltanDe(p), 0), tP = pasadas.reduce((t, g) => t + g.primadas.length, 0);
     const linea = (act, open, t, sub, v) => `<button class="cobrar-fila home-linea" data-act="${act}" aria-expanded="${open ? 'true' : 'false'}">
         <span class="cobrar-id"><span class="cobrar-name">${t}</span>${sub ? `<span class="cobrar-quien">${sub}</span>` : ''}</span>${v ? `<span class="cobrar-monto">${v}</span>` : ''}<span class="acc-caret${open ? ' open' : ''}">${icon('chevron-down')}</span></button>`;
     const oC = !!ui.homeCobrar, oP = !!ui.homePasadas;
     const todos = (nD || tP) ? `<div class="home-sub">Todos</div>
-      ${nD ? linea('toggle-home-cobrar', oC, 'Por cobrar', '', sel.deudaTotal() ? $peso(sel.deudaTotal()) : 'Todo cobrado') + (oC ? `<div class="home-det">${deudoresLista(ui)}</div>` : '') : ''}
+      ${nD ? linea('toggle-home-cobrar', oC, teDeben ? 'Por cobrar de otras' : 'Por cobrar', '', tOtras > 0 ? $peso(tOtras) : 'Todo cobrado') + (oC ? `<div class="home-det">${deudoresLista(ui, false)}</div>` : '') : ''}
       ${tP ? linea('toggle-home-pasadas', oP, 'Primadas pasadas', '', '') + (oP ? `<div class="home-det">${pasadas.map(g => `<div class="home-anio">${e(g.anio)}</div><div class="hist-list">${g.primadas.map(p => historialFila(p, ui)).join('')}</div>`).join('')}</div>` : '') : ''}` : '';
-    return `<div class="home">${yoCard(ui)}${hero}${secProx}${todos}${stats}</div>`;
+    return `<div class="home">${yoCard(ui)}${hero}${teDeben}${secProx}${todos}${stats}</div>`;
   }
 
   // POR COBRAR — la plata que falta por entrar, de TODAS las primadas, en UNA sola lista: por PERSONA (a quien
@@ -1055,9 +1062,28 @@
   function cobrarFijas(ui) { return (ui && ui.cobrarFijo) || cobrarFilas(); }
   // Dos controles por fila, sin anidar: el NOMBRE abre su cuenta (detalle, llave, enviar); el CÍRCULO marca el pago. Quien
   // debe en varias primadas lleva un círculo por CADA una: cada una se le paga a un anfitrión distinto.
-  function deudoresLista(ui) {
+  // `mias`: true = solo lo que le deben a quien mira; false = solo lo de otras primadas; sin decirlo, todo.
+  function esMia(id, ui) { const p = S().state().primadas.find(x => x.id === id), yo = yoId(ui); return !!yo && !!p && p.organizadorPrincipalId === yo; }
+  function filasCobrar(ui, mias) {
+    return cobrarFijas(ui).map(f => ({ pid: f.pid, ids: mias == null ? f.ids : f.ids.filter(id => esMia(id, ui) === mias) })).filter(f => f.ids.length);
+  }
+  // TE DEBEN — quien organizó ve su lista de una, sin desplegar nada. Es la MISMA de "Por cobrar", partida: lo suyo acá y lo
+  // de otras primadas abajo, así nadie sale dos veces.
+  function teDebenCard(ui) {
+    const filas = filasCobrar(ui, true); if (!filas.length) return '';
+    const ps = [...new Set(filas.flatMap(f => f.ids))].map(id => S().state().primadas.find(p => p.id === id));
+    const total = ps.reduce((t, p) => t + faltanDe(p), 0), sin = ps.find(p => !llaveDe(p));   // aunque ya hayan pagado todos: quitar la fila correría la lista bajo el dedo
+    const ent = ps.map(p => S().entregaDe(p)).reduce((t, x) => t + (x && !x.hecha ? x.monto : 0), 0);
+    return `<div class="cobrar-card">
+      <div class="cobrar-head"><span class="home-sub">Te deben</span><b class="cobrar-tot${total ? '' : ' ya'}">${total ? $peso(total) : 'Todo cobrado'}</b></div>
+      ${sin ? `<button class="cobrar-fila falta-llave" data-act="open-mi-llave" data-id="${sin.id}"><span class="cobrar-id"><span class="cobrar-name">Falta tu llave Bre-B</span><span class="cobrar-quien">Sin ella no saben a dónde pagarte</span></span><span class="falta-llave-ir">Ponerla</span></button>` : ''}
+      ${deudoresLista(ui, true, ps.length === 1)}
+      ${ent ? `<div class="cobrar-entrega">Falta entregar ${$peso(ent)} al Tesorero</div>` : ''}
+    </div>`;
+  }
+  function deudoresLista(ui, mias, sinFecha) {
     const sel = S();
-    return `<div class="cobrar-list">${cobrarFijas(ui).map(({ pid, ids }) => {
+    return `<div class="cobrar-list">${filasCobrar(ui, mias).map(({ pid, ids }) => {
       const nom = e(nombrePersona(pid));
       const deudas = ids.map(id => { const p = sel.state().primadas.find(x => x.id === id), a = p.asistencias.find(x => x.personaId === pid); return { p, pagado: !!a.pagado, total: sel.totalAsistencia(p, a) }; }).filter(x => x.total > 0);
       if (!deudas.length) return '';
@@ -1065,7 +1091,7 @@
       const circ = ({ p, pagado }) => `<button class="asis-pay cobrar-pay${pagado ? ' on' : ''}" data-act="cobrar-pagado" data-pid="${pid}" data-id="${p.id}" data-estado="${pagado ? 'ya' : 'debe'}" aria-pressed="${pagado ? 'true' : 'false'}" aria-label="${nom}, ${e(cuandoDe(p))}: ${pagado ? 'pagado, tocar para deshacer' : 'marcar como pagado'}"><span class="circ">${pagado ? icon('check', 'sm') : ''}</span></button>`;
       return `<div class="cobrar-persona${ya ? ' ya' : ''}">
         <div class="cobrar-linea"><button class="cobrar-fila" data-act="open-cuenta" data-pid="${pid}">
-          <span class="cobrar-id"><span class="cobrar-name">${nom}${icon('chevron-right', 'sm')}</span><span class="cobrar-quien">${una ? e(cuandoDe(deudas[0].p)) : deudas.length + ' primadas'}</span></span>
+          <span class="cobrar-id"><span class="cobrar-name">${nom}${icon('chevron-right', 'sm')}</span>${una && sinFecha ? '' : `<span class="cobrar-quien">${una ? e(cuandoDe(deudas[0].p)) : deudas.length + ' primadas'}</span>`}</span>
           <span class="cobrar-monto">${$peso(debe || deudas.reduce((t, x) => t + x.total, 0))}</span>
         </button>${una ? circ(deudas[0]) : '<span class="asis-pay-sp" aria-hidden="true"></span>'}</div>
         ${una ? '' : deudas.map(x => `<div class="cobrar-linea cobrar-parte${x.pagado ? ' ya' : ''}"><span class="cobrar-quien">${e(cuandoDe(x.p))}</span><span class="cobrar-monto">${$peso(x.total)}</span>${circ(x)}</div>`).join('')}
@@ -1183,8 +1209,8 @@
         ${paga ? '' : desgloseHTML(p, a, 'bal-row', 'pagar-desglose')}
         ${llave ? `<div class="pagar-to">${paga ? 'Pagale a' : 'Bre-B de'} <b>${e(prin)}</b>${paga ? ' por Bre-B' : ''}</div><div class="pagar-llave"><span class="pagar-llave-val breb-val">${e(llave)}</span>
             <button class="mini ghost" data-act="copiar-llave" data-llave="${e(llave)}">${icon('copy')}Copiar</button></div>`
-          : `<div class="muted small">${e(prin)} aún no tiene llave Bre-B.</div>`}
-        <button class="${paga ? 'btn' : 'mini'}" data-act="cuenta-pagado" data-pid="${pid}" data-id="${p.id}">${icon('check')}Ya pagué</button>
+          : paga ? sinLlaveHTML(p, ui) : `<div class="muted small">${e(prin)} no ha puesto su llave Bre-B.</div>`}
+        <button class="${paga ? (llave ? 'btn' : 'btn ghost') : 'mini'}" data-act="cuenta-pagado" data-pid="${pid}" data-id="${p.id}">${icon('check')}Ya pagué</button>
         ${paga ? desgloseHTML(p, a, 'bal-row', 'pagar-desglose') : ''}
       </div>`;
     };
@@ -1205,13 +1231,14 @@
 
   // Hero card de la primada activa: nombre + mes + dot de estado. SIN monto (decisión de producto). "···" en la esquina.
   function heroCard(p, ui) {
-    const viene = S().porVenir(p), pregunta = S().preguntaVas(p), yo = yoId(ui), falta = yo && yo === p.organizadorPrincipalId && S().faseCobro(p) ? faltanDe(p) : 0;   // solo al anfitrión: es la plata que le toca recibir. Para el resto, el total vive en "Por cobrar"
+    const viene = S().porVenir(p), pregunta = S().preguntaVas(p), yo = yoId(ui), ent = yo && yo === p.organizadorPrincipalId ? S().entregaDe(p) : null;   // lo que falta por cobrar se lee en "Te deben" / "Por cobrar"
     return `<div class="hero-row">
       <button class="hero-card" data-act="entrar-primada" data-id="${p.id}" aria-label="Abrir ${e(primadaDe(p))}">
         <span class="hero-dot dot ${dotClase(p)}"></span>
         <span class="hero-id">
           <span class="hero-name">${e(primadaDe(p))}</span>
-          <span class="hero-mes">${e(p.fecha ? Util.fechaCompleta(p.fecha) : Util.monthYear(p.mesContable))}${falta > 0 ? ` · <span class="faltan">faltan ${$peso(falta)}</span>` : ''}${pregunta ? ` · van ${p.asistencias.length}` : viene ? ' · sin día' : ''}</span>
+          <span class="hero-mes">${e(p.fecha ? Util.fechaCompleta(p.fecha) : Util.monthYear(p.mesContable))}${pregunta ? ` · van ${p.asistencias.length}` : viene ? ' · sin día' : ''}</span>
+          ${ent && !ent.hecha && !filasCobrar(ui, true).some(f => f.ids.includes(p.id)) ? `<span class="hero-vas">Falta entregar ${$peso(ent.monto)} al Tesorero</span>` : ''}
           ${pregunta && yo ? `<span class="hero-vas${S().respuestaDe(p, yo) ? ' ya' : ''}">${{ va: 'Vas', no: 'No vas' }[S().respuestaDe(p, yo)] || '¿Vas?'}</span>` : viene ? '' : miConsumo(p, ui)}
         </span>
       </button>
@@ -1332,6 +1359,13 @@
     const nuevos = as.filter(a => tot(a) > 0 && !siguen.includes(a.personaId)).sort((x, y) => tot(y) - tot(x)).map(a => a.personaId);
     return siguen.concat(nuevos);
   }
+  // EL ÚLTIMO PASO: la ganancia pasa al Tesorero. Ocupa el alto que ya reservaba el titular, así que al cobrar al último
+  // la lista no se mueve. Si la cuenta cambia después de entregar, vuelve a quedar pendiente y dice cuánto se había dado.
+  function entregaFila(ent, inf) {
+    const sub = ent.hecha ? (ent.fecha ? Util.diaMes(ent.fecha) : '') : ent.antes ? `Ya diste ${$peso(ent.antes)}` : inf.recuperaPrincipal > 0 ? 'Ya sin el reembolso' : '';
+    return `<div class="bal-linea bal-entrega"><div class="bal-row${ent.hecha ? ' saldada' : ''}"><span>${ent.hecha ? 'Entregado al Tesorero' : 'Entregar al Tesorero'}${sub ? `<span class="bal-aviso">${e(sub)}</span>` : ''}</span><b>${$peso(ent.monto)}</b></div>
+      <button class="asis-pay entrega-pay${ent.hecha ? ' on' : ''}" data-act="toggle-entrega" data-estado="${ent.hecha ? 'ya' : 'debe'}" aria-pressed="${ent.hecha ? 'true' : 'false'}" aria-label="${ent.hecha ? 'Entregado al Tesorero, tocar para deshacer' : 'Marcar como entregado al Tesorero'}"><span class="circ">${ent.hecha ? icon('check', 'sm') : ''}</span></button></div>`;
+  }
   function balancePrimada(p, ui, enviar) {
     const sel = S();
     const inf = sel.informePrincipal(p);
@@ -1356,12 +1390,14 @@
     } else if (!filas.length) {
       cobro = `<div class="bal-vacio">Todavía no hay nada que cobrar</div>`;
     } else {
+      const ent = sel.entregaDe(p);
       const debe = inf.saldoPendiente > 0, hueco = !!(ui && ui.pagoReciente) && terceros.length > 0;   // solo tras marcar acá; al volver a entrar ya no hace falta
       const head = `<div class="bal-hero${terceros.length ? '' : ' solo'}">
           ${debe
             ? `<div class="bal-label">Por cobrar</div><div class="bal-amount por-cobrar">${$peso(inf.saldoPendiente)}</div>`
             : `<div class="bal-cobro-ok">${icon('check')}Todo cobrado</div>`}
-          ${terceros.length && (debe || hueco) ? `<div class="bal-note${debe ? '' : ' hueco" aria-hidden="true'}">${pagaron} de ${terceros.length} ya ${pagaron === 1 ? 'pagó' : 'pagaron'}</div>` : ''}
+          ${ent ? entregaFila(ent, inf) : ''}
+          ${terceros.length && (debe || (hueco && !ent)) ? `<div class="bal-note${debe ? '' : ' hueco" aria-hidden="true'}">${pagaron} de ${terceros.length} ya ${pagaron === 1 ? 'pagó' : 'pagaron'}</div>` : ''}
         </div>`;
       // Al cobrar al último la llave deja de verse, pero su alto se RESERVA: si no, la lista subía y el dedo quedaba
       // sobre otra persona (pasaba en la cerrada, sin scroll para compensar).
@@ -1374,9 +1410,9 @@
         const saldada = anf || !!a.pagado, abierto = abiertos.has(pid);
         const pay = (anf || !(total > 0))
           ? '<span class="asis-pay-sp" aria-hidden="true"></span>'
-          : `<button class="asis-pay bal-pay ${a.pagado ? 'on' : ''}" data-act="toggle-pagado" data-pid="${pid}" aria-pressed="${a.pagado ? 'true' : 'false'}" aria-label="${nom}: ${a.pagado ? 'pagado, tocar para deshacer' : 'marcar como pagado'}"><span class="circ">${a.pagado ? icon('check', 'sm') : ''}</span></button>`;
+          : `<button class="asis-pay bal-pay ${a.pagado ? 'on' : ''}" data-act="toggle-pagado" data-pid="${pid}" data-estado="${a.pagado ? 'ya' : 'debe'}" aria-pressed="${a.pagado ? 'true' : 'false'}" aria-label="${nom}: ${a.pagado ? 'pagado, tocar para deshacer' : 'marcar como pagado'}"><span class="circ">${a.pagado ? icon('check', 'sm') : ''}</span></button>`;
         return `<div class="bal-persona">
-          <div class="bal-linea"><button class="bal-row${saldada ? ' saldada' : ''}" data-act="toggle-recibo" data-pid="${pid}" aria-expanded="${abierto ? 'true' : 'false'}"><span>${nom}${anf ? ' <span class="bal-rep-anf">Anfitrión</span>' : ''}</span><b class="${saldada ? 'pagado' : 'pend'}">${$peso(total)}</b></button>${pay}</div>
+          <div class="bal-linea"><button class="bal-row${saldada ? ' saldada' : ''}" data-act="toggle-recibo" data-pid="${pid}" aria-expanded="${abierto ? 'true' : 'false'}"><span>${nom}${anf ? ' <span class="bal-rep-anf">Anfitrión</span>' : ''}${a.pagado && a.aviso && !anf ? `<span class="bal-aviso">Avisó que pagó · ${e(Util.diaMes(a.aviso))}</span>` : ''}</span><b class="${saldada ? 'pagado' : 'pend'}">${$peso(total)}</b></button>${pay}</div>
           ${abierto ? desgloseHTML(p, a, 'bal-row', 'bal-desglose') : ''}
         </div>`;
       }).join('');
@@ -2054,6 +2090,6 @@
     return Math.round(n.getBoundingClientRect().top - topAntes);
   }
 
-  root.View = { primadaDe, textoAviso, ordenBalance, cobrarFilas, enVivoDe, gananciaAbierta, anclarNodo, cache, render, showAppChrome, renderAuthButton, renderSync, balanceAbierto, asisAbierto, toast, shareInforme, informeTemplateHTML, acomodarInforme, flashConsumo, anclarFila, subirFicha, mostrarFicha, llaveDe };
+  root.View = { primadaDe, textoAviso, ordenBalance, cobrarFilas, esMia, enVivoDe, gananciaAbierta, anclarNodo, cache, render, showAppChrome, renderAuthButton, renderSync, balanceAbierto, asisAbierto, toast, shareInforme, informeTemplateHTML, acomodarInforme, flashConsumo, anclarFila, subirFicha, mostrarFicha, llaveDe };
   if (typeof module !== 'undefined' && module.exports) module.exports = { View: root.View };
 })(typeof window !== 'undefined' ? window : globalThis);

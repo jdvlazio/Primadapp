@@ -2,7 +2,7 @@
    MODELO — Store (único dueño del estado) · esquema v4 DEFINITIVO
    Se carga tras CONFIG y Util.
    ------------------------------------------------------------
-   AppState  { schemaVersion:7, settings{cover,defaultProducts}, personas[], primadas[], activePrimadaId }
+   AppState  { schemaVersion:9, settings{cover,defaultProducts}, personas[], primadas[], activePrimadaId }
    Persona   { id, nombre, estado:'ahorrador'|'invitado', breB }
    Primada   { id, nombre, fecha:'YYYY-MM-DD', mesContable:'YYYY-MM', organizadorPrincipalId,
                pago{breB}, cover{ahorrador,invitado}, coverPropio:bool, productos[], asistencias[], consumos[], estado }
@@ -10,7 +10,9 @@
              //   aunque esté abierta; cerrar no lo pisa. Default false = usa el cover vigente como cualquier primada.
    Producto  { id, nombre, emoji, costoNeto, precioVenta, aportadoPor }
    Asistencia{ personaId, estadoEnEseMomento, rol:'principal'|'organizador'|'asistente',
-               coverExonerado, pagado:bool }   // pagado = saldó su total (binario). SIN items (v6).
+               coverExonerado, pagado:bool, aviso:'YYYY-MM-DD'|null }   // pagado = saldó su total (binario). SIN items (v6).
+               // aviso (v9): el pago lo marcó la MISMA persona que debía, ese día (null = lo marcó otro). Solo informa.
+   Primada.entrega (v9): { fecha, monto } | null — la ganancia que ya se le entregó al Tesorero.
    Consumo   { id, personaId, productoId, cantidad:1, apuntadoPor, createdAt }   // 1 fila = 1 pedido (v6,
               append-only). Cantidad de un producto = Σ filas de (personaId, productoId). Resuelve el
               lost-update del viejo items{} (dos +1 simultáneos = dos INSERT, no se pisan). +1=fila nueva;
@@ -139,6 +141,11 @@
       createdAt: c.createdAt != null ? c.createdAt : null,
     }));
   }
+  // v9: día en que la propia persona avisó que pagó (solo tiene sentido si está pagado) y entrega al Tesorero.
+  function normAviso(v, pagado) { return pagado && /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : null; }
+  function normEntrega(v) {
+    return v && typeof v === 'object' && Number(v.monto) > 0 ? { fecha: /^\d{4}-\d{2}-\d{2}$/.test(String(v.fecha || '')) ? String(v.fecha) : '', monto: Number(v.monto) } : null;
+  }
   // Timestamp ISO para acciones en runtime. (En migrate() NO se usa: la historia queda con createdAt null.)
   function nowIso() { try { return new Date().toISOString(); } catch (e) { return null; } }
 
@@ -239,7 +246,7 @@
           rol: 'asistente',
           coverExonerado: !!a.coverExonerado,
           items: normItems(productos, a.items),
-          pagado: false,
+          pagado: false, aviso: null,
         };
       });
       return {
@@ -252,6 +259,7 @@
         cover: normCover(p.cover),                     // SNAPSHOT preservado (no se reescribe historia)
         coverPropio: !!p.coverPropio,                  // v7: default false (idempotencia con normV4)
         noVan: normNoVan(p.noVan, p.asistencias),
+        entrega: normEntrega(p.entrega),
         productos,
         asistencias,
         consumos: p.consumos,                          // v3 no trae → ensureV6 los deriva de items
@@ -304,7 +312,7 @@
           const abon = Array.isArray(a.abonos) ? a.abonos.reduce((s, b) => s + (Number(b.monto) || 0), 0) : 0;
           pagado = (consumo + cover) > 0 && abon >= (consumo + cover);
         }
-        return { personaId: a.personaId || null, estadoEnEseMomento: estado, rol, coverExonerado: !!a.coverExonerado, items, pagado };
+        return { personaId: a.personaId || null, estadoEnEseMomento: estado, rol, coverExonerado: !!a.coverExonerado, items, pagado, aviso: normAviso(a.aviso, pagado) };
       });
 
       // Reconciliar el principal con un único rol coherente.
@@ -328,6 +336,7 @@
         cover: normCover(p.cover),
         coverPropio: !!p.coverPropio,                  // v7: cover HISTÓRICO propio (registro de primadas pasadas)
         noVan: normNoVan(p.noVan, p.asistencias),
+        entrega: normEntrega(p.entrega),
         productos,
         asistencias,
         consumos: p.consumos,                          // v6: se respetan; v4/v5: undefined → ensureV6 deriva de items
@@ -589,6 +598,13 @@
       };
     },
     // La fiesta terminó: cerrada, o con su día ya pasado. Con día puesto no depende de cuál primada se miró última.
+    // ENTREGA AL TESORERO: el último paso. null = todavía no toca (falta cobrar, sigue la fiesta o no hubo ganancia).
+    entregaDe(p) {
+      if (!p || !select.enCobro(p) || select.porVenir(p)) return null;
+      const inf = select.informePrincipal(p); if (inf.incompleta || inf.saldoPendiente > 0 || !(inf.entregaTesorero > 0)) return null;
+      const e = p.entrega || null;
+      return { monto: inf.entregaTesorero, hecha: !!e && e.monto === inf.entregaTesorero, fecha: e ? e.fecha : '', antes: e ? e.monto : 0 };
+    },
     faseCobro(p) {
       if (!p) return false;
       return p.estado === 'cerrada' || (/^\d{4}-\d{2}-\d{2}$/.test(String(p.fecha || '')) && p.fecha < Util.diaDeFiesta());
@@ -917,7 +933,7 @@
           estadoEnEseMomento: per ? normEstado(per.estado) : 'ahorrador',
           rol: pid === principalId ? 'principal' : 'organizador',
           coverExonerado: false,
-          pagado: false,
+          pagado: false, aviso: null,
         };
       });
       // "Como {primada anterior}": entran de una los asistentes marcados (rol asistente, estado VIGENTE como
@@ -925,7 +941,7 @@
       (Array.isArray(asistentes) ? asistentes : []).forEach(pid => {
         if (organizadores.includes(pid) || asistencias.some(a => a.personaId === pid)) return;
         const per = select.persona(pid); if (!per) return;
-        asistencias.push({ personaId: pid, estadoEnEseMomento: normEstado(per.estado), rol: 'asistente', coverExonerado: false, pagado: false });
+        asistencias.push({ personaId: pid, estadoEnEseMomento: normEstado(per.estado), rol: 'asistente', coverExonerado: false, pagado: false, aviso: null });
       });
       const prm = {
         id: Util.uid('prm'),
@@ -937,6 +953,7 @@
         cover: { ...state.settings.cover },        // SNAPSHOT del cover vigente
         coverPropio: false,                        // v7: cover propio OFF (usa el vigente como cualquier primada nueva)
         noVan: [],
+        entrega: null,
         productos: productos_, asistencias, consumos: [],
         estado: 'abierta',
       };
@@ -1038,7 +1055,7 @@
       const p = findPrimada(primadaId); if (!p || p.estado === 'cerrada') return;
       if (p.asistencias.some(a => a.personaId === personaId)) return;
       const per = select.persona(personaId); if (!per) return;
-      p.asistencias.push({ personaId, estadoEnEseMomento: normEstado(per.estado), rol: 'asistente', coverExonerado: false, pagado: false });
+      p.asistencias.push({ personaId, estadoEnEseMomento: normEstado(per.estado), rol: 'asistente', coverExonerado: false, pagado: false, aviso: null });
       p.noVan = (p.noVan || []).filter(x => x.personaId !== personaId);
       commit({ kind: 'primada', id: primadaId });
     },
@@ -1143,10 +1160,18 @@
 
     // ----- pago (BINARIO; INVARIANTE #4: permitido AUNQUE la primada esté cerrada: los pagos llegan
     //         después de cerrar la cuenta). El que paga marca su propio "pagado". -----
-    setPagado(primadaId, personaId, valor) {
+    // opts.aviso: lo está marcando la MISMA persona que debe → queda el día, para que quien cobra sepa cuál revisar.
+    setPagado(primadaId, personaId, valor, opts) {
       const p = findPrimada(primadaId); if (!p) return;
       const a = p.asistencias.find(x => x.personaId === personaId); if (!a) return;
-      a.pagado = !!valor; commit({ kind: 'primada', id: primadaId });
+      a.pagado = !!valor; a.aviso = a.pagado && opts && opts.aviso ? Util.diaDeFiesta() : null;
+      commit({ kind: 'primada', id: primadaId });
+    },
+    // La ganancia se le entregó al Tesorero (o se deshace). Guarda CUÁNTO: si la cuenta cambia después, vuelve a quedar pendiente.
+    setEntrega(primadaId, valor) {
+      const p = findPrimada(primadaId), e = p && select.entregaDe(p); if (!e) return false;
+      p.entrega = valor ? { fecha: Util.diaDeFiesta(), monto: e.monto } : null;
+      commit({ kind: 'primada', id: primadaId }); return true;
     },
 
     // ----- SYNC EN VIVO (Fase B): aplica cambios REMOTOS sin re-emitir (evita el eco) -----
