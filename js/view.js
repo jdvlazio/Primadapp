@@ -864,6 +864,11 @@
     const hay = String(venta).trim() !== '', m = (Number(venta) || 0) - (Number(costo) || 0);
     return `<div class="prod-mar${m <= 0 ? ' cero' : ''}"${hay ? '' : ' hidden'}>${m > 0 ? `Cada uno deja <b>${$peso(m)}</b>` : m === 0 ? 'Se vende a lo que costó: no deja ganancia' : `Se pierden <b>${$peso(-m)}</b> en cada uno`}</div>`;
   }
+  // En el asistente va corta y al lado de los precios: su sitio siempre está reservado, nada se corre al escribir.
+  function margenCorta(costo, venta) {
+    const v = Number(venta) || 0, c = Number(costo) || 0, m = v - c;
+    return `<span class="wz-mar${m <= 0 ? ' cero' : ''}">${!v && !c ? '' : m > 0 ? `deja <b>${$peso(m)}</b>` : m === 0 ? 'no deja ganancia' : `pierde ${$peso(-m)}`}</span>`;
+  }
   function precioPrevio(txt) { return `<div class="prod-prev"${txt ? '' : ' hidden'}>${e(txt || '')}</div>`; }
   function productosConfig(p, ui) {
     const cerrada = p.estado === 'cerrada';
@@ -1627,6 +1632,7 @@
       <div class="wz-prodrow-bot">
         <label class="prodrow-f"><span>costo</span><input class="ti num" type="number" min="0" step="500" inputmode="numeric" value="${prod.costoNeto}" data-wz="costoNeto" data-i="${i}"></label>
         <label class="prodrow-f"><span>venta</span><input class="ti num" type="number" min="0" step="500" inputmode="numeric" value="${prod.precioVenta}" data-wz="precioVenta" data-i="${i}"></label>
+        ${margenCorta(prod.costoNeto, prod.precioVenta)}
         <button class="xmini" data-act="wz-prod-remove" data-i="${i}" aria-label="quitar">${icon('trash-2', 'sm')}</button>
       </div>
     </div>`).join('');
@@ -1661,6 +1667,7 @@
       return `<button class="chip ${on ? 'on' : ''}" data-act="wz-toggle-inv" data-pid="${id}" aria-pressed="${on}">${on ? icon('check', 'sm') : ''}${e(per.nombre)} <i>${cap(per.estado)}</i></button>`;
     }).join('');
     const viene = S().porVenir({ fecha: w.fecha, mesContable: w.mesContable });
+    const sinGan = w.productos.filter(x => (Number(x.precioVenta) || 0) <= (Number(x.costoNeto) || 0)).map(x => x.nombre);
     const prods = w.productos.map(x => `${x.emoji ? x.emoji + ' ' : ''}${e(x.nombre)}`).join(' · ');
     const dia = (/^\d{4}-\d{2}-(\d{2})$/.exec(String(w.fecha)) || [])[1] || '';
     return `<div class="wz-step">
@@ -1676,6 +1683,7 @@
       <div class="chips wz-chips">${chips || '<span class="muted small">Sin personas</span>'}</div></div>
       <div class="sub">Productos · ${w.productos.length}</div>
       <div class="small wz-prods">${prods}</div>
+      ${sinGan.length ? `<div class="small mar0">${e(sinGan.join(', '))}: no ${sinGan.length === 1 ? 'deja' : 'dejan'} ganancia</div>` : ''}
       <div class="muted small">Con los mismos precios. Se ajustan después en Configurar.</div>
     </div>`;
   }
@@ -2113,6 +2121,6 @@
     return Math.round(n.getBoundingClientRect().top - topAntes);
   }
 
-  root.View = { margenNota, primadaDe, textoAviso, ordenBalance, cobrarFilas, esMia, enVivoDe, gananciaAbierta, anclarNodo, cache, render, showAppChrome, renderAuthButton, renderSync, balanceAbierto, asisAbierto, toast, shareInforme, informeTemplateHTML, acomodarInforme, flashConsumo, anclarFila, subirFicha, mostrarFicha, llaveDe };
+  root.View = { margenNota, margenCorta, primadaDe, textoAviso, ordenBalance, cobrarFilas, esMia, enVivoDe, gananciaAbierta, anclarNodo, cache, render, showAppChrome, renderAuthButton, renderSync, balanceAbierto, asisAbierto, toast, shareInforme, informeTemplateHTML, acomodarInforme, flashConsumo, anclarFila, subirFicha, mostrarFicha, llaveDe };
   if (typeof module !== 'undefined' && module.exports) module.exports = { View: root.View };
 })(typeof window !== 'undefined' ? window : globalThis);

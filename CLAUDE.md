@@ -529,7 +529,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
 - **Precio de la última vez** (`precioAnterior`): al escribir un producto se proponen su costo y venta más recientes. Solo si es el MISMO
   producto (`Emojis.mismoProducto`: Sprite y Coca-Cola comparten emoji, no precio) y nunca sobre lo puesto a mano.
 - **Cuánto deja cada producto** (`View.margenNota`, 23 dic 2026): al escribir los precios dice "Cada uno deja $X" y avisa en ámbar si no deja ganancia o
-  pierde; no bloquea (puede ser a propósito). Hubo un producto real vendido a su costo sin que nadie lo notara.
+  pierde; no bloquea (puede ser a propósito). También al crear una primada (`margenCorta`, al lado de los precios) y al copiar otra ("X: no deja ganancia"). Hubo un producto real vendido a su costo sin que nadie lo notara.
 - **ASISTENTES: se confirman días antes** (Juan, 23 dic 2026). Agregar a alguien ese día es la excepción: la hoja "Agregar asistente" se queda como está.
 - **Nombre bien escrito** (`Emojis.bienEscrito`): "pocker" → "¿Quisiste decir Poker?". Se PROPONE mientras se escribe (`.nom-prop`), nunca se
   cambia solo; solo opina sobre palabras del catálogo.

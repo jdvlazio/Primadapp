@@ -1000,6 +1000,14 @@ teclear('[data-wz="nombre"][data-i="0"]', 'pocker');
 check('Wizard: mal escrito → propone el nombre bien', !q('.nom-prop').hidden && /Poker/.test(q('.nom-prop').textContent));
 click('[data-act="usar-nombre"]');
 check('Wizard: tocarlo lo corrige y la propuesta se va', q('[data-wz="nombre"][data-i="0"]').value === 'Poker' && q('.nom-prop').hidden);
+{
+  const c0 = q('[data-wz="costoNeto"][data-i="0"]').value, mar0 = () => q('.wz-mar');
+  teclear('[data-wz="costoNeto"][data-i="0"]', '2000'); teclear('[data-wz="precioVenta"][data-i="0"]', '2000');
+  check('Asistente: vender a lo que costó avisa mientras se escribe', mar0().classList.contains('cero') && /no deja ganancia/.test(mar0().textContent));
+  teclear('[data-wz="precioVenta"][data-i="0"]', '3500');
+  check('Asistente: dice cuánto deja', !mar0().classList.contains('cero') && /deja \$\s?1\.500/.test(mar0().textContent));
+  teclear('[data-wz="costoNeto"][data-i="0"]', c0);
+}
 teclear('[data-wz="precioVenta"][data-i="0"]', '7777');
 teclear('[data-wz="nombre"][data-i="0"]', 'costenita');
 check('Wizard: un precio puesto a mano no se pisa', pv0() === '7777' && nota0().hidden);

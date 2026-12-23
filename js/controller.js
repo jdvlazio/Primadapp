@@ -221,6 +221,8 @@
     n.hidden = !n.textContent;
   }
   function notaMargen(t) {
+    const fila = t.closest('.wz-prodrow'), mc = fila && fila.querySelector('.wz-mar');
+    if (mc) { mc.outerHTML = View.margenCorta(fila.querySelector('[data-wz="costoNeto"]').value, fila.querySelector('[data-wz="precioVenta"]').value); return; }
     const caja = t.closest('.prod-new'), m = caja && caja.querySelector('.prod-mar'); if (!m) return;
     m.outerHTML = View.margenNota(caja.querySelector('#pn-costo').value, caja.querySelector('#pn-venta').value);
   }
