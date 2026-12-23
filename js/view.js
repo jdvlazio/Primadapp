@@ -654,10 +654,15 @@
     const chipA = a => { const on = r.pids.has(a.personaId);
       return `<button class="chip ${on ? 'on' : ''}" data-act="ronda-quien" data-pid="${a.personaId}" aria-pressed="${on ? 'true' : 'false'}">${e(nombrePersona(a.personaId))}${a.pagado && !S().esPrincipal(p, a) ? '<i>pagó</i>' : ''}</button>`; };
     const listo = prod && n > 0;
+    // La ronda anterior de ESTA primada (la recuerda el celular mientras la app está abierta), solo con quien sigue estando.
+    const u = ui.rondaUlt && ui.rondaUlt.prm === p.id ? ui.rondaUlt : null, up = u && p.productos.find(x => x.id === u.prod);
+    const us = up ? u.pids.filter(x => gente.some(a => a.personaId === x)) : [];
+    const otra = us.length ? `<button class="btn ghost ronda-otra" data-act="ronda-otra"><span>Otra igual: ${up.emoji && up.emoji !== '•' ? e(up.emoji) : e(up.nombre)} ×${us.length}</span><small>${e(us.map(nombrePersona).join(', '))}</small></button>` : '';
     const lbl = listo ? `Apuntar ${n} ${e(prod.nombre)}` : prod ? 'Elegí para quiénes' : n ? 'Elegí qué' : 'Elegí qué y para quiénes';
     return `<div class="sheet full ronda">${head}<div class="sheet-body">
+        ${otra}
         <div class="home-sub">Qué</div><div class="wz-chips">${p.productos.map(chipP).join('')}</div>
-        <div class="home-sub">Para quiénes</div><div class="wz-chips">${gente.map(chipA).join('')}</div>
+        <div class="home-sub ronda-q"><span>Para quiénes</span><button class="add-link" data-act="ronda-todos">${n === gente.length ? 'Ninguno' : 'Todos'}</button></div><div class="wz-chips">${gente.map(chipA).join('')}</div>
       </div><div class="ronda-pie"><button class="btn" data-act="apuntar-ronda" ${listo ? '' : 'disabled'}>${lbl}</button></div></div>`;
   }
 
@@ -680,7 +685,7 @@
           <label class="prodrow-f"><span>costo</span><input class="ti num" id="pn-costo" type="number" min="0" step="500" inputmode="numeric" enterkeyhint="next" aria-label="Costo neto"></label>
           <label class="prodrow-f"><span>venta</span><input class="ti num" id="pn-venta" type="number" min="0" step="500" inputmode="numeric" enterkeyhint="done" aria-label="Precio de venta"></label>
         </div>
-        ${precioPrevio('')}
+        ${margenNota('', '')}${precioPrevio('')}
         <button class="btn" data-act="add-producto" data-pid="${pid || ''}">${icon('plus-circle')}${nom ? `Agregar y apuntar 1 a ${e(nom)}` : 'Agregar'}</button>
         <div class="alta-hint">Queda en los productos de esta primada para todos.</div>
       </div>
@@ -854,6 +859,11 @@
     const n = root.Emojis.bienEscrito(nombre || '');
     return `<button type="button" class="add-link al-ras nom-prop" data-act="usar-nombre"${n ? '' : ' hidden'}><span>¿Quisiste decir <b>${e(n ? Util.titleCase(n) : '')}</b>?</span></button>`;
   }
+  // Cuánto entra al fondo por cada uno, mientras se escriben los precios. Avisa, no bloquea.
+  function margenNota(costo, venta) {
+    const hay = String(venta).trim() !== '', m = (Number(venta) || 0) - (Number(costo) || 0);
+    return `<div class="prod-mar${m <= 0 ? ' cero' : ''}"${hay ? '' : ' hidden'}>${m > 0 ? `Cada uno deja <b>${$peso(m)}</b>` : m === 0 ? 'Se vende a lo que costó: no deja ganancia' : `Se pierden <b>${$peso(-m)}</b> en cada uno`}</div>`;
+  }
   function precioPrevio(txt) { return `<div class="prod-prev"${txt ? '' : ' hidden'}>${e(txt || '')}</div>`; }
   function productosConfig(p, ui) {
     const cerrada = p.estado === 'cerrada';
@@ -866,7 +876,7 @@
         <label class="prodrow-f"><span>venta</span><input class="ti num" id="pn-venta" type="number" min="0" step="500" inputmode="numeric" enterkeyhint="done" aria-label="Precio de venta"></label>
         <button class="mini" data-act="add-producto">${icon('plus-circle')}Agregar</button>
       </div>
-      ${precioPrevio('')}
+      ${margenNota('', '')}${precioPrevio('')}
     </div>`;
     return `${p.productos.length ? `<div class="prow-list">${filas}</div>` : '<div class="empty-soft">Sin productos: agregá lo que se va a vender.</div>'}
       <div class="prow-foot">${alta}</div>`;
@@ -880,7 +890,7 @@
         <span class="acc-caret ${abierto ? 'open' : ''}">${icon('chevron-down')}</span>
         <span class="acc-id-stack">
           <span class="acc-id"><b>${e(prod.emoji)} ${e(prod.nombre)}</b></span>
-          <span class="acc-sub">Venta ${$peso(prod.precioVenta)} · margen ${$peso(margen)}</span>
+          <span class="acc-sub">Venta ${$peso(prod.precioVenta)} · ${margen > 0 ? 'deja ' + $peso(margen) : margen === 0 ? '<b class="mar0">no deja ganancia</b>' : `<b class="mar0">pierde ${$peso(-margen)}</b>`}</span>
         </span>
       </button>`;
     if (!abierto) return `<div class="prow">${cabecera}</div>`;
@@ -1063,7 +1073,7 @@
     // Si la tarjeta ya dice "Te deben", acá va solo lo de otras primadas; y si no hay, su sitio es de la última.
     const deudas = sel.deudasPendientes().filter(x => grande !== 'teDeben' || x.primada.organizadorPrincipalId !== pid), t = deudas.reduce((n, x) => n + x.saldo, 0);
     const n = new Set(deudas.flatMap(x => x.deudores.map(d => d.personaId))).size;
-    if (t > 0 || grande !== 'teDeben') out.push(ficha('data-act="open-cobrar"', grande === 'teDeben' ? 'Por cobrar de otras' : 'Por cobrar', $peso(t), t > 0 ? `${n} ${n === 1 ? 'persona' : 'personas'}` : 'Todo cobrado'));
+    if (t > 0 || grande !== 'teDeben') out.push(ficha('data-act="open-cobrar"', grande === 'teDeben' ? 'Por cobrar de otras' : 'Por cobrar', $peso(t), t > 0 ? `${n} ${n === 1 ? 'persona' : 'personas'}` : grande === 'vivo' ? 'De las anteriores' : 'Todo cobrado'));
     else if (conProx && conUlt) out.push(fUlt());
     const todas = sel.state().primadas;
     out.push(ficha('data-act="open-primadas"', 'Todas las primadas', todas.length, 'desde ' + e(todas.map(p => sel.anioContable(p)).sort()[0])));
@@ -2103,6 +2113,6 @@
     return Math.round(n.getBoundingClientRect().top - topAntes);
   }
 
-  root.View = { primadaDe, textoAviso, ordenBalance, cobrarFilas, esMia, enVivoDe, gananciaAbierta, anclarNodo, cache, render, showAppChrome, renderAuthButton, renderSync, balanceAbierto, asisAbierto, toast, shareInforme, informeTemplateHTML, acomodarInforme, flashConsumo, anclarFila, subirFicha, mostrarFicha, llaveDe };
+  root.View = { margenNota, primadaDe, textoAviso, ordenBalance, cobrarFilas, esMia, enVivoDe, gananciaAbierta, anclarNodo, cache, render, showAppChrome, renderAuthButton, renderSync, balanceAbierto, asisAbierto, toast, shareInforme, informeTemplateHTML, acomodarInforme, flashConsumo, anclarFila, subirFicha, mostrarFicha, llaveDe };
   if (typeof module !== 'undefined' && module.exports) module.exports = { View: root.View };
 })(typeof window !== 'undefined' ? window : globalThis);

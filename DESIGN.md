@@ -490,6 +490,7 @@ Link sobre la lista de asistentes (`open-ronda` → `rondaSheet`): **un producto
 pie dice exactamente lo que va a pasar ("Apuntar 5 Club Colombia") y está apagado hasta tener ambos. La ficha por persona no cambia.
 Los productos van en el orden del catálogo. Los `:hover` de chips viven bajo `@media(hover:hover)`: en táctil el
 hover se queda pegado y un chip sin marcar parecía marcado.
+Arriba, si ya hubo una en esa primada, **"Otra igual"** (`.ronda-otra`: `.btn.ghost` con los nombres debajo) marca lo mismo sin apuntarlo.
 
 ### 2.11.3 · La próxima y Tus ganancias (✅ CANÓNICO · dic 2026)
 - **Pregunta:** `.yo-card` con dos botones iguales de ancho ("Voy" primario, "No voy" secundario). Respondida, se pliega a UNA línea con la

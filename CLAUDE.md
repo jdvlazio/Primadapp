@@ -528,6 +528,9 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   línea en `CATALOGO` (emojis hasta la versión 13; los tests avisan si pisa a otra). Los productos ya guardados no cambian.
 - **Precio de la última vez** (`precioAnterior`): al escribir un producto se proponen su costo y venta más recientes. Solo si es el MISMO
   producto (`Emojis.mismoProducto`: Sprite y Coca-Cola comparten emoji, no precio) y nunca sobre lo puesto a mano.
+- **Cuánto deja cada producto** (`View.margenNota`, 23 dic 2026): al escribir los precios dice "Cada uno deja $X" y avisa en ámbar si no deja ganancia o
+  pierde; no bloquea (puede ser a propósito). Hubo un producto real vendido a su costo sin que nadie lo notara.
+- **ASISTENTES: se confirman días antes** (Juan, 23 dic 2026). Agregar a alguien ese día es la excepción: la hoja "Agregar asistente" se queda como está.
 - **Nombre bien escrito** (`Emojis.bienEscrito`): "pocker" → "¿Quisiste decir Poker?". Se PROPONE mientras se escribe (`.nom-prop`), nunca se
   cambia solo; solo opina sobre palabras del catálogo.
 - Acciones nuevas van en `Store.actions`; selectores/derivados en `Store.select`. Nada de lógica en la Vista.
@@ -732,6 +735,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   - **Apuntar una ronda:** `rondaSheet` (link sobre la lista de asistentes) → un producto + varias personas →
     `Store.actions.apuntarRonda(primadaId, prodId, personaIds)` (1 fila por persona, ignora repetidos y no asistentes, nada si
     está cerrada; devuelve cuántos). 5 personas: de 10 toques + 7 scrolls a 8 toques. La ficha por persona no cambia.
+    **"Otra igual"** (23 dic 2026) deja marcada la ronda anterior de esa primada (`ui.rondaUlt`, no se guarda) para revisar y apuntar; **"Todos/Ninguno"**.
   - **UNA lista de deudas, por PERSONA** (hoja `cobrarSheet`): la deuda por
     primada se lee en la fila de la primada ("faltan $77.500"). `primadaDe(p)` → "Primada de Sofía".
   - **Cada quien ve lo suyo:** `ui.yo` en `localStorage` `laPrimada_yo` (preferencia del celular, NO dominio, NO permiso;

@@ -1390,6 +1390,14 @@ section('Al otro día de la primada (abierta) se abre en Balance, no en Asistent
   irHome();
 }
 
+section('Cuánto deja cada producto');
+{
+  const m = window.View.margenNota;
+  check('Margen: dice cuánto deja cada uno', /Cada uno deja <b>\$\s?1\.500/.test(m('2000', '3500')));
+  check('Margen: a lo que costó, avisa', /cero/.test(m('16000', '16000')) && /no deja ganancia/.test(m('16000', '16000')));
+  check('Margen: por debajo del costo, dice cuánto se pierde', /Se pierden <b>\$\s?500/.test(m('4000', '3500')));
+  check('Margen: sin precio de venta no opina', / hidden/.test(m('2000', '')));
+}
 /* ---------- Apuntar una ronda ---------- */
 section('Apuntar una ronda: un producto para varios');
 {
@@ -1411,6 +1419,15 @@ section('Apuntar una ronda: un producto para varios');
   click('[data-act="apuntar-ronda"]');
   check('Ronda: quedó 1 a Ana y 1 a Beto, nada a Caro', p().consumos.length === 2 && p().consumos.every(k => k.productoId === pr && k.personaId !== ca));
   check('Ronda: cierra la hoja y avisa', q('#overlay').hidden && /Cerveza ×2/.test(q('#toast').textContent));
+  click('[data-act="open-ronda"]');
+  check('Ronda: ofrece otra igual con los nombres, sin marcar nada sola', /Otra igual/.test(q('.ronda-otra').textContent) && !q('.ronda .chip.on'));
+  click('[data-act="ronda-otra"]');
+  check('Otra igual: deja listo lo mismo, para revisar antes de apuntar', q('[data-act="apuntar-ronda"]').textContent === 'Apuntar 2 Cerveza' && !q('[data-act="apuntar-ronda"]').disabled);
+  click('[data-act="ronda-todos"]');
+  check('Ronda: Todos marca a todos y pasa a Ninguno', !q('.ronda [data-act="ronda-quien"]:not(.on)') && q('[data-act="ronda-todos"]').textContent === 'Ninguno');
+  click('[data-act="ronda-todos"]');
+  check('Ronda: Ninguno los quita', !q('.ronda [data-act="ronda-quien"].on'));
+  click('[data-act="close-overlay"]');
   A.setPagado(id, be, true); click('[data-act="open-ronda"]');
   click(`[data-act="ronda-prod"][data-prod="${pr}"]`); click(`[data-act="ronda-quien"][data-pid="${be}"]`); click('[data-act="apuntar-ronda"]');
   check('Ronda a quien ya pagó: el aviso lo nombra', /Ya había pagado: Beto/.test(q('#toast').textContent));

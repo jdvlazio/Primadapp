@@ -220,6 +220,10 @@
     n.textContent = w ? (ui.wizard.productos.some(x => x.precioDe) ? 'Precios de la última vez' : '') : (caja.precioDe || '');
     n.hidden = !n.textContent;
   }
+  function notaMargen(t) {
+    const caja = t.closest('.prod-new'), m = caja && caja.querySelector('.prod-mar'); if (!m) return;
+    m.outerHTML = View.margenNota(caja.querySelector('#pn-costo').value, caja.querySelector('#pn-venta').value);
+  }
   function precioAMano(t) {
     const caja = t.closest('.wz-prodrow, .prod-new'); if (!caja) return;
     const w = t.dataset.wz && ui.wizard ? ui.wizard.productos[Number(t.dataset.i)] : null, est = w || caja;
@@ -763,6 +767,8 @@
       case 'open-ronda':  ui.overlay = 'ronda'; ui.ronda = { prod: null, pids: new Set() }; rerender(); return;
       case 'ronda-prod':  ui.ronda.prod = ui.ronda.prod === b.dataset.prod ? null : b.dataset.prod; rerender(); return;
       case 'ronda-quien': if (!ui.ronda.pids.delete(pid)) ui.ronda.pids.add(pid); rerender(); return;
+      case 'ronda-todos': { const as = Store.select.activePrimada().asistencias; ui.ronda.pids = new Set(ui.ronda.pids.size === as.length ? [] : as.map(a => a.personaId)); rerender(); return; }
+      case 'ronda-otra': { const as = Store.select.activePrimada().asistencias; ui.ronda = { prod: ui.rondaUlt.prod, pids: new Set(ui.rondaUlt.pids.filter(x => as.some(a => a.personaId === x))) }; rerender(); return; }
       case 'apuntar-ronda': {
         const r = ui.ronda, ap = Store.select.activePrimada();
         const pr = ap && r && ap.productos.find(x => x.id === r.prod);
@@ -771,6 +777,7 @@
         // Quien ya había pagado queda con un consumo que nadie cobró: se NOMBRA, no se decide por el anfitrión.
         const yaPagaron = [...r.pids].filter(x => ap.asistencias.some(a => a.personaId === x && a.pagado && !Store.select.esPrincipal(ap, a)));
         const n = A.apuntarRonda(prm, pr.id, [...r.pids]);
+        ui.rondaUlt = { prm, prod: pr.id, pids: [...r.pids] };
         marcarApuntando();
         if (n) View.toast('Apuntado: ' + (pr.emoji && pr.emoji !== '•' ? pr.emoji + ' ' : '') + pr.nombre + ' ×' + n + (yaPagaron.length ? '. Ya había pagado: ' + yaPagaron.map(x => nomDe(x, '')).join(', ') : ''), 'ok');
         else View.toast('No se apuntó nada', 'err');
@@ -1083,9 +1090,9 @@
       return;
     }
     const esNombre = t.id === 'pn-nombre' || t.dataset.wz === 'nombre';
-    if (t.id === 'pn-costo' || t.id === 'pn-venta' || t.dataset.wz === 'costoNeto' || t.dataset.wz === 'precioVenta') { precioAMano(t); return; }
+    if (t.id === 'pn-costo' || t.id === 'pn-venta' || t.dataset.wz === 'costoNeto' || t.dataset.wz === 'precioVenta') { precioAMano(t); notaMargen(t); return; }
     if (esNombre) {
-      proponerPrecio(t);
+      proponerPrecio(t); notaMargen(t);
       const caja = t.closest('.wz-prodrow, .prod-new'), prop = caja && caja.querySelector('.nom-prop');
       if (prop) { const bien = root.Emojis.bienEscrito(t.value); prop.hidden = !bien; prop.querySelector('b').textContent = bien ? Util.titleCase(bien) : ''; }
       const emojiEl = (t.id === 'pn-nombre')
