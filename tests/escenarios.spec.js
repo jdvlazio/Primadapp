@@ -59,6 +59,19 @@ test('N3c — al crear: un día malo frena siempre, y cambiar de mes acomoda el 
   await page.fill('#wz-mes', '2019-02'); await w(); await page.click(SEL.wzCrear); await w(); expect((await prim(page)).fecha).toBe('2019-02-28');
 });
 
+test('N9 — "Ya no participa": sale de las listas y se puede volver atrás', async ({ page }) => {
+  await abrirApp(page); await sembrar(page); const ex = await ev(page, () => window.Store.actions.addPersona({ nombre: 'Exnovio', estado: 'invitado' }));
+  const w = () => page.waitForTimeout(400), toca = async (a, x = '') => { await page.click(`[data-act="${a}"]${x}`); await w(); };
+  await page.locator('[data-act="open-ajustes"]').first().click(); await w(); await toca('toggle-ajustes-sec', '[data-sec="per-invitado"]'); await toca('editar-persona', `[data-pid="${ex}"]`);
+  await toca('ocultar-persona'); await expect(page.locator('.toast')).toContainText('Exnovio ya no sale en las listas');
+  await expect(page.locator('.sheet')).toContainText('Ya no participan'); await toca('close-overlay');
+  await page.click(SEL.nuevaPrimada); await w(); await expect(page.locator(SEL.wzPrincipal)).toContainText('Beto'); await expect(page.locator(SEL.wizard)).not.toContainText('Exnovio');
+  await toca('wz-cancelar'); await page.locator('[data-act="open-ajustes"]').first().click(); await w();
+  if (!await page.locator(`[data-act="editar-persona"][data-pid="${ex}"]`).count()) await toca('toggle-ajustes-sec', '[data-sec="per-oculta"]');
+  await toca('editar-persona', `[data-pid="${ex}"]`); await toca('ocultar-persona');
+  expect(await ev(page, id => window.Store.select.persona(id).oculta, ex)).toBe(false);
+});
+
 test('N4 — doble toque en "Siguiente" no se salta los productos; "7.777" son siete mil', async ({ page }) => {
   await abrirApp(page); await ev(page, () => window.Store.actions.addPersona({ nombre: 'Ana', estado: 'ahorrador' }));
   await page.click(SEL.nuevaPrimada); await page.selectOption(SEL.wzPrincipal, { index: 1 }); await page.waitForTimeout(400);

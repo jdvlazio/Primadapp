@@ -316,11 +316,11 @@ El JS vive en módulos separados. **Respetar la separación es la regla #1.**
   (el modelo lo soporta vía `createPrimada`/acciones; el editor simple los mueve juntos).
 - Toda feature nueva debe caber en esta IA (home ↔ detalle). Si no cabe → **pausar y consultar**.
 
-## Modelo de datos (esquema v9 — DEFINITIVO)
+## Modelo de datos (esquema v10 — DEFINITIVO)
 ```
-AppState  { schemaVersion:9, settings{cover{ahorrador,invitado}, defaultProducts[]},
+AppState  { schemaVersion:10, settings{cover{ahorrador,invitado}, defaultProducts[]},
             personas[], primadas[], activePrimadaId }
-Persona   { id, nombre, estado:'ahorrador'|'invitado', breB:string|null }
+Persona   { id, nombre, estado:'ahorrador'|'invitado', breB:string|null, oculta:bool }   // oculta (v10): ya no participa
 Primada   { id, nombre, fecha:'YYYY-MM-DD', mesContable:'YYYY-MM',
             organizadorPrincipalId:personaId|null, pago{ breB:string|null },
             cover{ahorrador,invitado}, coverPropio:bool, productos[], asistencias[], consumos[], noVan[{personaId}], entrega:{fecha,monto}|null, estado:'abierta'|'cerrada' }
@@ -391,6 +391,7 @@ Consumo   { id, personaId, productoId, cantidad:1, apuntadoPor, createdAt }   //
 
 ### Migración v1 → … → v7 (implementada)
 `migrate()` detecta la versión y converge a la actual (normalizador tolerante).
+- **Salto v9 → v10 (ya no participa):** se agrega `Persona.oculta` (default `false`; columna en `supabase/persona_oculta.sql`, va ANTES que el código).
 - **Salto v8 → v9 (cobro):** se agregan `Asistencia.aviso` y `Primada.entrega` (default `null`; no se inventa nada de lo ya pagado). En una
   cerrada también entran si llegan tarde (`soloLoPermitido`).
 - **Salto v7 → v8 (quién va):** se agrega `Primada.noVan` (default `[]`, `normNoVan`). Va en el jsonb y se parcha por persona (`LISTAS`).
@@ -720,6 +721,10 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   Llegada real confirmada por Juan en iPhone (22 dic 2026); en Android falta.
 - **TUS GANANCIAS (dic 2026).** Ficha del inicio, solo para quien ya entró a un reparto → hoja con cada primada cerrada, las que faltan por
   cerrar y la ganancia del fondo (`select.gananciasDe`; año más reciente con algo; estado de ENTONCES).
+- **YA NO PARTICIPA (`Persona.oculta`, Juan, 23 dic 2026).** Para quien dejó de venir (exparejas de primos): nunca se borra a nadie. Sale de las listas
+  para ELEGIR gente (`select.personasVigentes`: anfitrión, organizadores, asistentes, "Igual que", "¿Quién sos?") y de "Sin responder". El recap, sus
+  primadas, las cuentas y las estadísticas quedan idénticos; el "¿Quién sos?" del recap sí la muestra. Se cambia en Ajustes › persona; quedan en "Ya no participan".
+  Una lista nueva para elegir gente usa `personasVigentes`, no `personasOrdenadas`.
 - **DESCARTADO por el PM (22 dic 2026), no volver a proponer:** mensaje de cobro para todo el grupo · gastos de la primada (cada producto
   ya lleva su costo) · código QR para entrar.
 - **ENVIAR LA CUENTA ≠ CERRAR LA CUENTA (fricción en una primada real, oct 2026).** Son dos acciones

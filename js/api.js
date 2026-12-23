@@ -8,7 +8,7 @@
      · 'local'    — sin client (Node/jsdom, u offline): espejo en localStorage.
    ------------------------------------------------------------
    Esquema híbrido (Opción C):
-     personas  → fila relacional        { id, nombre, estado, breb }
+     personas  → fila relacional        { id, nombre, estado, breb, oculta }
      primadas  → columnas indexables + data jsonb
                  { id, nombre, fecha, mes_contable, organizador_principal_id, estado,
                    data:{ pago, cover, productos[], asistencias[] } }
@@ -25,10 +25,10 @@
 
   /* ---------- Serializadores: modelo v4 (camelCase) <-> filas Supabase (snake_case) ---------- */
   function personaToRow(p) {
-    return { id: p.id, nombre: p.nombre, estado: p.estado, breb: (p.breB != null ? p.breB : null) };
+    return { id: p.id, nombre: p.nombre, estado: p.estado, breb: (p.breB != null ? p.breB : null), oculta: !!p.oculta };
   }
   function rowToPersona(r) {
-    return { id: r.id, nombre: r.nombre, estado: r.estado, breB: (r.breb != null ? r.breb : null) };
+    return { id: r.id, nombre: r.nombre, estado: r.estado, breB: (r.breb != null ? r.breb : null), oculta: !!r.oculta };
   }
   function primadaToRow(p) {
     // La columna DATE `fecha` es NOT NULL en el backend. Una PROGRAMADA sin fecha tiene `fecha:''` en

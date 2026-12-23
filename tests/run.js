@@ -42,7 +42,7 @@ const CONFIG = require(JS('config.js')).CONFIG;
 
 /* ---------- Forma v4 ---------- */
 function assertFormaV4(name, s) {
-  eq(name + ': schemaVersion 9', s.schemaVersion, 9);
+  eq(name + ': schemaVersion 10', s.schemaVersion, 10);
   check(name + ': personas[]', Array.isArray(s.personas));
   check(name + ': primadas[]', Array.isArray(s.primadas));
   check(name + ': sin natilleras', !('natilleras' in s));
@@ -512,8 +512,8 @@ section("Migración: 'programada' (histórica) → 'abierta' con autosana");
 /* ============================================================ 8. Robustez */
 section('Robustez');
 {
-  const a = migrate(null); check('null → defaultState v9', a.schemaVersion === 9 && a.primadas.length === 0 && a.personas.length === 0);
-  const b = migrate(42); check('basura → defaultState v9', b.schemaVersion === 9 && Array.isArray(b.primadas));
+  const a = migrate(null); check('null → defaultState v10', a.schemaVersion === 10 && a.primadas.length === 0 && a.personas.length === 0);
+  const b = migrate(42); check('basura → defaultState v10', b.schemaVersion === 10 && Array.isArray(b.primadas));
   const d = defaultState(); check('defaultState forma v6', 'personas' in d && 'primadas' in d && 'settings' in d && !('ahorrosMensuales' in d));
   eq('defaultState cover sugerido 15000/10000', d.settings.cover.ahorrador + '/' + d.settings.cover.invitado, '15000/10000');
 }
@@ -604,7 +604,7 @@ section('Migración v5 → v6 (items{} → consumos[] filas)');
   };
   const s = migrate(v5);
   const p = s.primadas[0];
-  eq('v5→v6: schemaVersion 9', s.schemaVersion, 9);
+  eq('v5→v6: schemaVersion 10', s.schemaVersion, 10);
   eq('v5→v6: 3 filas de consumo (2 de Ana + 1 de Beto)', p.consumos.length, 3);
   check('v5→v6: asistencias sin items', p.asistencias.every(a => !('items' in a)));
   eq('v5→v6: Ana 2 cz', p.consumos.filter(c => c.personaId === 'per_a' && c.productoId === 'cz').length, 2);
@@ -726,7 +726,7 @@ section('Registro histórico: cover propio de la primada + estadoEnEseMomento po
       pago: { breB: null }, cover: { ahorrador: 8000, invitado: 12000 }, productos: [], asistencias: [], consumos: [], estado: 'cerrada' }],
     activePrimadaId: 'pm' };
   const mig = migrate(v6);
-  eq('Migración: schemaVersion = 9', mig.schemaVersion, 9);
+  eq('Migración: schemaVersion = 10', mig.schemaVersion, 10);
   eq('Migración v6→v7: coverPropio default false (tolerante)', mig.primadas[0].coverPropio, false);
   eq('Migración: cover histórico preservado', mig.primadas[0].cover.invitado, 12000);
 
@@ -1212,7 +1212,7 @@ section('deudoresPorPersona / cuentaDe / primadaAnterior / createPrimada({asiste
   check('La que viene no es molde de "Igual que"', !sel.porVenir(sel.primadaAnterior()));
   eq('En una que ya pasó no se responde', A.responderAsistencia(vieja, a, true), false);
   const m = Store.migrate({ schemaVersion: 7, personas: [], primadas: [{ id: 'z', nombre: 'Z', mesContable: '2020-01', asistencias: [] }] });
-  check('v7 → v8: sube con noVan vacío', m.schemaVersion === 9 && m.primadas[0].noVan.length === 0);
+  check('v7 → v8: sube con noVan vacío', m.schemaVersion === 10 && m.primadas[0].noVan.length === 0);
 }
 
 /* ---------- Resumen ---------- */
@@ -1342,6 +1342,18 @@ section('Recap: quiénes se juntaron');
   eq('Una pérdida se resta en Tus ganancias', S.gananciasDe(beto).total, -2000);
   eq('El signo va antes del $', Util.peso(-47000), '−$47.000');
   eq('Precios con punto de miles', ['5.000', '5000', '1,250,000', '12.500', '', '3500.4', 0].map(Util.precio).join(), '5000,5000,1250000,12500,0,3500,0');
+  // YA NO PARTICIPA (v10): sale de las listas para elegir gente; lo vivido queda igual.
+  [ana, beto, caro] = limpio(); const inv = A.addPersona({ nombre: 'Ex', estado: 'invitado' });
+  id = A.createPrimada({ principalId: ana, mesContable: '2019-05', fecha: '2019-05-04', asistentes: [beto, inv], productos: [{ nombre: 'Poker', costoNeto: 2500, precioVenta: 3500 }] });
+  A.changeItem(id, inv, P(id).productos[0].id, 2); A.cerrarPrimada(id);
+  const foto = () => JSON.stringify([S.recap('2019', beto), S.recap('2019', null), S.informePrincipal(P(id)), S.estadisticas('2019'), P(id).asistencias, S.deudoresPorPersona()]), eraAsi = foto();
+  const sig = A.createPrimada({ principalId: ana, mesContable: '2099-05', fecha: '2099-05-04', asistentes: [], productos: [{ nombre: 'Poker', costoNeto: 2500, precioVenta: 3500 }] });
+  check('Antes sí se le pregunta si va', S.sinResponder(P(sig)).includes(inv));
+  A.setOculta(inv, true);
+  check('Oculta: fuera de las listas y de "¿Vas?", sigue en el directorio', !S.personasVigentes().some(x => x.id === inv) && !S.sinResponder(P(sig)).includes(inv) && S.avisosDe(inv).every(x => x.tipo !== 'vas') && !!S.persona(inv));
+  eq('Oculta: recap, cuentas y estadísticas idénticos', foto(), eraAsi);
+  check('Oculta sobrevive a guardar y cargar; lo viejo sube visible', Store.migrate(JSON.parse(JSON.stringify(S.state()))).personas.find(x => x.id === inv).oculta === true && Store.migrate({ schemaVersion: 9, personas: [{ id: 'z', nombre: 'Z' }], primadas: [] }).personas[0].oculta === false);
+  A.setOculta(inv, false); check('Vuelve a participar', S.personasVigentes().some(x => x.id === inv));
   A.replaceState(antes);
 }
 

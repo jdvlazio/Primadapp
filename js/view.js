@@ -699,7 +699,7 @@
       <button class="gear" data-act="close-overlay" aria-label="Cerrar">${icon('x')}</button></div>
       <div class="empty-soft">Sin primada</div></div>`;
     const dentro = new Set(p.asistencias.map(a => a.personaId));
-    const fuera = S().personasOrdenadas().filter(per => !dentro.has(per.id));
+    const fuera = S().personasVigentes().filter(per => !dentro.has(per.id));
     // Agregar = UN solo gesto: "+ Agregar" (entra cobrando el cover de su grupo). La CORTESÍA (exonerar el
     // cover a niños/invitados gratis) NO se decide aquí (era confuso): se hace después con el toggle "Sin cover"
     // por asistente en Configurar › Asistentes. Tras agregar, la fila desaparece de esta hoja.
@@ -1210,7 +1210,7 @@
   }
   function yoSheet(state, ui) {
     const yo = yoId(ui);
-    const per = state.personas.slice().sort((a, b) => a.nombre.localeCompare(b.nombre, (root.CONFIG || {}).locale, { sensitivity: 'base' }));
+    const per = state.personas.filter(x => !x.oculta || x.id === yo || (ui && ui.recapTras)).sort((a, b) => a.nombre.localeCompare(b.nombre, (root.CONFIG || {}).locale, { sensitivity: 'base' }));
     return `<div class="sheet full"><div class="sheet-head"><div class="sheet-title">¿Quién sos?</div>
         <button class="gear" data-act="close-overlay" aria-label="Cerrar">${icon('x')}</button></div>
       <div class="sheet-body"><div class="cfg-hint">${ui && ui.recapTras ? `Elegí tu nombre y mirá tu ${e(ui.recapTras)}.` : 'Se recuerda solo en este celular.'}</div>
@@ -1507,13 +1507,13 @@
     const personas = S().personasOrdenadas();
     // Ahorradores / Invitados como ACORDEONES (v): colapsados por defecto → no llenan la pantalla.
     const grupo = (estado, titulo) => {
-      const filas = personas.filter(p => p.estado === estado);
+      const filas = personas.filter(p => estado === 'oculta' ? p.oculta : !p.oculta && p.estado === estado);
       const body = filas.length
         ? `<div class="persona-list">${filas.map(personaFilaCompacta).join('')}</div>`
         : '<div class="empty-soft">Ninguno todavía</div>';
       return accAjustes('per-' + estado, titulo, String(filas.length), ajustesSecAbierta(ui, 'per-' + estado), body);
     };
-    const lista = `${grupo('ahorrador', 'Ahorradores')}${grupo('invitado', 'Invitados')}`;
+    const lista = `${grupo('ahorrador', 'Ahorradores')}${grupo('invitado', 'Invitados')}${personas.some(p => p.oculta) ? grupo('oculta', 'Ya no participan') : ''}`;
     const nueva = ui && ui.nuevaPersona;
     const alta = nueva
       ? `<div class="prow-new">
@@ -1550,6 +1550,8 @@
         <label class="fld"><span>Bre-B</span>
           <input class="ti breb" data-ch="breb-persona" data-pid="${per.id}" value="${per.breB ? e(per.breB) : ''}" placeholder="Bre-B" aria-label="Bre-B"></label>
         <div class="muted small mt-3">${ap ? ('Aparece en ' + ap + ' primada' + (ap > 1 ? 's' : '')) : 'Sin primadas todavía'}</div>
+        <div class="mt-3"><button class="menu-item cfg-noorg" data-act="ocultar-persona" data-pid="${per.id}">${icon('user')}${per.oculta ? 'Vuelve a participar' : 'Ya no participa'}</button>
+        <div class="muted small">${per.oculta ? 'Hoy no sale en las listas para armar primadas.' : 'Deja de salir en las listas. Su historia y el recap quedan igual.'}</div></div>
       </div>`;
   }
 
@@ -1594,7 +1596,7 @@
      1) organizadores (principal ahorrador + co-organizadores) · 2) productos del evento · 3) fecha + mes
      ============================================================ */
   function wizardPaso1(state, w) {
-    const ahorradores = S().ahorradores().concat(S().state().personas.filter(x => x.estado !== 'ahorrador'));
+    const ahorradores = S().ahorradores().concat(S().state().personas.filter(x => x.estado !== 'ahorrador')).filter(x => !x.oculta);
     const opcionPrincipal = ahorradores.length
       ? `<select class="sel" id="wz-principal">
            <option value="">—</option>
@@ -1602,7 +1604,7 @@
          </select>`
       : `<div class="muted small">Sin ahorradores. <button class="link-inline" data-act="open-personas">Agregar en Personas</button></div>`;
     // Co-organizadores: cualquier persona distinta del principal.
-    const coCands = S().personasOrdenadas().filter(p => p.id !== w.principalId);
+    const coCands = S().personasVigentes().filter(p => p.id !== w.principalId);
     // A la vista solo los ELEGIDOS; el resto en una lista. Con 26 personas en chips, "Siguiente" quedaba fuera de la pantalla.
     const dentro = p => w.coorg.indexOf(p.id) >= 0;
     const chips = coCands.filter(dentro).map(p => `<button class="chip on" data-act="wz-toggle-coorg" data-pid="${p.id}" aria-label="Quitar a ${e(p.nombre)}">${e(p.nombre)}${icon('x', 'sm')}</button>`).join('');
@@ -1660,7 +1662,7 @@
   // "Como {la anterior}" en UNA pantalla: anfitrión (cambia cada mes), asistentes de la anterior ya
   // marcados (tocar quita), productos con sus precios (resumen) y fecha. Crear sale de aquí mismo.
   function wizardRevisar(state, w) {
-    const ahorradores = S().ahorradores().concat(S().state().personas.filter(x => x.estado !== 'ahorrador'));   // el anfitrión puede ser invitado
+    const ahorradores = S().ahorradores().concat(S().state().personas.filter(x => x.estado !== 'ahorrador')).filter(x => !x.oculta);   // el anfitrión puede ser invitado
     const sel = `<select class="sel" id="wz-principal"><option value="">—</option>
       ${ahorradores.map(p => `<option value="${p.id}" ${w.principalId === p.id ? 'selected' : ''}>${e(p.nombre)}</option>`).join('')}</select>`;
     const chips = (w.candidatos || []).filter(id => id !== w.principalId && S().persona(id)).map(id => {

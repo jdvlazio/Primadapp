@@ -2,7 +2,7 @@
    MODELO — Store (único dueño del estado) · esquema v4 DEFINITIVO
    Se carga tras CONFIG y Util.
    ------------------------------------------------------------
-   AppState  { schemaVersion:9, settings{cover,defaultProducts}, personas[], primadas[], activePrimadaId }
+   AppState  { schemaVersion:10, settings{cover,defaultProducts}, personas[], primadas[], activePrimadaId }
    Persona   { id, nombre, estado:'ahorrador'|'invitado', breB }
    Primada   { id, nombre, fecha:'YYYY-MM-DD', mesContable:'YYYY-MM', organizadorPrincipalId,
                pago{breB}, cover{ahorrador,invitado}, coverPropio:bool, productos[], asistencias[], consumos[], estado }
@@ -228,7 +228,7 @@
           const nombre = String(a.nombre || a.name || 'Primo').slice(0, 40);
           const estado = normEstado(a.tipo);
           let per = byNombre.get(nombre);
-          if (!per) { per = { id: Util.uid('per'), nombre, estado, breB: null }; byNombre.set(nombre, per); s.personas.push(per); }
+          if (!per) { per = { id: Util.uid('per'), nombre, estado, breB: null, oculta: false }; byNombre.set(nombre, per); s.personas.push(per); }
           else { per.estado = estado; }   // procesamos viejo→nuevo: la aparición más reciente gana
         });
       });
@@ -286,6 +286,7 @@
       nombre: String(p.nombre || 'Primo').slice(0, 40),
       estado: normEstado(p.estado),
       breB: (p.breB != null && p.breB !== '') ? String(p.breB) : null,
+      oculta: !!p.oculta,   // v10: ya no participa (no sale en las listas; su historia queda)
     }));
 
     s.primadas = (raw.primadas || []).map(p => {
@@ -469,6 +470,8 @@
     activePrimada: () => (state ? state.primadas.find(p => p.id === state.activePrimadaId) || null : null),
     persona: (id) => (state ? state.personas.find(p => p.id === id) || null : null),
     personasOrdenadas: () => (state ? state.personas.slice().sort((a, b) => a.nombre.localeCompare(b.nombre, CONFIG.locale)) : []),
+    // Para ELEGIR gente de aquí en adelante. Lo ya vivido (cuentas, recap, estadísticas) sigue usando el directorio entero.
+    personasVigentes: () => select.personasOrdenadas().filter(p => !p.oculta),
     ahorradores: () => (state ? state.personas.filter(p => p.estado === 'ahorrador') : []),
     invitados: () => (state ? state.personas.filter(p => p.estado === 'invitado') : []),
     // En cuántas primadas aparece la persona (refuerza que su historia se conserva al cambiar de estado).
@@ -741,7 +744,7 @@
       const ult = state.primadas.filter(x => x.id !== p.id && !select.porVenir(x) && (x.asistencias || []).length)
         .sort((a, b) => String(b.fecha || b.mesContable).localeCompare(String(a.fecha || a.mesContable))).slice(0, 2);
       const cerca = new Set(); ult.forEach(x => x.asistencias.forEach(a => cerca.add(a.personaId)));
-      return state.personas.filter(x => (x.estado === 'ahorrador' || cerca.has(x.id)) && !select.respuestaDe(p, x.id)).map(x => x.id);
+      return state.personas.filter(x => !x.oculta && (x.estado === 'ahorrador' || cerca.has(x.id)) && !select.respuestaDe(p, x.id)).map(x => x.id);
     },
     /* EL INICIO CAMBIA CON EL MOMENTO (dic 2026). Tres primadas mandan y salen de su fecha, no de cuál se abrió última:
        la que está pasando, la que viene y la última que pasó. */
@@ -937,11 +940,13 @@
   const actions = {
     // ----- personas -----
     addPersona({ nombre, estado, breB } = {}) {
-      const per = { id: Util.uid('per'), nombre: String(nombre || 'Persona').slice(0, 40), estado: normEstado(estado), breB: (breB != null && breB !== '') ? String(breB) : null };
+      const per = { id: Util.uid('per'), nombre: String(nombre || 'Persona').slice(0, 40), estado: normEstado(estado), breB: (breB != null && breB !== '') ? String(breB) : null, oculta: false };
       state.personas.push(per); commit({ kind: 'persona', id: per.id }); return per.id;
     },
     // INVARIANTE #1 (inmutabilidad histórica): solo cambia el estado VIGENTE; NUNCA toca estadoEnEseMomento de asistencias.
     setEstadoPersona(personaId, estado) { const per = select.persona(personaId); if (!per) return; per.estado = normEstado(estado); commit({ kind: 'persona', id: personaId }); },
+    // Ya no participa: sale de las listas para elegir gente. No borra nada: sus primadas y el recap quedan igual.
+    setOculta(personaId, oculta) { const per = select.persona(personaId); if (!per || !!per.oculta === !!oculta) return; per.oculta = !!oculta; commit({ kind: 'persona', id: personaId }); },
     renombrarPersona(personaId, nombre) { const per = select.persona(personaId); if (!per) return; per.nombre = String(nombre || per.nombre).slice(0, 40); commitQuiet({ kind: 'persona', id: personaId }); },
     // La llave se persiste por su PROPIO canal ({kind:'llave'} → RPC set_llave_persona), no con el upsert de la
     // persona: el directorio es UPDATE solo-admin (RLS), y la llave la puede cargar cualquiera con sesión.

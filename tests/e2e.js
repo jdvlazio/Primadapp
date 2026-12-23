@@ -921,7 +921,7 @@ entrarDetalle();   // re-entrar: los tests siguientes operan sobre el detalle/mo
 /* ---------- 10. Persistencia (lo escrito quedó en localStorage v4) ---------- */
 section('Persistencia');
 const saved = JSON.parse(window.localStorage.getItem('laPrimada'));
-check('localStorage tiene schemaVersion 9', saved && saved.schemaVersion === 9);
+check('localStorage tiene schemaVersion 10', saved && saved.schemaVersion === 10);
 check('Persistió la primada con sus 2 asistencias', saved.primadas[0].asistencias.length === 2);
 check('v6: el espejo local guarda consumos[] en la primada', Array.isArray(saved.primadas[0].consumos));
 

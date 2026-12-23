@@ -86,7 +86,7 @@
   const WRITE_ACTS = new Set([
     'new-primada', 'wz-crear', 'cerrar-primada', 'reabrir-primada', 'borrar-primada',
     'add-asistencia', 'hacer-principal', 'ya-no-organiza', 'remove-asistencia', 'toggle-exonerado', 'item-plus', 'item-minus',
-    'remove-producto', 'add-producto', 'marcar-pagado', 'set-no-pagado', 'toggle-pagado', 'add-persona', 'set-estado-persona',
+    'remove-producto', 'add-producto', 'marcar-pagado', 'set-no-pagado', 'toggle-pagado', 'add-persona', 'set-estado-persona', 'ocultar-persona',
     'set-estado-momento', 'borrar-mi-cuenta', 'add-asis-nuevo', 'guardar-llave-enviar', 'cuenta-pagado', 'cobrar-pagado', 'open-ronda', 'apuntar-ronda', 'responder', 'guardar-mi-llave', 'toggle-entrega',
   ]);
   // Ventana corta tras un cambio de persona en el que la lista se movió: descarta consumos accidentales.
@@ -616,7 +616,7 @@
         const w = ui.wizard; const ant = Store.select.primadaAnterior(); if (!w || !ant) return;
         wzSync();
         w.productos = (ant.productos || []).map(x => ({ emoji: x.emoji, nombre: x.nombre, costoNeto: x.costoNeto, precioVenta: x.precioVenta, emojiManual: true, precioManual: true }));
-        w.candidatos = (ant.asistencias || []).map(a => a.personaId).filter(id => Store.select.persona(id));
+        w.candidatos = (ant.asistencias || []).map(a => a.personaId).filter(id => { const x = Store.select.persona(id); return x && !x.oculta; });
         w.invitar = w.candidatos.slice(); w.coorg = [];
         w.paso = 'rev'; rerender(); return;
       }
@@ -1008,6 +1008,11 @@
         break;   // el form queda abierto (nuevaPersona) para sumar varias
       }
       // INVARIANTE #1: solo cambia el estado VIGENTE; NUNCA toca estadoEnEseMomento de asistencias pasadas.
+      case 'ocultar-persona': {
+        const x = Store.select.persona(pid); if (!x) return;
+        const o = !x.oculta; ui.editPersonaId = null; A.setOculta(pid, o);
+        View.toast(nomDe(pid, 'Esta persona') + (o ? ' ya no sale en las listas' : ' vuelve a las listas'), 'ok'); break;
+      }
       case 'set-estado-persona': A.setEstadoPersona(pid, b.dataset.estado); break;
       default: break;
     }

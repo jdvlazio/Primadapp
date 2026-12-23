@@ -113,11 +113,11 @@ function makeFakeSupabase() {
 /* ---------- Datos v4 de muestra ---------- */
 function sampleState() {
   return {
-    schemaVersion: 9,
+    schemaVersion: 10,
     settings: { cover: { ahorrador: 15000, invitado: 10000 }, defaultProducts: [{ id: 'cz', nombre: 'Costeñita', emoji: '🍺', costoNeto: 2500, precioVenta: 3500, aportadoPor: null }] },
     personas: [
-      { id: 'per_a', nombre: 'Ana', estado: 'ahorrador', breB: 'ana@bre-b' },
-      { id: 'per_b', nombre: 'Beto', estado: 'invitado', breB: null },
+      { id: 'per_a', nombre: 'Ana', estado: 'ahorrador', breB: 'ana@bre-b', oculta: false },
+      { id: 'per_b', nombre: 'Beto', estado: 'invitado', breB: null, oculta: true },
     ],
     primadas: [{
       id: 'prm_1', nombre: 'Primada Ana', fecha: '2026-05-31', mesContable: '2026-06',
@@ -151,6 +151,8 @@ section('Serialización modelo v4 <-> filas Supabase');
   check('persona→fila: sin breB camelCase', !('breB' in pr));
   const pback = Api._ser.rowToPersona(pr);
   check('fila→persona: round-trip idéntico', deepEqual(pback, s.personas[0]));
+  eq('persona: oculta ida y vuelta', Api._ser.rowToPersona(Api._ser.personaToRow({ id: 'o', nombre: 'O', estado: 'invitado', oculta: true })).oculta, true);
+  eq('fila vieja sin la columna: visible', Api._ser.rowToPersona({ id: 'o', nombre: 'O', estado: 'invitado' }).oculta, false);
   eq('persona null breB conserva null', Api._ser.rowToPersona(Api._ser.personaToRow(s.personas[1])).breB, null);
 
   // primada: columnas indexables + data jsonb
@@ -207,7 +209,7 @@ section('fromRows: filas → AppState crudo');
     consumos: s.primadas[0].consumos.map(c => consumoRowOf('prm_1', c)),
   };
   const app = Api._ser.fromRows(rows);
-  eq('fromRows: schemaVersion 9', app.schemaVersion, 9);
+  eq('fromRows: schemaVersion 10', app.schemaVersion, 10);
   eq('fromRows: 2 personas', app.personas.length, 2);
   eq('fromRows: 1 primada', app.primadas.length, 1);
   eq('fromRows: activePrimadaId null (local por dispositivo, no se sincroniza)', app.activePrimadaId, null);
