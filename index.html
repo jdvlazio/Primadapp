@@ -17,7 +17,7 @@
 <meta name="apple-mobile-web-app-title" content="Primadapp">
 <!-- build de ESTE HTML (sellado por scripts/stamp-sw.js). Verdad de tierra de qué versión corre:
      el check de versión compara version.json contra ESTO (no contra localStorage, que podía mentir). -->
-<meta name="build" content="20261222-185044-803ff7b">
+<meta name="build" content="20261223-055256-10ea9d2">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -206,6 +206,8 @@
   .wz-hint{margin-bottom:var(--space-2)}
   .wz-prods{line-height:1.6}
   .wz-chips .chip .icon{width:14px;height:14px}
+  .wz-step>.fld+.fld{margin-top:var(--space-5)}
+  .wz-step>.fld+.wz-chips{margin-top:var(--space-3)}
   .add-link{display:inline-flex;align-items:center;gap:var(--space-1);min-height:var(--tap-input);background:transparent;border:none;cursor:pointer;color:var(--accent);font-family:inherit;font-weight:700;font-size:14px;padding:var(--space-1) var(--space-2)}
   .asis-ronda .add-link,.asis-add .add-link,.add-prod{padding-left:0}
   .add-link:active{opacity:.6}
@@ -274,6 +276,7 @@
   .mom-bot.vas.ya{background:var(--pos-bg);color:var(--accent)}
   .mom-recap{background:var(--amber);border-color:var(--amber);color:var(--paper)}
   .mom-recap .hero-mes{color:inherit}
+  .mom-recap .hero-name,.mom-recap .hero-mes{display:block;max-width:calc(100% - 108px)}   /* con la letra del celular grande, el título baja de renglón y no pisa la P */
   .mom-recap .mom-bot{background:var(--paper);color:var(--amber)}
   .mom-p{position:absolute;right:var(--space-4);bottom:var(--space-4);height:clamp(96px,calc(52vw - 64px),138px);fill:var(--paper)}
   .mom .yo-monto{max-width:100%;font-size:min(48px,calc((100vw - 84px)/(var(--n,7)*.56)))}
@@ -1054,16 +1057,16 @@
   <!-- ?v=__BUILD__ lo estampa scripts/stamp-sw.js (hook pre-commit), sincronizado con CACHE_VERSION.
        En iOS WKWebView el HTML recarga fresco pero el .js puede servirse del HTTP cache si la URL no
        cambia; el ?v= fuerza una URL distinta por build → cada deploy trae el código nuevo. -->
-  <script src="js/config.js?v=20261222-185044-803ff7b"></script>
-  <script src="js/util.js?v=20261222-185044-803ff7b"></script>
-  <script src="js/emojis.js?v=20261222-185044-803ff7b"></script>
-  <script src="js/api.js?v=20261222-185044-803ff7b"></script>
-  <script src="js/auth.js?v=20261222-185044-803ff7b"></script>
-  <script src="js/store.js?v=20261222-185044-803ff7b"></script>
-  <script src="js/avisos.js?v=20261222-185044-803ff7b"></script>
-  <script src="js/recap.js?v=20261222-185044-803ff7b"></script>
-  <script src="js/view.js?v=20261222-185044-803ff7b"></script>
-  <script src="js/controller.js?v=20261222-185044-803ff7b"></script>
+  <script src="js/config.js?v=20261223-055256-10ea9d2"></script>
+  <script src="js/util.js?v=20261223-055256-10ea9d2"></script>
+  <script src="js/emojis.js?v=20261223-055256-10ea9d2"></script>
+  <script src="js/api.js?v=20261223-055256-10ea9d2"></script>
+  <script src="js/auth.js?v=20261223-055256-10ea9d2"></script>
+  <script src="js/store.js?v=20261223-055256-10ea9d2"></script>
+  <script src="js/avisos.js?v=20261223-055256-10ea9d2"></script>
+  <script src="js/recap.js?v=20261223-055256-10ea9d2"></script>
+  <script src="js/view.js?v=20261223-055256-10ea9d2"></script>
+  <script src="js/controller.js?v=20261223-055256-10ea9d2"></script>
 
   <!-- PWA + propagación de versión (modelo de Otrofestiv) — fuerza la versión nueva en iOS SIN
        depender solo del SW (WKWebView lo termina entre sesiones, su controllerchange es flaky).

@@ -993,6 +993,10 @@
       ui.wizard.coorg = ui.wizard.coorg.filter(id => id !== ev.target.value);
       rerender(); return;
     }
+    if (ui.wizard && ev.target && ev.target.id === 'wz-coorg-add') {
+      if (ev.target.value && ui.wizard.coorg.indexOf(ev.target.value) < 0) ui.wizard.coorg.push(ev.target.value);
+      rerender(); return;
+    }
     const t = ev.target.closest('[data-ch]'); if (!t) return;
     // Todo data-ch es EDICIÓN (escritura): sin sesión, abre el login en vez de aplicar (gate invertido).
     if (backendOn() && !sesionActiva) { pedirLogin(null, null); return; }

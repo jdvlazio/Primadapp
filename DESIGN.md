@@ -425,7 +425,7 @@ cuenta y al cerrarla se vuelve a la lista. Con deuda en varias primadas, un reng
 A quien organizó: "Te deben" arriba, "De otras primadas" debajo, `.falta-llave` y `.cobrar-entrega` (debajo de la lista, para no correrla).
 
 **Primadas** (`ui.view='primadas'`, `primadasBody`): "‹ Inicio", título, y un bloque por año (el más nuevo arriba): "Estadísticas ›" de ese año (hoja), ganancia del
-año, el recap en ámbar (queda ahí para siempre) y las filas: nombre / día · personas, y a la derecha la ganancia y "faltan $X". El "···" vive acá.
+año (la misma cifra de Estadísticas: solo cerradas, y dice cuál falta cerrar), el recap en ámbar (queda ahí para siempre) y las filas: nombre / día · personas, y a la derecha la ganancia y "faltan $X". El "···" vive acá.
 
 **Identidad del celular** (`laPrimada_yo`, solo local): la tarjeta **"¿Quién sos?"** se muestra una vez; "Ahora no" no vuelve a preguntar. Cambiar de persona vive en
 **Ajustes** ("Soy X · Cambiar"). No es login ni permiso: solo ordena la pantalla.

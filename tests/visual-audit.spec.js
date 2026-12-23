@@ -462,7 +462,7 @@ test.describe('Home lista→detalle + nombre automático', () => {
       const opt = [...sel.options].find(o => o.textContent.includes(n));
       sel.value = opt.value; sel.dispatchEvent(new Event('change', { bubbles: true }));
     }, 'Ana');
-    await page.click(`[data-act="wz-toggle-coorg"][data-pid="${await page.evaluate(() => window.Store.select.state().personas.find(p => p.nombre === 'Beto').id)}"]`);
+    await page.selectOption('#wz-coorg-add', { label: 'Beto' });
     await page.waitForTimeout(360);
     await page.click('[data-act="wz-siguiente"]');   // 1→2
     await page.waitForTimeout(360);

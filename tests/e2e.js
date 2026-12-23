@@ -970,8 +970,13 @@ click('[data-act="wz-siguiente"]');
 check('Paso 1 sin principal NO avanza', /wz-title">Organizadores/.test(q('#overlay').innerHTML));
 // elegir principal (Ana, ahorradora) + un co-organizador (Beto)
 setVal('#wz-principal', ana.id);
-check('Beto aparece como co-organizador candidato', !!q(`[data-act="wz-toggle-coorg"][data-pid="${beto.id}"]`));
+check('Beto está en la lista de con quién organiza; Ana (la anfitriona) no', !!q(`#wz-coorg-add option[value="${beto.id}"]`) && !q(`#wz-coorg-add option[value="${ana.id}"]`));
+check('Nadie elegido → sin botones de personas', !q('[data-act="wz-toggle-coorg"]'));
+setVal('#wz-coorg-add', beto.id);
+check('Elegido: queda a la vista y sale de la lista', !!q(`[data-act="wz-toggle-coorg"][data-pid="${beto.id}"]`) && !q(`#wz-coorg-add option[value="${beto.id}"]`));
 click(`[data-act="wz-toggle-coorg"][data-pid="${beto.id}"]`);
+check('Tocarlo lo quita y vuelve a la lista', !q('[data-act="wz-toggle-coorg"]') && !!q(`#wz-coorg-add option[value="${beto.id}"]`));
+setVal('#wz-coorg-add', beto.id);
 click('[data-act="wz-siguiente"]');                         // → paso 2
 check('Avanzó al paso 2 (productos)', /wz-title">Productos/.test(q('#overlay').innerHTML));
 // quitar todos los productos y agregar uno desde cero
@@ -1213,21 +1218,49 @@ let stHTML = q('.stats-panel').innerHTML;
 check('Héroe "Ganancia"; SIN "Recaudado"/"Repartido"/"familia"/"Fondo acumulado" (la cifra que cuenta es Ganancia)',
   /bal-label">Ganancia/.test(stHTML) && !/Recaudado/.test(stHTML)
   && !/Repartido/.test(stHTML) && !/familia/.test(stHTML) && !/Fondo acumulado/.test(stHTML));
-// Lista PLANA: PROMEDIOS (no nombran) + RECONOCIMIENTO: "Quien más consumió" (ganador claro) y "Núcleo fiel"
-// (quienes fueron a TODAS; reemplaza a "quien más asistió", un máximo poco informativo en datos concentrados).
-check('2026: promedios — Más vendido + Más rentable + "Cada ahorrador recibe" + "Consumo por persona" + subtítulo único',
-  /2 primadas/.test(stHTML) && /Más vendido/.test(stHTML) && /Más rentable/.test(stHTML)
+// Lista PLANA: PROMEDIOS (no nombran) + "Fueron a todas". Sin ranking de personas (PM, dic 2026).
+check('2026: promedios — Más vendido (el más rentable es el mismo: no se repite) + "Cada ahorrador recibe" + "Consumo por persona" + subtítulo único',
+  /2 primadas/.test(stHTML) && /Más vendido/.test(stHTML) && !/Más rentable/.test(stHTML)
   && /Cada ahorrador recibe/.test(stHTML) && /Consumo por persona/.test(stHTML) && /Promedio por primada/.test(stHTML) && !/en prom\./.test(stHTML));
-check('2026: reconocimiento — "Quien más consumió" (Cris) + "Núcleo fiel" (Ana, fue a las 2); sin "Quien más asistió"/"Mayor consumo"',
-  /Quien más consumió/.test(stHTML) && /Cris/.test(stHTML)
-  && /Núcleo fiel/.test(stHTML) && /Ana/.test(stHTML)
+check('2026: "Fueron a todas" (Ana); nadie señalado por consumir más',
+  !/Quien más consumió/.test(stHTML) && !/Cris/.test(stHTML)
+  && /Fueron a todas/.test(stHTML) && /Ana/.test(stHTML)
   && !/Quien más asistió/.test(stHTML) && !/Mayor consumo/.test(stHTML) && !/estrella/i.test(stHTML));
+{ const real = Store.select.estadisticas;
+  Store.select.estadisticas = a => ({ ...real(a), masRentable: { nombre: 'Rifa', emoji: '🎟️', margen: 90000 } });
+  click('[data-act="close-overlay"]'); click('[data-act="open-stats"][data-anio="2026"]');
+  check('Si el más rentable es OTRO producto, sí se dice', /Más rentable/.test(q('.stats-panel').innerHTML) && /Rifa · \$90\.000/.test(q('.stats-panel').textContent));
+  Store.select.estadisticas = real; }
 click('[data-act="close-overlay"]'); click('[data-act="open-stats"][data-anio="2025"]');
 stHTML = q('.stats-panel').innerHTML;
-check('2025: 1 primada + "Quien más consumió" (Beto); SIN "Núcleo fiel" (con 1 primada no aplica); no Cris',
+check('2025: 1 primada; un solo producto → "Más rentable" no repite al más vendido; sin "Fueron a todas" ni grupo vacío',
   /1 primada/.test(stHTML) && /Cada ahorrador recibe/.test(stHTML) && /Consumo por persona/.test(stHTML)
-  && /Quien más consumió/.test(stHTML) && /Beto/.test(stHTML) && !/Núcleo fiel/.test(stHTML) && !/Cris/.test(stHTML));
+  && /Más vendido/.test(stHTML) && !/Más rentable/.test(stHTML) && !/Fueron a todas/.test(stHTML) && !/Todo el año/.test(stHTML));
 click('[data-act="close-overlay"]');
+{ // La ganancia del año es UNA: la de Primadas y la de Estadísticas dicen lo mismo aunque haya una sin cerrar.
+  const A = Store.actions, antes = st().activePrimadaId;
+  const id = A.createPrimada({ principalId: eAna, organizadores: [eAna], mesContable: '2020-03', fecha: '2020-03-07' });
+  A.addAsistencia(id, eBeto); A.changeItem(id, eBeto, 'cerveza', 2);
+  const bloque = () => qa('.prims-anio').find(x => x.querySelector('h2').textContent === '2020').querySelector('.hist-sub').textContent;
+  irHome(); irPrimadas();
+  check('Año con una sola sin cerrar: no suma y dice cuál', bloque() === 'Falta cerrar la del 7 mar');
+  const id2 = A.createPrimada({ principalId: eAna, organizadores: [eAna], mesContable: '2020-05', fecha: '2020-05-09' });
+  A.addAsistencia(id2, eBeto); A.changeItem(id2, eBeto, 'cerveza', 3); A.cerrarPrimada(id2);
+  irHome(); irPrimadas();
+  check('Primadas dice la ganancia de Estadísticas y la que falta', bloque() === window.Util.peso(Store.select.estadisticas('2020').ganancia) + ' de ganancia · falta cerrar la del 7 mar');
+  A.borrarPrimada(id); A.borrarPrimada(id2); if (antes) A.seleccionarPrimada(antes); irPrimadas();
+}
+{ // Sin día y solo con quienes organizan, nadie ha dicho que va.
+  const A = Store.actions, d = new Date(), mes = (d.getFullYear() + 1) + '-02', antes = st().activePrimadaId;
+  const id = A.createPrimada({ principalId: eAna, organizadores: [eAna, eBeto], mesContable: mes });
+  const titulo = () => q('.por-venir .grp-titulo').textContent.trim();
+  irHome(); A.seleccionarPrimada(id); irPrimadas(); click(`.prims [data-act="entrar-primada"][data-id="${id}"]`);
+  check('Sin día: dice "Organizan"', titulo() === 'Organizan 2');
+  A.addAsistencia(id, eCris); check('Con alguien más: "Van"', titulo() === 'Van 3');
+  A.removeAsistencia(id, eCris); A.setFecha(id, mes + '-10'); irHome(); irPrimadas(); click(`.prims [data-act="entrar-primada"][data-id="${id}"]`);
+  check('Con día: "Van"', /^Van/.test(titulo()));
+  A.borrarPrimada(id); if (antes) A.seleccionarPrimada(antes); irPrimadas();
+}
 check('Al cerrar se sigue en Primadas', !q('.stats-panel') && !!q('.prims'));
 irHome();
 

@@ -769,7 +769,7 @@
     const nombres = ids => ids.map(nombrePersona).sort((x, y) => x.localeCompare(y, 'es')).map(e).join(', ');
     const pregunta = S().preguntaVas(p), falta = pregunta ? S().sinResponder(p) : [], no = (p.noVan || []).map(x => x.personaId).filter(id => S().persona(id));
     const grupo = (t, n) => `<div class="grp-head"><span class="grp-titulo">${t} <span class="grp-n">${n}</span></span></div>`;
-    return `${pregunta ? vasCard(p, ui) : pedirDia(p)}<div class="por-venir">${grupo('Van', p.asistencias.length)}
+    return `${pregunta ? vasCard(p, ui) : pedirDia(p)}<div class="por-venir">${grupo(!p.fecha && p.asistencias.length && p.asistencias.every(a => a.rol !== 'asistente') ? 'Organizan' : 'Van', p.asistencias.length)}
       <div class="asis-list">${S().asistenciasLista(p).map(asistenteQuieto).join('') || '<div class="empty-soft">Nadie todavía</div>'}</div>
       <div class="asis-add">${pickerAsistentes(p, ui)}</div>
       ${falta.length ? `${grupo('Sin responder', falta.length)}<div class="vas-nombres">${nombres(falta)}</div>
@@ -963,18 +963,19 @@
     // Dos grupos: lo que es PROMEDIO por primada y lo que es TOTAL del año (el subtítulo lo dice una vez).
     const prodRow = (lbl, prod, valStr) => prod
       ? row(lbl, `${e(prod.emoji)} ${e(prod.nombre)} · ${valStr}`) : '';
+    // Sin ranking de personas (PM, dic 2026). "Más rentable" solo si es OTRO producto que el más vendido: si no, repite.
+    const otro = st.masRentable && (!st.masVendido || st.masRentable.nombre !== st.masVendido.nombre) ? st.masRentable : null;
     const stats = `<div class="bal-group">
         <div class="bal-label">Promedio por primada</div>
         ${row('Asistencia', `${st.asistentesPromedio} ${st.asistentesPromedio === 1 ? 'persona' : 'personas'}`)}
         ${prodRow('Más vendido', st.masVendido, st.masVendido ? '×' + st.masVendido.promedioPorPrimada : '')}
         ${st.nPrimadas ? row('Cada ahorrador recibe', $peso(st.repartoPorAhorrador)) : ''}
         ${st.nPrimadas ? row('Consumo por persona', $peso(st.consumoPorPersona)) : ''}
-      </div><div class="bal-group">
+      </div>${otro || st.nucleoFiel ? `<div class="bal-group">
         <div class="bal-label">Todo el año</div>
-        ${prodRow('Más rentable', st.masRentable, st.masRentable ? $peso(st.masRentable.margen) : '')}
-        ${st.masConsumio ? row('Quien más consumió', `${nombresLista(st.masConsumio.nombres)} · ${$peso(st.masConsumio.valor)}`) : ''}
-        ${st.nucleoFiel ? row('Núcleo fiel', st.nucleoFiel.total <= 3 ? nombresLista(st.nucleoFiel.nombres) : `${st.nucleoFiel.total} personas`) : ''}
-      </div>`;
+        ${otro ? prodRow('Más rentable', otro, $peso(otro.margen)) : ''}
+        ${st.nucleoFiel ? row('Fueron a todas', st.nucleoFiel.total <= 3 ? nombresLista(st.nucleoFiel.nombres) : `${st.nucleoFiel.total} personas`) : ''}
+      </div>` : ''}`;
     return `<div class="card dark bal-card">${heroe}${stats}</div>`;
   }
   function estadisticasSheet(state, ui) {
@@ -1076,10 +1077,11 @@
   }
   function primadasBody(state, ui) {
     const sel = S(), conStats = sel.aniosEstadisticas(), pid = yoId(ui);
+    // La cifra del año es la MISMA de Estadísticas (solo cerradas) y dice cuál falta: eran dos ganancias distintas para un mismo año.
     return `<div class="prims">${sel.primadasPorAnio().map(g => {
-      const suma = g.primadas.filter(p => !sel.porHacer(p)).reduce((t, p) => t + sel.ganancia(p), 0), rec = sel.recapGuardado(g.anio) ? sel.recap(g.anio, pid) : null;
+      const suma = g.primadas.filter(p => p.estado === 'cerrada').reduce((t, p) => t + sel.ganancia(p), 0), sin = sel.sinCerrar(g.anio), rec = sel.recapGuardado(g.anio) ? sel.recap(g.anio, pid) : null;
       return `<section class="prims-anio"><div class="prims-head"><h2>${e(g.anio)}</h2>${conStats.includes(g.anio) ? `<button class="prims-stats" data-act="open-stats" data-anio="${e(g.anio)}">Estadísticas${icon('chevron-right', 'sm')}</button>` : ''}</div>
-        ${suma > 0 ? `<div class="hist-sub">${$peso(suma)} de ganancia</div>` : ''}
+        ${suma > 0 || sin.length ? `<div class="hist-sub">${[suma > 0 ? $peso(suma) + ' de ganancia' : '', sin.length ? (suma > 0 ? 'falta' : 'Falta') + ' cerrar ' + (sin.length === 1 ? 'la ' + (sin[0].fecha ? 'del ' : 'de ') + e(cuandoDe(sin[0])) : sin.length) : ''].filter(Boolean).join(' · ')}</div>` : ''}
         ${rec ? `<button class="prims-recap" data-act="open-recap" data-id="${e(g.anio)}"><span>${rec.yo ? 'Tu' : 'Nuestro'} ${e(g.anio)} en primadas</span><span>Ver</span></button>` : ''}
         <div class="hist-list">${g.primadas.map(p => historialFila(p, ui)).join('')}</div></section>`;
     }).join('')}</div>`;
@@ -1583,12 +1585,13 @@
            ${ahorradores.map(p => `<option value="${p.id}" ${w.principalId === p.id ? 'selected' : ''}>${e(p.nombre)}</option>`).join('')}
          </select>`
       : `<div class="muted small">Sin ahorradores. <button class="link-inline" data-act="open-personas">Agregar en Personas</button></div>`;
-    // Co-organizadores: cualquier persona distinta del principal (toggle por chip).
+    // Co-organizadores: cualquier persona distinta del principal.
     const coCands = S().personasOrdenadas().filter(p => p.id !== w.principalId);
-    const chips = coCands.map(p => {
-      const on = w.coorg.indexOf(p.id) >= 0;
-      return `<button class="chip ${on ? 'on' : ''}" data-act="wz-toggle-coorg" data-pid="${p.id}">${e(p.nombre)} <i>${cap(p.estado)}</i></button>`;
-    }).join('');
+    // A la vista solo los ELEGIDOS; el resto en una lista. Con 26 personas en chips, "Siguiente" quedaba fuera de la pantalla.
+    const dentro = p => w.coorg.indexOf(p.id) >= 0;
+    const chips = coCands.filter(dentro).map(p => `<button class="chip on" data-act="wz-toggle-coorg" data-pid="${p.id}" aria-label="Quitar a ${e(p.nombre)}">${e(p.nombre)}${icon('x', 'sm')}</button>`).join('');
+    const mas = `<select class="sel" id="wz-coorg-add"><option value="">Agregar a alguien</option>
+      ${coCands.filter(p => !dentro(p)).map(p => `<option value="${p.id}">${e(p.nombre)}</option>`).join('')}</select>`;
     // ATAJO "Como {la anterior}": casi toda primada repite la gente y los productos de la última.
     const ant = S().primadaAnterior();
     const como = ant && (ant.productos || []).length ? `<div class="wz-como">
@@ -1600,8 +1603,8 @@
     return `<div class="wz-step">
       ${como}
       <label class="fld"><span>Anfitrión</span>${opcionPrincipal}</label>
-      <div class="sub">Co-organizadores</div>
-      <div class="chips wz-chips">${chips || '<span class="muted small">Sin personas</span>'}</div>
+      <label class="fld"><span>¿Con quién organiza?</span>${mas}</label>
+      ${chips ? `<div class="chips wz-chips">${chips}</div>` : ''}
     </div>`;
   }
 
