@@ -102,8 +102,9 @@ alter table public.primadas  enable row level security;
 
 -- ---------- profiles ----------
 drop policy if exists profiles_select_all on public.profiles;
-create policy profiles_select_all on public.profiles
-  for select to authenticated using (true);          -- todos ven los roles (transparencia)
+drop policy if exists profiles_select_own on public.profiles;
+create policy profiles_select_own on public.profiles
+  for select to authenticated using (user_id = (select auth.uid()));   -- los correos son privados; el admin los ve por la de abajo
 
 drop policy if exists profiles_admin_write on public.profiles;
 create policy profiles_admin_write on public.profiles

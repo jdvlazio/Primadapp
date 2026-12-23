@@ -32,7 +32,7 @@ Al recibir el magic link y entrar, el trigger les crea su `profile` como `miembr
 | primadas | todos autenticados| todos autenticados| todos autenticados|
 | personas | todos autenticados| todos autenticados| **solo admin**    |
 | settings | todos autenticados| **solo admin**    | **solo admin**    |
-| profiles | todos autenticados| **solo admin**    | **solo admin**    |
+| profiles | solo la propia (admin: todas) | **solo admin**    | **solo admin**    |
 
 Transparencia total en lectura. Los datos de evento (primadas) los edita cualquiera.
 En personas, **cualquiera puede agregar** una persona nueva en plena primada, pero

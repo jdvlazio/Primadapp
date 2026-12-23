@@ -324,6 +324,15 @@ check('Auditoría: panel NO se exhibe por defecto', !q('.aud-panel'));
 click(`[data-act="toggle-auditoria"][data-pid="${beto.id}"]`);
 check('Auditoría: al tocar ⓘ aparece el panel con 2 eventos', !!q('.aud-panel') && q('.aud-panel').querySelectorAll('.aud-row').length === 2);
 click(`[data-act="toggle-auditoria"][data-pid="${beto.id}"]`);
+{ // Los correos son privados: "Vos" y "Otra persona"; el correo solo si la base lo entregó (admin)
+  const aj = Store.select.activePrimada ? Store.select.activePrimada() : Store.select.state().primadas.find(x => x.id === Store.select.state().activePrimadaId), as = { personaId: beto.id };
+  const cs = aj.consumos.filter(c => c.personaId === beto.id), antes = cs.map(c => c.apuntadoPor), ui = window.Controller._ui;
+  cs[0].apuntadoPor = 'yo1'; cs[1].apuntadoPor = 'otro1'; ui.auditPid = beto.id; ui.miUid = 'yo1'; ui.apuntadores = { yo1: 'yo@x.co' }; window.View.render(Store.select.state(), ui);
+  const quien = () => [...document.querySelectorAll('.aud-quien')].map(x => x.textContent).sort().join('|');
+  check('Quién apuntó: "Vos" y "Otra persona", sin correos', quien() === 'Otra persona|Vos');
+  ui.apuntadores = { yo1: 'yo@x.co', otro1: 'b@x.co' }; window.View.render(Store.select.state(), ui); check('El admin sí ve el correo del otro', quien() === 'Vos|b@x.co');
+  cs.forEach((c, i) => { c.apuntadoPor = antes[i]; }); ui.miUid = null; ui.apuntadores = {}; ui.auditPid = null; window.View.render(Store.select.state(), ui);
+}
 check('Auditoría: se cierra al re-tocar', !q('.aud-panel'));
 
 /* ---------- 6. Cover automático + exoneración ---------- */

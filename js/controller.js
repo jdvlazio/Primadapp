@@ -74,7 +74,7 @@
   const ui = { view: 'home', balanceOpen: null, asisOpen: null, gananciaOpen: null, recibos: new Set(), overlay: null, activaPid: null, wizard: null,
                authEstado: 'placeholder', editPersonaId: null, nuevaPersona: false,
                configSub: null, configPid: null, configProd: new Set(), pagarPid: null,
-               auditPid: null, apuntadores: {}, presentes: [],
+               auditPid: null, apuntadores: {}, miUid: null, presentes: [],
                primadaMenuId: null, ajustesSec: new Set(), pagadoCon: {}, recap: null, recapTras: null, loginEstado: 'form', loginEmail: '', statsAnio: null,
                desdePrimadas: false, cuentaDesde: null, recapVisto: null };   // desdePrimadas: el detalle se abrió desde "Primadas" → vuelve ahí
   let sesionActiva = false;   // hay sesión Supabase (gate INVERTIDO: lectura sin sesión, escritura requiere login)
@@ -822,8 +822,8 @@
       case 'toggle-auditoria': {
         ui.auditPid = (ui.auditPid === pid) ? null : pid;
         if (ui.auditPid && root.Api && root.Api.fetchApuntadores && !ui._apuntadoresCargados) {
-          ui._apuntadoresCargados = true;
-          Promise.resolve(root.Api.fetchApuntadores()).then(m => { ui.apuntadores = m || {}; rerender(); }).catch(() => {});
+          ui._apuntadoresCargados = sesionActiva;   // sin sesión no llega nada: tras entrar se vuelve a pedir
+          Promise.all([root.Api.fetchApuntadores(), root.Auth ? root.Auth.getUser() : null]).then(([m, u]) => { ui.apuntadores = m || {}; ui.miUid = u ? u.id : null; rerender(); }).catch(() => {});
         }
         rerender(); return;
       }

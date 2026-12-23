@@ -526,13 +526,14 @@
   }
 
   // Panel de AUDITORÍA (colapsado tras el ⓘ): cada consumo con su HORA + producto + QUIÉN lo apuntó
-  // (email resuelto desde ui.apuntadores; '—' si no se pudo, p.ej. anon sin acceso a profiles).
+  // Los correos son privados: cada quien se reconoce como "Vos" y los demás son "Otra persona". Solo el
+  // admin recibe los correos (lo decide la base: supabase/correos_privados.sql).
   function auditoriaPanel(p, a, ui) {
     const eventos = S().detalleConsumoDe(p, a);
     if (!eventos.length) return '<div class="aud-panel"><div class="muted small">Sin eventos</div></div>';
-    const map = (ui && ui.apuntadores) || {};
+    const map = (ui && ui.apuntadores) || {}, mio = ui && ui.miUid;
     const filas = eventos.map(ev => {
-      const quien = ev.apuntadoPor ? (map[ev.apuntadoPor] || 'otro') : '—';
+      const quien = ev.apuntadoPor ? (ev.apuntadoPor === mio ? 'Vos' : map[ev.apuntadoPor] || 'Otra persona') : '—';
       const prod = ev.prod ? `${e(ev.prod.emoji)} ${e(ev.prod.nombre)}` : '—';
       return `<div class="aud-row"><span class="aud-hora">${Util.horaCorta(ev.createdAt)}</span><span class="aud-prod">${prod}</span><span class="aud-quien">${e(quien)}</span></div>`;
     }).join('');

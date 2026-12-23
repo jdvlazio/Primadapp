@@ -550,8 +550,8 @@
       return reaplicar({ consumos: filas }, desde).consumos.filter(function (r) { return r.primada_id === primadaId; }).map(rowToConsumo);
     } finally { cerrarLectura(); }
   }
-  // Mapa user_id(uuid) → email, para el detalle de AUDITORÍA ("quién apuntó"). profiles tiene SELECT
-  // solo autenticado → anon obtiene {} (mostrará "—"). Tolerante: cualquier fallo → {}.
+  // Mapa user_id(uuid) → email, para el detalle de AUDITORÍA ("quién apuntó"). La base entrega
+  // solo la fila propia; el admin recibe todas (supabase/correos_privados.sql); anon obtiene {}. Tolerante: cualquier fallo → {}.
   async function fetchApuntadores() {
     if (mode !== 'supabase' || !client) return {};
     try {

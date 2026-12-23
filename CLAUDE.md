@@ -152,6 +152,9 @@ antes de cada cambio o borrado (y la de cada alta) en `historial`; hubo foto ini
 archivo. Solo lo lee el admin y nadie lo escribe. Guarda el id de quien cambió, nunca el correo. Una tabla nueva de datos necesita su
 trigger. Vive en la misma base: no reemplaza una copia por fuera.
 
+**Los correos son privados (23 dic 2026, `supabase/correos_privados.sql`, ya aplicado).** Cada quien lee solo su fila de `profiles`; el admin, todas. Antes
+cualquiera con sesión leía los de todos. "Quién apuntó" dice "Vos" / "Otra persona" (el admin ve el correo). Con la entrada abierta, "autenticado" NO es "de la familia".
+
 **Esquema — Opción C (híbrido relacional + JSONB).**
 - `personas` **relacional** (directorio mutable, referenciado por muchas primadas; sede de la INVARIANTE #1).
 - `primadas` con **columnas indexables** (`fecha`, `mes_contable`, `estado`, `organizador_principal_id`) **+ `data jsonb`**
