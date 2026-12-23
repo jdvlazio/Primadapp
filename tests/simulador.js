@@ -14,7 +14,7 @@ function rng(s) { return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.im
 class Mundo {
   constructor(o = {}) {
     this.t = Date.parse(o.hoy || '2026-12-19T22:00:00-05:00'); this.q = []; this.n = 0; this.r = rng(o.seed || 1); this.cels = []; this.lat = o.lat || (() => 20 + this.r() * 80);
-    this.T = { personas: new Map(), primadas: new Map(), settings: new Map(), consumos: new Map() }; this.log = []; this.rtDesorden = !!o.rtDesorden;
+    this.T = { personas: new Map(), primadas: new Map(), settings: new Map(), consumos: new Map(), rifas: new Map() }; this.log = []; this.rtDesorden = !!o.rtDesorden;
     this.borraEnCerrada = o.borraEnCerrada !== false;   // docs/SCHEMA.md §6: DELETE de consumos = autenticados, sin mirar cerrada
   }
   at(ms, fn) { const e = { t: this.t + ms, n: this.n++, fn }; this.q.push(e); return e; }

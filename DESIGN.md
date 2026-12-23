@@ -413,12 +413,16 @@ y cabe en una pantalla. ⚠️ **Lo nuevo no suma un renglón:** o es un momento
 1. **vivo**: "● Hoy", nombre, "Lo tuyo: 🍺 ×3" (más de 3 productos → los 2 mayores y `+N`), **Apuntar** + total. 2. **debes**: "Tu cuenta", monto a 48px
 en ámbar, **Pagar**. 3. **teDeben**: monto, **Ver quiénes** (y **Poner mi llave** si falta). 4. **recap**: fondo ámbar con la P de puntos; ya visto, sigue ahí y cede solo a 5 y a una próxima con día.
 5. **entrega**: "Falta entregar al Tesorero" (solo de la última). 6. **proxima**: con día, **Voy / No voy** (al responder los botones no cambian de sitio ni de ancho).
-7. **ultima**. Toda la tarjeta se toca (`.hero-card::after`); los botones van encima.
+7. **ultima**. El día de la **rifa** y el siguiente, ella va después de 1. Toda la tarjeta se toca (`.hero-card::after`); los botones van encima.
 
-**Fichas** (`.ficha`, 2×2, mínimo 118px): título, UN dato a 25px y una aclaración. La próxima (o La última, si la próxima es la tarjeta) · Tus ganancias
-(solo quien entró a un reparto) · Por cobrar · Todas las primadas. Si quedan impares, la última ocupa el renglón.
-En La próxima y La última lo grande es **de quién es** (`.ficha-n`, 19px; 16 en 320; un solo tamaño para todos, nunca se corta) y abajo la fecha:
-"Enero, sin día" · "23 ene · ¿Vas?" (Juan, 22 dic 2026: con el mes en grande la ficha decía "Enero", "Febrero"… y nada más). Lo que dice la tarjeta no se repite.
+**Fichas** (`.ficha`, 2×2, mínimo 118px): título, UN dato a 25px y una aclaración. Primadas · La rifa (si hay) · Tus ganancias
+(solo quien entró a un reparto) · Por cobrar. Si quedan impares, la última ocupa el renglón.
+En Primadas lo grande es **de quién es la próxima** (sin próxima, o si ya es la tarjeta: cuántas hay, "Ver todas"); al entrar rifa, La próxima y Todas las primadas se volvieron una.
+Lo grande va (`.ficha-n`, 19px; 16 en 320; un solo tamaño para todos, nunca se corta) y abajo la fecha:
+"Próxima: enero, sin día" · "Próxima: 23 ene · ¿Vas?" (Juan, 22 dic 2026: con el mes en grande la ficha decía "Enero", "Febrero"… y nada más). Lo que dice la tarjeta no se repite.
+
+**La rifa:** ficha con el número propio en acento (`.ficha-r`, 34px); sin número, la fecha; después, quién ganó. Su día y el siguiente ocupa la tarjeta grande (número a 88px,
+`.rifa-mi`; resultado a 64px con las dos cifras que cuentan en acento, `.rifa-salio`) y su ficha no se repite. Hoja `rifaSheet`: rejilla de 4 columnas, el propio primero, el ganador relleno.
 
 **Por cobrar** (hoja `cobrarSheet`): total a 40px y una fila por persona con el **mismo círculo del Balance** (`.cobrar-pay`, 48px); el nombre (con `›`) abre su
 cuenta y al cerrarla se vuelve a la lista. Con deuda en varias primadas, un renglón por primada (`.cobrar-parte`). Quien pagó se atenúa con ✓ hasta cerrar la hoja.

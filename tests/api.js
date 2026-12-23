@@ -113,7 +113,7 @@ function makeFakeSupabase() {
 /* ---------- Datos v4 de muestra ---------- */
 function sampleState() {
   return {
-    schemaVersion: 10,
+    schemaVersion: 11,
     settings: { cover: { ahorrador: 15000, invitado: 10000 }, defaultProducts: [{ id: 'cz', nombre: 'Costeñita', emoji: '🍺', costoNeto: 2500, precioVenta: 3500, aportadoPor: null }] },
     personas: [
       { id: 'per_a', nombre: 'Ana', estado: 'ahorrador', breB: 'ana@bre-b', oculta: false },
@@ -209,7 +209,7 @@ section('fromRows: filas → AppState crudo');
     consumos: s.primadas[0].consumos.map(c => consumoRowOf('prm_1', c)),
   };
   const app = Api._ser.fromRows(rows);
-  eq('fromRows: schemaVersion 10', app.schemaVersion, 10);
+  eq('fromRows: schemaVersion 11', app.schemaVersion, 11);
   eq('fromRows: 2 personas', app.personas.length, 2);
   eq('fromRows: 1 primada', app.primadas.length, 1);
   eq('fromRows: activePrimadaId null (local por dispositivo, no se sincroniza)', app.activePrimadaId, null);

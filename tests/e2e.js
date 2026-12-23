@@ -930,7 +930,7 @@ entrarDetalle();   // re-entrar: los tests siguientes operan sobre el detalle/mo
 /* ---------- 10. Persistencia (lo escrito quedó en localStorage v4) ---------- */
 section('Persistencia');
 const saved = JSON.parse(window.localStorage.getItem('laPrimada'));
-check('localStorage tiene schemaVersion 10', saved && saved.schemaVersion === 10);
+check('localStorage tiene schemaVersion 11', saved && saved.schemaVersion === 11);
 check('Persistió la primada con sus 2 asistencias', saved.primadas[0].asistencias.length === 2);
 check('v6: el espejo local guarda consumos[] en la primada', Array.isArray(saved.primadas[0].consumos));
 
@@ -1626,17 +1626,40 @@ section('Tus ganancias: una ficha del inicio');
 }
 
 /* ---------- Quién va a la próxima ---------- */
-section('La próxima y La última dicen de quién son, no solo el mes');
+section('La ficha Primadas dice de quién es la próxima, no solo el mes');
 {
-  const A = Store.actions, ui = window.Controller._ui, U = window.Util, fic = () => qa('.ficha').find(f => /^La (próxima|última)$/.test(f.querySelector('.ficha-t').textContent));
+  const A = Store.actions, ui = window.Controller._ui, U = window.Util, fic = () => qa('.ficha').find(f => f.querySelector('.ficha-t').textContent === 'Primadas');
   const antes = { yo: ui.yo, recapVisto: ui.recapVisto }, act = st().activePrimadaId, sig = (+U.currentMonth().slice(0, 4) + 1) + '-02';
   const quien = A.addPersona({ nombre: 'Rosalba Prueba', estado: 'ahorrador' });
-  const propias = [A.createPrimada({ principalId: quien, mesContable: '2020-06', fecha: '2020-06-06' }), A.createPrimada({ principalId: quien, mesContable: sig })];
+  const propias = [A.createPrimada({ principalId: quien, mesContable: '2020-06', fecha: '2020-06-06' }), A.createPrimada({ principalId: quien, mesContable: sig }), A.createPrimada({ principalId: quien, fecha: U.diaDeFiesta(), mesContable: U.mesDeFiesta() })];
+  const enCurso = Store.select.state().primadas.find(x => x.id === propias[2]); A.changeItem(enCurso.id, quien, enCurso.productos[0].id, 1);   // ocupa la tarjeta grande
   Object.assign(ui, { yo: '-', recapVisto: '9999' }); irHome(); A.seleccionarPrimada(propias[0]);
-  const f = fic(), p = f && Store.select.state().primadas.find(x => x.id === f.dataset.id);
+  const f = fic(), p = Store.select.proxima();
   check('En grande va el nombre', !!p && !/^(ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)[a-z]*$|\d/i.test(f.querySelector('.ficha-v').textContent.trim()));
-  check('La fecha va abajo', !!p && f.querySelector('.ficha-s').textContent.startsWith(p.fecha ? U.diaMes(p.fecha) : U.monthName(p.mesContable)));
+  check('La fecha va abajo', !!p && f.querySelector('.ficha-s').textContent.startsWith('Próxima: ' + (p.fecha ? U.diaMes(p.fecha) : U.monthName(p.mesContable)).toLowerCase()));
+  check('Y abre todas las primadas', !!f && f.dataset.act === 'open-primadas' && !qa('.ficha-t').some(x => /^(La próxima|La última|Todas las primadas)$/.test(x.textContent)));
   propias.forEach(A.borrarPrimada); Object.assign(ui, antes); if (act) A.seleccionarPrimada(act);
+}
+
+section('La rifa: ficha, tarjeta grande y hoja');
+{
+  const A = Store.actions, ui = window.Controller._ui, U = window.Util, antes = JSON.parse(JSON.stringify(st())), uiAntes = { yo: ui.yo, recapVisto: ui.recapVisto };
+  const hoy = U.diaDeFiesta(), mas = n => new Date(Date.parse(hoy) + n * 864e5).toISOString().slice(0, 10);
+  const pon = (yo, r) => { A.replaceState({ schemaVersion: 11, primadas: [{ id: 'rq', nombre: 'Vieja', fecha: '2019-01-05', mesContable: '2019-01', estado: 'cerrada', productos: [], asistencias: [] }], personas: ['Ana', 'Beto <b>', 'Caro'].map((n, i) => ({ id: 'r' + i, nombre: n, estado: i < 2 ? 'ahorrador' : 'invitado' })), rifas: r ? [Object.assign({ id: '2019-01', numeros: { r0: '47', r1: '05' } }, r)] : [] }); Object.assign(ui, { yo, recapVisto: '9999', overlay: null, view: 'home' }); A.replaceState(st()); };
+  const f = () => qa('.ficha').find(x => x.querySelector('.ficha-t').textContent === 'La rifa'), mom = () => q('.mom') ? q('.mom').textContent.replace(/\s+/g, ' ') : '';
+  pon('r0', null); check('Sin rifa todavía: no hay ficha', !f());
+  pon('r0', { fecha: mas(9) }); check('Antes: mi número en la ficha', !!f() && f().querySelector('.ficha-v').textContent === '47' && !/rifa/i.test(mom()));
+  click(f()); check('Hoja: el mío primero y nombres escapados', qa('.rifa-n').length === 2 && qa('.rifa-n')[0].textContent === '47Vos' && !q('.rifa-n span b')); click('[data-act="close-overlay"]');
+  pon('r2', { fecha: mas(9) }); check('Invitado: la fecha y ver los números', !!f() && /Ver los números/.test(f().textContent));
+  pon('r0', { fecha: mas(9), numeros: {} }); check('Anunciada: dice cuándo salen', !!f() && /Números el 1 de enero/.test(f().textContent)); click(f()); check('Hoja sin números', !q('.rifa-g') && /salen el 1 de enero/.test(q('.sheet').textContent)); click('[data-act="close-overlay"]');
+  pon('r0', { fecha: hoy }); check('Ese día: tarjeta grande y sin ficha repetida', /Hoy juega la rifa ?47/.test(mom()) && !f());
+  pon('r2', { fecha: hoy }); check('Ese día, invitado: no ocupa la tarjeta', !/juega la rifa/.test(mom()) && !!f());
+  pon('r0', { fecha: mas(-1) }); check('Sin resultado: esperando', /Esperando el resultado/.test(mom()));
+  pon('r0', { fecha: mas(-1), sorteo: { numero: '8305', fecha: mas(-1) } }); check('Ganó otro', /8305/.test(mom()) && /Ganó Beto <b> · tenías el 47/.test(mom()));
+  pon('r0', { fecha: mas(-1), sorteo: { numero: '8347', fecha: mas(-1) } }); check('Gané', /¡Ganaste la rifa!/.test(mom()));
+  pon('r0', { fecha: mas(-1), sorteo: { numero: '8399', fecha: mas(-1) } }); check('Nadie', /Nadie tenía el 99: se acumula/.test(mom()) && !/tenías/.test(mom()));
+  pon('r0', { fecha: mas(-5), sorteo: { numero: '8305', fecha: mas(-5) } }); check('Días después vuelve a la ficha', !!f() && /Ganó Beto/.test(f().textContent) && !/8305/.test(mom()));
+  A.replaceState(antes); Object.assign(ui, uiAntes); irHome();
 }
 
 section('La próxima: Voy / No voy, sin Balance hasta el día');

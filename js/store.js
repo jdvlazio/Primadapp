@@ -2,7 +2,7 @@
    MODELO — Store (único dueño del estado) · esquema v4 DEFINITIVO
    Se carga tras CONFIG y Util.
    ------------------------------------------------------------
-   AppState  { schemaVersion:10, settings{cover,defaultProducts}, personas[], primadas[], activePrimadaId }
+   AppState  { schemaVersion:11, settings{cover,defaultProducts}, personas[], primadas[], rifas[], activePrimadaId }
    Persona   { id, nombre, estado:'ahorrador'|'invitado', breB }
    Primada   { id, nombre, fecha:'YYYY-MM-DD', mesContable:'YYYY-MM', organizadorPrincipalId,
                pago{breB}, cover{ahorrador,invitado}, coverPropio:bool, productos[], asistencias[], consumos[], estado }
@@ -40,6 +40,7 @@
       settings: { cover: { ...CONFIG.defaultCover }, defaultProducts: CONFIG.defaultProducts.map(p => ({ ...p })) },
       personas: [],
       primadas: [],
+      rifas: [],
       activePrimadaId: null,
     };
   }
@@ -145,6 +146,15 @@
   function normAviso(v, pagado) { return pagado && /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : null; }
   function normEntrega(v) {
     return v && typeof v === 'object' && Number(v.monto) > 0 ? { fecha: /^\d{4}-\d{2}-\d{2}$/.test(String(v.fecha || '')) ? String(v.fecha) : '', monto: Number(v.monto) } : null;
+  }
+  // v11: la rifa de cada mes (la escribe la base; la app solo la muestra). Lo que no calza se descarta: nunca se muestra un número dudoso.
+  function normRifas(v) {
+    const dia = x => (/^\d{4}-\d{2}-\d{2}/.exec(String(x || '')) || [''])[0].slice(0, 10);
+    return (Array.isArray(v) ? v : []).filter(r => r && /^\d{4}-\d{2}$/.test(r.id) && dia(r.fecha)).map(r => ({
+      id: r.id, fecha: dia(r.fecha), segura: !!r.segura,
+      numeros: Object.fromEntries(Object.entries(r.numeros || {}).filter(([, n]) => /^\d{2}$/.test(n))),
+      sorteo: r.sorteo && /^\d{4}$/.test(r.sorteo.numero) ? { numero: r.sorteo.numero, fecha: dia(r.sorteo.fecha) } : null,
+    })).sort((a, b) => (a.id < b.id ? -1 : 1));
   }
   // Timestamp ISO para acciones en runtime. (En migrate() NO se usa: la historia queda con createdAt null.)
   function nowIso() { try { return new Date().toISOString(); } catch (e) { return null; } }
@@ -289,6 +299,7 @@
       oculta: !!p.oculta,   // v10: ya no participa (no sale en las listas; su historia queda)
     }));
 
+    s.rifas = normRifas(raw.rifas);
     s.primadas = (raw.primadas || []).map(p => {
       const estadoP = normEstadoPrimada(p.estado);   // 'programada' histórica → 'abierta' (tolerancia)
       // Productos: los propios o, si faltan (p.ej. una 'programada' migrada que nunca tuvo), los defaults
@@ -388,6 +399,7 @@
   async function load() {
     try {
       const raw = Api ? await Api.load({ antes: flushQuiet }) : null;
+      if (raw && raw.rifas === null) raw.rifas = ((Api._cacheRead && Api._cacheRead()) || {}).rifas;
       state = migrate(raw);
       if (Api && Api.sombrear) Api.sombrear(state.primadas, state.personas);
     } catch (e) { state = defaultState(); }
@@ -407,6 +419,7 @@
     if (!raw || n < aplicado) return false;     // ya se aplicó una lectura más nueva
     aplicado = n;
     raw.primadas.forEach(p => { if (p.consumos == null) { const q = findPrimada(p.id); p.consumos = q ? q.consumos : []; } });
+    if (!raw.rifas) raw.rifas = state.rifas;
     const activa = state.activePrimadaId, antes = JSON.stringify(state);
     state = migrate(raw);
     if (state.primadas.some(p => p.id === activa)) state.activePrimadaId = activa;
@@ -765,8 +778,19 @@
     },
     // LA TARJETA GRANDE: lo primero que aplique. La fiesta, lo que debés, lo que te deben, el recap sin ver, la entrega al
     // Tesorero, la que viene si ya tiene día, el recap ya visto, la que viene sin día y, si no hay ninguna, la última.
+    // LA RIFA de los ahorradores: la del mes con números y, si todavía no hay, la que se anunció. null = no hay ninguna.
+    // El día termina a las 6 a. m., como en las primadas: el resultado llega pasadas las 11 p. m.
+    rifa(personaId) {
+      const l = (state && state.rifas) || [], hoy = Util.diaDeFiesta(), con = l.filter(r => Object.keys(r.numeros).length).pop(), r = con || l[l.length - 1];
+      if (!r) return null;
+      const ayer = new Date(Date.parse(hoy) - 864e5).toISOString().slice(0, 10), sig = l.find(x => x.id > r.id), quien = r.sorteo && Object.keys(r.numeros).find(i => r.numeros[i] === r.sorteo.numero.slice(-2));
+      return { mes: r.id, fecha: r.fecha, segura: r.segura, numeros: r.numeros, sorteo: r.sorteo, numero: r.numeros[personaId] || null, ganador: quien || null, gane: !!quien && quien === personaId,
+        esHoy: hoy === r.fecha, paso: hoy > r.fecha, reciente: r.fecha === hoy || r.fecha === ayer, proxima: sig ? sig.fecha : null };
+    },
     momento(personaId, recapVisto) {
       const viva = select.enVivo(); if (viva) return { tipo: 'vivo', primada: viva };
+      // El día de la rifa y el siguiente mandan sobre lo demás: lo que alguien debe pasa al saludo.
+      const rifa = select.rifa(personaId); if (rifa && rifa.reciente && (rifa.numero || rifa.sorteo)) return { tipo: 'rifa', rifa };
       if (personaId) {
         const cuenta = select.cuentaDe(personaId);
         if (cuenta.length) return { tipo: 'debes', cuenta, monto: cuenta.reduce((t, x) => t + x.saldo, 0), primada: cuenta.length === 1 ? cuenta[0].primada : null };

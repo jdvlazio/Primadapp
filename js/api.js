@@ -164,16 +164,18 @@
     if (mode === 'supabase' && client) {
       const desde = abrirLectura();
       try {
-        const [pe, pr, se, co] = await Promise.all([
+        const [pe, pr, se, co, ri] = await Promise.all([
           run(client.from('personas').select('*'), 'load.personas'),
           run(client.from('primadas').select('*'), 'load.primadas'),
           run(client.from('settings').select('*'), 'load.settings'),
           opts.sinConsumos ? null : leerConsumos(function (q) { return q; }),
+          leerRifas(),
         ]);
         leidoDeNube = true;
         if (opts.antes) opts.antes();
         const filas = reaplicar({ personas: pe.data || [], primadas: pr.data || [], settings: se.data || [], consumos: co }, desde);
         const app = fromRows(filas);
+        app.rifas = ri;
         if (opts.sinConsumos) app.primadas.forEach(function (p) { p.consumos = null; });
         return app;
       } catch (e) {
@@ -186,6 +188,14 @@
       } finally { cerrarLectura(); }
     }
     return cacheRead();
+  }
+  // La rifa la escribe la base sola (supabase/rifa.sql): acá solo se lee. Si falla, null = "no se sabe" y el Store conserva
+  // lo que había: la rifa nunca impide abrir la app.
+  async function leerRifas() {
+    try {
+      const r = await run(client.from('rifas').select('*').order('id', { ascending: false }).limit(3), 'load.rifas');
+      return Array.isArray(r && r.data) ? r.data : null;
+    } catch (e) { return null; }
   }
   // Supabase corta CALLADO en un máximo de filas por consulta (1.000 por defecto): se pide por páginas hasta una vacía.
   // No se corta por "página incompleta": el tope del proyecto puede ser menor que la página. Se avanza por id y no por

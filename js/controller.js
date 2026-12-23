@@ -930,6 +930,7 @@
         Avisos.encender().then(ok => { avisosYa(); View.toast(ok ? '✓ Avisos activados' : 'Activalos en los ajustes del teléfono', ok ? 'ok' : 'err'); rerender(); }); return;
       case 'open-recap':    pedirRecap(id); return;
       case 'recap-general': { const an = ui.recapTras; ui.overlay = null; abrirRecap(an, null); return; }
+      case 'open-rifa': ui.overlay = 'rifa'; rerender(); return;
       case 'open-ganancias': ui.overlay = 'ganancias'; rerender(); return;
       case 'open-yo':       ui.overlay = 'yo'; rerender(); return;
       case 'set-yo':        { const an = ui.recapTras; ui.cobrarFijo = null; guardarYo(pid); ui.overlay = null; if (an) abrirRecap(an, pid); else { siguientePregunta(); rerender(); } return; }   // de hoja a hoja SIN dibujar en medio: el "atrás" en camino cerraba la recién abierta

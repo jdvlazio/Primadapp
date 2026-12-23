@@ -270,10 +270,10 @@ El JS vive en módulos separados. **Respetar la separación es la regla #1.**
 
 - **HOME = saludo + UNA tarjeta grande + fichas (dic 2026, aprobado por Juan; detalle en DESIGN.md §2.11).** Cada mejora sumaba un renglón y el inicio era
   "líneas y líneas". ⚠️ Lo nuevo NO suma un renglón: es un momento de la tarjeta, reemplaza una ficha o vive un toque adentro.
-  - **La tarjeta cambia sola** (`select.momento(yo, recapVisto)`), lo primero que aplique: la primada en curso · lo que debés · lo que te deben · el recap sin ver ·
+  - **La tarjeta cambia sola** (`select.momento(yo, recapVisto)`), lo primero que aplique: la primada en curso · la rifa (su día y el siguiente) · lo que debés · lo que te deben · el recap sin ver ·
     la entrega al Tesorero · la próxima · la última. Sale de las FECHAS (`enVivo`, `proxima`, `ultima`, `porHacer`), no de cuál se abrió última.
   - **Primada en curso + elegiste quién sos** → la tarjeta abre tu ficha (`mostrarFicha`). El anfitrión ve la lista.
-  - **Fichas:** La próxima/La última → esa primada · Tus ganancias → su hoja · Por cobrar → hoja con los círculos · Todas las primadas → pantalla **Primadas**.
+  - **Fichas:** Primadas (la próxima y, con un toque, todas) → pantalla **Primadas** · La rifa → su hoja · Tus ganancias → su hoja · Por cobrar → hoja con los círculos.
 - **PRIMADAS (`ui.view='primadas'`)**: todas, por año, con estadísticas y recap de cada año y el **"···"** (Reabrir / Eliminar). Una primada abierta desde ahí vuelve ahí
   (`ui.desdePrimadas`; "atrás" también: `nivelUi`). Cada pantalla conserva su scroll.
   - **Topbar del home:** **"+" Nueva primada** (ÚNICO punto de creación → wizard) · **⚙ Ajustes** (pantalla plana) · **👤 Cuenta**.
@@ -319,10 +319,11 @@ El JS vive en módulos separados. **Respetar la separación es la regla #1.**
   (el modelo lo soporta vía `createPrimada`/acciones; el editor simple los mueve juntos).
 - Toda feature nueva debe caber en esta IA (home ↔ detalle). Si no cabe → **pausar y consultar**.
 
-## Modelo de datos (esquema v10 — DEFINITIVO)
+## Modelo de datos (esquema v11 — DEFINITIVO)
 ```
-AppState  { schemaVersion:10, settings{cover{ahorrador,invitado}, defaultProducts[]},
-            personas[], primadas[], activePrimadaId }
+AppState  { schemaVersion:11, settings{cover{ahorrador,invitado}, defaultProducts[]},
+            personas[], primadas[], rifas[], activePrimadaId }
+Rifa      { id:'YYYY-MM', fecha, segura:bool, numeros:{personaId:'47'}, sorteo:{numero,fecha}|null }   // solo lectura: la escribe la base
 Persona   { id, nombre, estado:'ahorrador'|'invitado', breB:string|null, oculta:bool }   // oculta (v10): ya no participa
 Primada   { id, nombre, fecha:'YYYY-MM-DD', mesContable:'YYYY-MM',
             organizadorPrincipalId:personaId|null, pago{ breB:string|null },
@@ -394,6 +395,7 @@ Consumo   { id, personaId, productoId, cantidad:1, apuntadoPor, createdAt }   //
 
 ### Migración v1 → … → v7 (implementada)
 `migrate()` detecta la versión y converge a la actual (normalizador tolerante).
+- **Salto v10 → v11 (rifa):** se agrega `rifas` (default `[]`; tabla en `supabase/rifa.sql`). Si la tabla no existe o no responde, la app sigue igual.
 - **Salto v9 → v10 (ya no participa):** se agrega `Persona.oculta` (default `false`; columna en `supabase/persona_oculta.sql`, va ANTES que el código).
 - **Salto v8 → v9 (cobro):** se agregan `Asistencia.aviso` y `Primada.entrega` (default `null`; no se inventa nada de lo ya pagado). En una
   cerrada también entran si llegan tarde (`soloLoPermitido`).
@@ -795,6 +797,11 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   - **Entrega al Tesorero (`select.entregaDe`, `setEntrega`):** con todo cobrado, fila con círculo en el Balance y recordatorio en el inicio de quien
     organizó. Es UNA entrega (supuesto dicho a Juan, sin confirmar). Guarda el monto: si la ganancia cambia, vuelve a pendiente y dice "Ya diste $X".
     De primadas viejas no se avisa: el recordatorio es solo de la activa o de las que acaba de cobrar ahí.
+- **LA RIFA (Juan, 23 dic 2026; `supabase/rifa.sql`, `select.rifa`, `rifaSheet`).** El último viernes del mes, con la Lotería de Medellín. **Nadie la sortea:** la base lo hace
+  sola con un reloj (`pg_cron`, cada media hora, `rifa_al_dia()`): el 1 da a cada ahorrador un número de dos cifras (azar criptográfico, distinto, nunca el del mes pasado), toma la
+  fecha del calendario oficial (un festivo la corre y no siempre igual) y desde las 11 p. m. lee el resultado. Gana quien tenga las dos últimas del premio mayor. La app solo LEE:
+  nadie puede cambiar un número desde un celular. Si la página cambia no adivina: se anota desde el panel con `rifa_anotar`. Empieza en enero de 2027.
+  Si nadie tenía el número, **se acumula** para el mes siguiente (Juan, 23 dic 2026): "Nadie tenía el 83: se acumula". La app no dice cuánta plata es. El simulador de la base no está en `npm test`.
 - **RECAP DEL AÑO (dic 2026, `js/recap.js`).** Pantalla completa, para celebrar habernos juntado: sin rankings, sin comparar, sin culpa por faltar,
   la plata en UNA sola pantalla. Se dice "alguien nos reunió" / "organizó", nunca "puso la casa": hubo una en un escape room (Juan, 22 dic 2026). `select.recap(anio, personaId)` lo calcula todo; `recapListo` = todas las del año ya pasaron (`enCobro`), nadie tiene que
   cerrar. Entrada: la tarjeta grande desde el día siguiente a la primada de diciembre hasta el 31 de enero, o hasta el día de la primera del año nuevo

@@ -1046,6 +1046,11 @@
       return caja('data-act="open-cobrar"', 'Te deben', monto(m.monto), `${m.personas} ${m.personas === 1 ? 'persona' : 'personas'}${p ? ' · ' + e(cuandoDe(p)) : ''}`,
         bot('data-act="open-cobrar"', 'Ver quiénes') + (sin ? bot(`data-act="open-mi-llave" data-id="${sin.id}"`, 'Poner mi llave', 'gh falta-llave') : ''));
     }
+    if (m.tipo === 'rifa') {
+      const r = m.rifa, act = 'data-act="open-rifa"';
+      if (r.sorteo) return caja(act, r.gane ? '¡Ganaste la rifa!' : 'Rifa de ' + mesMin(r.mes), rifaSalio(r), rifaGano(r) + rifaTenias(r), bot(act, 'Ver los números', 'gh'));
+      return caja(act, r.esHoy ? 'Hoy juega la rifa' : 'Esperando el resultado', `<span class="rifa-mi">${r.numero}</span>`, r.esHoy ? 'Tu número · Lotería de Medellín, 11\u00a0p.\u00a0m.' : 'Tu número', bot(act, 'Ver los de todos', 'gh'));
+    }
     if (m.tipo === 'entrega') return caja(abrir, 'Falta entregar al Tesorero', monto(m.monto), cual(), bot(abrir, 'Abrir'), 'mom-entrega');
     if (m.tipo === 'recap') {
       const r = S().recap(m.anio, pid), n = r.yo ? r.yo.veces : r.veces.length, act = `data-act="open-recap" data-id="${e(m.anio)}"`;
@@ -1064,26 +1069,49 @@
     }
     return caja(abrir, 'La próxima', nombre(), sub, pie);
   }
+  // LA RIFA. `rifaSalio`: el número de la lotería con las dos cifras que cuentan encendidas.
+  const rifaSalio = r => `<span class="rifa-salio" aria-label="Salió el ${r.sorteo.numero}">${r.sorteo.numero.slice(0, 2)}<b>${r.sorteo.numero.slice(2)}</b></span>`;
+  const rifaGano = r => r.gane ? 'Salió tu número' : r.ganador ? 'Ganó ' + e(nombrePersona(r.ganador)) : `Nadie tenía el ${r.sorteo.numero.slice(2)}: se acumula`;
+  const rifaTenias = r => (r.numero && r.ganador && !r.gane ? ' · tenías el ' + r.numero : '');
+  const enFecha = (f, o) => new Date(f + 'T12:00:00Z').toLocaleDateString('es-CO', Object.assign({ timeZone: 'UTC' }, o)).replace(/[.,]/g, '');
+  const rifaDia = f => `${enFecha(f, { weekday: 'short' })} ${+f.slice(8)} ${enFecha(f, { month: 'short' })}`;           // "vie 29 ene"
+  const rifaDiaLargo = f => `${enFecha(f, { weekday: 'long' })} ${+f.slice(8)} de ${enFecha(f, { month: 'long' })}`;   // "viernes 29 de enero"
+  const mesMin = ym => e(Util.monthName(ym).toLowerCase());
+  function rifaSheet(state, ui) {
+    const pid = yoId(ui), r = S().rifa(pid), cab = t => `<div class="sheet"><div class="sheet-head"><div class="sheet-title">${t}</div>
+        <button class="gear" data-act="close-overlay" aria-label="Cerrar">${icon('x')}</button></div>`;
+    if (!r) return cab('La rifa') + '<p class="cfg-hint">Todavía no hay una rifa.</p></div>';
+    const l = Object.keys(r.numeros).map(id => ({ id, n: r.numeros[id] })).sort((a, b) => (b.id === pid) - (a.id === pid) || (a.n < b.n ? -1 : 1));
+    const top = r.sorteo ? `${rifaSalio(r)}<span class="hero-mes">${rifaGano(r)}${rifaTenias(r)}</span>`
+      : `${r.numero ? `<span class="mom-rot">Tu número</span><span class="rifa-mi">${r.numero}</span>` : ''}<span class="hero-mes">${r.esHoy ? 'Juega hoy, 11\u00a0p.\u00a0m.' : r.paso ? 'Esperando el resultado' : `Juega el ${rifaDiaLargo(r.fecha)}, 11\u00a0p.\u00a0m.`}</span>`;
+    const nums = l.length ? `<div class="home-sub">Los números</div><div class="rifa-g">${l.map(x => `<div class="rifa-n${x.id === r.ganador ? ' gano' : x.id === pid ? ' yo' : ''}"><b>${x.n}</b><span>${x.id === pid ? 'Vos' : e(nombrePersona(x.id))}</span></div>`).join('')}</div>` : '';
+    const nota = `${l.length ? '' : `Los números salen el 1 de ${mesMin(r.mes)}. `}Gana quien tenga las dos últimas cifras de la Lotería de Medellín; si nadie las tiene, se acumula. Cada mes hay números nuevos${l.length ? '' : ' para los ahorradores'}.${r.segura || r.sorteo ? '' : ' La fecha se confirma con el calendario de la lotería.'}${r.proxima ? ` La próxima es el ${rifaDiaLargo(r.proxima)}.` : ''}`;
+    return cab('Rifa de ' + mesMin(r.mes)) + `<div class="rifa-top">${top}</div>${nums}<p class="cfg-hint">${nota}</p></div>`;
+  }
   // LAS FICHAS: un dato y a dónde lleva. Lo que ya dice la tarjeta grande no se repite.
   function fichas(m, ui) {
-    const sel = S(), pid = yoId(ui), prox = sel.proxima(), ult = sel.ultima(), grande = m ? m.tipo : '';
+    const sel = S(), pid = yoId(ui), prox = sel.proxima(), grande = m ? m.tipo : '';
     const ficha = (act, t, v, sub, cls) => `<button class="ficha" ${act}><span class="ficha-t">${t}</span><span class="ficha-v${cls ? ' ' + cls : ''}" style="--n:${String(v).length}">${v}</span><span class="ficha-s">${sub}</span></button>`;
-    // De una primada lo que importa es DE QUIÉN es: con el mes en grande la ficha decía "Enero", "Febrero"… y nada más.
-    const deQuien = (p, t, cola) => ficha(`data-act="entrar-primada" data-id="${p.id}"`, t, e(/^(primada)?$/i.test(enLista(p).trim()) ? 'Sin anfitrión' : enLista(p)).replace(/ (&amp;|y) /g, ' $1\u00a0'), `<span class="ficha-cu">${e(cuandoDe(p))}${cola}</span>`, 'ficha-n');
-    const fProx = () => { const r = pid && sel.preguntaVas(prox) ? sel.respuestaDe(prox, pid) : undefined;
-      return deQuien(prox, 'La próxima', !prox.fecha ? ', sin día' : r === undefined ? '' : ' · ' + (r === 'va' ? 'Vas' : r === 'no' ? 'No vas' : '<b>¿Vas?</b>')); };
-    const fUlt = () => deQuien(ult, 'La última', '');
-    const conProx = prox && grande !== 'proxima', conUlt = ult && grande !== 'ultima', out = [];
-    if (conProx) out.push(fProx()); else if (conUlt) out.push(fUlt());
+    // PRIMADAS: la que viene (DE QUIÉN es, no solo el mes) y un toque a todas, con la próxima arriba. Son la misma ficha
+    // desde que entró la rifa: una quinta ficha volvía a llenar el inicio.
+    const cuantas = sel.state().primadas.length, out = [];
+    if (prox && grande !== 'proxima') {
+      const r = pid && sel.preguntaVas(prox) ? sel.respuestaDe(prox, pid) : undefined, nom = /^(primada)?$/i.test(enLista(prox).trim()) ? 'Sin anfitrión' : enLista(prox);
+      out.push(ficha('data-act="open-primadas"', 'Primadas', e(nom).replace(/ (&amp;|y) /g, ' $1\u00a0'), `Próxima: ${e(cuandoDe(prox).toLowerCase())}${!prox.fecha ? ', sin día' : r === undefined ? '' : ' · ' + (r === 'va' ? 'Vas' : r === 'no' ? 'No vas' : '<b>¿Vas?</b>')}`, 'ficha-n'));
+    } else out.push(ficha('data-act="open-primadas"', 'Primadas', cuantas, 'Ver todas'));
+    const rf = sel.rifa(pid);
+    if (rf && grande !== 'rifa') {
+      const act = 'data-act="open-rifa"', hay = Object.keys(rf.numeros).length;
+      if (rf.sorteo) out.push(ficha(act, 'La rifa', rf.gane ? '¡Ganaste!' : rf.ganador ? 'Ganó ' + e(nombrePersona(rf.ganador)) : 'Se acumula', rf.proxima ? 'Próxima: ' + rifaDia(rf.proxima) : 'Rifa de ' + mesMin(rf.mes), 'ficha-n'));
+      else if (rf.numero) out.push(ficha(act, 'La rifa', rf.numero, rf.esHoy ? 'Tu número, <b>juega hoy</b>' : rf.paso ? 'Esperando el resultado' : 'Tu número, ' + rifaDia(rf.fecha), 'ficha-r'));
+      else out.push(ficha(act, 'La rifa', rifaDia(rf.fecha).replace(/^./, x => x.toUpperCase()), rf.paso ? 'Esperando el resultado' : hay ? 'Ver los números' : 'Números el 1 de ' + mesMin(rf.mes), 'ficha-n'));
+    }
     const g = pid && sel.gananciasDe(pid);
     if (g) out.push(ficha('data-act="open-ganancias"', 'Tus ganancias', $peso(g.total), 'en ' + e(g.anio)));
-    // Si la tarjeta ya dice "Te deben", acá va solo lo de otras primadas; y si no hay, su sitio es de la última.
+    // Si la tarjeta ya dice "Te deben", acá va solo lo de otras primadas; y si no hay, no sale.
     const deudas = sel.deudasPendientes().filter(x => grande !== 'teDeben' || x.primada.organizadorPrincipalId !== pid), t = deudas.reduce((n, x) => n + x.saldo, 0);
     const n = new Set(deudas.flatMap(x => x.deudores.map(d => d.personaId))).size;
     if (t > 0 || grande !== 'teDeben') out.push(ficha('data-act="open-cobrar"', grande === 'teDeben' ? 'Por cobrar de otras' : 'Por cobrar', $peso(t), t > 0 ? `${n} ${n === 1 ? 'persona' : 'personas'}` : grande === 'vivo' ? 'De las anteriores' : 'Todo cobrado'));
-    else if (conProx && conUlt) out.push(fUlt());
-    const todas = sel.state().primadas;
-    out.push(ficha('data-act="open-primadas"', 'Todas las primadas', todas.length, 'desde ' + e(todas.map(p => sel.anioContable(p)).sort()[0])));
     return `<div class="fichas">${out.join('')}</div>`;
   }
 
@@ -1810,6 +1838,7 @@
     else if (ui.overlay === 'ronda')                           els.overlay.innerHTML = rondaSheet(state, ui);
     else if (ui.overlay === 'yo')                              els.overlay.innerHTML = yoSheet(state, ui);
     else if (ui.overlay === 'avisos')                          els.overlay.innerHTML = avisosSheet();
+    else if (ui.overlay === 'rifa')                            els.overlay.innerHTML = rifaSheet(state, ui);
     else if (ui.overlay === 'ganancias')                       els.overlay.innerHTML = gananciasSheet(state, ui);
     else if (ui.overlay === 'cobrar')                          els.overlay.innerHTML = cobrarSheet(state, ui);
     else if (ui.overlay === 'stats')                           els.overlay.innerHTML = estadisticasSheet(state, ui);
