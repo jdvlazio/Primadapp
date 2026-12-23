@@ -153,7 +153,7 @@
     return (Array.isArray(v) ? v : []).filter(r => r && /^\d{4}-\d{2}$/.test(r.id) && dia(r.fecha)).map(r => ({
       id: r.id, fecha: dia(r.fecha), segura: !!r.segura,
       numeros: Object.fromEntries(Object.entries(r.numeros || {}).filter(([, n]) => /^\d{2}$/.test(n))),
-      sorteo: r.sorteo && /^\d{4}$/.test(r.sorteo.numero) ? { numero: r.sorteo.numero, fecha: dia(r.sorteo.fecha) } : null,
+      sorteo: r.sorteo && /^\d{4}$/.test(r.sorteo.numero) ? { numero: r.sorteo.numero, fecha: dia(r.sorteo.fecha), sorteo: /^\d{4}$/.test(r.sorteo.sorteo) ? r.sorteo.sorteo : null } : null,
     })).sort((a, b) => (a.id < b.id ? -1 : 1));
   }
   // Timestamp ISO para acciones en runtime. (En migrate() NO se usa: la historia queda con createdAt null.)
@@ -781,9 +781,11 @@
     // LA RIFA de los ahorradores: la del mes con números y, si todavía no hay, la que se anunció. null = no hay ninguna.
     // El día termina a las 6 a. m., como en las primadas: el resultado llega pasadas las 11 p. m.
     rifa(personaId) {
-      const l = (state && state.rifas) || [], hoy = Util.diaDeFiesta(), con = l.filter(r => Object.keys(r.numeros).length).pop(), r = con || l[l.length - 1];
+      const l = (state && state.rifas) || [], hoy = Util.diaDeFiesta(), ayer = new Date(Date.parse(hoy) - 864e5).toISOString().slice(0, 10), con = l.filter(r => Object.keys(r.numeros).length);
+      // La que jugó ayer manda aunque ya haya números nuevos: si juega el último día del mes, el resultado se ve igual.
+      const r = con.find(x => x.fecha === ayer) || con[con.length - 1] || l[l.length - 1];
       if (!r) return null;
-      const ayer = new Date(Date.parse(hoy) - 864e5).toISOString().slice(0, 10), sig = l.find(x => x.id > r.id), quien = r.sorteo && Object.keys(r.numeros).find(i => r.numeros[i] === r.sorteo.numero.slice(-2));
+      const sig = l.find(x => x.id > r.id), quien = r.sorteo && Object.keys(r.numeros).find(i => r.numeros[i] === r.sorteo.numero.slice(-2));
       return { mes: r.id, fecha: r.fecha, segura: r.segura, numeros: r.numeros, sorteo: r.sorteo, numero: r.numeros[personaId] || null, ganador: quien || null, gane: !!quien && quien === personaId,
         esHoy: hoy === r.fecha, paso: hoy > r.fecha, reciente: r.fecha === hoy || r.fecha === ayer, proxima: sig ? sig.fecha : null };
     },

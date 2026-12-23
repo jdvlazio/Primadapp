@@ -1371,6 +1371,9 @@ section('Recap: quiénes se juntaron');
   r = con('2027-01-30', [so('0105')]); check('Ganó otro', !r.gane && r.ganador === 'b'); r = con('2027-01-30', [so('4799')]); check('Las primeras dos cifras no cuentan', r.ganador === null);
   r = con('2027-01-31', [so('8347')]); check('A los dos días suelta la tarjeta', !r.reciente && (S.momento('a', null) || {}).tipo !== 'rifa');
   r = con('2027-02-01', [so('8347'), Object.assign({}, F, { numeros: { a: '12' } })]); eq('Con números nuevos, manda la nueva', [r.mes, r.numero].join(), '2027-02,12');
+  const abr = { id: '2027-04', fecha: '2027-04-30', numeros: { a: '47' }, sorteo: { numero: '1147', fecha: '2027-04-30' } }, may = { id: '2027-05', fecha: '2027-05-28', numeros: { a: '12' } };
+  r = con('2027-05-01', [abr, may]); check('Jugó el último día del mes: el resultado se ve aunque ya haya números nuevos', r.mes === '2027-04' && r.gane && r.proxima === '2027-05-28');
+  eq('Y al otro día, el número nuevo', con('2027-05-02', [abr, may]).numero, '12');
   Util.diaDeFiesta = real; A.replaceState(antes);
 }
 

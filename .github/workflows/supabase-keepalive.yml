@@ -26,6 +26,7 @@ jobs:
       SUPABASE_ANON: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlheGxlZmJtdGdvd3R1c2dod2t6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAyOTU2NDgsImV4cCI6MjA5NTg3MTY0OH0.grK-ZTUCTQbo9GMUo1o6U2y6FDODcpwtfjK_7tct95c
       TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
     steps:
+      - uses: actions/checkout@v4
       - name: Si está pausado, reactivarlo
         id: estado
         run: |
@@ -57,6 +58,15 @@ jobs:
             -H "apikey: $SUPABASE_ANON" -H "Authorization: Bearer $SUPABASE_ANON" -H "Content-Type: application/json" -d '{}')
           echo "Latido: Supabase respondió $code"
           test "$code" = "200"
+
+      # La rifa la hace la base sola (supabase/rifa.sql). Solo se mira los días en que puede fallar algo:
+      # el reparto (1 al 3) y el sorteo con su resultado (21 en adelante). Si se atasca, queda en rojo y GitHub manda un correo.
+      - name: Vigilar la rifa
+        run: |
+          dia=$(TZ=America/Bogota date +%-d); if [ "$dia" -gt 3 ] && [ "$dia" -lt 21 ]; then echo "Hoy no toca"; exit 0; fi
+          curl -s --retry 5 "$SUPABASE_URL/rest/v1/rifas?select=id,fecha,numeros,sorteo&order=id.desc&limit=6" \
+            -H "apikey: $SUPABASE_ANON" -H "Authorization: Bearer $SUPABASE_ANON" > rifas.json
+          bash scripts/vigilar-rifa.sh rifas.json
 
       - name: Avisar que se había pausado
         if: steps.estado.outputs.reactivado == '1'

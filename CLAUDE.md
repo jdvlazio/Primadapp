@@ -798,9 +798,11 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
     organizó. Es UNA entrega (supuesto dicho a Juan, sin confirmar). Guarda el monto: si la ganancia cambia, vuelve a pendiente y dice "Ya diste $X".
     De primadas viejas no se avisa: el recordatorio es solo de la activa o de las que acaba de cobrar ahí.
 - **LA RIFA (Juan, 23 dic 2026; `supabase/rifa.sql`, `select.rifa`, `rifaSheet`).** El último viernes del mes, con la Lotería de Medellín. **Nadie la sortea:** la base lo hace
-  sola con un reloj (`pg_cron`, cada media hora, `rifa_al_dia()`): el 1 da a cada ahorrador un número de dos cifras (azar criptográfico, distinto, nunca el del mes pasado), toma la
+  sola con un reloj (`pg_cron`, `rifa_al_dia()`) que **solo corre cuando toca**: el día 1, y las dos noches del sorteo, que el día 1 deja agendadas (`rifa_agendar`). El 1 da a cada ahorrador un número de dos cifras (azar criptográfico, distinto, nunca el del mes pasado), toma la
   fecha del calendario oficial (un festivo la corre y no siempre igual) y desde las 11 p. m. lee el resultado. Gana quien tenga las dos últimas del premio mayor. La app solo LEE:
-  nadie puede cambiar un número desde un celular. Si la página cambia no adivina: se anota desde el panel con `rifa_anotar`. Empieza en enero de 2027.
+  nadie puede cambiar un número desde un celular. **Cinco fuentes** (la oficial y otras cuatro): vale la oficial si otra coincide —sola, desde las 8 a. m. del
+  día siguiente— o, sin la oficial, dos que coincidan y ninguna que contradiga. Si no hay certeza no adivina: se anota desde el panel con `rifa_anotar`. **Candado** (`rifa_candado`): un número dado
+  o un resultado anotado no se cambia ni desde el panel. El keep-alive de GitHub la vigila (`scripts/vigilar-rifa.sh`; solo del 1 al 3 y del 21 en adelante) y queda en rojo si faltan números o resultado. Empieza en enero de 2027.
   Si nadie tenía el número, **se acumula** para el mes siguiente (Juan, 23 dic 2026): "Nadie tenía el 83: se acumula". La app no dice cuánta plata es. El simulador de la base no está en `npm test`.
 - **RECAP DEL AÑO (dic 2026, `js/recap.js`).** Pantalla completa, para celebrar habernos juntado: sin rankings, sin comparar, sin culpa por faltar,
   la plata en UNA sola pantalla. Se dice "alguien nos reunió" / "organizó", nunca "puso la casa": hubo una en un escape room (Juan, 22 dic 2026). `select.recap(anio, personaId)` lo calcula todo; `recapListo` = todas las del año ya pasaron (`enCobro`), nadie tiene que
