@@ -100,7 +100,7 @@
     const rank = S().rankProductos(p);
     const pos = id => (rank.has(id) ? rank.get(id) : 0);
     S().resumenConsumoDe(p, a).slice().sort((x, y) => pos(x.prod.id) - pos(y.prod.id)).forEach(({ prod, cantidad }) => {
-      L.push({ lbl: `${e(prod.emoji)} ${e(prod.nombre)}`, q: `×${cantidad}`, m: (Number(prod.precioVenta) || 0) * cantidad });
+      L.push({ lbl: `${e(prod.emoji)} ${e(prod.nombre)}`, q: `×${cantidad}`, m: (Util.precio(prod.precioVenta) || 0) * cantidad });
     });
     return L;
   }
@@ -261,7 +261,7 @@
     // LA CUENTA en las MISMAS dos columnas de la retícula: a la izquierda la operación como lista
     // (etiqueta a la izquierda, cifra al borde derecho, igual que las filas de personas); a la derecha
     // el resultado como héroe (etiqueta y cifra alineadas a la izquierda, igual que "Por cobrar").
-    const rec = Math.max(inf.recuperaPrincipal || 0, sel.costoNetoTotal(p));
+    const rec = sel.costoNetoTotal(p)   /* la misma regla que el Balance */;
     const lin = (k, v, cls) => `<div class="informe-lin ${cls || ''}"><span>${k}</span><b>${v}</b></div>`;
     const comp = [`Cover ${$peso(sel.coverCobrado(p))}`, `Margen ${$peso(sel.margenTotal(p))}`];
     const cuenta = `<div class="informe-panel informe-cuenta">
@@ -346,7 +346,7 @@
   }
   function asisDe(p, pid) { return (p.asistencias || []).find(a => a.personaId === pid) || null; }
   // Primada de un MES PASADO y abierta: se puede anotar el cover de entonces (registro histórico, v7).
-  function coverDeEntonces(p) { return p.estado !== 'cerrada' && (String(p.mesContable || '') < Util.currentMonth() || S().enCobro(p)); }
+  function coverDeEntonces(p) { return p.estado !== 'cerrada' && (String(p.mesContable || '') < Util.mesDeFiesta() || S().enCobro(p)); }
   function porNombre(a, b) {
     return nombrePersona(a.personaId).localeCompare(nombrePersona(b.personaId), (root.CONFIG || {}).locale, { sensitivity: 'base' });
   }
@@ -425,6 +425,7 @@
     const seg = est => `<button class="seg ${a.estadoEnEseMomento === est ? 'on' : ''}" data-act="set-estado-momento" data-pid="${pid}" data-estado="${est}">${cap(est)}</button>`;
     return `<div class="fld"><span>En esta primada fue</span><div class="seg-nav sm">${seg('ahorrador')}${seg('invitado')}</div></div>
       <div class="cfg-hint">Define su cover y si recibe del reparto. Solo cambia esta primada, no el directorio.</div>
+      ${a.rol === 'organizador' ? `<div class="cfg-hint cfg-quitar">${nom} organiza: no paga cover.</div><button class="menu-item cfg-noorg" data-act="ya-no-organiza" data-pid="${pid}">${icon('user')}Ya no organiza</button>` : ''}
       ${esPrin
         ? `<div class="cfg-hint cfg-quitar">Es quien recibe los pagos. Para quitar a ${nom}, primero elegí otro anfitrión.</div>`
         : `<button class="menu-item danger cfg-quitar" data-act="remove-asistencia" data-pid="${pid}">${icon('trash-2')}Quitar de esta primada</button>`}`;
@@ -784,7 +785,7 @@
   // Sin día es una tentativa (o la de esta noche): no se pregunta, se ofrece poner el día. Con el primer consumo deja de verse pero CONSERVA SU HUECO:
   // si se quita, la página se acorta y los productos se corren bajo el dedo (arriba siempre; al final, con el scroll en el fondo).
   function pedirDia(p) {
-    return p.estado === 'abierta' && !p.fecha && String(p.mesContable || '') >= Util.currentMonth()
+    return p.estado === 'abierta' && !p.fecha && String(p.mesContable || '') >= Util.mesDeFiesta()
       ? `<button class="add-link al-ras${(p.consumos || []).length ? ' hueco' : ''}" data-act="open-config-primada">${icon('calendar')}Poné el día para preguntar quién va</button>` : '';
   }
   // Texto de cada aviso del celular (Store.select.avisosDe dice cuáles). La primada va de título: sirve con cualquier nombre.
@@ -861,12 +862,12 @@
   }
   // Cuánto entra al fondo por cada uno, mientras se escriben los precios. Avisa, no bloquea.
   function margenNota(costo, venta) {
-    const hay = String(venta).trim() !== '', m = (Number(venta) || 0) - (Number(costo) || 0);
+    const hay = String(venta).trim() !== '', m = (Util.precio(venta) || 0) - (Util.precio(costo) || 0);
     return `<div class="prod-mar${m <= 0 ? ' cero' : ''}"${hay ? '' : ' hidden'}>${m > 0 ? `Cada uno deja <b>${$peso(m)}</b>` : m === 0 ? 'Se vende a lo que costó: no deja ganancia' : `Se pierden <b>${$peso(-m)}</b> en cada uno`}</div>`;
   }
   // En el asistente va corta y al lado de los precios: su sitio siempre está reservado, nada se corre al escribir.
   function margenCorta(costo, venta) {
-    const v = Number(venta) || 0, c = Number(costo) || 0, m = v - c;
+    const v = Util.precio(venta) || 0, c = Util.precio(costo) || 0, m = v - c;
     return `<span class="wz-mar${m <= 0 ? ' cero' : ''}">${!v && !c ? '' : m > 0 ? `deja <b>${$peso(m)}</b>` : m === 0 ? 'no deja ganancia' : `pierde ${$peso(-m)}`}</span>`;
   }
   function precioPrevio(txt) { return `<div class="prod-prev"${txt ? '' : ' hidden'}>${e(txt || '')}</div>`; }
@@ -890,7 +891,7 @@
     const cerrada = p.estado === 'cerrada';
     const ro = cerrada ? 'disabled' : '';
     const abierto = ui && ui.configProd && ui.configProd.has(prod.id);
-    const margen = (Number(prod.precioVenta) || 0) - (Number(prod.costoNeto) || 0);
+    const margen = (Util.precio(prod.precioVenta) || 0) - (Util.precio(prod.costoNeto) || 0);
     const cabecera = `<button class="acc-head" data-act="toggle-cfg-prod" data-id="${prod.id}" aria-expanded="${abierto ? 'true' : 'false'}">
         <span class="acc-caret ${abierto ? 'open' : ''}">${icon('chevron-down')}</span>
         <span class="acc-id-stack">
@@ -1465,7 +1466,7 @@
           <div class="bal-group">
             <div class="bal-row"><span>Cover</span><b>${$peso(sel.coverCobrado(p))}</b></div>
             <div class="bal-row"><span>Margen</span><b>${$peso(sel.margenTotal(p))}</b></div>
-            ${!inf.incompleta ? `<div class="bal-row dim"><span>Reembolso a ${e(nombrePersona(prinId))} <span class="bal-rep-anf">Anfitrión</span></span><b>${$peso(inf.recuperaPrincipal)}</b></div>` : ''}
+            ${!inf.incompleta ? `<div class="bal-row dim"><span>Reembolso a ${e(nombrePersona(prinId))} <span class="bal-rep-anf">Anfitrión</span></span><b>${$peso(sel.costoNetoTotal(p))}</b></div>` : ''}
             ${sob > 0 ? `<div class="bal-row"><span>Sobrante al fondo</span><b>${$peso(sob)}</b></div>` : ''}
           </div>
           ${nombres ? `<div class="bal-label">Reciben</div><div class="bal-rep-list">${nombres}</div>` : ''}
@@ -1644,7 +1645,7 @@
   }
 
   function wizardPaso3(state, w) {
-    const dia = (/^\d{4}-\d{2}-(\d{2})$/.exec(String(w.fecha)) || [])[1] || '';
+    const dia = w.diaMalo ? e(w.diaMalo) : (/^\d{4}-\d{2}-(\d{2})$/.exec(String(w.fecha)) || [])[1] || '';
     return `<div class="wz-step">
       <div class="grid2 cfg-fecha">
         <label class="fld"><span>Mes</span>
@@ -1669,7 +1670,7 @@
     const viene = S().porVenir({ fecha: w.fecha, mesContable: w.mesContable });
     const sinGan = w.productos.filter(x => (Number(x.precioVenta) || 0) <= (Number(x.costoNeto) || 0)).map(x => x.nombre);
     const prods = w.productos.map(x => `${x.emoji ? x.emoji + ' ' : ''}${e(x.nombre)}`).join(' · ');
-    const dia = (/^\d{4}-\d{2}-(\d{2})$/.exec(String(w.fecha)) || [])[1] || '';
+    const dia = w.diaMalo ? e(w.diaMalo) : (/^\d{4}-\d{2}-(\d{2})$/.exec(String(w.fecha)) || [])[1] || '';
     return `<div class="wz-step">
       <label class="fld"><span>Anfitrión</span>${sel}</label>
       <div class="sub">Fecha</div>
@@ -1975,7 +1976,7 @@
     const cuerpo = enviado
       ? `<div class="login-sent">
            <div class="login-emoji">📧</div>
-           <p>Código enviado a<br><b>${e(email || 'tu correo')}</b></p>
+           <p>Código enviado a<br><b class="login-a">${e(email || 'tu correo')}</b></p>
            <input class="ti login-code" id="login-codigo" inputmode="numeric" autocomplete="one-time-code"
                   pattern="[0-9]*" maxlength="10" placeholder="Código" aria-label="Código del correo" value="${e((ui && ui.loginCodigo) || '')}">
            ${err}

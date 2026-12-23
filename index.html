@@ -17,7 +17,7 @@
 <meta name="apple-mobile-web-app-title" content="Primadapp">
 <!-- build de ESTE HTML (sellado por scripts/stamp-sw.js). Verdad de tierra de qué versión corre:
      el check de versión compara version.json contra ESTO (no contra localStorage, que podía mentir). -->
-<meta name="build" content="20261223-062807-b5864f0">
+<meta name="build" content="20261223-072605-7a57f16">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -277,6 +277,8 @@
   .mom-recap{background:var(--amber);border-color:var(--amber);color:var(--paper)}
   .mom-recap .hero-mes{color:inherit}
   .mom-recap .hero-name,.mom-recap .hero-mes{display:block;max-width:calc(100% - 108px)}   /* con la letra del celular grande, el título baja de renglón y no pisa la P */
+  .mom-recap .hero-name{overflow-wrap:normal;font-size:min(28px,7.4vw)}   /* "primadas" no se parte */
+  .login-a{overflow-wrap:anywhere}
   .mom-recap .mom-bot{background:var(--paper);color:var(--amber)}
   .mom-p{position:absolute;right:var(--space-4);bottom:var(--space-4);height:clamp(96px,calc(52vw - 64px),138px);fill:var(--paper)}
   .mom .yo-monto{max-width:100%;font-size:min(48px,calc((100vw - 84px)/(var(--n,7)*.56)))}
@@ -361,7 +363,7 @@
   .cfg-fila>.icon{flex:none;color:var(--ink-soft)}
   .cfg-ok{flex:none;color:var(--accent)}
   .cfg-quitar{margin-top:var(--space-5)}
-  .menu-item.cfg-quitar{padding-left:0;padding-right:0}
+  .menu-item.cfg-quitar,.menu-item.cfg-noorg{padding-left:0;padding-right:0}
   .cfg-sp{flex:none;width:16px}   /* fila sin flecha: reserva su columna para que los valores no se corran */
   .fld .seg-nav{align-self:flex-start}
   .fld .seg-nav .seg{min-height:var(--tap-input)}
@@ -582,7 +584,7 @@
   .informe-top>.informe-cell+.informe-cell{position:relative}
   .informe-top>.informe-cell+.informe-cell::before{content:"";position:absolute;left:-21px;top:0;bottom:0;width:2px;background:rgba(255,255,255,.07)}
   .informe-cell{min-width:0;display:flex;flex-direction:column;gap:12px}
-  .informe-cell-k{display:flex;align-items:center;gap:10px;font-size:22px;font-weight:600;line-height:1;color:var(--ink-soft);white-space:nowrap}
+  .informe-cell-k{display:flex;align-items:center;gap:10px;font-size:22px;font-weight:600;line-height:1.15;color:var(--ink-soft);overflow-wrap:anywhere}
   .informe-cell-v{font-size:32px;font-weight:700;line-height:1;color:var(--ink);word-break:break-all;margin-top:auto}
   .informe-cell-v.xl{font-size:56px;font-weight:800;letter-spacing:-.02em}
   .informe-cell-v.pend{color:var(--amber)}
@@ -882,10 +884,11 @@
      espacio"). Cada producto = identidad (emoji+nombre) arriba + costo/venta COMPACTOS abajo. */
   .wz .prodlist{display:flex;flex-direction:column;gap:var(--space-4)}
   .wz-prodrow{display:flex;flex-direction:column;gap:var(--space-2);padding:0}
-  .wz-prodrow-bot{display:flex;gap:var(--space-3);align-items:flex-end}
+  .wz-prodrow-bot{display:flex;flex-wrap:wrap;gap:var(--space-3);align-items:flex-end}
   .wz-prodrow-bot .prodrow-f{flex:0 0 auto}
   .wz-prodrow-bot .ti.num{width:84px}
-  .wz-mar{flex:1;min-width:0;min-height:var(--tap-sec);display:flex;flex-wrap:wrap;align-items:center;align-content:center;column-gap:4px;font-size:13px;line-height:1.25;color:var(--ink-soft)}.wz-mar b{color:var(--pos)}.wz-mar.cero{color:var(--amber);font-weight:700}
+  .wz-prodrow .xmini{flex:none;min-width:36px;min-height:36px;margin-left:auto;display:inline-flex;align-items:center;justify-content:center}
+  .wz-mar{flex:1 1 60px;min-width:0;min-height:var(--tap-sec);display:flex;flex-wrap:wrap;align-items:center;align-content:center;column-gap:4px;font-size:13px;line-height:1.25;color:var(--ink-soft)}.wz-mar b{color:var(--pos)}.wz-mar.cero{color:var(--amber);font-weight:700}
   .wz-prods+.mar0{margin-top:var(--space-2)}
   /* Separación de la nav por AIRE (DESIGN.md §2.8: "sin divisores"); el border-top inset se "cortaba"
      antes de los bordes redondeados de la hoja en mobile → se quitó. */
@@ -920,7 +923,7 @@
   .exon-row{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);width:100%;min-height:var(--tap-row);background:transparent;border:none;cursor:pointer;color:var(--ink);font-family:inherit;text-align:left;padding:var(--space-2) var(--space-1)}
   .exon-row:last-child{border-bottom:none}
   .exon-row:active{background:var(--paper-2)}
-  .exon-id{min-width:0;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .exon-id{min-width:0;font-size:15px;overflow-wrap:anywhere}   /* el nombre de una persona no se corta */
   .exon-id b{font-weight:700}
   .exon-row.on .exon-id b{color:var(--accent)}
   .exon-check{flex:none;display:flex;align-items:center;color:var(--accent)}
@@ -950,7 +953,7 @@
   /* Alta de producto (Configurar): misma estructura que la fila del wizard — identidad arriba,
      costo/venta/Agregar abajo. Sin cajas anidadas. */
   .prod-new{display:flex;flex-direction:column;gap:var(--space-2)}
-  .prod-new-bot{display:flex;gap:var(--space-3);align-items:flex-end}
+  .prod-new-bot{display:flex;flex-wrap:wrap;gap:var(--space-3);align-items:flex-end}
   .prod-new-bot .prodrow-f{flex:0 0 auto}
   .prod-new-bot .mini{margin-left:auto}
 
@@ -1063,16 +1066,16 @@
   <!-- ?v=__BUILD__ lo estampa scripts/stamp-sw.js (hook pre-commit), sincronizado con CACHE_VERSION.
        En iOS WKWebView el HTML recarga fresco pero el .js puede servirse del HTTP cache si la URL no
        cambia; el ?v= fuerza una URL distinta por build → cada deploy trae el código nuevo. -->
-  <script src="js/config.js?v=20261223-062807-b5864f0"></script>
-  <script src="js/util.js?v=20261223-062807-b5864f0"></script>
-  <script src="js/emojis.js?v=20261223-062807-b5864f0"></script>
-  <script src="js/api.js?v=20261223-062807-b5864f0"></script>
-  <script src="js/auth.js?v=20261223-062807-b5864f0"></script>
-  <script src="js/store.js?v=20261223-062807-b5864f0"></script>
-  <script src="js/avisos.js?v=20261223-062807-b5864f0"></script>
-  <script src="js/recap.js?v=20261223-062807-b5864f0"></script>
-  <script src="js/view.js?v=20261223-062807-b5864f0"></script>
-  <script src="js/controller.js?v=20261223-062807-b5864f0"></script>
+  <script src="js/config.js?v=20261223-072605-7a57f16"></script>
+  <script src="js/util.js?v=20261223-072605-7a57f16"></script>
+  <script src="js/emojis.js?v=20261223-072605-7a57f16"></script>
+  <script src="js/api.js?v=20261223-072605-7a57f16"></script>
+  <script src="js/auth.js?v=20261223-072605-7a57f16"></script>
+  <script src="js/store.js?v=20261223-072605-7a57f16"></script>
+  <script src="js/avisos.js?v=20261223-072605-7a57f16"></script>
+  <script src="js/recap.js?v=20261223-072605-7a57f16"></script>
+  <script src="js/view.js?v=20261223-072605-7a57f16"></script>
+  <script src="js/controller.js?v=20261223-072605-7a57f16"></script>
 
   <!-- PWA + propagación de versión (modelo de Otrofestiv) — fuerza la versión nueva en iOS SIN
        depender solo del SW (WKWebView lo termina entre sesiones, su controllerchange es flaky).

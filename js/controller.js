@@ -35,18 +35,22 @@
     if (w.paso === 2) {
       document.querySelectorAll('[data-wz]').forEach(el => {
         const i = Number(el.dataset.i), campo = el.dataset.wz; if (!w.productos[i]) return;
-        w.productos[i][campo] = (campo === 'costoNeto' || campo === 'precioVenta') ? (Number(el.value) || 0) : el.value;
+        w.productos[i][campo] = (campo === 'costoNeto' || campo === 'precioVenta') ? Util.precio(el.value) : el.value;
         // Captura el "manual" del emoji (data-auto '0') para que sobreviva al re-render.
         if (campo === 'emoji') w.productos[i].emojiManual = (el.dataset.auto === '0');
       });
     }
     if (w.paso === 3 || w.paso === 'rev') {
-      const m = val('wz-mes'), d = val('wz-dia');
+      const m = val('wz-mes'), antes = w.mesContable; let d = val('wz-dia');
       if (m !== undefined && /^\d{4}-\d{2}$/.test(m)) w.mesContable = m;
       // día OPCIONAL: compone w.fecha = mes-día (1–31) o '' (sin día)
       const mes = /^\d{4}-\d{2}/.test(String(w.mesContable)) ? String(w.mesContable).slice(0, 7) : '';
-      const n = Number(d);
-      w.fecha = (mes && d !== undefined && d !== '' && n >= 1 && n <= 31) ? (mes + '-' + String(n).padStart(2, '0')) : '';
+      if (d !== undefined) {
+        // Cambió el mes: el 31 pasa a ser el último día del nuevo, igual que en Configurar.
+        if (mes !== String(antes).slice(0, 7) && Util.fechaDe('2024-01', d)) d = String(Math.min(Number(d), new Date(+mes.slice(0, 4), +mes.slice(5), 0).getDate()));
+        const f = mes && d ? Util.fechaDe(mes, d) : '';
+        w.fecha = f || ''; w.diaMalo = f === null ? d : null;   // lo tecleado se conserva a la vista hasta corregirlo
+      }
     }
   }
 
@@ -81,12 +85,13 @@
   // open-pagar) NO están aquí: la app es usable en LECTURA con solo el link. seleccionar-primada es local.
   const WRITE_ACTS = new Set([
     'new-primada', 'wz-crear', 'cerrar-primada', 'reabrir-primada', 'borrar-primada',
-    'add-asistencia', 'hacer-principal', 'remove-asistencia', 'toggle-exonerado', 'item-plus', 'item-minus',
+    'add-asistencia', 'hacer-principal', 'ya-no-organiza', 'remove-asistencia', 'toggle-exonerado', 'item-plus', 'item-minus',
     'remove-producto', 'add-producto', 'marcar-pagado', 'set-no-pagado', 'toggle-pagado', 'add-persona', 'set-estado-persona',
     'set-estado-momento', 'borrar-mi-cuenta', 'add-asis-nuevo', 'guardar-llave-enviar', 'cuenta-pagado', 'cobrar-pagado', 'open-ronda', 'apuntar-ronda', 'responder', 'guardar-mi-llave', 'toggle-entrega',
   ]);
   // Ventana corta tras un cambio de persona en el que la lista se movió: descarta consumos accidentales.
   let bloqueoConsumoHasta = 0;
+  let pasoHace = 0, altaHace = 0;   // cuándo se cambió de paso al crear / se agregó a alguien: para el doble toque
   // DOBLE TOQUE QUE CAE EN OTRA COSA: si una hoja se cierra o cambia bajo el dedo, el segundo toque aterriza en el
   // control que quedó debajo (medido: marcaba el pago de otra persona, o la pasaba de ahorradora a invitada). Se
   // descarta un toque en el MISMO punto, a <350 ms, si el control ya es OTRO. Repetir sobre el mismo (+1 +1) pasa.
@@ -337,12 +342,15 @@
     const base = ui.view === 'primadas' ? 1 : ui.view === 'detalle' && Store.select.activePrimada() ? (ui.desdePrimadas ? 2 : 1) : 0;
     if (ui.recap) return base + 1;                     // "atrás" lo cierra
     if (ui.wizard) return base + (ui.wizard.paso === 'rev' ? 2 : ui.wizard.paso);   // el asistente: un paso por nivel
-    return base + (ui.overlay ? 1 : 0) + (ui.overlay === 'config-primada' && ui.configSub ? 1 : 0) + (ui.cuentaDesde && (ui.overlay === 'cuenta' || (ui.overlay === 'login' && ui.overlayPrevio === 'cuenta')) ? 1 : 0) + (tras() ? 1 : 0);
+    return base + (ui.overlay ? 1 : 0) + (ui.overlay === 'config-primada' && ui.configSub ? 1 : 0) + (ui.cuentaDesde && (ui.overlay === 'cuenta' || (ui.overlay === 'login' && ui.overlayPrevio === 'cuenta')) ? 1 : 0) + (tras() ? 1 : 0) + (tieneAtras() ? 1 : 0) + (ui.overlay === 'ajustes' && ui.editPersonaId ? 1 : 0);
   }
   // La hoja que quedó debajo: cerrar el login o la llave abiertos desde "Por cobrar" (o desde una cuenta) vuelve ahí.
   const tras = () => (ui.overlay === 'login' || (ui.overlay === 'llave' && ui.llaveId)) && (ui.overlayPrevio === 'cobrar' || ui.overlayPrevio === 'cuenta') ? ui.overlayPrevio : null;
   // La cuenta de alguien abierta desde "Por cobrar" vuelve a la lista, no al inicio.
+  // Agregar asistente y Exonerar cover, abiertas desde Configurar, vuelven ahí.
+  const tieneAtras = () => !!ui.desdeConfig && (ui.overlay === 'exonerar' || ui.overlay === 'add-asis');
   function cerrarHoja() {
+    if (tieneAtras()) { ui.desdeConfig = false; ui.overlay = 'config-primada'; ui.configSub = null; return; }
     if (ui.overlay === 'avisos') { if (Avisos && !Avisos.pref()) Avisos.apagar(); ui.overlay = ui.avisosTras || null; ui.avisosTras = null; return; }
     const t = tras(); ui.overlayPrevio = null;
     if (t) { ui.overlay = t; return; }
@@ -369,6 +377,7 @@
       if (ui.recap) { ui.recap = null; root.Recap.cerrar(); }
       else if (ui.wizard) { if (ui.wizard.paso === 1) ui.wizard = null; else wzAtras(); }
       else if (ui.overlay === 'config-primada' && ui.configSub) ui.configSub = null;
+      else if (ui.overlay === 'ajustes' && ui.editPersonaId) ui.editPersonaId = null;
       else if (ui.overlay) cerrarHoja();
       else subir();
     }
@@ -420,7 +429,7 @@
     if (!id) return;
     vivoUnsub = root.Api.subscribeConsumos(id, {
       onChange: (evt) => Store.actions.applyRemoteConsumo(id, evt),
-      onSubscribed: () => Promise.resolve(root.Api.fetchConsumos(id)).then(rows => { if (rows) Store.actions.replaceConsumos(id, rows); }).catch(() => {}),
+      onSubscribed: () => Promise.resolve(root.Api.fetchConsumos(id)).then(rows => { if (rows) Store.actions.replaceConsumos(id, rows); }).catch(() => siFalloLeer(false)),   // sin esta lectura faltaría lo que pasó sin señal
     });
   }
 
@@ -630,6 +639,7 @@
       case 'wz-prod-remove': if (ui.wizard) { wzSync(); ui.wizard.productos.splice(Number(b.dataset.i), 1); } rerender(); return;
       case 'wz-siguiente': {
         const w = ui.wizard; if (!w) return;
+        if (ev.detail && Date.now() - pasoHace < 350) return;   // doble toque: se saltaba los productos sin mostrarlos
         // sincronizar inputs del paso actual antes de avanzar (los selects/date no disparan change si no se tocaron)
         wzSync();
         if (w.paso === 1) {
@@ -641,17 +651,18 @@
           w.productos = w.productos.filter(p => (p.nombre || '').trim());   // descarta filas vacías
           if (!w.productos.length) { View.toast('Agregá al menos un producto', 'err'); return; }
         }
-        w.paso++; rerender(); return;
+        w.paso++; pasoHace = Date.now(); rerender(); return;
       }
       case 'wz-crear': {
         const w = ui.wizard; if (!w) return;
         wzSync();
+        if (w.diaMalo) { View.toast('Ese mes no tiene ese día', 'err'); enfocar('wz-dia'); return; }
         if (w.paso === 'rev') {
           if (!w.principalId) { View.toast('Elegí el anfitrión', 'err'); return; }
           const per = Store.select.persona(w.principalId);
           if (!per) { View.toast('Elegí el anfitrión', 'err'); return; }
           // De este mes y sin día no se sabe si ya fue (se marcan asistentes) o si viene (se les pregunta): daba a todos por confirmados.
-          if (!w.fecha && w.mesContable === Util.currentMonth()) { View.toast('Poné el día: así sabemos si preguntar quién va', 'err'); enfocar('wz-dia'); return; }
+          if (!w.fecha && w.mesContable === Util.mesDeFiesta()) { View.toast('Poné el día: así sabemos si preguntar quién va', 'err'); enfocar('wz-dia'); return; }
         }
         try {
           const id = A.createPrimada({
@@ -707,7 +718,7 @@
       // "+ Agregar" abre la hoja simple del directorio (overlay 'add-asis').
       // Producto nuevo desde la ficha de una persona (hoja 'add-prod'): crea el producto y le apunta 1.
       case 'open-add-prod': ui.overlay = 'add-prod'; ui.addProdPid = pid || null; rerender(); setTimeout(() => { const n = document.getElementById('pn-nombre'); if (n) n.focus(); }, 50); return;
-      case 'open-add-asis': ui.overlay = 'add-asis'; ui.nuevoAsis = false; ui.nuevoAsisNombre = ''; ui.nuevoAsisEstado = 'invitado'; rerender(); return;
+      case 'open-add-asis': ui.desdeConfig = ui.overlay === 'config-primada'; ui.overlay = 'add-asis'; ui.nuevoAsis = false; ui.nuevoAsisNombre = ''; ui.nuevoAsisEstado = 'invitado'; rerender(); return;
       // ALTA EN LÍNEA de alguien que no está en el directorio, SIN salir de la hoja (antes: 9 toques y 3
       // pantallas hasta Ajustes). Default INVITADO: el que llega de sorpresa casi siempre lo es, y marcarlo
       // ahorrador por descuido lo mete al REPARTO y le cobra el cover que no es.
@@ -722,19 +733,19 @@
       case 'add-asis-nuevo': {
         const inp = document.getElementById('na-nombre');
         const nombre = ((inp && inp.value) || '').trim();
-        if (!nombre) { View.toast('Escribí el nombre', 'err'); return; }
+        if (!nombre) { if (Date.now() - altaHace > 600) View.toast('Escribí el nombre', 'err'); return; }   // el segundo de un doble toque: ya quedó
         const estado = (ui.nuevoAsisEstado === 'ahorrador') ? 'ahorrador' : 'invitado';
         // El campo se limpia ANTES de mutar: cada acción commitea y el commit YA dispara un render con el
         // `ui` que haya en ese momento (si se limpia después, el input se repinta con el nombre viejo).
         ui.nuevoAsisNombre = '';                 // el form queda abierto para sumar varios
         const nuevoId = A.addPersona({ nombre, estado });
         A.addAsistencia(prm, nuevoId);           // entra a ESTA primada de una: es a lo que se vino
-        View.toast(nombre + ' agregado');
+        View.toast(nombre + ' agregado'); altaHace = Date.now();
         rerender(); enfocar('na-nombre');   // la hoja sigue abierta para sumar más: el teclado no se cierra
         return;
       }
       // "+ Exonerar cover" (cortesía): hoja para elegir a quién no cobrarle cover (toggle por asistente).
-      case 'open-exonerar': ui.overlay = 'exonerar'; rerender(); return;
+      case 'open-exonerar': ui.desdeConfig = ui.overlay === 'config-primada'; ui.overlay = 'exonerar'; rerender(); return;
       // En la hoja: cada fila lleva data-pid → agregar y quedarse en la hoja para sumar varios.
       case 'add-asistencia': { if (pid) A.addAsistencia(prm, pid); break; }
       // CORTESÍA (exonerar el cover): toggle "Sin cover" por asistente en Configurar (ya no se decide al agregar).
@@ -744,10 +755,16 @@
       case 'hacer-principal':
         { // Reemplazar a un anfitrión mueve la llave y el reembolso: se confirma con los dos nombres.
           const ph = Store.select.activePrimada(), antes = ph && ph.organizadorPrincipalId;
-          if (antes && root.confirm && !root.confirm('¿Cambiar el anfitrión de ' + nomDe(antes, 'esta persona') + ' a ' + nomDe(pid, 'esta persona') + '? Va a recibir los pagos.')) return;
+          if (antes && root.confirm && !root.confirm('¿Cambiar el anfitrión de ' + nomDe(antes, 'esta persona') + ' a ' + nomDe(pid, 'esta persona') + '? Va a recibir los pagos. ' + nomDe(antes, 'Quien estaba') + ' sigue organizando, sin pagar cover.')) return;
         }
         ui.configSub = null;   // antes de mutar: el commit ya re-renderiza
         tryAction(() => { A.setRol(prm, pid, 'principal'); View.toast(nomDe(pid, 'Esa persona') + ' recibe los pagos', 'ok'); }); break;
+      // Deshace un anfitrión puesto por error (o un co-organizador): vuelve a ser un asistente y paga su cover.
+      case 'ya-no-organiza': {
+        A.setRol(prm, pid, 'asistente');
+        const pn = Store.select.activePrimada(), an = pn && pn.asistencias.find(x => x.personaId === pid), cov = an ? Store.select.coverDe(pn, an) : 0;
+        View.toast(nomDe(pid, 'Esta persona') + ' ya no organiza' + (!cov ? '' : an.pagado ? '. Figura como pagado: revisá si pagó el cover de ' + Util.peso(cov) : ': paga cover de ' + Util.peso(cov)), 'ok'); break;
+      }
       // Registro histórico (v7): estado de un asistente EN ESE MOMENTO (Configurar › persona).
       // INV#2: el anfitrión no puede quedar invitado → tryAction avisa.
       case 'set-estado-momento': tryAction(() => { A.setEstadoEnEseMomento(prm, pid, b.dataset.estado);
@@ -756,7 +773,8 @@
       case 'remove-asistencia':
         const apQ = Store.select.activePrimada();
         const tieneCons = !!(apQ && (apQ.consumos || []).some(x => x.personaId === pid));
-        if (!root.confirm || root.confirm('¿Quitar a ' + nomDe(pid, 'esta persona') + ' de esta primada?' + (tieneCons ? ' Se borran sus consumos.' : ''))) { ui.configSub = null; A.removeAsistencia(prm, pid); if (ui.activaPid === pid) ui.activaPid = null; }
+        const aQ = apQ && apQ.asistencias.find(x => x.personaId === pid), pagoQ = aQ && aQ.pagado && aQ.rol !== 'principal' ? Store.select.totalAsistencia(apQ, aQ) : 0;
+        if (!root.confirm || root.confirm('¿Quitar a ' + nomDe(pid, 'esta persona') + ' de esta primada?' + (pagoQ ? ' Ya pagó ' + Util.peso(pagoQ) + ': ese pago también se borra.' : '') + (tieneCons ? ' Se borran sus consumos.' : ''))) { ui.configSub = null; A.removeAsistencia(prm, pid); if (ui.activaPid === pid) ui.activaPid = null; }
         break;
       // MODELO 3 — Lista viva: el chip (consumido o disponible) usa item-plus/minus directo (changeItem).
       // El disponible 0→1 también es item-plus (ya no hay "add-item" ni picker aparte).
@@ -822,8 +840,8 @@
         const emojiEl = document.getElementById('pn-emoji') || { value: '', dataset: {} };
         const emoji = emojiEl.dataset.auto === '0' ? emojiEl.value.trim() : '';
         const nombre = ((document.getElementById('pn-nombre') || {}).value || '').trim();
-        const costoNeto = Number((document.getElementById('pn-costo') || {}).value) || 0;
-        const precioVenta = Number((document.getElementById('pn-venta') || {}).value) || 0;
+        const costoNeto = Util.precio((document.getElementById('pn-costo') || {}).value);
+        const precioVenta = Util.precio((document.getElementById('pn-venta') || {}).value);
         if (!nombre) { View.toast('Escribí el nombre', 'err'); return; }
         try {
           const nuevoId = A.addProducto(prm, { nombre, emoji, costoNeto, precioVenta });
@@ -983,7 +1001,8 @@
         const n = document.getElementById('np-nombre');
         const es = document.getElementById('np-estado');
         const nombre = (n && n.value || '').trim();
-        if (!nombre) { View.toast('Escribí el nombre', 'err'); return; }
+        if (!nombre) { if (Date.now() - altaHace > 600) View.toast('Escribí el nombre', 'err'); return; }
+        altaHace = Date.now();
         A.addPersona({ nombre, estado: es ? es.value : 'ahorrador' });
         View.toast('Persona agregada'); enfocar('np-nombre');
         break;   // el form queda abierto (nuevaPersona) para sumar varias
@@ -1022,7 +1041,8 @@
       case 'rename-persona': A.renombrarPersona(pid, v); break;
       case 'rename-primada': A.renombrarPrimada(id, v); break;   // nombre editable (commitQuiet, sin re-render)
       case 'mes-primada':    A.setMesContable(id, v); break;     // mes (ancla) editable; mueve el día si lo hay
-      case 'dia-primada':    A.setDiaPrimada(id, v); break;      // día opcional (vacío = sin día)
+      case 'dia-primada':    if (!A.setDiaPrimada(id, v)) { View.toast('Ese mes no tiene ese día', 'err');   // sin redibujar: se comía el toque siguiente
+        const pd = Store.select.state().primadas.find(x => x.id === id), cd = document.querySelector('[data-ch="dia-primada"]'); if (pd && cd) cd.value = String(pd.fecha || '').slice(8); } break;      // día opcional (vacío = sin día)
       case 'breb-persona':   A.setBreBPersona(pid, v); break;
       // Covers en el `change` (blur): MISMO camino que onInput → quiet + actualización quirúrgica del header,
       // SIN re-render completo. Motivo (Android): si el cover está enfocado y el usuario toca OTRO control (p.ej.
@@ -1176,8 +1196,9 @@
     await Store.load();                        // hidrata el AppState desde Api (async)
     if (!yaCargo) { resetBalancePanel(); yaCargo = true; }   // default por estado; al volver del login NO se pliega lo que estabas usando
     // Link personal (?cuenta=<id>): abre la cuenta de esa persona encima del home.
-    if (cuentaDelLink && Store.select.persona(cuentaDelLink)) { ui.overlay = 'cuenta'; ui.cuentaPid = ui.cuentaLink = cuentaDelLink; cuentaDelLink = null;
-      try { history.replaceState(history.state, '', location.pathname); } catch (_) {} }
+    if (cuentaDelLink && !abrirCuentaDelLink(false)) {
+      Store.refrescar().then(ok => { if (!ok) View.toast('No pudimos abrir el link: revisá la señal', 'err'); abrirCuentaDelLink(ok); });
+    }
     if (llaveDelLink && !abrirLlaveDelLink(false)) {
       Store.refrescar().then(ok => { if (!ok) View.toast('No pudimos abrir el link: revisá la señal', 'err'); abrirLlaveDelLink(ok); });
     }
@@ -1189,11 +1210,30 @@
     }
     rerender();
     if (ui.view === 'home' && !Store.select.enVivo()) siguientePregunta();   // quien ya eligió su nombre: la próxima vez que abre (nunca en plena fiesta)
+    if (root.Api && root.Api.mode() === 'supabase') siFalloLeer(root.Api.leyoNube());
     try { root.__appReady = true; } catch (_) {}   // señal para los tests (la app terminó de bootear)
     // App lista → cerrar el splash (idempotente; respeta el min-display; tiene su propio fallback a 6s).
     try { if (root.__hideSplash) root.__hideSplash(); } catch (_) {}
   }
 
+  // Link ?cuenta=<persona>. Mismo trato que ?primada: si no está en este celular se pregunta a la nube antes de rendirse.
+  function abrirCuentaDelLink(seguro) {
+    const id = cuentaDelLink; if (!id) return true;
+    const esta = !!Store.select.persona(id);
+    if (!esta && !seguro) return false;
+    if (esta && yaCargo && ui.overlay) return false;
+    cuentaDelLink = null;
+    try { history.replaceState(history.state, '', location.pathname); } catch (_) {}
+    if (esta) { ui.overlay = 'cuenta'; ui.cuentaPid = ui.cuentaLink = id; rerender(); } else View.toast('Esa persona ya no está');
+    return true;
+  }
+  // Si la lectura falló se ve la copia del celular: se dice una vez y se vuelve a intentar sola.
+  let releer = null, avisoCopia = false;
+  function siFalloLeer(ok) {
+    if (ok) { avisoCopia = false; return; }
+    if (!avisoCopia) { avisoCopia = true; View.toast(Store.select.state().primadas.length ? 'Sin señal: estás viendo lo último que se guardó acá' : 'No pudimos traer las primadas: revisá la señal'); }
+    if (!releer) releer = setTimeout(() => { releer = null; ponerAlDia(); }, 10000);
+  }
   // Link ?llave=<primada>: quien debe le pide la llave a quien organizó. Mismo trato que ?primada.
   function abrirLlaveDelLink(seguro) {
     const id = llaveDelLink; if (!id) return true;
@@ -1230,7 +1270,8 @@
       await root.Api.flush();
       const abierta = ui.view === 'detalle' ? activeId() : null;
       const ok = await Store.refrescar(todo ? undefined : { sinConsumos: true });
-      abrirLlaveDelLink(ok); abrirPrimadaDelLink(ok); abrirRecapDelLink(ok);
+      siFalloLeer(ok || root.Api.leyoNube());
+      abrirCuentaDelLink(ok); abrirLlaveDelLink(ok); abrirPrimadaDelLink(ok); abrirRecapDelLink(ok);
       if (abierta && !Store.select.state().primadas.some(p => p.id === abierta)) { ui.desdePrimadas = false; volverHome(); View.toast('Esa primada la eliminaron desde otro celular'); }
     }, 300);
   }

@@ -9,7 +9,9 @@
 
   const Util = {
     uid: (prefix = 'p') => prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-    peso: n => '$' + Number(n || 0).toLocaleString(CONFIG.locale),
+    peso: n => (Number(n) < 0 ? '−$' : '$') + Math.abs(Number(n || 0)).toLocaleString(CONFIG.locale),
+    // Precio tecleado. En pesos no hay centavos: "5.000" o "5,000" son cinco mil, no cinco.
+    precio(v) { const s = String(v == null ? '' : v).trim(); return Math.round(Number(/^\d{1,3}([.,]\d{3})+$/.test(s) ? s.replace(/[.,]/g, '') : s)) || 0; },
     esc: s => String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])),
 
     // Title Case para NOMBRES (regla de producto): cada palabra con inicial mayúscula EXCEPTO conectores
@@ -34,6 +36,12 @@
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     },
     // Extrae 'YYYY-MM' de una fecha 'YYYY-MM-DD' (o 'YYYY-MM'); fallback al mes actual.
+    // 'YYYY-MM' + día tecleado → fecha, o null si ese día no existe (199, 31 de febrero).
+    fechaDe(mes, dia) {
+      const n = Number(dia), [y, m] = String(mes).split('-').map(Number);
+      return Number.isInteger(n) && n >= 1 && n <= new Date(y, m, 0).getDate() ? mes + '-' + String(n).padStart(2, '0') : null;
+    },
+    mesDeFiesta() { return Util.diaDeFiesta().slice(0, 7); },   // la noche del último día del mes sigue siendo de ese mes
     mesDeFecha(f) { const m = String(f || '').match(/^(\d{4}-\d{2})/); return m ? m[1] : Util.currentMonth(); },
 
     // 'YYYY-MM' → "Mayo de 2026" (capitalizado)

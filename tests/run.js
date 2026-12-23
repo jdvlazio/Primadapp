@@ -1314,6 +1314,37 @@ section('Recap: quiénes se juntaron');
   S.recapDeHoy = real; A.replaceState(antes);
 }
 
+/* ---------- FALLAS ENCONTRADAS EL 23 DIC 2026: que no vuelvan ---------- */
+{
+  const S = Store.select, A = Store.actions, antes = JSON.parse(JSON.stringify(S.state())), real = Util.diaDeFiesta, mesReal = Util.currentMonth;
+  const limpio = () => { A.replaceState(Store.migrate({ schemaVersion: 9, personas: [], primadas: [], settings: { cover: { ahorrador: 20000, invitado: 15000 }, defaultProducts: [] } })); return ['Ana', 'Beto', 'Caro'].map(nombre => A.addPersona({ nombre, estado: 'ahorrador' })); };
+  const P = id => S.state().primadas.find(p => p.id === id);
+  let [ana, beto, caro] = limpio();
+  let id = A.createPrimada({ principalId: ana, mesContable: '2019-05', fecha: '2019-05-04', asistentes: [beto, caro], productos: [{ nombre: 'Poker', costoNeto: 2500, precioVenta: 3500 }] }), pr = P(id).productos[0].id;
+  A.changeItem(id, beto, pr, 1); const cuenta = S.recaudado(P(id));
+  P(id).consumos.push({ id: 'x', personaId: 'ya-no-esta', productoId: pr, cantidad: 2 });
+  check('Un consumo sin dueño no suma a la cuenta', S.recaudado(P(id)) === cuenta && S.costoNetoTotal(P(id)) + S.ganancia(P(id)) === cuenta);
+  A.setCover({ ahorrador: 50000, invitado: 50000 }); eq('Cambiar el cover no toca una cuenta en cobro', S.recaudado(P(id)), cuenta);
+  eq('Un día que no existe no borra la fecha', [A.setDiaPrimada(id, '199'), A.setDiaPrimada(id, '32'), P(id).fecha].join(), 'false,false,2019-05-04');
+  eq('Dejarlo vacío sí la quita', [A.setDiaPrimada(id, ''), P(id).fecha].join('|'), 'true|');
+  eq('31 de febrero no existe', Util.fechaDe('2019-02', 31), null);
+  A.setRol(id, beto, 'principal'); A.setRol(id, ana, 'principal'); eq('Al volver atrás un anfitrión, el otro queda como organizador', P(id).asistencias.find(a => a.personaId === beto).rol, 'organizador');
+  A.setRol(id, beto, 'asistente'); check('"Ya no organiza" le devuelve el cover', S.coverDe(P(id), P(id).asistencias.find(a => a.personaId === beto)) > 0);
+  // Fin de mes: a la 1 a. m. del día 1 la primada de anoche sigue siendo la de esta noche.
+  [ana, beto, caro] = limpio(); Util.diaDeFiesta = () => '2019-05-31'; Util.currentMonth = () => '2019-06';
+  id = A.createPrimada({ principalId: ana, mesContable: '2019-05', asistentes: [beto], productos: [{ nombre: 'Poker', costoNeto: 2500, precioVenta: 3500 }] }); A.changeItem(id, beto, P(id).productos[0].id, 1);
+  P(id).consumos[0].createdAt = '2019-06-01T04:00:00.000Z';
+  check('Última noche del mes: sigue en curso, no en cobro', !S.enCobro(P(id)));
+  Util.diaDeFiesta = real; Util.currentMonth = mesReal;
+  // Una primada que dejó pérdida también cuenta.
+  [ana, beto, caro] = limpio(); A.setCover({ ahorrador: 0, invitado: 0 });
+  id = A.createPrimada({ principalId: ana, mesContable: '2019-05', fecha: '2019-05-04', asistentes: [beto], productos: [{ nombre: 'Ron', costoNeto: 9000, precioVenta: 5000 }] }); A.changeItem(id, beto, P(id).productos[0].id, 1); A.cerrarPrimada(id);
+  eq('Una pérdida se resta en Tus ganancias', S.gananciasDe(beto).total, -2000);
+  eq('El signo va antes del $', Util.peso(-47000), '−$47.000');
+  eq('Precios con punto de miles', ['5.000', '5000', '1,250,000', '12.500', '', '3500.4', 0].map(Util.precio).join(), '5000,5000,1250000,12500,0,3500,0');
+  A.replaceState(antes);
+}
+
 console.log(`Resultado: ${pass} pasaron, ${fail} fallaron`);
 if (fail) { console.log('Fallaron:\n  - ' + fails.join('\n  - ')); process.exit(1); }
 console.log('Todo verde ✓');

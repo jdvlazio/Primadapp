@@ -139,8 +139,15 @@
   }
 
   // await a una llamada del SDK; propaga el error para que el Store lo muestre (toast).
+  // Un pedido que no responde (señal a medias) cuenta como falta de red: sin tope, dejaba la cola quieta hasta reabrir.
+  const TOPE_MS = 30000;
+  function conTope(thenable, etiqueta) {
+    let t;
+    const tope = new Promise(function (_, no) { t = setTimeout(function () { no(new Error('Api.' + etiqueta + ': sin respuesta')); }, TOPE_MS); if (t && t.unref) t.unref(); });
+    return Promise.race([Promise.resolve(thenable), tope]).finally(function () { clearTimeout(t); });
+  }
   async function run(thenable, etiqueta) {
-    const res = await thenable;
+    const res = await conTope(thenable, etiqueta);
     if (res && res.error) throw new Error('Api.' + etiqueta + ': ' + (res.error.message || String(res.error)));
     return res;
   }
@@ -151,6 +158,7 @@
   // opts.antes: se llama JUSTO antes de armar el resultado (el Store manda ahí lo que se esté tecleando).
   // opts.sinConsumos: lectura liviana (consumos = null) · opts.sinCache: si la red falla, lanza en vez de dar el espejo.
   // Lo leído puede ser anterior a lo recién hecho acá: se le reaplica la cola y lo enviado durante la lectura.
+  let leidoDeNube = true;   // false = la última lectura falló y se está viendo la copia del celular
   async function load(opts) {
     opts = opts || {};
     if (mode === 'supabase' && client) {
@@ -162,12 +170,14 @@
           run(client.from('settings').select('*'), 'load.settings'),
           opts.sinConsumos ? null : leerConsumos(function (q) { return q; }),
         ]);
+        leidoDeNube = true;
         if (opts.antes) opts.antes();
         const filas = reaplicar({ personas: pe.data || [], primadas: pr.data || [], settings: se.data || [], consumos: co }, desde);
         const app = fromRows(filas);
         if (opts.sinConsumos) app.primadas.forEach(function (p) { p.consumos = null; });
         return app;
       } catch (e) {
+        leidoDeNube = false;
         // Resiliencia de LECTURA: si la red/Supabase falla, cae al espejo local (caché solo-lectura,
         // CLAUDE.md). No deja la app en blanco por un parpadeo de red. La escritura sigue siendo nube.
         const cache = opts.sinCache ? null : cacheRead();
@@ -197,7 +207,7 @@
      este celular conoce (`sombras`) → al enviar se lee la fila, se aplica el parche y se escribe SOLO si nadie la
      tocó en medio (`data.rev`); si la tocaron, se relee y se repite. */
   const LISTAS = { productos: 'id', asistencias: 'personaId', noVan: 'personaId' };
-  const sombras = {};
+  const sombras = {}, sombrasPer = {};
   let normalizar = function (p) { return p; };   // el Store pasa su normalizador (Api no conoce el modelo)
   const copia = function (x) { return x === undefined ? undefined : JSON.parse(JSON.stringify(x)); };
   function mismo(a, b) {   // jsonb no conserva el orden de las claves: se compara por contenido
@@ -214,6 +224,9 @@
     const p = {};
     const cols = difCampos(a, b, { data: 1, id: 1 }); if (cols) p.cols = cols;
     const data = difCampos(a.data, b.data, LISTAS); if (data) p.data = data;
+    // La llave viaja siempre con su anfitrión: si solo se mandaba "lo que cambió", el nuevo quedaba con la del anterior.
+    if (cols && 'organizador_principal_id' in cols) p.data = Object.assign({}, p.data, { pago: b.data.pago || { breB: null } });
+    else if (data && 'pago' in data) p.de = b.organizador_principal_id || null;   // de quién es esta llave
     Object.keys(LISTAS).forEach(function (l) {
       const k = LISTAS[l], va = a.data[l] || [], vb = b.data[l] || [], d = { set: {}, add: [], del: [] };
       vb.forEach(function (x) {
@@ -260,9 +273,16 @@
     });
     return { patch: q, quito: quito };
   }
+  // Emoji único por primada, también si dos celulares agregaron productos a la vez: el que llega después toma otro.
+  function emojiLibre(prod, otros) {
+    const usados = otros.map(function (x) { return x.emoji; }), real = prod.emoji && prod.emoji !== '•';
+    if (real && usados.indexOf(prod.emoji) >= 0 && root.Emojis) prod.emoji = root.Emojis.sugerir(prod.nombre, usados) || prod.emoji;
+    return prod;
+  }
   function aplicarParche(fila, patch, hayConsumos) {
     const r = copia(fila); r.data = r.data || {};
     let quito = false;
+    if ('de' in patch && patch.de !== (r.organizador_principal_id || null)) { patch = copia(patch); delete patch.data.pago; }   // otro cambió el anfitrión: esa llave ya no va
     if (r.estado === 'cerrada' && !(patch.cols && patch.cols.estado)) { const s = soloLoPermitido(patch); patch = s.patch; quito = s.quito; }
     let tarde = false; { const s = resolverNoVan(r, patch, hayConsumos); patch = s.patch; tarde = s.quito; }
     Object.assign(r, copia(patch.cols || {})); Object.assign(r.data, copia(patch.data || {}));
@@ -270,8 +290,8 @@
       const d = patch[l]; if (!d) return;
       const k = LISTAS[l]; let v = r.data[l] || [];
       v = v.filter(function (x) { return d.del.indexOf(x[k]) < 0; });
-      v.forEach(function (x) { if (d.set[x[k]]) Object.assign(x, copia(d.set[x[k]])); });   // si otro lo quitó, no se resucita
-      d.add.forEach(function (n) { const y = v.find(function (x) { return x[k] === n[k]; }); if (!y) v.push(copia(n)); });   // si otro ya lo agregó, vale lo que haya allá (puede haber pagado)
+      v.forEach(function (x) { if (!d.set[x[k]]) return; Object.assign(x, copia(d.set[x[k]])); if (d.set[x[k]].emoji) emojiLibre(x, v.filter(function (y) { return y !== x; })); });   // si otro lo quitó, no se resucita
+      d.add.forEach(function (n) { const y = v.find(function (x) { return x[k] === n[k]; }); if (!y) v.push(l === 'productos' ? emojiLibre(copia(n), v) : copia(n)); });   // si otro ya lo agregó, vale lo que haya allá (puede haber pagado)
       r.data[l] = v;
     });
     // INVARIANTE #3: dos celulares pueden elegir anfitrión a la vez; queda uno, el último.
@@ -280,7 +300,11 @@
     return { fila: r, quito: quito, tarde: tarde };
   }
   function filaNormal(f) { return primadaToRow(normalizar(rowToPrimada(f))); }
-  function sombrear(primadas) {
+  function sombrear(primadas, personas) {
+    if (personas) {
+      Object.keys(sombrasPer).forEach(function (k) { delete sombrasPer[k]; });
+      personas.forEach(function (p) { sombrasPer[p.id] = personaToRow(p); });
+    }
     Object.keys(sombras).forEach(function (k) { delete sombras[k]; });
     (primadas || []).forEach(function (p) { sombras[p.id] = copia(primadaToRow(p)); });
   }
@@ -316,6 +340,7 @@
       const v = filas[o.t]; if (!v) return;
       const i = v.findIndex(function (x) { return x.id === o.id || (o.row && x.id === o.row.id); });
       if (o.op === 'upsert') { if (i >= 0) v[i] = Object.assign({}, v[i], copia(o.row)); else v.push(copia(o.row)); }
+      else if (o.op === 'update') { if (i >= 0) Object.assign(v[i], copia(o.set)); }
       else if (o.op === 'insert') { if (i < 0) v.push(copia(o.row)); }
       else if (o.op === 'patch') { if (i >= 0) v[i] = aplicarParche(filaNormal(v[i]), o.patch, (filas.consumos || []).some(function (c) { return c.primada_id === o.id; })).fila; else if (o.alta) v.push(copia(o.alta)); }
       else if (o.op === 'delete') { if (i >= 0) v.splice(i, 1); }
@@ -348,7 +373,12 @@
     asis.forEach(function (a) { if (a.pagado) set[a.personaId] = { pagado: true }; });
     return { t: 'primadas', op: 'patch', id: o.row.id, alta: o.row, patch: { asistencias: { set: set, add: asis, del: [] }, productos: { set: {}, add: d.productos || [], del: [] } } };
   }
-  function colaWrite() { try { if (typeof localStorage !== 'undefined') localStorage.setItem(COLA_KEY, JSON.stringify(cola)); } catch (e) {} }
+  function colaWrite() {
+    if (typeof localStorage === 'undefined') return;
+    const s = JSON.stringify(cola);
+    try { localStorage.setItem(COLA_KEY, s); }
+    catch (e) { try { localStorage.removeItem(KEY); localStorage.setItem(COLA_KEY, s); } catch (_) {} }   // sin espacio: importa más lo pendiente que la copia para leer
+  }
   function emitCola() { const snap = { pendientes: cola.length, error: colaError, tipo: colaTipo }; colaListeners.forEach(fn => fn(snap)); }
   function onQueueChange(fn) { colaListeners.push(fn); }
   // Lo que la nube no aceptó: se avisa UNA vez, en castellano, y quien escuche recarga para sacarlo de la pantalla.
@@ -357,8 +387,11 @@
   function avisarRechazos() {
     if (!rechazos.length) return;
     const r = rechazos; rechazos = [];
-    const n = r.filter(function (o) { return o.t === 'consumos'; }).length;
-    const msg = n ? 'La cuenta ya estaba cerrada: no ' + (n === 1 ? 'quedó 1 consumo' : 'quedaron ' + n + ' consumos')
+    const cons = r.filter(function (o) { return o.t === 'consumos'; }), n = cons.length;
+    const ido = n && cons.every(function (o) { return o.motivo; }) ? cons[0].motivo : null;
+    const msg = ido ? (ido === 'persona' ? 'A esa persona la quitaron de la primada: no ' : 'Ese producto lo quitaron de la primada: no ') + (n === 1 ? 'quedó 1 consumo' : 'quedaron ' + n + ' consumos')
+      : r.some(function (o) { return o.t === 'con-consumos'; }) ? 'Alguien apuntó en esa primada mientras tanto: no se eliminó'
+      : n ? 'La cuenta ya estaba cerrada: no ' + (n === 1 ? 'quedó 1 consumo' : 'quedaron ' + n + ' consumos')
       : r.some(function (o) { return o.t === 'congelado'; }) ? 'La cuenta ya estaba cerrada: ese cambio no quedó'
       : r.some(function (o) { return o.t === 'tarde'; }) ? 'La primada ya empezó, o esa persona ya organiza o pagó: sigue en la lista'
       : r.some(function (o) { return o.t === 'primadas'; }) ? 'Esa primada ya no está: el cambio no quedó'
@@ -369,20 +402,24 @@
   // buildOp: traduce (state, target) a una operación Supabase AUTOCONTENIDA (no depende del state futuro).
   function buildOp(state, target) {
     const kind = target.kind, id = target.id, del = target.op === 'delete';
-    if (kind === 'persona') { if (del) return { t: 'personas', op: 'delete', id }; const p = (state.personas || []).find(x => x.id === id); return p ? { t: 'personas', op: 'upsert', row: personaToRow(p) } : null; }
-    if (kind === 'primada') { if (del) delete sombras[id]; if (del) return { t: 'primadas', op: 'delete', id }; const p = (state.primadas || []).find(x => x.id === id); if (!p) return null;
+    if (kind === 'persona') { if (del) return { t: 'personas', op: 'delete', id }; const p = (state.personas || []).find(x => x.id === id); if (!p) return null;
+      // Solo lo que cambió: mandar la ficha entera borraba la llave que otro acababa de poner.
+      const row = personaToRow(p), antes = sombrasPer[id]; sombrasPer[id] = row;
+      if (!antes) return { t: 'personas', op: 'upsert', row };
+      const set = difCampos(antes, row, { id: 1 }); return set ? { t: 'personas', op: 'update', id, set } : null; }
+    if (kind === 'primada') { if (del) delete sombras[id]; if (del) return { t: 'primadas', op: 'delete', id, vistos: target.vistos }; const p = (state.primadas || []).find(x => x.id === id); if (!p) return null;
       const fila = copia(primadaToRow(p)), antes = sombras[id]; sombras[id] = fila;
       if (!antes) return { t: 'primadas', op: 'insert', id, row: copia(fila) };   // nueva
       const patch = difPrimada(antes, fila); return patch ? { t: 'primadas', op: 'patch', id, patch } : null; }
     if (kind === 'settings') return { t: 'settings', op: 'upsert', row: settingsToRow(state.settings) };
     // Llave Bre-B: RPC que solo toca esa columna (cualquier autenticado). Autocontenida: lleva el valor.
-    if (kind === 'llave') { const p = (state.personas || []).find(x => x.id === id); return p ? { t: 'personas', op: 'rpc', fn: 'set_llave_persona', args: { p_id: id, p_breb: p.breB || '' } } : null; }
+    if (kind === 'llave') { const p = (state.personas || []).find(x => x.id === id); if (p && sombrasPer[id]) sombrasPer[id].breb = p.breB || null; return p ? { t: 'personas', op: 'rpc', fn: 'set_llave_persona', args: { p_id: id, p_breb: p.breB || '' } } : null; }
     if (kind === 'consumo') {
-      if (target.op === 'delete') return { t: 'consumos', op: 'delete', id };
-      if (target.op === 'delete-prod') return { t: 'consumos', op: 'delete-where', where: [['primada_id', target.primadaId], ['producto_id', target.prodId]] };
-      if (target.op === 'delete-persona') return { t: 'consumos', op: 'delete-where', where: [['primada_id', target.primadaId], ['persona_id', target.personaId]] };
+      if (target.op === 'delete') return { t: 'consumos', op: 'delete', id, prm: target.primadaId };
+      if (target.op === 'delete-prod') return { t: 'consumos', op: 'delete-where', prm: target.primadaId, where: [['primada_id', target.primadaId], ['producto_id', target.prodId]] };
+      if (target.op === 'delete-persona') return { t: 'consumos', op: 'delete-where', prm: target.primadaId, where: [['primada_id', target.primadaId], ['persona_id', target.personaId]] };
       const prm = (state.primadas || []).find(p => (p.consumos || []).some(c => c.id === id));
-      const c = prm && prm.consumos.find(x => x.id === id); return c ? { t: 'consumos', op: 'insert', row: consumoToRow(prm.id, c) } : null;
+      const c = prm && prm.consumos.find(x => x.id === id); return c ? { t: 'consumos', op: 'insert', prm: prm.id, row: consumoToRow(prm.id, c) } : null;
     }
     return null;
   }
@@ -390,11 +427,35 @@
     const tbl = client.from(o.t);
     if (o.op === 'upsert') return run(tbl.upsert(o.row), 'q.upsert.' + o.t);
     if (o.op === 'patch') return guardarParche(o);
+    // Sin permiso, un UPDATE no da error: simplemente no toca ninguna fila.
+    if (o.op === 'update') return run(tbl.update(o.set).eq('id', o.id).select('id'), 'q.update.' + o.t).then(function (r) { if (!r.data || !r.data.length) throw new Error('row-level: ' + o.t); });
     // "duplicate" = ya había entrado y se perdió la respuesta: está guardado, no es un rechazo.
     if (o.op === 'insert') return run(tbl.insert(o.row), 'q.insert.' + o.t).catch(function (e) { if (!/duplicate|already exists|23505/i.test(e.message)) throw e; });
     if (o.op === 'delete') return run(tbl.delete().eq('id', o.id), 'q.delete.' + o.t);
     if (o.op === 'rpc') return run(client.rpc(o.fn, o.args), 'q.rpc.' + o.fn);
     if (o.op === 'delete-where') { let q = tbl.delete(); o.where.forEach(([c, v]) => { q = q.eq(c, v); }); return run(q, 'q.deletewhere.' + o.t); }
+  }
+  /* LO QUE LLEGA TARDE (dic 2026). Un cambio que esperó señal puede encontrar la primada distinta: cuenta cerrada, o la
+     persona o el producto ya quitados. Antes un borrado cambiaba una cuenta cerrada y un consumo quedaba sin dueño
+     (sumaba a la cuenta y no lo debía nadie). Se mira la primada antes de escribir. Lo recién tocado no paga esa espera. */
+  const TARDE_MS = 4000;
+  let mirada = {};
+  async function llegaTarde(o) {
+    const viejo = !o.en || Math.abs(Date.now() - o.en) > TARDE_MS;   // abs: el reloj del celular se puede corregir hacia atrás
+    if (o.t === 'primadas' && o.op === 'delete' && o.vistos != null && viejo) {
+      const c = (await run(client.from('consumos').select('id').eq('primada_id', o.id), 'q.leer.consumos')).data || [];
+      return c.length > o.vistos ? { t: 'con-consumos' } : null;
+    }
+    if (o.t !== 'consumos' || !o.prm || (o.op === 'insert' && !viejo)) return null;
+    let m = mirada[o.prm];
+    if (!m || Date.now() - m.en > 3000) m = mirada[o.prm] = { en: Date.now(), fila: ((await run(client.from('primadas').select('*').eq('id', o.prm), 'q.leer.primadas')).data || [])[0] };
+    const f = m.fila; if (!f) return o.op === 'insert' ? { t: 'primadas' } : null;
+    if (f.estado === 'cerrada') return o.op === 'insert' ? { t: 'consumos' } : { t: 'congelado' };
+    if (o.op !== 'insert') return null;
+    const d = f.data || {};
+    if (!(d.asistencias || []).some(function (a) { return a.personaId === o.row.persona_id; })) return { t: 'consumos', motivo: 'persona' };
+    if (!(d.productos || []).some(function (x) { return x.id === o.row.producto_id; })) return { t: 'consumos', motivo: 'producto' };
+    return null;
   }
   // Un error es DEFINITIVO (descartar) si es de RLS/validación/duplicado; si no, es de RED (reintentar).
   function esDefinitivo(msg) { return /row-level|\bRLS\b|no autoriz|not authorized|unauthorized|permission denied|violates|duplicate|already exists|invalid input|42501|23505|23502|23503|22P02|PGRST202|could not find the function|out of range|22008/i.test(String(msg || '')); }
@@ -420,22 +481,29 @@
     if (!cola.length) { if (colaError) { colaError = null; colaTipo = null; emitCola(); } return; }
     if (!client) { if (sinSdk) parar('red', 'Sin conexión — se sincroniza al volver'); return; }
     if (mode !== 'supabase') return;
-    // Sin sesión la nube rechaza todo: NO se bota lo apuntado, se guarda hasta que alguien entre.
-    if (client.auth && client.auth.getSession) {
-      let ses = null; try { ses = (await client.auth.getSession()).data.session; } catch (e) {}
-      if (!ses) { const off = typeof navigator !== 'undefined' && navigator.onLine === false; parar(off ? 'red' : 'sesion', off ? 'Sin conexión — se sincroniza al volver' : 'Entrá para guardar lo pendiente'); return; }
-    }
-    let avisar = false;
+    // Sin sesión la nube rechaza todo: NO se bota lo apuntado, se guarda hasta que alguien entre. Se mira antes de CADA
+    // envío y otra vez antes de descartar: si se vencía a mitad de camino, se perdía el resto de la cola.
+    const haySesion = async function () {
+      if (!(client.auth && client.auth.getSession)) return true;
+      let ses = null; try { ses = (await conTope(client.auth.getSession(), 'sesion')).data.session; } catch (e) {}
+      return !!ses;
+    };
+    const sinSesion = function () { const off = typeof navigator !== 'undefined' && navigator.onLine === false; parar(off ? 'red' : 'sesion', off ? 'Sin conexión — se sincroniza al volver' : 'Entrá para guardar lo pendiente'); };
+    let avisar = false; mirada = {};
     while (cola.length) {
       const o = cola[0];
+      if (!(await haySesion())) { sinSesion(); break; }
       try {
+        const tarde = await llegaTarde(o);
+        if (tarde) { cola.shift(); rechazar(tarde); colaWrite(); emitCola(); continue; }
         await execOp(o); cola.shift(); if (lecturas) hechas.push(o);
-        if (o.t !== 'consumos') avisar = true;
+        if (o.t !== 'consumos') { avisar = true; mirada = {}; }
         colaWrite(); colaError = null; colaTipo = null; emitCola();
       } catch (e) {
         const msg = (e && e.message) || '';
         if (!esDefinitivo(msg)) { parar('red', 'Sin conexión — se sincroniza al volver'); break; }
-        cola.shift(); colaWrite(); rechazar(o); colaTipo = 'rechazo'; colaError = 'Un cambio fue rechazado (' + msg + ')'; emitCola();
+        if (!(await haySesion())) { sinSesion(); break; }
+        cola.shift(); colaWrite(); rechazar(o.t === 'consumos' && /23503|foreign key/.test(msg) ? { t: 'primadas' } : o); colaTipo = 'rechazo'; colaError = 'Un cambio fue rechazado (' + msg + ')'; emitCola();
       }
     }
     if (avisar) avisarCambio();
@@ -465,6 +533,7 @@
     if (!target || target.local) return;
     const o = buildOp(state, target);
     if (!o) return;
+    o.en = Date.now();
     cola.push(o); colaWrite(); emitCola();
     return flush();
   }
@@ -554,6 +623,7 @@
     subscribeCambios, sombrear, usarNormalizador: function (fn) { normalizar = fn; },
     onQueueChange, onRechazo, flush, queueState: function () { return { pendientes: cola.length, error: colaError, tipo: colaTipo }; },
     mode: function () { return mode; },
+    leyoNube: function () { return leidoDeNube; },
     // Cambia el modo de DATOS sin tocar el client de auth: 'supabase' solo si hay client. Permite
     // tener el client (para el magic link) pero leer/escribir LOCAL hasta que haya sesión.
     setMode: function (m) { mode = (m === 'supabase' && client) ? 'supabase' : 'local'; return mode; },

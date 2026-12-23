@@ -203,6 +203,10 @@ trigger. Vive en la misma base: no reemplaza una copia por fuera.
   (`data.rev`); si la tocaron, relee y repite. ⚠️ **NUNCA volver a hacer `upsert` de una primada existente.** Si llega tarde a una cuenta
   cerrada entran solo pagos, llave, nombre y fecha (INV#4), y se avisa. Toda lectura **reaplica lo pendiente** encima (`reaplicar`).
   Un aviso Realtime sin datos (`subscribeCambios`, canal `cambios`) hace releer a los demás (`Store.refrescar`); también al volver a la app.
+- **LO QUE LLEGA TARDE (23 dic 2026, `llegaTarde`).** Antes de escribir un consumo que esperó señal se mira la primada: a una cuenta cerrada no
+  le entra ni un −1, y un consumo de alguien (o de un producto) que otro celular quitó no entra; siempre se avisa cuántos no quedaron. Borrar una
+  primada en la que otro siguió apuntando no la borra. La llave Bre-B viaja con su anfitrión (`patch.de`), el directorio también envía solo lo que
+  cambió, la sesión se mira antes de CADA envío y si una lectura falla se avisa una vez y se reintenta cada 10 s (`siFalloLeer`).
 - **La cola no bota nada por falta de sesión o de señal:** reintenta cada 10 s, espera a que alguien entre y, si el SDK del CDN no bajó,
   encola y lo vuelve a pedir. Los consumos se leen por páginas (Supabase corta callado en 1.000).
 - **Un cambio de OTRO celular no redibuja la hoja donde se está escribiendo** (`notify(true)` → `render(…, {remoto})` → `hojaEnUso`).
@@ -219,7 +223,7 @@ js/avisos.js       ← Avisos (programa los avisos en el celular; solo en la app
 js/recap.js        ← Recap (el año en pantalla completa; recibe datos ya calculados, no lee ni escribe estado)
 js/view.js         ← View (VISTA: render puro estado→DOM)            [PASO 1: mínimo · tabs en PASO 2]
 js/controller.js   ← Controller (eventos por delegación → Store.actions) + bootstrap [PASO 1: mínimo]
-tests/run.js       ← runner de pruebas (npm test / node tests/run.js)
+tests/             ← run.js (modelo) · api.js · celulares.js + simulador.js (varios celulares) · e2e.js · *.spec.js (Playwright)
 package.json       ← solo para npm test; jsdom como devDependency (no entra a producción)
 ```
 Orden de carga de los `<script>`: **config → util → emojis → api → auth → store → avisos → recap → view → controller**.
@@ -534,6 +538,8 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
 - **Nombre bien escrito** (`Emojis.bienEscrito`): "pocker" → "¿Quisiste decir Poker?". Se PROPONE mientras se escribe (`.nom-prop`), nunca se
   cambia solo; solo opina sobre palabras del catálogo.
 - Acciones nuevas van en `Store.actions`; selectores/derivados en `Store.select`. Nada de lógica en la Vista.
+- **Precios tecleados:** siempre `Util.precio` ("5.000" son cinco mil), nunca `Number`. **Mes de hoy** para decidir si una primada está en curso o en
+  cobro: `Util.mesDeFiesta` (el mes también cambia a las 6 a. m.). **Un día que no existe** no se guarda ni borra el que había (`Util.fechaDe`).
 - **Un solo término en toda la app para quien recibe la ganancia: "Tesorero".**
 - **El organizador principal se LLAMA "Anfitrión" en la UI** (etiquetas, badges, tooltips, wizard, toasts). El término
   de DOMINIO/código sigue siendo `principal` (`rol:'principal'`, `organizadorPrincipalId`, `principalId`, `esPrincipal`,
@@ -548,6 +554,10 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
 6. Tests viven en `tests/`. El script de prueba se llama `npm test` ó `node tests/run.js`.
 
 ## Pruebas (correr antes de dar por terminado un cambio)
+- **Antes de CADA publicación:** `npm test` (modelo, api, varios celulares, e2e) y `npx playwright test` (incluye `escenarios.spec.js`).
+- **`tests/celulares.js`** (motor en `tests/simulador.js`): varios celulares con los módulos reales contra una nube en memoria, con cortes de señal, sesión
+  vencida y noches al azar. Todo cambio en `js/api.js` o en lo que se sincroniza lleva su caso ahí. `APP_JS=<carpeta js>` la corre contra otra versión.
+- **`tests/escenarios.spec.js`**: anfitrión apurado, links viejos y pantallas de 320 y 390px (nada se sale).
 - Sintaxis: `node --check` sobre cada módulo en `js/`.
 - Modelo/migración: alimentar datos v1/v2/v3 → v4 y verificar **forma, totales, ganancias y reparto**.
 - **Invariante de inmutabilidad histórica:** test explícito de que cambiar el estado vigente no toca snapshots pasados.
@@ -640,6 +650,9 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
 - Ganancia = **cover + margen**, repartida en **partes iguales** entre **asistencias ahorradoras**; **lo indivisible queda en el fondo**.
 - **Organizadores y principal:** sin cover, consumen normal, su margen va al fondo. El **principal siempre es ahorrador**,
   recibe los pagos (llave `breB`), **recupera su costo neto** y **entrega solo la ganancia al Tesorero** (saldo del principal = 0).
+- **Cambiar de anfitrión deja al anterior como organizador, sin cover** (como Ana y Caro); la confirmación lo dice. Si fue un error,
+  **"Ya no organiza"** en su pantalla de Configurar lo vuelve asistente y paga cover (Juan, 23 dic 2026).
+- **Reembolso al anfitrión = todo el costo de los productos** (`costoNetoTotal`), igual en el Balance y en el informe.
 - **`coverExonerado`** existe como override manual (cortesía/niños), además del cover-free por rol. **La cortesía se
   edita desde "+ Exonerar cover"** al pie de Configurar (junto a "+ Agregar asistente"): abre una hoja
   (`exonerarSheet`) con los asistentes que PAGAN cover; tap = exonerar/cobrar (toggle, `toggle-exonerado`, check teal).

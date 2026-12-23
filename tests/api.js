@@ -298,6 +298,7 @@ section('load() async contra Supabase (fake en memoria)');
     // localStorage en jsdom para que la cola persista; limpiamos la clave de cola.
     try { if (typeof localStorage !== 'undefined') localStorage.removeItem('laPrimada_cola'); } catch (e) {}
     const failing = { from() { return { upsert() { return { then: (r) => Promise.resolve({ data: null, error: { message: 'RLS: no autorizado' } }).then(r) }; } }; } };
+    Api.sombrear([], []);   // celular recién abierto: per_a es nueva
     Api.init({ client: failing });
     let estados = [];
     Api.onQueueChange((s) => estados.push(s));
@@ -318,6 +319,7 @@ section('load() async contra Supabase (fake en memoria)');
     const net = { _store: new Map(), from() { const self = net; return {
       upsert(row) { if (!online) return Promise.reject(new Error('Failed to fetch')); self._store.set(row.id, row); return Promise.resolve({ data: [row], error: null }); },
     }; } };
+    Api.sombrear([], []);   // celular recién abierto: per_a es nueva
     Api.init({ client: net });
     await Api.commit(sampleState(), { kind: 'persona', id: 'per_a' });
     check('sin red → queda ENCOLADO (1 pendiente)', Api.queueState().pendientes === 1);

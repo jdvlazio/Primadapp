@@ -388,7 +388,7 @@
     try {
       const raw = Api ? await Api.load({ antes: flushQuiet }) : null;
       state = migrate(raw);
-      if (Api && Api.sombrear) Api.sombrear(state.primadas);
+      if (Api && Api.sombrear) Api.sombrear(state.primadas, state.personas);
     } catch (e) { state = defaultState(); }
     const localActive = loadLocalActiveId();
     if (localActive && state.primadas.some(p => p.id === localActive)) state.activePrimadaId = localActive;
@@ -409,7 +409,7 @@
     const activa = state.activePrimadaId, antes = JSON.stringify(state);
     state = migrate(raw);
     if (state.primadas.some(p => p.id === activa)) state.activePrimadaId = activa;
-    if (Api.sombrear) Api.sombrear(state.primadas);
+    if (Api.sombrear) Api.sombrear(state.primadas, state.personas);
     mirrorLocal();
     if (JSON.stringify(state) !== antes) notify(true);
     return true;
@@ -457,7 +457,8 @@
   function cantidadConsumo(primada, personaId, prodId) {
     return (primada.consumos || []).reduce((n, c) => (c.personaId === personaId && c.productoId === prodId ? n + (Number(c.cantidad) || 1) : n), 0);
   }
-  function unidadesVendidas(primada, prod) { return (primada.consumos || []).reduce((sum, c) => (c.productoId === prod.id ? sum + (Number(c.cantidad) || 1) : sum), 0); }
+  // Solo lo de quien está en la primada: un consumo de alguien ya quitado sumaba a la cuenta y no lo debía nadie.
+  function unidadesVendidas(primada, prod) { const van = new Set((primada.asistencias || []).map(a => a.personaId)); return (primada.consumos || []).reduce((sum, c) => (c.productoId === prod.id && van.has(c.personaId) ? sum + (Number(c.cantidad) || 1) : sum), 0); }
   function aportanteEfectivo(primada, prod) { return prod.aportadoPor || primada.organizadorPrincipalId || null; }
   function findPrimada(id) { return state ? (state.primadas.find(p => p.id === id) || null) : null; }
 
@@ -565,11 +566,11 @@
     gananciasDe(personaId, anio) {
       const suma = p => p.estado === 'cerrada' ? (select.repartoPorPersona(p)[personaId] || 0) : 0;
       const todas = (state ? state.primadas : []).slice().sort((a, b) => String(b.fecha || b.mesContable).localeCompare(String(a.fecha || a.mesContable)));
-      const an = anio ? String(anio) : todas.filter(p => suma(p) > 0).map(p => select.anioContable(p)).sort().pop();
+      const an = anio ? String(anio) : todas.filter(p => suma(p) !== 0).map(p => select.anioContable(p)).sort().pop();
       if (!an) return null;
-      const filas = todas.filter(p => select.anioContable(p) === an && suma(p) > 0).map(p => ({ primada: p, monto: suma(p) }));
+      const filas = todas.filter(p => select.anioContable(p) === an && suma(p) !== 0).map(p => ({ primada: p, monto: suma(p) }));
       return { anio: an, filas, total: filas.reduce((t, x) => t + x.monto, 0),
-        faltan: select.sinCerrar(an).filter(p => select.repartoPorPersona(p)[personaId] > 0) };
+        faltan: select.sinCerrar(an).filter(p => select.repartoPorPersona(p)[personaId]) };
     },
     recuperaDe(primada, personaId) {
       return primada.productos.reduce((sum, prod) =>
@@ -615,7 +616,7 @@
     enCobro(p) {
       if (select.faseCobro(p)) return true;
       if (!p || p.fecha) return false;
-      const mes = String(p.mesContable || ''), hoy = Util.currentMonth();
+      const mes = String(p.mesContable || ''), hoy = Util.mesDeFiesta();
       if (mes !== hoy) return mes < hoy;
       const cs = (p.consumos || []).map(c => c.createdAt).filter(Boolean).map(x => new Date(x)).filter(d => !isNaN(d));
       return !!cs.length && Util.diaDeFiesta(new Date(Math.min(...cs))) < Util.diaDeFiesta();
@@ -669,7 +670,7 @@
     // La primada más reciente (por mes y día): base del "Como {primada}" del asistente de creación.
     // Solo las que tienen gente además del anfitrión (una futura recién creada no sirve de molde).
     primadaAnterior() {
-      const ps = (state.primadas || []).filter(p => (p.asistencias || []).length > 1 && !select.porVenir(p));   // la que viene todavía no es molde de nada
+      const ps = (state.primadas || []).filter(p => (p.asistencias || []).length > 1 && !select.porHacer(p));   // la que viene todavía no es molde de nada
       if (!ps.length) return null;
       const k = p => String(mesAncla(p)) + '|' + String(p.fecha || '');
       return ps.sort((a, b) => k(b).localeCompare(k(a)))[0];
@@ -705,7 +706,7 @@
     // puesto solo cuenta un mes futuro: el asistente crea sin día, y la de este mes puede ser la de esta noche.
     porVenir(p) {
       if (!p || p.estado === 'cerrada' || (p.consumos || []).length) return false;
-      return p.fecha ? p.fecha > Util.diaDeFiesta() : String(p.mesContable || '') > Util.currentMonth();
+      return p.fecha ? p.fecha > Util.diaDeFiesta() : String(p.mesContable || '') > Util.mesDeFiesta();
     },
     // ¿Ya se puede preguntar "¿vas?"? Solo con DÍA puesto: con el mes solo es una tentativa (Juan, 22 dic 2026).
     preguntaVas(p) { return !!(p && p.fecha) && select.porVenir(p); },
@@ -750,7 +751,7 @@
         .sort((a, b) => k(b).localeCompare(k(a)))[0] || null;
     },
     // Una de este mes, sin día y sin nada apuntado, también está por hacerse.
-    porHacer(p) { return !!p && (select.porVenir(p) || (p.estado === 'abierta' && !p.fecha && !(p.consumos || []).length && p.mesContable === Util.currentMonth())); },
+    porHacer(p) { return !!p && (select.porVenir(p) || (p.estado === 'abierta' && !p.fecha && !(p.consumos || []).length && p.mesContable === Util.mesDeFiesta())); },
     proxima() {
       const k = p => String(p.fecha || p.mesContable + '-99');
       return (state ? state.primadas : []).filter(select.porHacer).sort((a, b) => k(a).localeCompare(k(b)))[0] || null;
@@ -957,16 +958,16 @@
     // el valor queda guardado aunque el blur nunca dispare. Sin quiet (change/blur): commit normal (re-render).
     // Una cuenta que YA se está cobrando no cambia de precio: antes de tocar el vigente, conserva el que tenía.
     setCover({ ahorrador, invitado } = {}, opts = {}) {
-      const nuevo = { ahorrador: ahorrador != null ? Number(ahorrador) || 0 : state.settings.cover.ahorrador, invitado: invitado != null ? Number(invitado) || 0 : state.settings.cover.invitado };
+      const nuevo = { ahorrador: ahorrador != null ? Util.precio(ahorrador) : state.settings.cover.ahorrador, invitado: invitado != null ? Util.precio(invitado) : state.settings.cover.invitado };
       const cambia = nuevo.ahorrador !== state.settings.cover.ahorrador || nuevo.invitado !== state.settings.cover.invitado;
       if (cambia) state.primadas.forEach(p => {
-        // Sin mirar cuál está activa (eso es de cada celular): solo si su día o su mes ya pasó.
-        if (p.estado === 'cerrada' || p.coverPropio || !(select.faseCobro(p) || (!p.fecha && String(p.mesContable) < Util.currentMonth()))) return;
+        // La misma regla que decide si se cobra: con otra, una primada sin día subía de precio ya en cobro.
+        if (p.estado === 'cerrada' || p.coverPropio || !select.enCobro(p)) return;
         p.cover = { ...state.settings.cover }; p.coverPropio = true;
         pushUpsert({ kind: 'primada', id: p.id });
       });
-      if (ahorrador != null) state.settings.cover.ahorrador = Number(ahorrador) || 0;
-      if (invitado != null) state.settings.cover.invitado = Number(invitado) || 0;
+      if (ahorrador != null) state.settings.cover.ahorrador = nuevo.ahorrador;
+      if (invitado != null) state.settings.cover.invitado = nuevo.invitado;
       if (opts.quiet) commitQuiet({ kind: 'settings' });   // input en vivo: modelo + upsert debounced, sin re-render
       else commit({ kind: 'settings' });
     },
@@ -1045,13 +1046,14 @@
       p.fecha = d ? fechaOpcional(mes + '-' + String(d).padStart(2, '0')) : '';
       commitQuiet({ kind: 'primada', id });
     },
-    // Editar el DÍA (opcional) dentro del mes de la primada. Vacío/0/fuera de rango = SIN día (''); 1–31 = fecha completa.
+    // Editar el DÍA (opcional) dentro del mes de la primada. Vacío = SIN día (''). Un día que no existe no se guarda (false).
     setDiaPrimada(id, dia) {
-      const p = findPrimada(id); if (!p) return;
-      const mes = mesPrefijo(p.mesContable); if (!mes) return;
-      const n = Number(dia);
-      p.fecha = (dia !== '' && dia != null && n >= 1 && n <= 31) ? fechaOpcional(mes + '-' + String(n).padStart(2, '0')) : '';
-      commitQuiet({ kind: 'primada', id });
+      const p = findPrimada(id); if (!p) return false;
+      const mes = mesPrefijo(p.mesContable); if (!mes) return false;
+      const f = dia === '' || dia == null ? '' : Util.fechaDe(mes, dia);
+      if (f === null) return false;   // un día que no existe NO borra el que había
+      p.fecha = f;
+      commitQuiet({ kind: 'primada', id }); return true;
     },
     // Al CERRAR se SELLA el cover vigente en el snapshot (historia congelada): de ahí en más coverDe usa
     // primada.cover, ya no settings. Antes de cerrar, una abierta deriva del cover vigente (ver coverDe).
@@ -1059,9 +1061,10 @@
     // Reabrir conserva el cover con que se cerró (si no, tomaba el de hoy y al cerrar de nuevo se perdía el original).
     reabrirPrimada(id) { const p = findPrimada(id); if (!p) return; if (p.estado === 'cerrada') p.coverPropio = true; p.estado = 'abierta'; commit({ kind: 'primada', id }); },
     borrarPrimada(id) {
+      const vistos = ((findPrimada(id) || {}).consumos || []).length;   // si al llegar hay más, otro celular siguió apuntando: no se borra
       state.primadas = state.primadas.filter(p => p.id !== id);
       if (state.activePrimadaId === id) state.activePrimadaId = state.primadas[0] ? state.primadas[0].id : null;
-      commit({ kind: 'primada', id, op: 'delete' });
+      commit({ kind: 'primada', id, op: 'delete', vistos });
     },
 
     // ----- productos de la primada (INVARIANTE #4: bloqueado si cerrada) -----
@@ -1089,8 +1092,8 @@
     setPreciosProducto(primadaId, prodId, { costoNeto, precioVenta } = {}) {
       const p = findPrimada(primadaId); if (!p || p.estado === 'cerrada') return;
       const prod = p.productos.find(x => x.id === prodId); if (!prod) return;
-      if (costoNeto != null) prod.costoNeto = Number(costoNeto) || 0;
-      if (precioVenta != null) prod.precioVenta = Number(precioVenta) || 0;
+      if (costoNeto != null) prod.costoNeto = Util.precio(costoNeto);
+      if (precioVenta != null) prod.precioVenta = Util.precio(precioVenta);
       commitQuiet({ kind: 'primada', id: primadaId });   // edición de texto en vivo (precio): no re-render
     },
     // Renombrar / cambiar emoji de un producto SIN borrarlo. Solo toca el snapshot de ESA primada (no los
@@ -1182,8 +1185,8 @@
     setCoverPrimada(primadaId, { ahorrador, invitado } = {}, opts = {}) {
       const p = findPrimada(primadaId); if (!p || p.estado === 'cerrada') return;
       const c = normCover(p.coverPropio ? p.cover : state.settings.cover);   // sin cover propio rige el vigente: tocar uno no cambia el otro
-      if (ahorrador != null) c.ahorrador = Number(ahorrador) || 0;
-      if (invitado != null) c.invitado = Number(invitado) || 0;
+      if (ahorrador != null) c.ahorrador = Util.precio(ahorrador);
+      if (invitado != null) c.invitado = Util.precio(invitado);
       p.cover = c;
       p.coverPropio = true;   // ajustar el cover histórico LO FIJA (vale aunque sea 0; el usuario lo está registrando)
       if (opts.quiet) commitQuiet({ kind: 'primada', id: primadaId });   // input en vivo: modelo + upsert debounced, sin re-render
