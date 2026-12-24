@@ -1377,6 +1377,15 @@ section('Recap: quiénes se juntaron');
   Util.diaDeFiesta = real; A.replaceState(antes);
 }
 
+{ // Ids con código adentro: la fila no entra (la entrada es abierta)
+  const X = 'x"><img src=x onerror=1>', A = Store.actions, antes = JSON.parse(JSON.stringify(Store.select.state()));
+  A.replaceState({ schemaVersion: 11, personas: [{ id: 'a', nombre: 'Ana' }, { id: X, nombre: 'M' }], activePrimadaId: 'p', primadas: [{ id: X }, { id: 'p', mesContable: '2026-11', productos: [{ id: 'c', nombre: 'C' }, { id: X, nombre: 'M' }],
+    asistencias: [{ personaId: 'a' }, { personaId: X }], noVan: [{ personaId: X }], consumos: [{ id: 'k', personaId: 'a', productoId: 'c' }, { id: X, personaId: 'a', productoId: 'c' }] }] });
+  A.applyRemoteConsumo('p', { op: 'INSERT', consumo: { id: X, personaId: 'a', productoId: 'c', cantidad: 1 } }); check('Un id con código no entra por ninguna lista', !JSON.stringify(Store.select.state()).includes('onerror'));
+  A.replaceConsumos('p', [{ id: 'k', personaId: 'a', productoId: 'c', cantidad: 1 }, { id: 'k2', personaId: X, productoId: 'c', cantidad: 1 }]); const p = Store.select.state().primadas;
+  eq('Lo sano queda', [p.length, p[0].productos.length, p[0].asistencias.length, p[0].consumos.length].join(), '1,1,1,1'); A.replaceState(antes);
+}
+
 console.log(`Resultado: ${pass} pasaron, ${fail} fallaron`);
 if (fail) { console.log('Fallaron:\n  - ' + fails.join('\n  - ')); process.exit(1); }
 console.log('Todo verde ✓');

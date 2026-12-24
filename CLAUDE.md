@@ -152,6 +152,10 @@ antes de cada cambio o borrado (y la de cada alta) en `historial`; hubo foto ini
 archivo. Solo lo lee el admin y nadie lo escribe. Guarda el id de quien cambió, nunca el correo. Una tabla nueva de datos necesita su
 trigger. Vive en la misma base: no reemplaza una copia por fuera.
 
+**Ids sanos (23 dic 2026, `supabase/ids_sanos.sql`).** Con la entrada abierta, un id o un texto pueden traer código. Tres capas: la base solo recibe ids de letras, números,
+`_`, `-` y `.` (y primadas de menos de 100.000 letras), `Store` descarta los demás (`soloSanos`) y la Vista escapa TODO lo que pone en un atributo, ids incluidos
+(`data-id="${e(p.id)}"`). `tests/codigo-ajeno.js` lo comprueba en todas las pantallas: una hoja nueva se suma ahí.
+
 **Los correos son privados (23 dic 2026, `supabase/correos_privados.sql`, ya aplicado).** Cada quien lee solo su fila de `profiles`; el admin, todas. Antes
 cualquiera con sesión leía los de todos. "Quién apuntó" dice "Vos" / "Otra persona" (el admin ve el correo). Con la entrada abierta, "autenticado" NO es "de la familia".
 
@@ -560,7 +564,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
 6. Tests viven en `tests/`. El script de prueba se llama `npm test` ó `node tests/run.js`.
 
 ## Pruebas (correr antes de dar por terminado un cambio)
-- **Antes de CADA publicación:** `npm test` (modelo, api, varios celulares, e2e) y `npx playwright test` (incluye `escenarios.spec.js`).
+- **Antes de CADA publicación:** `npm test` (modelo, api, varios celulares, código ajeno, e2e) y `npx playwright test` (incluye `escenarios.spec.js`).
 - **`tests/celulares.js`** (motor en `tests/simulador.js`): varios celulares con los módulos reales contra una nube en memoria, con cortes de señal, sesión
   vencida y noches al azar. Todo cambio en `js/api.js` o en lo que se sincroniza lleva su caso ahí. `APP_JS=<carpeta js>` la corre contra otra versión.
 - **`tests/escenarios.spec.js`**: anfitrión apurado, links viejos y pantallas de 320 y 390px (nada se sale).

@@ -183,7 +183,26 @@
     return s;
   }
   /* ---------- Migración: cualquier dato viejo → v6 (ensureV6 converge la forma de consumos) ---------- */
+  // Un id viaja a los atributos de la pantalla. La entrada es abierta: uno con comillas o "<" podría meter código en el celular de otra
+  // persona, así que esa fila no entra. Sin id se deja pasar (el normalizador le pone uno).
+  const idOk = v => v == null || v === '' || /^[\w.-]{1,80}$/.test(String(v));
+  const consumoOk = c => !!c && idOk(c.id) && idOk(c.personaId) && idOk(c.productoId);
+  function soloSanos(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
+    const lista = (v, ok) => Array.isArray(v) ? v.filter(x => x && ok(x)) : v, r = { ...raw };
+    if ('personas' in r) r.personas = lista(r.personas, x => idOk(x.id));
+    if (r.settings && r.settings.defaultProducts) r.settings = { ...r.settings, defaultProducts: lista(r.settings.defaultProducts, x => idOk(x.id)) };
+    if ('primadas' in r) r.primadas = Array.isArray(r.primadas) ? r.primadas.filter(p => p && idOk(p.id)).map(p => {
+      const q = { ...p };
+      if ('productos' in q) q.productos = lista(q.productos, x => idOk(x.id) && idOk(x.aportadoPor));
+      ['asistencias', 'noVan'].forEach(k => { if (k in q) q[k] = lista(q[k], x => idOk(x.personaId)); });
+      if ('consumos' in q) q.consumos = lista(q.consumos, consumoOk);
+      return q;
+    }) : r.primadas;
+    return r;
+  }
   function migrate(raw) {
+    raw = soloSanos(raw);
     if (raw == null) return ensureV6(defaultState());
 
     // Ya tiene forma v4/v5/v6 (personas[] + primadas[]) → normalizar tolerante (sube también borradores parciales)
@@ -1284,7 +1303,7 @@
     // si el INSERT ya está (nuestro propio eco, o doble entrega) se ignora; un DELETE inexistente, igual.
     // Muta + notifica (render) + espeja local; NO hace pushUpsert (es de origen remoto).
     applyRemoteConsumo(primadaId, evt) {
-      const p = findPrimada(primadaId); if (!p || !evt) return;
+      const p = findPrimada(primadaId); if (!p || !evt || (evt.consumo && !consumoOk(evt.consumo))) return;
       if (!Array.isArray(p.consumos)) p.consumos = [];
       let cambio = false;
       if (evt.op === 'INSERT' && evt.consumo) {
@@ -1302,7 +1321,7 @@
     // consumos de la primada con la verdad de la nube → recupera eventos perdidos durante una desconexión.
     replaceConsumos(primadaId, consumos) {
       const p = findPrimada(primadaId); if (!p) return;
-      p.consumos = Array.isArray(consumos) ? consumos.slice() : [];
+      p.consumos = Array.isArray(consumos) ? consumos.filter(consumoOk) : [];
       notify(true); mirrorLocal();
     },
 
