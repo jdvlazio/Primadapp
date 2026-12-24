@@ -1,4 +1,4 @@
--- IDS SANOS — BORRADOR, NO APLICADO. La entrada es abierta y un id con comillas o "<" podría meter código en la pantalla de otros.
+-- IDS SANOS — ya aplicado (23 dic 2026). La entrada es abierta y un id con comillas o "<" podría meter código en la pantalla de otros.
 -- La app ya descarta esas filas (js/store.js › soloSanos); acá la base ni las recibe. También pone tope al tamaño de una primada
 -- (la más grande hoy: unos 3 KB) para que nadie llene el espacio gratis. Revisado el 23 dic 2026: los 1.178 ids reales pasan.
 begin;
