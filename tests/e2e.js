@@ -47,7 +47,7 @@ ready().then(async () => {
   // Stub que confirma siempre (simula que el usuario acepta el diálogo).
   window.confirm = () => true;
   // Orden real de carga (incluye el adaptador): config → util → api → store → view → controller.
-  ['js/config.js', 'js/util.js', 'js/emojis.js', 'js/api.js', 'js/auth.js', 'js/store.js', 'js/avisos.js', 'js/recap.js', 'js/view.js', 'js/controller.js'].forEach(rel => {
+  ['js/config.js', 'js/util.js', 'js/emojis.js', 'js/api.js', 'js/auth.js', 'js/store.js', 'js/avisos.js', 'js/recap.js', 'js/reloj-puente.js', 'js/view.js', 'js/controller.js'].forEach(rel => {
     const s = document.createElement('script');
     s.textContent = fs.readFileSync(path.join(ROOT, rel), 'utf8');
     document.body.appendChild(s);   // ejecuta sincrónicamente (runScripts:'dangerously')

@@ -228,12 +228,13 @@ js/emojis.js       ← Emojis (qué emoji le toca a cada producto según su nomb
 js/store.js        ← Store (MODELO: estado, migraciones, selectores, acciones, invariantes, persistencia)
 js/avisos.js       ← Avisos (programa los avisos en el celular; solo en la app instalada)
 js/recap.js        ← Recap (el año en pantalla completa; recibe datos ya calculados, no lee ni escribe estado)
+js/reloj-puente.js ← Puente con el reloj: solo lo llama la app instalada, para pedir el pase de entrada (`watch-auth`)
 js/view.js         ← View (VISTA: render puro estado→DOM)            [PASO 1: mínimo · tabs en PASO 2]
 js/controller.js   ← Controller (eventos por delegación → Store.actions) + bootstrap [PASO 1: mínimo]
 tests/             ← run.js (modelo) · api.js · celulares.js + simulador.js (varios celulares) · e2e.js · *.spec.js (Playwright)
 package.json       ← solo para npm test; jsdom como devDependency (no entra a producción)
 ```
-Orden de carga de los `<script>`: **config → util → emojis → api → auth → store → avisos → recap → view → controller**.
+Orden de carga de los `<script>`: **config → util → emojis → api → auth → store → avisos → recap → reloj-puente → view → controller**.
 
 ## Arquitectura MVC (regla central)
 El JS vive en módulos separados. **Respetar la separación es la regla #1.**
@@ -808,6 +809,10 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   día siguiente— o, sin la oficial, dos que coincidan y ninguna que contradiga. Si no hay certeza no adivina: se anota desde el panel con `rifa_anotar`. **Candado** (`rifa_candado`): un número dado
   o un resultado anotado no se cambia ni desde el panel. El keep-alive de GitHub la vigila (`scripts/vigilar-rifa.sh`; solo del 1 al 3 y del 21 en adelante) y queda en rojo si faltan números o resultado. Empieza en enero de 2027.
   Si nadie tenía el número, **se acumula** para el mes siguiente (Juan, 23 dic 2026): "Nadie tenía el 83: se acumula". La app no dice cuánta plata es. El simulador de la base no está en `npm test`.
+- **EL RELOJ (24 dic 2026, Apple Watch y Wear OS).** Persona → producto, para apuntar consumos. Las apps viven en `~/Developer/Primadapp-native/reloj` (fuera de este repo); acá está lo que usan de la
+  nube: `reloj_enviar` (`supabase/reloj.sql`: cada envío entra entero o no entra, y repetirlo no duplica) y la función `watch-auth`, que le da al reloj un pase de un solo uso
+  para la cuenta que está abierta en el teléfono. **Nunca se comparte la sesión del teléfono.** En Wear OS se entra solo desde el teléfono (Google prohíbe pedir el usuario en el reloj).
+  Las reglas de "cuál es la primada en curso" están repetidas en los relojes: si cambian acá, cambian allá (casos en `reloj/casos`).
 - **RECAP DEL AÑO (dic 2026, `js/recap.js`).** Pantalla completa, para celebrar habernos juntado: sin rankings, sin comparar, sin culpa por faltar,
   la plata en UNA sola pantalla. Se dice "alguien nos reunió" / "organizó", nunca "puso la casa": hubo una en un escape room (Juan, 22 dic 2026). `select.recap(anio, personaId)` lo calcula todo; `recapListo` = todas las del año ya pasaron (`enCobro`), nadie tiene que
   cerrar. Entrada: la tarjeta grande desde el día siguiente a la primada de diciembre hasta el 31 de enero, o hasta el día de la primera del año nuevo
