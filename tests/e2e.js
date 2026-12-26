@@ -1827,6 +1827,8 @@ section('Avisos: los programa el teléfono, pocos y solo con permiso');
   click('[data-act="close-overlay"]'); window.Avisos.alTocar(window.Controller._abrirAviso);
   tocar({ notification: { extra: { tipo: 'hoy', primada: id } } });
   check('Tocar el aviso abre esa primada', window.Controller._ui.view === 'detalle' && Store.select.activePrimada().id === id);
+  tocar({ notification: { extra: { tipo: 'rifa', primada: '2027-01' } } });
+  check('Tocar el de la rifa abre la rifa', window.Controller._ui.overlay === 'rifa');
   tocar({ notification: { extra: { tipo: 'pago', primada: id } } });
   check('Tocar el de pago abre su cuenta', window.Controller._ui.overlay === 'cuenta' && window.Controller._ui.cuentaPid === be);
   click('[data-act="close-overlay"]');

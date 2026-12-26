@@ -209,3 +209,38 @@ test('N14 — Perfil: doble toque, "atrás", foco del interruptor y lugar en la 
   const sw = page.locator('[data-act="toggle-letra"]');
   if (await sw.count()) { await sw.focus(); await page.keyboard.press('Space'); expect(await page.evaluate(() => document.activeElement.dataset.act)).toBe('toggle-letra'); await page.keyboard.press('Space'); await expect(sw).toHaveAttribute('aria-checked', 'false'); }
 });
+
+test('N20 — el último pago cierra la cuenta y otro toque lo deshace; la fila no se corre', async ({ page }) => {
+  await abrirApp(page); const { p, ids } = await sembrar(page); await entrarDetalle(page, p); await page.waitForTimeout(500);
+  const c = page.locator(`.bal-pay[data-pid="${ids[2]}"]`), y0 = (await c.boundingBox()).y;
+  await c.click(); await expect(page.locator('.toast')).toContainText('la cuenta quedó cerrada'); expect((await prim(page)).estado).toBe('cerrada');
+  await page.waitForTimeout(400); expect(Math.abs((await c.boundingBox()).y - y0)).toBeLessThan(2);
+  await c.click(); await expect(page.locator('.toast')).toContainText('La cuenta se reabrió');
+  const q = await prim(page); expect(q.estado).toBe('abierta'); expect(q.asistencias.find(a => a.personaId === ids[2]).pagado).toBe(false);
+});
+
+test('N20b — cerrada a mano: desmarcar a otra persona no la reabre', async ({ page }) => {
+  page.on('dialog', d => d.accept());
+  await abrirApp(page); const { p, ids } = await sembrar(page); await entrarDetalle(page, p); await page.waitForTimeout(500);
+  await page.click(`.bal-pay[data-pid="${ids[2]}"]`); await page.waitForTimeout(500);
+  await page.click('.cerrar-link'); await page.waitForTimeout(500); expect((await prim(page)).estado).toBe('abierta');
+  await page.locator('[data-act="cerrar-primada"]').first().click(); await page.waitForTimeout(500);
+  await page.click(`.bal-pay[data-pid="${ids[1]}"]`); expect((await prim(page)).estado).toBe('cerrada');
+});
+
+test('N21b — quien pagó antes y debe la de hoy no lee "Todo pagado"', async ({ page }) => {
+  await abrirApp(page); const { ids } = await sembrar(page);
+  await ev(page, i => { const A = window.Store.actions, h = window.Util.diaDeFiesta(); A.createPrimada({ principalId: i[0], mesContable: h.slice(0, 7), fecha: h, asistentes: [i[1]] }); Object.assign(window.Controller._ui, { yo: i[1], overlay: 'cuenta', cuentaPid: i[1], view: 'home' }); A.seleccionarPrimada(window.Store.select.state().primadas[0].id); }, ids);
+  await expect(page.locator('.cuenta-ok')).toContainText('primadas anteriores'); await expect(page.locator('.cuenta-ya')).toHaveCount(1);
+});
+
+test('N21 — "Al día" abre lo que ya pagaste, con su detalle, y "atrás" lo cierra', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await abrirApp(page); const { p, ids } = await sembrar(page, { Ana: 'Maximiliana Montenegro' });
+  await ev(page, i => { window.Controller._ui.yo = i; window.Store.actions.seleccionarPrimada(window.Store.select.state().primadas[0].id); }, ids[1]); await irHome(page); await page.waitForTimeout(400);
+  const b = page.locator('button.yo-aldia'); expect((await b.boundingBox()).height).toBeGreaterThanOrEqual(44); await b.click();
+  await expect(page.locator('.cuenta-ok')).toContainText('Todo pagado'); await page.waitForTimeout(400);
+  const f = page.locator(`[data-act="cuenta-detalle"][data-id="${p}"]`); await f.click(); await expect(page.locator('.pagar-desglose')).toContainText('Poker');
+  expect(await ev(page, () => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.goBack(); await expect(page.locator('#overlay')).toBeHidden();
+});

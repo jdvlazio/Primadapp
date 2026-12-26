@@ -746,6 +746,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   se abrió la app: por eso el de pago PREGUNTA y no dice cifra. Al salir de la app se programan ya, sin espera. Antes del permiso del teléfono sale UNA vez la hoja
   "¿Te avisamos de las primadas?" (`avisosSheet`): al elegir el nombre, al responder, tras "Ya pagué" o al abrir la app si ya tenía nombre (nunca en plena fiesta). "Ahora no" no insiste; se
   prenden y apagan en el Perfil. **En cascada** (Juan, 22 dic 2026; `siguientePregunta`): mirar no pide nada; al escribir pide correo → se cumple lo que tocó → quién sos → avisos.
+  **La rifa** (Juan, 26 dic 2026), solo a ahorradores: el día 1 (salen los números) y el día que juega, con su número si el celular ya lo vio (si no, "Mirá tu número"). Con la fecha sin confirmar no se dice "Hoy juega".
   Llegada real confirmada por Juan en iPhone (22 dic 2026); en Android falta.
 - **TUS GANANCIAS (dic 2026).** Ficha del inicio, solo para quien ya entró a un reparto → hoja con cada primada cerrada, las que faltan por
   cerrar y la ganancia del fondo (`select.gananciasDe`; año más reciente con algo; estado de ENTONCES).
@@ -800,6 +801,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
     En Playwright, dos controles distintos en el mismo punto necesitan 360 ms entre clics.
   - Cambiar de anfitrión **confirma** con los dos nombres; cambiar el estado de alguien en la primada avisa con toast; la
     ronda a quien ya pagó lo NOMBRA en el aviso (no lo vuelve a poner en deuda: eso lo decide el anfitrión).
+- **LO QUE YA PAGASTE (Juan, 26 dic 2026; `select.pagadasDe`):** "Al día" en el saludo es un botón que abre tu cuenta con lo pagado en cada primada; tocar una muestra el detalle. No suma nada al inicio.
 - **LA CUENTA DE CADA PERSONA (oct 2026).** "Por cobrar" del home es la lista **por persona**
   (`deudoresPorPersona`) → hoja `cuenta` (`cuentaDe`): lo que debe en cada primada, la llave Bre-B del anfitrión de
   CADA una, "Ya pagué" por primada y "Enviar cuenta de cobro" con un link `?cuenta=<id>` que abre esa hoja (el
@@ -853,6 +855,9 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   la topbar ni en Configurar— porque el Balance es la superficie del final de la noche. La **confirmación NOMBRA
   la deuda**: *"¿Cerrar la cuenta? Quedan $X por cobrar — los pagos se siguen registrando."* El banner verde se
   conserva como **atajo feliz**.
+- **EL ÚLTIMO PAGO CIERRA LA CUENTA (Juan, 26 dic 2026; `setPagado`, `pagar` en el controller).** Solo si la primada ya está en cobro (nunca en plena fiesta) y desde cualquier lugar donde se marque.
+  Deshacer ese pago en el mismo celular la reabre (`ui.autoCerrada`); la cerrada a mano no se reabre sola.
+  La nube manda: al enviar ese cierre se vuelve a mirar la primada (`cierreReal` en `js/api.js`); si alguien debe, entra solo el pago y se avisa "Alguien todavía debe: la cuenta sigue abierta". Dos últimos pagos a la vez en dos celulares pueden dejarla abierta: queda el botón de siempre.
 - **"Cerrada"** congela la cuenta del evento pero **sigue aceptando abonos**.
 - **CICLO DE VIDA SIMPLIFICADO — `estado:'abierta' | 'cerrada'` (el `'programada'` se ELIMINÓ):** una primada
   siempre se crea **abierta**. No hay un estado separado "agendada": una primada recién creada sin consumos y una

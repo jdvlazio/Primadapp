@@ -1240,6 +1240,31 @@ section('Avisos: qué se le avisa a cada quien');
   check('Sin elegir quién soy: nada', t(null) === '' && t('-') === '');
 }
 
+section('La rifa avisa, el último pago cierra y lo que ya pagaste');
+{
+  const A = Store.actions, S = Store.select, { Util } = require(JS('util.js')); A.replaceState(null);
+  const an = A.addPersona({ nombre: 'Ana', estado: 'ahorrador' }), be = A.addPersona({ nombre: 'Beto', estado: 'ahorrador' }), ca = A.addPersona({ nombre: 'Caro', estado: 'invitado' });
+  const y = +Util.currentMonth().slice(0, 4) + 1, mes = y + '-04', st = S.state(), t = (p, d) => S.avisosDe(p, d).map(a => a.tipo).join();
+  st.rifas = [{ id: mes, fecha: y + '-04-24', segura: true, numeros: {}, sorteo: null }];
+  check('Sin números todavía: avisa el 1 y el día que juega', t(be) === 'rifaNumeros,rifa' && S.avisosDe(be).map(a => new Date(a.cuando).getDate()).join() === '1,24' && S.avisosDe(be).every(a => new Date(a.cuando).getHours() === 11));
+  check('A un invitado no le avisa la rifa', t(ca) === '');
+  st.rifas[0].segura = false; check('Fecha sin confirmar: no dice "Hoy juega"', t(be) === 'rifaNumeros'); st.rifas[0].segura = true;
+  st.rifas[0].numeros = { [be]: '47' }; check('Con números: solo el día que juega, con el suyo', t(be) === 'rifa' && S.avisosDe(be)[0].numero === '47');
+  check('Ahorrador que entró después y no tiene número: nada', t(an) === '');
+  st.rifas.push({ id: y + '-05', fecha: y + '-05-29', segura: true, numeros: {}, sorteo: null }); check('El aviso abre la rifa de SU mes', S.rifa(be, y + '-05').mes === y + '-05' && S.rifa(be).mes === mes); st.rifas.pop();
+  st.rifas[0].sorteo = { numero: '1247', fecha: y + '-04-24' }; check('Ya jugó: nada', t(be) === ''); st.rifas = [];
+  const P = x => S.state().primadas.find(p => p.id === x), id = A.createPrimada({ principalId: an, mesContable: '2020-03', fecha: '2020-03-14' }); A.addAsistencia(id, be); A.addAsistencia(id, ca);
+  A.setPagado(id, be, true); check('Falta alguien: sigue abierta', P(id).estado === 'abierta');
+  check('El último pago la cierra', A.setPagado(id, ca, true) === 'cerrada' && P(id).estado === 'cerrada');
+  A.setCover('ahorrador', 99000); check('Cerrada sola: su cover queda sellado', S.totalAsistencia(P(id), P(id).asistencias.find(a => a.personaId === be)) < 99000);
+  check('Deshacer ese pago la reabre', A.setPagado(id, ca, false, { reabrir: true }) === 'reabierta' && P(id).estado === 'abierta');
+  A.cerrarPrimada(id); A.setPagado(id, ca, false); check('Cerrada a mano: desmarcar no la reabre', P(id).estado === 'cerrada');
+  const hoy = A.createPrimada({ principalId: an, mesContable: Util.mesDeFiesta(), fecha: Util.diaDeFiesta() }); A.addAsistencia(hoy, be);
+  A.setPagado(hoy, be, true); check('En plena fiesta no se cierra sola', P(hoy).estado === 'abierta');
+  check('Lo que pagó, de la más nueva a la más vieja', S.pagadasDe(be).map(x => x.primada.id).join() === [hoy, id].join());
+  check('Ni lo que debe ni lo que organizó', S.pagadasDe(ca).length === 0 && S.pagadasDe(an).length === 0);
+}
+
 section('v9: aviso de pago y entrega al Tesorero');
 {
   const A = Store.actions, S = Store.select, U = globalThis.Util || require('../js/util.js').Util, P = x => S.state().primadas.find(p => p.id === x);

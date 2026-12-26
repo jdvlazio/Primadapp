@@ -88,10 +88,22 @@ async function cierre(n, x) { await x.m.correr(30000); const p = x.nube(); if (p
   x = await mundo(); x.b.falla = q => q.op === 'select' ? '500' : null; x.b.matar(); await x.b.abrir(P); check('si falla la lectura, la app lo sabe', x.b.api.leyoNube() === false); x.b.falla = null; x.b.alDia(); await cierre('al volver a leer', x); check('y se entera al volver', x.b.api.leyoNube());
   x = await mundo(); x.b.falla = q => q.op === 'insert' ? 'cuelga' : null; x.b.A.changeItem(P, 'beto', 'ron', 1); await x.m.correr(5000); x.b.falla = null; await x.m.correr(60000); check('un pedido que nunca responde no traba la cola', x.nube().consumos.length === 5 && !x.b.api.queueState().pendientes, x.b.api.queueState());
 
+  console.log('\nEl último pago cierra la cuenta, con lo que hay en la nube');
+  const dia = async () => { const m = new Mundo({ hoy: '2026-12-20T12:00:00-05:00' }), a = m.cel('A', { admin: true }), b = m.cel('B'); m.sembrar(cp(EST)); await a.abrir(P); await b.abrir(P); return { m, a, b, nube: () => servidor(m).primadas[0] }; };
+  x = await dia(); for (const i of ['beto', 'caro', 'dani']) x.b.A.setPagado(P, i, true); await x.m.correr(5000);
+  check('se cierra en los dos', x.nube().estado === 'cerrada' && x.a.p(P).estado === 'cerrada' && !difs(x.m).length);
+  x = await dia(); x.a.A.setPagado(P, 'beto', true); x.a.A.setPagado(P, 'caro', true); await x.m.correr(3000); x.b.corte(); x.a.A.setPagado(P, 'caro', false); await x.m.correr(3000);
+  x.b.A.setPagado(P, 'dani', true); x.b.vuelve(); await x.m.correr(30000);
+  check('un celular atrasado no cierra una cuenta con deuda, pero su pago entra', x.nube().estado === 'abierta' && x.nube().asistencias.find(q => q.personaId === 'dani').pagado && /todavía debe/.test(x.b.avisos.join()) && !difs(x.m).length, x.b.avisos);
+  x = await dia(); for (const i of ['beto', 'caro', 'dani']) x.b.A.setPagado(P, i, true); await x.m.correr(3000); x.b.corte(); x.b.A.setPagado(P, 'dani', false, { reabrir: true }); x.b.vuelve(); await x.m.correr(20000);
+  check('deshacerlo sin señal la deja abierta y debiendo', x.nube().estado === 'abierta' && !x.nube().asistencias.find(q => q.personaId === 'dani').pagado && !difs(x.m).length);
+  x = await mundo(); x.b.corte(); x.a.A.setCover({ ahorrador: 30000 }); await x.m.correr(12 * 3600e3); for (const i of ['beto', 'caro', 'dani']) x.b.A.setPagado(P, i, true); x.b.vuelve(); await x.m.correr(40000);
+  check('se cierra con el cover de la nube, no con el que recordaba', x.nube().estado === 'cerrada' && x.nube().cover.ahorrador === 30000 && !difs(x.m).length, x.nube().cover);
+
   console.log('\nAl azar: tres celulares, cortes de señal y todo a la vez');
   let malas = [];
-  for (let sem = 1; sem <= 25; sem++) {
-    const m = new Mundo({ seed: sem }), cs = ['A', 'B', 'C'].map(n => m.cel(n, { admin: n === 'A' })); m.sembrar(cp(EST)); for (const q of cs) await q.abrir(P);
+  for (let sem = 1; sem <= 40; sem++) {   // desde la 26 es el día siguiente: ahí el último pago cierra sola la cuenta
+    const m = new Mundo(sem > 25 ? { seed: sem, hoy: '2026-12-20T12:00:00-05:00' } : { seed: sem }), cs = ['A', 'B', 'C'].map(n => m.cel(n, { admin: n === 'A' })); m.sembrar(cp(EST)); for (const q of cs) await q.abrir(P);
     const el = v => v[Math.floor(m.r() * v.length)];
     for (let i = 0; i < 60; i++) {
       const q = el(cs), p = q.p(P), k = m.r(); if (!p) break; const a = el(p.asistencias), pr = el(p.productos);
@@ -109,6 +121,6 @@ async function cierre(n, x) { await x.m.correr(30000); const p = x.nube(); if (p
     cs.forEach(q => { if (q.red !== 'ok') q.vuelve(); }); await m.correr(60000);
     const p = servidor(m).primadas[0], d = difs(m); if (!cuadra(m, p)) d.push('no cuadra'); if (d.length) malas.push([sem, d]);
   }
-  check('25 noches distintas terminan cuadradas y con todos viendo lo mismo', !malas.length, malas.slice(0, 4));
+  check('40 noches distintas terminan cuadradas y con todos viendo lo mismo', !malas.length, malas.slice(0, 4));
   console.log(`\nCELULARES: ${pass} pasaron, ${fail} fallaron`); process.exit(fail ? 1 : 0);
 })();

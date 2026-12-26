@@ -410,7 +410,7 @@ encabezado ya lo dice → `enLista(p)`, "Sofía"; y cada deudor dice la fecha (`
 **Regla (dic 2026):** el inicio se había llenado de renglones porque cada mejora sumaba uno. Ahora es **saludo + UNA tarjeta grande + fichas**,
 y cabe en una pantalla. ⚠️ **Lo nuevo no suma un renglón:** o es un momento de la tarjeta, o reemplaza una ficha, o vive un toque adentro.
 
-**Saludo** (`.ini-hola`, 22px): "Hola, X" y a la derecha "✓ Al día". Si hay fiesta y además deuda de antes: "Debés $X ›" en ámbar (`.yo-debe`).
+**Saludo** (`.ini-hola`, 22px): "Hola, X" y a la derecha "✓ Al día ›" (botón de 44px: abre lo que ya pagaste). Si hay fiesta y además deuda de antes: "Debés $X ›" en ámbar (`.yo-debe`).
 
 **La tarjeta grande** (`momentoCard`, `.mom`, alto mínimo 236px): muestra lo primero que aplique (`Store.select.momento`):
 1. **vivo**: "● Hoy", nombre, "Lo tuyo: 🍺 ×3" (más de 3 productos → los 2 mayores y `+N`), **Apuntar** + total. 2. **debes**: "Tu cuenta", monto a 48px

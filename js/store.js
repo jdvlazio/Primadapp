@@ -427,6 +427,12 @@
   // Api compara y mezcla filas con la MISMA forma que usa el modelo.
   if (Api && Api.usarNormalizador) Api.usarNormalizador(p => migrate({ settings: state ? state.settings : null, personas: [], primadas: [p] }).primadas[0]);
 
+  if (Api && Api.usarSello) Api.usarSello(function (p, vigente) {
+    if (!p.coverPropio && vigente) p.cover = Object.assign({}, vigente);
+    p.coverPropio = true;   // que las cuentas usen ESE cover y no el que recuerda este celular
+    return select.primadaIncompleta(p) || select.informePrincipal(p).saldoPendiente > 0 ? null : p.cover;
+  });
+
   // load() ASYNC: hidrata el AppState desde Api (Supabase o espejo local) y le aplica migrate()
   // (reusa el normalizador tolerante). Superpone el activePrimadaId local. Nunca rompe al cargar.
   async function load() {
@@ -712,6 +718,15 @@
     // LA CUENTA DE UNA PERSONA: lo que debe en cada primada (con su anfitrión). Mismo universo que
     // deudasPendientes (solo las que están en cobro): así la fila del home y la hoja dicen la misma cifra, y no se
     // ofrece "Ya pagué" sobre una cuenta que sigue creciendo (pago binario: escondería lo apuntado después).
+    // Lo que YA PAGÓ, de la más reciente a la más vieja. Sin las que organizó (ahí no se paga a sí mismo) ni las de $0.
+    pagadasDe(personaId) {
+      const dia = p => p.fecha || mesAncla(p);
+      return (state.primadas || [])
+        .filter(p => !select.primadaIncompleta(p) && p.organizadorPrincipalId !== personaId)
+        .map(p => { const a = (p.asistencias || []).find(x => x.personaId === personaId); return a && a.pagado ? { primada: p, asistencia: a, total: select.totalAsistencia(p, a) } : null; })
+        .filter(x => x && x.total > 0)
+        .sort((a, b) => String(dia(b.primada)).localeCompare(String(dia(a.primada))));
+    },
     cuentaDe(personaId) {
       return (state.primadas || [])
         .filter(p => !select.primadaIncompleta(p) && p.organizadorPrincipalId !== personaId)
@@ -791,6 +806,14 @@
         if (p.estado === 'abierta') poner('hoy', 0);
         if (!select.primadaIncompleta(p) && select.saldoDe(p, a) > 0) poner('pago', 1);   // sin cover y sin consumos no hay nada que pagar
       });
+      // LA RIFA, solo a los ahorradores: el día 1 (salen los números) y el día que juega. Nada mientras la fecha no esté confirmada.
+      const yo = select.persona(personaId);
+      if (yo.estado === 'ahorrador' && !yo.oculta) (state.rifas || []).forEach(r => {
+        const poner = (tipo, dia) => { const [y, m, d] = dia.split('-').map(Number), c = new Date(y, m - 1, d, 11).getTime(); if (c > t) sale.push({ tipo, rifa: r, numero: r.numeros[personaId] || null, cuando: c }); };
+        const hay = Object.keys(r.numeros).length > 0;
+        if (!hay) poner('rifaNumeros', r.id + '-01');
+        if (r.segura && !r.sorteo && (!hay || r.numeros[personaId])) poner('rifa', r.fecha);
+      });
       return sale.sort((x, y) => x.cuando - y.cuando);
     },
     // A quién vale la pena esperar: los ahorradores y quienes fueron a alguna de las dos últimas primadas. No todo el
@@ -822,10 +845,10 @@
     // Tesorero, la que viene si ya tiene día, el recap ya visto, la que viene sin día y, si no hay ninguna, la última.
     // LA RIFA de los ahorradores: la del mes con números y, si todavía no hay, la que se anunció. null = no hay ninguna.
     // El día termina a las 6 a. m., como en las primadas: el resultado llega pasadas las 11 p. m.
-    rifa(personaId) {
+    rifa(personaId, mes) {   // mes: la que nombra un aviso del celular
       const l = (state && state.rifas) || [], hoy = Util.diaDeFiesta(), ayer = new Date(Date.parse(hoy) - 864e5).toISOString().slice(0, 10), con = l.filter(r => Object.keys(r.numeros).length);
       // La que jugó ayer manda aunque ya haya números nuevos: si juega el último día del mes, el resultado se ve igual.
-      const r = con.find(x => x.fecha === ayer) || con[con.length - 1] || l[l.length - 1];
+      const r = (mes && l.find(x => x.id === mes)) || con.find(x => x.fecha === ayer) || con[con.length - 1] || l[l.length - 1];
       if (!r) return null;
       const sig = l.find(x => x.id > r.id), quien = r.sorteo && Object.keys(r.numeros).find(i => r.numeros[i] === r.sorteo.numero.slice(-2));
       return { mes: r.id, fecha: r.fecha, segura: r.segura, numeros: r.numeros, sorteo: r.sorteo, numero: r.numeros[personaId] || null, ganador: quien || null, gane: !!quien && quien === personaId,
@@ -1005,6 +1028,7 @@
   };
 
   /* ---------- Acciones (único punto que muta; hacen cumplir invariantes) ---------- */
+  function sellarCierre(p) { if (!p.coverPropio) p.cover = { ...state.settings.cover }; p.estado = 'cerrada'; }
   const actions = {
     // ----- personas -----
     addPersona({ nombre, estado, breB } = {}) {
@@ -1140,7 +1164,7 @@
     },
     // Al CERRAR se SELLA el cover vigente en el snapshot (historia congelada): de ahí en más coverDe usa
     // primada.cover, ya no settings. Antes de cerrar, una abierta deriva del cover vigente (ver coverDe).
-    cerrarPrimada(id) { const p = findPrimada(id); if (!p) return; if (!p.coverPropio) p.cover = { ...state.settings.cover }; p.estado = 'cerrada'; commit({ kind: 'primada', id }); },
+    cerrarPrimada(id) { const p = findPrimada(id); if (!p) return; sellarCierre(p); commit({ kind: 'primada', id }); },
     // Reabrir conserva el cover con que se cerró (si no, tomaba el de hoy y al cerrar de nuevo se perdía el original).
     reabrirPrimada(id) { const p = findPrimada(id); if (!p) return; if (p.estado === 'cerrada') p.coverPropio = true; p.estado = 'abierta'; commit({ kind: 'primada', id }); },
     borrarPrimada(id) {
@@ -1328,8 +1352,15 @@
     setPagado(primadaId, personaId, valor, opts) {
       const p = findPrimada(primadaId); if (!p) return;
       const a = p.asistencias.find(x => x.personaId === personaId); if (!a) return;
+      const debia = select.informePrincipal(p).saldoPendiente > 0;
       a.pagado = !!valor; a.aviso = a.pagado && opts && opts.aviso ? Util.diaDeFiesta() : null;
-      commit({ kind: 'primada', id: primadaId });
+      // El ÚLTIMO pago cierra la cuenta (Juan, 26 dic 2026), pero solo si ya está en cobro: en plena fiesta se sigue apuntando.
+      // `reabrir`: deshacer ese mismo pago la deja como estaba.
+      let paso = null;
+      if (a.pagado && debia && p.estado === 'abierta' && !select.primadaIncompleta(p) && select.enCobro(p) && select.informePrincipal(p).saldoPendiente === 0) { sellarCierre(p); paso = 'cerrada'; }
+      else if (!a.pagado && opts && opts.reabrir && p.estado === 'cerrada') { if (['ahorrador', 'invitado'].some(k => p.cover[k] !== state.settings.cover[k])) p.coverPropio = true; p.estado = 'abierta'; paso = 'reabierta'; }
+      commit({ kind: 'primada', id: primadaId, auto: paso === 'cerrada' });
+      return paso;
     },
     // La ganancia se le entregó al Tesorero (o se deshace). Guarda CUÁNTO: si la cuenta cambia después, vuelve a quedar pendiente.
     setEntrega(primadaId, valor) {

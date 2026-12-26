@@ -336,7 +336,20 @@
     Object.keys(sombras).forEach(function (k) { delete sombras[k]; });
     (primadas || []).forEach(function (p) { sombras[p.id] = copia(primadaToRow(p)); });
   }
+  let sello = function () { return null; };   // lo pasa el Store: con lo que hay en la nube, ¿todos pagaron? → el cover con que se cierra, o null
+  // CIERRE AUTOMÁTICO del último pago: lo decidió un celular que puede estar atrasado. Se vuelve a mirar con lo que hay en la nube
+  // (gente, consumos y cover): si alguien debe, entra solo el pago y la cuenta sigue abierta.
+  async function cierreReal(fila, patch) {
+    const q = copia(patch); delete q.cols.estado; if (q.data) delete q.data.cover;
+    if (fila.estado === 'cerrada') return { patch: q };
+    const cons = await leerConsumos(function (x) { return x.eq('primada_id', fila.id); });
+    const aj = ((await run(client.from('settings').select('*'), 'q.leer.settings')).data[0] || {}).data || {};
+    const p = rowToPrimada(aplicarParche(fila, q, cons.length > 0).fila); p.consumos = cons.map(rowToConsumo);
+    const cover = sello(p, aj.cover); if (!cover) return { patch: q, debe: true };
+    q.cols.estado = 'cerrada'; q.data = Object.assign({}, q.data, { cover: cover }); return { patch: q };
+  }
   async function guardarParche(o) {
+    const pedido = o.patch;
     let previa;
     for (let i = 0; i < 6; i++) {
       const leida = (await run(client.from('primadas').select('*').eq('id', o.id), 'q.leer.primadas')).data[0];
@@ -347,6 +360,7 @@
       previa = rev;
       let cons = [];
       if (o.patch.noVan && o.patch.noVan.add.length) cons = (await run(client.from('consumos').select('id').eq('primada_id', o.id).limit(1), 'q.leer.consumos')).data || [];
+      const c = o.auto ? await cierreReal(filaNormal(leida), pedido) : null; if (c) o.patch = c.patch;
       const r = aplicarParche(filaNormal(leida), o.patch, cons.length > 0), fila = r.fila;
       fila.data = Object.assign({}, leida.data, fila.data);   // lo que una versión más nueva guarde en el PRIMER nivel se conserva (dentro de una asistencia o producto, no)
       fila.data.rev = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -354,7 +368,7 @@
       let q = client.from('primadas').update(fila).eq('id', o.id);
       q = rev ? q.eq('data->>rev', rev) : q.is('data->>rev', null);
       const w = await run(q.select('id'), 'q.update.primadas');
-      if (w.data && w.data.length) { if (r.quito) rechazar({ t: 'congelado' }); if (r.tarde) rechazar({ t: 'tarde' }); return; }
+      if (w.data && w.data.length) { if (r.quito) rechazar({ t: 'congelado' }); if (r.tarde) rechazar({ t: 'tarde' }); if (c && c.debe) rechazar({ t: 'debe' }); return; }
     }
     throw new Error('muchos cambios a la vez');   // no es definitivo: se reintenta
   }
@@ -421,6 +435,7 @@
       : r.some(function (o) { return o.t === 'con-consumos'; }) ? 'Alguien apuntó en esa primada mientras tanto: no se eliminó'
       : n ? 'La cuenta ya estaba cerrada: no ' + (n === 1 ? 'quedó 1 consumo' : 'quedaron ' + n + ' consumos')
       : r.some(function (o) { return o.t === 'congelado'; }) ? 'La cuenta ya estaba cerrada: ese cambio no quedó'
+      : r.some(function (o) { return o.t === 'debe'; }) ? 'Alguien todavía debe: la cuenta sigue abierta'
       : r.some(function (o) { return o.t === 'tarde'; }) ? 'La primada ya empezó, o esa persona ya organiza o pagó: sigue en la lista'
       : r.some(function (o) { return (o.t === 'primadas' && o.op !== 'delete') || o.t === 'lugares'; }) ? 'Esa primada ya no está: el cambio no quedó'
       : 'Ese cambio solo lo puede hacer quien administra la app';
@@ -438,7 +453,7 @@
     if (kind === 'primada') { if (del) delete sombras[id]; if (del) return { t: 'primadas', op: 'delete', id, vistos: target.vistos }; const p = (state.primadas || []).find(x => x.id === id); if (!p) return null;
       const fila = copia(primadaToRow(p)), antes = sombras[id]; sombras[id] = fila;
       if (!antes) return { t: 'primadas', op: 'insert', id, row: copia(fila) };   // nueva
-      const patch = difPrimada(antes, fila); return patch ? { t: 'primadas', op: 'patch', id, patch } : null; }
+      const patch = difPrimada(antes, fila); return patch ? Object.assign({ t: 'primadas', op: 'patch', id, patch }, target.auto && patch.cols && patch.cols.estado === 'cerrada' ? { auto: true } : null) : null; }
     if (kind === 'lugar') { const d = (state.lugares || {})[id]; return d ? { t: 'lugares', op: 'upsert', row: { id, direccion: d } } : { t: 'lugares', op: 'delete', id }; }
     if (kind === 'settings') return { t: 'settings', op: 'upsert', row: settingsToRow(state.settings) };
     // Llave Bre-B: RPC que solo toca esa columna (cualquier autenticado). Autocontenida: lleva el valor.
@@ -693,7 +708,7 @@
 
   const Api = {
     init, load, commit, fetchConsumos, fetchApuntadores, perfil, soyPersona, correos, soltarPersona, eliminadas, recuperar, deleteOwnAccount, subscribeConsumos, subscribePresence,
-    subscribeCambios, sombrear, usarNormalizador: function (fn) { normalizar = fn; },
+    subscribeCambios, sombrear, usarNormalizador: function (fn) { normalizar = fn; }, usarSello: function (fn) { sello = fn; },
     onQueueChange, onRechazo, flush, queueState: function () { return { pendientes: cola.length, error: colaError, tipo: colaTipo }; },
     mode: function () { return mode; },
     leyoNube: function () { return leidoDeNube; },

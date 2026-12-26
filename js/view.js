@@ -860,6 +860,7 @@
   }
   // Texto de cada aviso del celular (Store.select.avisosDe dice cuáles). La primada va de título: sirve con cualquier nombre.
   function textoAviso(a) {
+    if (a.rifa) return { titulo: 'La rifa', cuerpo: a.tipo === 'rifaNumeros' ? `Ya salieron los números de ${Util.monthName(a.rifa.id).toLowerCase()}. Mirá el tuyo.` : `Hoy juega. ${a.numero ? 'Tu número es el ' + a.numero : 'Mirá tu número'}.` };
     const cuerpo = a.tipo === 'vas' ? `Es el ${Util.diaMes(a.primada.fecha)}. ¿Vas?`
       : a.tipo === 'hoy' ? (a.primada.hora ? `Es hoy ${Util.aLas(a.primada.hora)}` : 'Es hoy.')
       : '¿Ya pagaste tu cuenta?';
@@ -1093,7 +1094,7 @@
     const a = viva && viva.asistencias.find(x => x.personaId === pid);
     // En plena fiesta la tarjeta es la de hoy: lo que debés de ANTES queda al frente del saludo.
     const der = debe > 0 ? (m.tipo === 'debes' ? '' : `<button class="yo-debe" data-act="open-cuenta" data-pid="${e(pid)}">Debés ${$peso(debe)}${icon('chevron-right', 'sm')}</button>`)
-      : a && S().saldoDe(viva, a) > 0 ? '' : `<span class="yo-aldia">${icon('check', 'sm')}Al día</span>`;
+      : a && S().saldoDe(viva, a) > 0 ? '' : S().pagadasDe(pid).length ? `<button class="yo-aldia" data-act="open-cuenta" data-pid="${e(pid)}">${icon('check', 'sm')}Al día${icon('chevron-right', 'sm')}</button>` : `<span class="yo-aldia">${icon('check', 'sm')}Al día</span>`;
     return `<div class="yo-linea ini-hola"><span class="yo-hola">Hola, ${e(nombrePersona(pid))}</span>${der}</div>`;
   }
   const VECES = ['', 'Una vez', 'Dos veces', 'Tres veces', 'Cuatro veces', 'Cinco veces', 'Seis veces', 'Siete veces', 'Ocho veces', 'Nueve veces', 'Diez veces', 'Once veces', 'Doce veces'];
@@ -1152,7 +1153,7 @@
   const rifaDiaLargo = f => `${enFecha(f, { weekday: 'long' })} ${+f.slice(8)} de ${enFecha(f, { month: 'long' })}`;   // "viernes 29 de enero"
   const mesMin = ym => e(Util.monthName(ym).toLowerCase());
   function rifaSheet(state, ui) {
-    const pid = yoId(ui), r = S().rifa(pid), cab = t => `<div class="sheet"><div class="sheet-head"><div class="sheet-title">${t}</div>
+    const pid = yoId(ui), r = S().rifa(pid, ui && ui.rifaMes), cab = t => `<div class="sheet"><div class="sheet-head"><div class="sheet-title">${t}</div>
         <button class="gear" data-act="close-overlay" aria-label="Cerrar">${icon('x')}</button></div>`;
     if (!r) return cab('La rifa') + '<p class="cfg-hint">Todavía no hay una rifa.</p></div>';
     const l = Object.keys(r.numeros).map(id => ({ id, n: r.numeros[id] })).sort((a, b) => (b.id === pid) - (a.id === pid) || (a.n < b.n ? -1 : 1));
@@ -1320,9 +1321,10 @@
     return que ? 'Lo tuyo: ' + que : S().totalAsistencia(p, a) > 0 ? 'Solo cover' : 'Nada apuntado';
   }
   // Una sola vez y antes del permiso del teléfono, que solo se puede pedir una vez: dice cuántos avisos son y cuáles.
-  function avisosSheet() {
+  function avisosSheet(state, ui) {
+    const yo = yoId(ui) && S().persona(yoId(ui)), rifa = yo && yo.estado === 'ahorrador';
     return `<div class="sheet"><div class="sheet-head"><div class="sheet-title">¿Te avisamos de las primadas?</div></div>
-      <div class="sheet-body"><p class="avisos-txt">Solo tres avisos: si vas, el día de la primada y si ya pagaste.</p>
+      <div class="sheet-body"><p class="avisos-txt">Pocos y puntuales: si vas, el día de la primada${rifa ? ', si ya pagaste y la rifa del mes' : ' y si ya pagaste'}.</p>
         <button class="btn" data-act="avisos-si">Sí, avisame</button>
         <button class="btn ghost" data-act="avisos-no">Ahora no</button></div></div>`;
   }
@@ -1350,6 +1352,10 @@
     // PAGA = la mira quien debe: es suya en este celular, o llegó por el link que le mandaron. Para esa persona lo
     // primero es a dónde pagar; el detalle va debajo, y "Enviar cuenta de cobro" no le sirve de nada.
     const paga = yoId(ui) === pid || ui.cuentaLink === pid;
+    const pagadas = paga && !filas.length ? S().pagadasDe(pid) : [];
+    if (pagadas.length) return `<div class="sheet full">${head(yoId(ui) === pid ? 'Tu cuenta' : e(per.nombre))}<div class="sheet-body"><div class="cuenta-ok">${icon('check')}${state.primadas.some(p => p.estado === 'abierta' && !S().porVenir(p) && p.asistencias.some(a => a.personaId === pid && S().saldoDe(p, a) > 0)) ? 'No tenés pagos pendientes de primadas anteriores' : 'Todo pagado'}</div>
+      ${pagadas.map(({ primada: p, asistencia: a, total }) => { const ab = ui.cuentaAbierta === p.id; return `<button class="cuenta-ya" data-act="cuenta-detalle" data-id="${e(p.id)}" aria-expanded="${ab}">
+        <span class="cuenta-ya-id"><b>${e(primadaDe(p))}</b><span class="muted small">${e(p.fecha ? Util.diaMes(p.fecha) : Util.monthName(p.mesContable))}</span></span><b class="cuenta-ya-n">${$peso(total)}</b>${icon(ab ? 'chevron-down' : 'chevron-right', 'sm')}</button>${ab ? desgloseHTML(p, a, 'bal-row', 'pagar-desglose') : ''}`; }).join('')}</div></div>`;
     if (!filas.length) return `<div class="sheet">${head(yoId(ui) === pid ? 'Tu cuenta' : e(per.nombre))}<div class="sheet-body"><div class="cuenta-ok">${icon('check')}${paga ? 'No tenés pagos pendientes de primadas anteriores' : 'Todo cobrado'}</div></div></div>`;
     const total = filas.reduce((t, x) => t + x.saldo, 0);
     const bloque = ({ primada: p, asistencia: a, saldo }) => {
@@ -1907,7 +1913,7 @@
     else if (ui.overlay === 'ultimo')                          els.overlay.innerHTML = ultimoSheet(state, ui);
     else if (ui.overlay === 'ronda')                           els.overlay.innerHTML = rondaSheet(state, ui);
     else if (ui.overlay === 'yo')                              els.overlay.innerHTML = yoSheet(state, ui);
-    else if (ui.overlay === 'avisos')                          els.overlay.innerHTML = avisosSheet();
+    else if (ui.overlay === 'avisos')                          els.overlay.innerHTML = avisosSheet(state, ui);
     else if (ui.overlay === 'rifa')                            els.overlay.innerHTML = rifaSheet(state, ui);
     else if (ui.overlay === 'ganancias')                       els.overlay.innerHTML = gananciasSheet(state, ui);
     else if (ui.overlay === 'cobrar')                          els.overlay.innerHTML = cobrarSheet(state, ui);

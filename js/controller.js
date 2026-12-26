@@ -149,6 +149,13 @@
   // Tras redibujar, el foco vuelve al mismo control (teclado y lectores de pantalla).
   function refoco(act) { const n = document.querySelector(`#overlay [data-act="${act}"]`); if (n) n.focus({ preventScroll: true }); }
   function enfocar(id) { setTimeout(() => { const n = document.getElementById(id); if (n) n.focus(); }, 50); }
+  // Marca o desmarca un pago. El último cierra la cuenta (lo decide el Store): devuelve la frase que lo dice en el aviso.
+  // Deshacerlo acá mismo la reabre: un toque equivocado no puede dejar la cuenta cerrada.
+  function pagar(id, pid, valor) {
+    const paso = Store.actions.setPagado(id, pid, valor, { aviso: esPropio(pid), reabrir: ui.autoCerrada === id + '|' + pid });
+    if (paso) ui.autoCerrada = paso === 'cerrada' ? id + '|' + pid : null;
+    return paso === 'cerrada' ? '. Todos pagaron: la cuenta quedó cerrada' : paso === 'reabierta' ? '. La cuenta se reabrió' : '';
+  }
   // ¿El pago lo está marcando quien debe? (es su celular, o llegó por su link personal)
   function esPropio(pid) { return ui.yo === pid || (ui.overlay === 'cuenta' && ui.cuentaLink === pid); }
   // Con cuánto se vio PAGADA cada cuenta abierta: si hoy suma más, pidió algo después (acá, en una ronda o en otro celular).
@@ -361,7 +368,7 @@
   function avisosYa() {
     clearTimeout(avisosTimer);
     if (!Avisos || !Avisos.hay() || !yaCargo || (Avisos.pref() === 'si' && !Store.select.state().primadas.length)) return;   // sin datos no se sabe nada: no se borra lo ya programado
-    Avisos.sincronizar(Store.select.avisosDe(ui.yo || elegidoAntes()).map(a => Object.assign({ tipo: a.tipo, primadaId: a.primada.id, cuando: a.cuando }, View.textoAviso(a))));
+    Avisos.sincronizar(Store.select.avisosDe(ui.yo || elegidoAntes()).map(a => Object.assign({ tipo: a.tipo, primadaId: a.rifa ? a.rifa.id : a.primada.id, cuando: a.cuando }, View.textoAviso(a))));
   }
   // La hoja "¿Te avisamos?" sale UNA vez y explica antes de que el teléfono pida el permiso. Cerrarla es "Ahora no".
   function ofrecerAvisos(pid) {
@@ -376,10 +383,13 @@
     if (trasEntrar && sesionActiva && !ui.yo && !ui.yoEspera && !ui.yoPropuesto && Store.select.state().personas.length) { ui.overlay = 'yo'; rerender(); return; }
     ofrecerAvisos(ui.yo);
   }
+  let rifaDelAviso = null;
   function abrirAviso(x) {
-    if (!yaCargo) { if (x.tipo === 'pago') cuentaDelLink = ui.yo || elegidoAntes(); else primadaDelLink = x.primada; return; }   // la app arrancó con el toque
+    const rifa = /^rifa/.test(x.tipo);
+    if (!yaCargo) { if (rifa) rifaDelAviso = x.primada; else if (x.tipo === 'pago') cuentaDelLink = ui.yo || elegidoAntes(); else primadaDelLink = x.primada; return; }   // la app arrancó con el toque
     if (ui.recap) { ui.recap = null; root.Recap.cerrar(); }   // tapaba lo que el aviso vino a mostrar
     if (x.tipo === 'pago') { ui.cuentaDesde = null; ui.overlay = 'cuenta'; ui.cuentaPid = ui.cuentaLink = ui.yo || elegidoAntes(); rerender(); return; }
+    if (rifa) { ui.overlay = 'rifa'; ui.rifaMes = x.primada; rerender(); return; }
     ui.overlay = null;
     // Directo, sin pasar por el inicio: volverHome() deja un "atrás" en camino que cerraba la primada recién abierta.
     if (Store.select.state().primadas.some(p => p.id === x.primada)) { entrarDetalle(x.primada); return; }
@@ -801,11 +811,11 @@
           ? '¿Cerrar la cuenta? Quedan ' + Util.peso(pend) + ' por cobrar — los pagos se siguen registrando.'
           : '¿Cerrar la cuenta?';
         if (!root.confirm || root.confirm(msg)) {
-          A.cerrarPrimada(id); resetBalancePanel(); ui.overlay = null; ui.primadaMenuId = null; View.toast('Cuenta cerrada'); rerender();
+          ui.autoCerrada = null; A.cerrarPrimada(id); resetBalancePanel(); ui.overlay = null; ui.primadaMenuId = null; View.toast('Cuenta cerrada'); rerender();
         }
         return;
       }
-      case 'reabrir-primada':  A.reabrirPrimada(id); resetBalancePanel(); ui.overlay = null; ui.primadaMenuId = null; View.toast('Cuenta reabierta'); rerender(); return;
+      case 'reabrir-primada':  ui.autoCerrada = null; A.reabrirPrimada(id); resetBalancePanel(); ui.overlay = null; ui.primadaMenuId = null; View.toast('Cuenta reabierta'); rerender(); return;
       case 'borrar-primada':
         const pB = (Store.select.state().primadas || []).find(x => x.id === id);
         const nB = pB ? String(pB.nombre || '').replace(/^primada\s+/i, '').trim() : '';
@@ -1006,16 +1016,16 @@
       case 'open-pagar':    ui.overlay = 'pagar'; ui.pagarPid = pid; rerender(); return;
       case 'marcar-pagado': {
         const antes = Store.select.informePrincipal(Store.select.activePrimada()).saldoPendiente;
-        A.setPagado(prm, pid, true, { aviso: esPropio(pid) }); ui.overlay = null; ui.pagarPid = null;
+        const fin = pagar(prm, pid, true); ui.overlay = null; ui.pagarPid = null;
         const nom = nomDe(pid, 'Alguien');   // confirmación VISIBLE: saldó su cuenta
-        View.toast('✓ ' + nom + ' pagó ' + Util.peso(totalDe(pid)), 'ok');
+        View.toast('✓ ' + nom + ' pagó ' + Util.peso(totalDe(pid)) + fin, 'ok');
         // Si este pago SALDÓ la última deuda (saldoPendiente >0 → 0): cierra la ficha del asistente,
         // COLAPSA la sección Asistentes y DESPLIEGA el Balance —el documento de cierre. Acordeones simétricos.
         const despues = Store.select.informePrincipal(Store.select.activePrimada()).saldoPendiente;
         if (antes > 0 && despues === 0) { ui.activaPid = null; ui.asisOpen = false; ui.balanceOpen = true; }
         rerender(); return;
       }
-      case 'set-no-pagado': A.setPagado(prm, pid, false); View.toast(nomDe(pid, 'Alguien') + ' vuelve a deber ' + Util.peso(totalDe(pid))); break;
+      case 'set-no-pagado': { const fin = pagar(prm, pid, false); View.toast(nomDe(pid, 'Alguien') + ' vuelve a deber ' + Util.peso(totalDe(pid)) + fin); break; }
       // CHECK de pago en la FILA: un toque marca/desmarca, sin abrir la hoja "Pagar" (que es para QUIEN PAGA,
       // porque necesita la llave). Este es el gesto del ANFITRIÓN chuleando quién pagó. Mismo cierre simétrico
       // que "Ya pagué" cuando se salda al ÚLTIMO deudor: colapsa Asistentes y despliega el Balance.
@@ -1028,12 +1038,12 @@
         if (Date.now() < bloqueoPagoHasta) return;
         const topAntes = b.getBoundingClientRect ? b.getBoundingClientRect().top : null;
         const antes = Store.select.informePrincipal(ap).saldoPendiente;
-        A.setPagado(prm, pid, !eraPagado, { aviso: esPropio(pid) });
+        const fin = pagar(prm, pid, !eraPagado);
         const nom = nomDe(pid, 'Alguien');
         // Con la CIFRA: el riesgo del toque accidental en el Balance se asumió porque "avisa con toast";
         // con el monto a la vista, el error se ve en el momento.
-        if (eraPagado) View.toast(nom + ' vuelve a deber ' + Util.peso(totalDe(pid)));
-        else View.toast('✓ ' + nom + ' pagó ' + Util.peso(totalDe(pid)), 'ok');
+        if (eraPagado) View.toast(nom + ' vuelve a deber ' + Util.peso(totalDe(pid)) + fin);
+        else View.toast('✓ ' + nom + ' pagó ' + Util.peso(totalDe(pid)) + fin, 'ok');
         const despues = Store.select.informePrincipal(Store.select.activePrimada()).saldoPendiente;
         if (!eraPagado && antes > 0 && despues === 0) { ui.activaPid = null; ui.asisOpen = false; ui.balanceOpen = true; }
         rerender();
@@ -1077,13 +1087,14 @@
       case 'toggle-letra':  ui.letra = ui.letra === 'grande' ? 'normal' : 'grande'; try { localStorage.setItem(LETRA_KEY, ui.letra); } catch (_) {} root.__letra(ui.letra === 'grande'); rerender(); refoco(act); return;
       case 'open-recap':    pedirRecap(id); return;
       case 'recap-general': { const an = ui.recapTras; ui.overlay = null; abrirRecap(an, null); return; }
-      case 'open-rifa': ui.overlay = 'rifa'; rerender(); return;
+      case 'open-rifa': ui.overlay = 'rifa'; ui.rifaMes = null; rerender(); return;
       case 'open-ganancias': ui.overlay = 'ganancias'; rerender(); return;
       case 'open-yo':       if (backendOn() && !sesionActiva) { pedirLogin(b, act); return; } ui.yoDesde = ui.overlay === 'ajustes'; ui.overlay = 'yo'; rerender(); return;
       case 'set-yo':        { const an = ui.recapTras; if (an) { ui.overlay = null; abrirRecap(an, pid); } else elegirYo(pid, b); return; }   // el recap se mira sin cuenta: ahí no se une nada
       case 'yo-saltar':     ui.cobrarFijo = null; guardarYo('-', sesionActiva ? ultimoUid : null); ui.overlay = null; rerender(); return;
       case 'open-cobrar':   ui.overlay = 'cobrar'; rerender(); return;
-      case 'open-cuenta':   ui.cuentaDesde = ui.overlay === 'cobrar' ? 'cobrar' : null; ui.overlay = 'cuenta'; ui.cuentaPid = pid; ui.cuentaLink = null; rerender(); return;
+      case 'open-cuenta':   ui.cuentaDesde = ui.overlay === 'cobrar' ? 'cobrar' : null; ui.overlay = 'cuenta'; ui.cuentaPid = pid; ui.cuentaLink = null; ui.cuentaAbierta = null; rerender(); return;
+      case 'cuenta-detalle': ui.cuentaAbierta = ui.cuentaAbierta === id ? null : id; rerender(); refoco(`cuenta-detalle"][data-id="${id}`); return;
       // CÍRCULO de "Por cobrar": el mismo gesto del Balance, sobre la primada de ESA fila (no la activa).
       case 'cobrar-pagado': {
         if (Date.now() < bloqueoPagoHasta) return;
@@ -1092,8 +1103,8 @@
         if (!a) return;
         const era = !!a.pagado, monto = Util.peso(Store.select.totalAsistencia(p, a)), nom = nomDe(pid, 'Alguien');
         const topAntes = b.getBoundingClientRect ? b.getBoundingClientRect().top : null;
-        A.setPagado(id, pid, !era, { aviso: esPropio(pid) });
-        View.toast(era ? nom + ' vuelve a deber ' + monto : '✓ ' + nom + ' pagó ' + monto, era ? undefined : 'ok');
+        const fin = pagar(id, pid, !era);
+        View.toast((era ? nom + ' vuelve a deber ' + monto : '✓ ' + nom + ' pagó ' + monto) + fin, era ? undefined : 'ok');
         rerender();
         if (View.anclarNodo(`.cobrar-pay[data-pid="${pid}"][data-id="${id}"]`, topAntes)) bloqueoPagoHasta = Date.now() + 300;
         return;
@@ -1103,8 +1114,8 @@
         const a = p && (p.asistencias || []).find(x => x.personaId === pid);
         if (!a) return;
         const monto = Store.select.totalAsistencia(p, a);
-        A.setPagado(id, pid, true, { aviso: esPropio(pid) });
-        View.toast('✓ ' + nomDe(pid, 'Alguien') + ' pagó ' + Util.peso(monto), 'ok');
+        const fin = pagar(id, pid, true);
+        View.toast('✓ ' + nomDe(pid, 'Alguien') + ' pagó ' + Util.peso(monto) + fin, 'ok');
         ofrecerAvisos(pid);
         rerender(); return;
       }
@@ -1365,6 +1376,7 @@
     if (recapDelLink && !abrirRecapDelLink(false)) {
       Store.refrescar().then(ok => { if (!ok) View.toast('No pudimos abrir el resumen: revisá la señal', 'err'); abrirRecapDelLink(ok); });
     }
+    if (rifaDelAviso) { if (!ui.overlay) { ui.overlay = 'rifa'; ui.rifaMes = rifaDelAviso; } rifaDelAviso = null; }
     rerender();
     if (ui.view === 'home' && !Store.select.enVivo()) siguientePregunta();   // quien ya eligió su nombre: la próxima vez que abre (nunca en plena fiesta)
     if (root.Api && root.Api.mode() === 'supabase') siFalloLeer(root.Api.leyoNube());
