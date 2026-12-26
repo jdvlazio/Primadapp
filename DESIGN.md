@@ -501,6 +501,8 @@ Arriba, si ya hubo una en esa primada, **"Otra igual"** (`.ronda-otra`: `.btn.gh
 fila. La lista queda fija mientras se ve: lo deshecho se tacha y ofrece "Rehacer"; lo que llega de otro celular se ofrece arriba ("Ver 2 nuevos").
 
 ### 2.11.3 · La próxima y Tus ganancias (✅ CANÓNICO · dic 2026)
+**Cuándo y dónde** (`.cita`): el día y la hora a 17px/700, la dirección debajo a 15px `--ink-soft`, y "Cómo llegar" / "Agendar" como `.mini` de media columna. Va una sola vez:
+la pregunta "¿vas?" no repite el día. El mismo día es UNA línea (`.cita-hoy`) de alto fijo `--tap-input` que se recorta con "…"; el mapa recibe la dirección completa.
 - **Pregunta:** `.yo-card` con dos botones iguales de ancho ("Voy" primario, "No voy" secundario). Respondida, se pliega a UNA línea con la
   opción contraria a la derecha. Grupos con `.grp-head`; la gente sin responder va como texto corrido, no como filas. Sin montos.
 - **Tus ganancias:** una ficha del inicio. En la hoja la única cifra grande es el total.

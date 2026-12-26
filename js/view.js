@@ -316,6 +316,7 @@
     'landmark':   '<line x1="3" x2="21" y1="22" y2="22"/><line x1="6" x2="6" y1="18" y2="11"/><line x1="10" x2="10" y1="18" y2="11"/><line x1="14" x2="14" y1="18" y2="11"/><line x1="18" x2="18" y1="18" y2="11"/><polygon points="12 2 20 7 4 7"/>',
     'coins':      '<circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/>',
     'bell':       '<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>',
+    'map-pin':    '<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
     'calendar':   '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
     'package':    '<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><path d="m3.3 7 7.703 4.734a2 2 0 0 0 2.094 0L20.7 7"/>',
     'share-2':    '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/>',
@@ -351,16 +352,17 @@
   }
   function configTitulo(p, ui) {
     const sub = configSubDe(p, ui);
-    return { nombre: 'Nombre y fecha', anfitrion: 'Anfitrión', productos: 'Productos', cover: 'Cover de ese mes' }[sub]
+    return { nombre: tituloNombre(p), anfitrion: 'Anfitrión', productos: 'Productos', cover: 'Cover de ese mes' }[sub]
       || (sub === 'persona' ? nombrePersona(ui.configPid) : primadaDe(p));
   }
   function configPrimadaBody(p, ui) {
     const sub = configSubDe(p, ui);
     if (!sub) return configLista(p);
-    const cuerpo = sub === 'nombre' ? configNombre(p) : sub === 'anfitrion' ? configAnfitrion(p)
+    const cuerpo = sub === 'nombre' ? configNombre(p, ui) : sub === 'anfitrion' ? configAnfitrion(p)
       : sub === 'productos' ? productosConfig(p, ui) : sub === 'cover' ? configCover(p) : configPersona(p, asisDe(p, ui.configPid));
     return `<button class="back-link" data-act="config-sub" data-sub="">${icon('chevron-left')}Configurar</button>${cuerpo}`;
   }
+  const tituloNombre = p => S().sirveLugar(p) ? 'Nombre, fecha y lugar' : 'Nombre y fecha';
   function configLista(p) {
     const cerrada = p.estado === 'cerrada', incompleta = S().primadaIncompleta(p);
     const cuando = p.fecha ? Util.diaMes(p.fecha) + ' ' + String(p.fecha).slice(0, 4) : Util.monthYear(p.mesContable);
@@ -386,13 +388,13 @@
     const personas = p.asistencias.length ? grupo('ahorrador', 'Ahorradores') + grupo('invitado', 'Invitados')
       : '<div class="empty-soft">Nadie todavía. Agregá a quien llegue.</div>';
     return `<div class="cfg-lista">
-        ${fila('nombre', 'Nombre y fecha', `<span class="cfg-cuando">${e(cuando)}</span>`)}
+        ${fila('nombre', tituloNombre(p), `<span class="cfg-cuando">${e(cuando)}${p.hora && S().sirveLugar(p) ? ', ' + Util.hora12(p.hora) : ''}</span>`)}
         ${fila('anfitrion', 'Anfitrión', 'Recibe los pagos', anf, cerrada)}
         ${fila('productos', 'Productos', '', `<span class="cfg-v">${p.productos.length}</span>`)}
         ${coverDeEntonces(p) ? fila('cover', 'Cover de ese mes', 'Solo para esta primada', `<span class="cfg-v">${$peso(S().coverDe(p, { estadoEnEseMomento: 'ahorrador', rol: 'asistente' }))} · ${$peso(S().coverDe(p, { estadoEnEseMomento: 'invitado', rol: 'asistente' }))}</span>`) : ''}
       </div>${personas}${addAsisFoot(p)}`;
   }
-  function configNombre(p) {
+  function configNombre(p, ui) {
     // Día OPCIONAL: seguido se programa el mes sin saber el día. Texto en vivo (commitQuiet) → no pierde el foco.
     const dia = (/^\d{4}-\d{2}-(\d{2})$/.exec(String(p.fecha)) || [])[1] || '';
     return `<label class="fld cfg-nombre"><span>Nombre</span>
@@ -402,7 +404,12 @@
           <input class="ti" type="month" data-ch="mes-primada" data-id="${e(p.id)}" value="${e(p.mesContable)}" aria-label="Mes de la primada"></label>
         <label class="fld"><span>Día</span>
           <input class="ti" type="number" min="1" max="31" inputmode="numeric" placeholder="—" data-ch="dia-primada" data-id="${e(p.id)}" value="${dia}" aria-label="Día de la primada"></label>
-      </div>`;
+      </div>
+      ${S().sirveLugar(p) ? `<label class="fld cfg-hora"><span>Hora</span>
+          <input class="ti" type="time" data-ch="hora-primada" data-id="${e(p.id)}" value="${e(p.hora || '')}" aria-label="Hora de la primada"></label>
+      <label class="fld cfg-dir"><span>Dirección</span>
+        <textarea class="ti" rows="2" data-ch="dir-primada" data-id="${e(p.id)}" maxlength="200"${ui && ui.authEstado === 'out' ? ' readonly data-act="poner-cita"' : ''} autocomplete="off" autocapitalize="words" placeholder="${p.conLugar && ui && ui.authEstado === 'out' ? 'Entrá para verla' : 'Calle, número y apartamento'}" aria-label="Dirección">${e(S().direccionDe(p))}</textarea></label>
+      <div class="cfg-hint">La dirección la ven quienes entraron con su correo y quienes reciban el mensaje del grupo. Se borra al día siguiente.</div>` : ''}`;
   }
   // Cualquier asistente puede ser anfitrión, también un invitado: recibe los pagos, pero no entra al reparto.
   function configAnfitrion(p) {
@@ -791,14 +798,38 @@
   }
   /* LA QUE VIENE (dic 2026): antes de la fiesta importa quién va. Se responde acá, "Voy" ya lo deja en la lista, y no hay
      Balance: mostraba "Por cobrar" y ofrecía enviar la cuenta de algo que no ha pasado. */
+  /* CUÁNDO Y DÓNDE (dic 2026). La hora la ve cualquiera; la dirección, solo quien entró. Va arriba y una sola vez: la pregunta de
+     abajo no repite el día. */
+  const mapaDe = dir => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(dir);
+  const conHora = (dia, p) => dia + (p.hora ? ', ' + Util.hora12(p.hora) : '');
+  const verLugar = (p, ui) => p.conLugar && ui.authEstado === 'out' ? `<button class="add-link al-ras" data-act="ver-lugar">${icon('map-pin')}Entrá para ver la dirección</button>` : '';
+  // En iPhone no hay "Agendar": su hoja de compartir no ofrece el Calendario (probado en iOS 27.3, 26 dic 2026).
+  function citaCard(p, ui) {
+    const agenda = !/iPhone|iPad|iPod/.test(navigator.userAgent);
+    const dir = S().direccionDe(p), a = p.asistencias.find(x => x.personaId === yoId(ui)), falta = [!p.hora && 'la hora', !dir && !(p.conLugar && ui.authEstado === 'out') && 'la dirección'].filter(Boolean).join(' y ');
+    return `<div class="cita"><div class="cita-dia">${e(conHora(rifaDiaLargo(p.fecha).replace(/^./, x => x.toUpperCase()), p))}</div>
+      ${dir ? `<div class="cita-dir">${e(dir)}</div>` : verLugar(p, ui)}
+      ${falta && a && a.rol !== 'asistente' ? `<button class="add-link al-ras" data-act="poner-cita">${icon('map-pin')}Poné ${falta}</button>` : ''}
+      ${dir || agenda ? `<div class="cita-acc">${dir ? `<a class="mini" data-act="mapa" href="${e(mapaDe(dir))}" target="_blank" rel="noopener">Cómo llegar</a>` : ''}${agenda ? `<button class="mini" data-act="al-calendario" data-id="${e(p.id)}">Agendar</button>` : ''}</div>` : ''}</div>`;
+  }
+  // El mismo día, SIEMPRE una línea del mismo alto, con o sin dirección: si llega o se borra desde otro celular, los productos no se corren.
+  function citaHoy(p, ui) {
+    if (p.estado !== 'abierta' || p.fecha !== Util.diaDeFiesta()) return '';
+    const dir = S().direccionDe(p), hoy = e(conHora('Hoy', p)), a = p.asistencias.find(x => x.personaId === yoId(ui)), fuera = p.conLugar && ui.authEstado === 'out';
+    const linea = (abre, txt, cierra) => `${abre}${icon('map-pin')}<span>${txt}</span>${cierra}`;
+    if (dir) return linea(`<a class="add-link al-ras cita-hoy" data-act="mapa" href="${e(mapaDe(dir))}" target="_blank" rel="noopener">`, `${p.hora ? Util.hora12(p.hora) + ' · ' : ''}${e(dir)}`, '</a>');
+    if (fuera) return linea('<button class="add-link al-ras cita-hoy" data-act="ver-lugar">', `${p.hora ? Util.hora12(p.hora) + ' · ' : ''}Entrá para ver la dirección`, '</button>');
+    if (a && a.rol !== 'asistente') return linea('<button class="add-link al-ras cita-hoy" data-act="poner-cita">', p.hora ? `${Util.hora12(p.hora)} · Poné la dirección` : 'Poné la hora y la dirección', '</button>');
+    return `<div class="add-link al-ras cita-hoy quieta"><span>${hoy}</span></div>`;
+  }
   function vasCard(p, ui) {
-    const pid = yoId(ui), dia = 'el ' + Util.diaMes(p.fecha);
-    if (!pid) return `<div class="yo-card"><div class="yo-hola">¿Vas ${e(dia)}?</div><div class="yo-acc"><button class="mini" data-act="open-yo">Elegir mi nombre</button></div></div>`;
+    const pid = yoId(ui);
+    if (!pid) return `<div class="yo-card"><div class="yo-hola">¿Vas?</div><div class="yo-acc"><button class="mini" data-act="open-yo">Elegir mi nombre</button></div></div>`;
     const r = S().respuestaDe(p, pid), a = p.asistencias.find(x => x.personaId === pid);
     if (a && a.rol !== 'asistente') return '';   // quien organiza va
     const bot = (va, cls) => `<button class="${cls}" data-act="responder" data-pid="${e(pid)}" data-estado="${va ? 'va' : 'no'}">${va ? 'Voy' : 'No voy'}</button>`;
-    if (r) return `<div class="yo-linea vas-linea"><span class="yo-hola">${r === 'va' ? 'Vas ' : 'No vas '}${e(dia)}</span>${bot(r !== 'va', 'mini')}</div>`;
-    return `<div class="yo-card"><div class="yo-hola">${e(nombrePersona(pid))}, ¿vas ${e(dia)}?</div><div class="vas-acc">${bot(true, 'btn')}${bot(false, 'mini')}</div></div>`;
+    if (r) return `<div class="yo-linea vas-linea"><span class="yo-hola">${r === 'va' ? 'Vas' : 'No vas'}</span>${bot(r !== 'va', 'mini')}</div>`;
+    return `<div class="yo-card"><div class="yo-hola">${e(nombrePersona(pid))}, ¿vas?</div><div class="vas-acc">${bot(true, 'btn')}${bot(false, 'mini')}</div></div>`;
   }
   // Antes del día la fila no se abre: no hay nada que apuntar ni que pagar (un "+" sin querer la volvía una fiesta en curso).
   function asistenteQuieto(a) {
@@ -809,7 +840,7 @@
     const nombres = ids => ids.map(nombrePersona).sort((x, y) => x.localeCompare(y, 'es')).map(e).join(', ');
     const pregunta = S().preguntaVas(p), falta = pregunta ? S().sinResponder(p) : [], no = (p.noVan || []).map(x => x.personaId).filter(id => S().persona(id));
     const grupo = (t, n) => `<div class="grp-head"><span class="grp-titulo">${t} <span class="grp-n">${n}</span></span></div>`;
-    return `${pregunta ? vasCard(p, ui) : pedirDia(p)}<div class="por-venir">${grupo(!p.fecha && p.asistencias.length && p.asistencias.every(a => a.rol !== 'asistente') ? 'Organizan' : 'Van', p.asistencias.length)}
+    return `${pregunta ? citaCard(p, ui) + vasCard(p, ui) : pedirDia(p)}<div class="por-venir">${grupo(!p.fecha && p.asistencias.length && p.asistencias.every(a => a.rol !== 'asistente') ? 'Organizan' : 'Van', p.asistencias.length)}
       <div class="asis-list">${S().asistenciasLista(p).map(asistenteQuieto).join('') || '<div class="empty-soft">Nadie todavía</div>'}</div>
       <div class="asis-add">${pickerAsistentes(p, ui)}</div>
       ${falta.length ? `${grupo('Sin responder', falta.length)}<div class="vas-nombres">${nombres(falta)}</div>
@@ -825,7 +856,7 @@
   // Texto de cada aviso del celular (Store.select.avisosDe dice cuáles). La primada va de título: sirve con cualquier nombre.
   function textoAviso(a) {
     const cuerpo = a.tipo === 'vas' ? `Es el ${Util.diaMes(a.primada.fecha)}. ¿Vas?`
-      : a.tipo === 'hoy' ? 'Es hoy.'
+      : a.tipo === 'hoy' ? (a.primada.hora ? `Es hoy ${Util.aLas(a.primada.hora)}` : 'Es hoy.')
       : '¿Ya pagaste tu cuenta?';
     return { titulo: primadaDe(a.primada), cuerpo };
   }
@@ -852,7 +883,7 @@
             : '<div class="empty-soft">Nadie todavía. Agregá a quien llegue.</div>'}
         </div>${picker ? `<div class="asis-add">${picker}</div>` : ''}`
       : '';
-    return `${cerrarCTA}${presenciaLinea(ui)}<div class="asis-dock">${chip}${body}</div>`;
+    return `${citaHoy(p, ui)}${cerrarCTA}${presenciaLinea(ui)}<div class="asis-dock">${chip}${body}</div>`;
   }
 
   // PRESENCE (Fase C): línea DISCRETA con quién más está en la primada; si alguien apuntó hace poco
@@ -1070,7 +1101,7 @@
     const cual = () => p ? e(primadaDe(p)) + ', ' + e(cuandoDe(p)) : '';
     if (m.tipo === 'vivo') {
       const a = enVivoDe(p, ui), t = a ? S().totalAsistencia(p, a) : 0;
-      return caja(abrir, `<span class="dot open"></span>${p.fecha === Util.diaDeFiesta() ? 'Hoy' : 'En curso'}`, nombre(), a ? `<span class="hero-cons">${miConsumo(p, a)}</span>` : `${p.asistencias.length} ${p.asistencias.length === 1 ? 'persona' : 'personas'}`,
+      return caja(abrir, `<span class="dot open"></span>${p.fecha === Util.diaDeFiesta() ? conHora('Hoy', p) : 'En curso'}`, nombre(), a ? `<span class="hero-cons">${miConsumo(p, a)}</span>` : `${p.asistencias.length} ${p.asistencias.length === 1 ? 'persona' : 'personas'}`,
         bot(abrir, 'Apuntar') + (t > 0 && !S().esPrincipal(p, a) ? `<span class="hero-tot">${$peso(t)}${a.pagado ? icon('check', 'sm') : ''}</span>` : ''));
     }
     if (m.tipo === 'debes') return caja(`data-act="open-cuenta" data-pid="${e(pid)}"`, 'Tu cuenta', monto(m.monto), p ? cual() : `En ${m.cuenta.length} primadas`, bot(`data-act="open-cuenta" data-pid="${e(pid)}"`, 'Pagar', 'yo-pagar'));
@@ -1093,7 +1124,7 @@
     if (m.tipo === 'ultima') return caja(abrir, 'La última', nombre(), e(cuandoDe(p)), bot(abrir, 'Ver', 'gh'));
     // LA QUE VIENE. Con día se responde acá mismo; los dos botones no cambian de sitio ni de ancho al responder.
     const va = p.asistencias.length, preg = S().preguntaVas(p), a = pid && p.asistencias.find(x => x.personaId === pid);
-    const sub = p.fecha ? `${e(Util.fechaCompleta(p.fecha))} · ${va === 1 ? 'va 1' : 'van ' + va}` : `${e(Util.monthName(p.mesContable))} · Sin día todavía`;
+    const sub = p.fecha ? `${p.hora ? rifaDia(p.fecha).replace(/^./, x => x.toUpperCase()) + ', ' + Util.hora12(p.hora) : e(Util.fechaCompleta(p.fecha))} · ${va === 1 ? 'va 1' : 'van ' + va}` : `${e(Util.monthName(p.mesContable))} · Sin día todavía`;
     let pie = bot(abrir, preg ? 'Ver quién va' : 'Ver', 'gh');
     if (preg && pid && !(a && a.rol !== 'asistente')) {
       const r = S().respuestaDe(p, pid);
@@ -1162,7 +1193,17 @@
         ${suma > 0 || sin.length ? `<div class="hist-sub">${[suma > 0 ? $peso(suma) + ' de ganancia' : '', sin.length ? (suma > 0 ? 'falta' : 'Falta') + ' cerrar ' + (sin.length === 1 ? 'la ' + (sin[0].fecha ? 'del ' : 'de ') + e(cuandoDe(sin[0])) : sin.length) : ''].filter(Boolean).join(' · ')}</div>` : ''}
         ${rec ? `<button class="prims-recap" data-act="open-recap" data-id="${e(g.anio)}"><span>${rec.yo ? 'Tu' : 'Nuestro'} ${e(g.anio)} en primadas</span><span>Ver</span></button>` : ''}
         <div class="hist-list">${g.primadas.map(p => historialFila(p, ui)).join('')}</div></section>`;
-    }).join('')}</div>`;
+    }).join('')}${eliminadasLista(ui)}</div>`;
+  }
+
+  // LO ELIMINADO (30 días), solo para quien administra. `ui.eliminadas` lo trae el controller de la nube; sin nada, no sale.
+  function eliminadasLista(ui) {
+    const l = ui.admin && ui.eliminadas || []; if (!l.length) return '';
+    const dia = c => { const d = new Date(c), f = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; return f === Util.currentDate() ? 'hoy' : 'el ' + Util.diaMes(f); };
+    return `<section class="prims-anio prims-elim"><div class="grp-head"><span class="grp-titulo">Eliminadas</span></div>
+      <div class="hist-list">${l.map(x => { const q = { nombre: x.nombre, fecha: x.fecha, mesContable: x.mesContable, asistencias: [] };
+        return `<div class="hist-row"><div class="hist-fila"><span class="hist-id"><span class="hist-name">${e(enLista(q))}</span><span class="hist-sub">${e(cuandoDe(q))} · eliminada ${e(dia(x.cuando))}</span></span></div>
+          <button class="mini" data-act="recuperar-primada" data-id="${e(x.id)}" aria-label="Recuperar ${e(primadaDe(q))}">Recuperar</button></div>`; }).join('')}</div></section>`;
   }
 
   // POR COBRAR — la plata que falta por entrar, de TODAS las primadas, en UNA sola lista: por PERSONA (a quien
@@ -1350,7 +1391,7 @@
         ${p.estado === 'cerrada'
           ? `<button class="menu-item" data-act="reabrir-primada" data-id="${e(p.id)}">${icon('rotate-ccw')}Reabrir</button>`
           : `<button class="menu-item" data-act="cerrar-primada" data-id="${e(p.id)}">${icon('check')}Cerrar la cuenta</button>`}
-        <button class="menu-item danger" data-act="borrar-primada" data-id="${e(p.id)}" ${esActiva ? 'data-activa="1"' : ''}>${icon('trash-2')}Eliminar</button>
+        ${ui.admin ? `<button class="menu-item danger" data-act="borrar-primada" data-id="${e(p.id)}" ${esActiva ? 'data-activa="1"' : ''}>${icon('trash-2')}Eliminar</button>` : ''}
       </div>
     </div>`;
   }
@@ -1825,7 +1866,7 @@
   function hojaEnUso() {
     const f = document.activeElement;
     if (f && els.overlay.contains(f) && /^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName)) return true;
-    return Array.from(els.overlay.querySelectorAll('input')).some(i => i.value !== i.defaultValue);
+    return Array.from(els.overlay.querySelectorAll('input, textarea')).some(i => i.value !== i.defaultValue);
   }
   let lastVista = null; const scrollDe = {};
   // opts.remoto: el cambio vino de otro celular → si la hoja está en uso no se redibuja (borraba lo que escribías).

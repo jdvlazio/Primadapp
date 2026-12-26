@@ -139,6 +139,7 @@ create policy personas_delete_admin on public.personas
   for delete to authenticated using (public.is_admin());
 
 -- ---------- primadas (datos de evento: lectura+escritura TODOS) ----------
+-- ⚠️ Desde el 26 dic 2026 eliminar es solo de admins: después de este archivo hay que correr primadas_admin.sql.
 drop policy if exists primadas_select_all on public.primadas;
 create policy primadas_select_all on public.primadas
   for select to authenticated using (true);

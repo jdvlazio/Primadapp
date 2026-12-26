@@ -45,7 +45,7 @@ const { Api } = require(JS('api.js'));
    Cada método devuelve un thenable (await-able), como el SDK real.
    ============================================================ */
 function makeFakeSupabase() {
-  const tablas = { personas: new Map(), primadas: new Map(), settings: new Map(), consumos: new Map() };
+  const tablas = { personas: new Map(), primadas: new Map(), settings: new Map(), consumos: new Map(), lugares: new Map() };
   function thenable(result) { return { then: (res) => Promise.resolve(result).then(res) }; }
   function write(store, rowOrRows) { const arr = Array.isArray(rowOrRows) ? rowOrRows : [rowOrRows]; arr.forEach(r => store.set(r.id, JSON.parse(JSON.stringify(r)))); return thenable({ data: arr, error: null }); }
   const val = (r, col) => { const m = /^data->>(.+)$/.exec(col); const v = m ? (r.data || {})[m[1]] : r[col]; return v === undefined ? null : v; };
@@ -100,8 +100,8 @@ function makeFakeSupabase() {
         delete() {
           // soporta .eq() encadenado (borra las filas que cumplen TODOS los filtros); awaitable.
           const filtros = []; const api = {
-            eq(col, val) { filtros.push([col, val]); return api; },
-            then(res) { Array.from(store.entries()).forEach(([k, r]) => { if (filtros.every(([c, v]) => r[c] === v)) store.delete(k); }); return Promise.resolve({ data: null, error: null }).then(res); },
+            eq(col, val) { filtros.push([col, val]); return api; }, select() { return api; },
+            then(res) { const van = []; Array.from(store.entries()).forEach(([k, r]) => { if (filtros.every(([c, v]) => r[c] === v)) { van.push({ id: r.id }); store.delete(k); } }); return Promise.resolve({ data: van, error: null }).then(res); },
           };
           return api;
         },
@@ -113,7 +113,7 @@ function makeFakeSupabase() {
 /* ---------- Datos v4 de muestra ---------- */
 function sampleState() {
   return {
-    schemaVersion: 11,
+    schemaVersion: 12,
     settings: { cover: { ahorrador: 15000, invitado: 10000 }, defaultProducts: [{ id: 'cz', nombre: 'Costeñita', emoji: '🍺', costoNeto: 2500, precioVenta: 3500, aportadoPor: null }] },
     personas: [
       { id: 'per_a', nombre: 'Ana', estado: 'ahorrador', breB: 'ana@bre-b', oculta: false },
@@ -121,7 +121,7 @@ function sampleState() {
     ],
     primadas: [{
       id: 'prm_1', nombre: 'Primada Ana', fecha: '2026-05-31', mesContable: '2026-06',
-      organizadorPrincipalId: 'per_a', pago: { breB: 'ana@bre-b' }, cover: { ahorrador: 15000, invitado: 10000 }, coverPropio: true, noVan: [{ personaId: 'per_z' }], entrega: { fecha: '2026-06-02', monto: 13000 },
+      organizadorPrincipalId: 'per_a', pago: { breB: 'ana@bre-b' }, cover: { ahorrador: 15000, invitado: 10000 }, coverPropio: true, noVan: [{ personaId: 'per_z' }], entrega: { fecha: '2026-06-02', monto: 13000 }, hora: '19:30', conLugar: true,
       productos: [{ id: 'cz', nombre: 'Costeñita', emoji: '🍺', costoNeto: 2500, precioVenta: 3500, aportadoPor: 'per_a' }],
       asistencias: [
         { personaId: 'per_a', estadoEnEseMomento: 'ahorrador', rol: 'principal', coverExonerado: false, pagado: true, aviso: null },
@@ -209,7 +209,7 @@ section('fromRows: filas → AppState crudo');
     consumos: s.primadas[0].consumos.map(c => consumoRowOf('prm_1', c)),
   };
   const app = Api._ser.fromRows(rows);
-  eq('fromRows: schemaVersion 11', app.schemaVersion, 11);
+  eq('fromRows: schemaVersion 12', app.schemaVersion, 12);
   eq('fromRows: 2 personas', app.personas.length, 2);
   eq('fromRows: 1 primada', app.primadas.length, 1);
   eq('fromRows: activePrimadaId null (local por dispositivo, no se sincroniza)', app.activePrimadaId, null);

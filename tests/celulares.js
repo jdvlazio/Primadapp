@@ -67,14 +67,23 @@ async function cierre(n, x) { await x.m.correr(30000); const p = x.nube(); if (p
   check('sin permiso, el cambio del directorio se rechaza y se avisa', x.m.T.personas.get('beto').estado === 'ahorrador' && x.b.avisos.length === 1, x.b.avisos);
 
   console.log('\nOtros');
-  x = await mundo(); x.b.corte(); x.b.A.borrarPrimada(P); await x.m.correr(6000); x.a.A.changeItem(P, 'caro', 'ron', 1); await x.m.correr(2000); x.b.vuelve(); await cierre('borrar sin señal', x);
+  x = await mundo(); x.b.ses.admin = false; x.b.A.borrarPrimada(P); await x.m.correr(15000);
+  check('quien no administra no puede eliminar: la primada vuelve sola y se le dice', !!x.nube() && !!x.b.p(P) && x.b.p(P).consumos.length === 4 && /quien administra/.test(x.b.avisos.join()), x.b.avisos);
+  x.m.T.primadas.get(P).data.fecha = '2027-01-23'; Object.assign(x.m.T.primadas.get(P), { fecha: '2027-01-23', mes_contable: '2027-01' }); x.a.alDia(); x.b.alDia(); await x.m.correr(4000);
+  x.a.corte(); x.a.A.setHora(P, '19:30'); x.a.A.setDireccion(P, 'Calle Inventada 1'); await x.m.correr(3000); x.a.vuelve(); await x.m.correr(15000);
+  check('hora y dirección puestas sin señal llegan al otro celular', x.b.p(P).hora === '19:30' && x.b.S.direccionDe(x.b.p(P)) === 'Calle Inventada 1' && !JSON.stringify([...x.m.T.primadas.values()]).includes('Inventada'), [x.b.p(P).hora, x.b.S.state().lugares]);
+  { const ses = x.b.ses; x.b.corte(); x.b.A.setDireccion(P, 'Otra Inventada'); await x.m.correr(2000); x.b.ses = null; x.b.vuelve(); x.b.alDia(); await x.m.correr(4000); check('sin sesión no hay dirección, ni en la copia del celular', !x.b.S.direccionDe(x.b.p(P)) && !String(x.b.disco.get('laPrimada')).includes('Inventada'), x.b.S.state().lugares); x.b.ses = ses; }
+  x.b.alDia(); await x.m.correr(15000); x.a.alDia(); await x.m.correr(3000); x.a.A.setDireccion(P, ''); await x.m.correr(6000); check('borrarla la quita de la nube', x.m.T.lugares.size === 0 && !x.m.T.primadas.get(P).data.conLugar);
+  x = await mundo(); { const g = [...x.m.T.consumos.values()], f = x.m.T.primadas.get(P); x.a.ses.admin = true; x.a.A.borrarPrimada(P); await x.m.correr(5000); const seFue = !x.b.p(P);
+    x.m.T.primadas.set(P, f); g.forEach(c => x.m.T.consumos.set(c.id, c)); x.b.alDia({ sinConsumos: true }); await x.m.correr(5000); check('la recuperada llega a los demás con sus consumos', seFue && x.b.p(P) && x.b.p(P).consumos.length === 4, x.b.p(P) && x.b.p(P).consumos.length); }
+  x = await mundo(); x.b.ses.admin = true; x.b.corte(); x.b.A.borrarPrimada(P); await x.m.correr(6000); x.a.A.changeItem(P, 'caro', 'ron', 1); await x.m.correr(2000); x.b.vuelve(); await cierre('borrar sin señal', x);
   check('si otro siguió apuntando, la primada no se borra y se avisa', !!x.nube() && x.nube().consumos.length === 5 && /no se eliminó/.test(x.b.avisos.join()), x.b.avisos);
-  x = await mundo(); x.a.A.borrarPrimada(P); await x.m.correr(3000); check('borrar normal sigue borrando', !x.nube());
+  x = await mundo(); x.a.ses.admin = true; x.a.A.borrarPrimada(P); await x.m.correr(3000); check('borrar normal sigue borrando', !x.nube());
   x = await mundo(); x.b.corte(); x.b.A.addProducto(P, { nombre: 'Águila', emoji: '🍻', costoNeto: 1000, precioVenta: 2000 }); await x.m.correr(6000); x.a.A.addProducto(P, { nombre: 'Club', emoji: '🍻', costoNeto: 1000, precioVenta: 2000 }); await x.m.correr(2000); x.b.vuelve(); await cierre('mismo emoji a la vez', x);
   c = x.nube().productos.map(q => q.emoji); check('no se repite el emoji', c.length === 4 && new Set(c).size === 4, c);
   x = await mundo(); x.b.corte(); x.b.A.setIdProducto(P, 'poker', { emoji: '🍻' }); x.b.store.flushQuiet && x.b.store.flushQuiet(); await x.m.correr(6000); x.a.A.addProducto(P, { nombre: 'Club', emoji: '🍻', costoNeto: 1000, precioVenta: 2000 }); await x.m.correr(2000); x.b.vuelve(); await cierre('cambiar a un emoji que otro usó', x);
   c = x.nube().productos.map(q => q.emoji); check('tampoco se repite al cambiarlo', new Set(c).size === c.length, c);
-  x = await mundo(); x.b.corte(); x.b.A.changeItem(P, 'beto', 'poker', 1); await x.m.correr(6000); x.a.A.borrarPrimada(P); await x.m.correr(2000); x.b.vuelve(); await x.m.correr(15000);
+  x = await mundo(); x.b.corte(); x.b.A.changeItem(P, 'beto', 'poker', 1); await x.m.correr(6000); x.a.ses.admin = true; x.a.A.borrarPrimada(P); await x.m.correr(2000); x.b.vuelve(); await x.m.correr(15000);
   check('si la primada ya no está, lo dice así', /ya no está/.test(x.b.avisos.join()), x.b.avisos);
   x = await mundo(); x.b.falla = q => q.op === 'select' ? '500' : null; x.b.matar(); await x.b.abrir(P); check('si falla la lectura, la app lo sabe', x.b.api.leyoNube() === false); x.b.falla = null; x.b.alDia(); await cierre('al volver a leer', x); check('y se entera al volver', x.b.api.leyoNube());
   x = await mundo(); x.b.falla = q => q.op === 'insert' ? 'cuelga' : null; x.b.A.changeItem(P, 'beto', 'ron', 1); await x.m.correr(5000); x.b.falla = null; await x.m.correr(60000); check('un pedido que nunca responde no traba la cola', x.nube().consumos.length === 5 && !x.b.api.queueState().pendientes, x.b.api.queueState());

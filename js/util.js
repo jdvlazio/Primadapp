@@ -90,6 +90,23 @@
       return new Date(y, m - 1, d).toLocaleDateString(CONFIG.locale, { day: 'numeric', month: 'short' }).replace(/ de /, ' ');
     },
 
+    // '19:00' → "7 p. m." · '19:30' → "7:30 p. m." (vacío o inválido → ''). El espacio no se parte.
+    hora12(hm) {
+      const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(hm || '')); if (!m) return '';
+      const h = +m[1];
+      return `${h % 12 || 12}${m[2] === '00' ? '' : ':' + m[2]}\u00a0${h < 12 ? 'a' : 'p'}.\u00a0m.`;
+    },
+    // Dentro de una frase: "a las 7 p. m." · "a la 1 p. m."
+    aLas(hm) { const h = this.hora12(hm); return h && (/^1\D/.test(h) ? 'a la ' : 'a las ') + h; },
+    // Un evento para el calendario del celular: el link de Google Calendar. Sin hora, todo el día; con hora, cuatro horas.
+    evento({ titulo, fecha, hora, lugar, link }) {
+      const dos = n => String(n).padStart(2, '0'), f = String(fecha).split('-').map(Number), h = String(hora || '').split(':').map(Number);
+      const sello = d => `${d.getUTCFullYear()}${dos(d.getUTCMonth() + 1)}${dos(d.getUTCDate())}`, largo = d => `${sello(d)}T${dos(d.getUTCHours())}${dos(d.getUTCMinutes())}00Z`;
+      const a = new Date(Date.UTC(f[0], f[1] - 1, f[2], hora ? h[0] + 5 : 0, hora ? h[1] : 0)), b = new Date(a.getTime() + (hora ? 4 : 24) * 3600000);   // Colombia: UTC-5 todo el año
+      const k = hora ? largo : sello;
+      const q = [['action', 'TEMPLATE'], ['text', titulo], ['dates', k(a) + '/' + k(b)], ['details', link], ['location', lugar || '']].filter(y => y[1]).map(y => y[0] + '=' + encodeURIComponent(y[1])).join('&');
+      return 'https://calendar.google.com/calendar/render?' + q;
+    },
     // ISO 'createdAt' → hora corta local "10:05" (para el detalle de auditoría). Tolerante.
     horaCorta(iso) {
       if (!iso) return '—';

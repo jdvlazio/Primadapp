@@ -940,7 +940,7 @@ entrarDetalle();   // re-entrar: los tests siguientes operan sobre el detalle/mo
 /* ---------- 10. Persistencia (lo escrito quedó en localStorage v4) ---------- */
 section('Persistencia');
 const saved = JSON.parse(window.localStorage.getItem('laPrimada'));
-check('localStorage tiene schemaVersion 11', saved && saved.schemaVersion === 11);
+check('localStorage tiene schemaVersion 12', saved && saved.schemaVersion === 12);
 check('Persistió la primada con sus 2 asistencias', saved.primadas[0].asistencias.length === 2);
 check('v6: el espejo local guarda consumos[] en la primada', Array.isArray(saved.primadas[0].consumos));
 
@@ -1131,6 +1131,14 @@ check('Menú se cerró tras cerrar', q('#overlay').hidden);
 click(`[data-act="primada-menu"][data-id="${idMenu}"]`);
 click(`[data-act="reabrir-primada"][data-id="${idMenu}"]`);
 click(`[data-act="primada-menu"][data-id="${idMenu}"]`);
+{
+  const ui = window.Controller._ui, pinta = () => window.View.render(st(), ui); ui.admin = false; pinta();
+  check('Quien no administra no ve Eliminar', !q('[data-act="borrar-primada"]') && !!q('[data-act="cerrar-primada"]'));
+  const ov = ui.overlay; ui.overlay = null; ui.eliminadas = [{ id: 7, nombre: 'Ana', fecha: '2026-08-03', mesContable: '2026-08', cuando: new Date().toISOString(), asistencias: [] }]; pinta();
+  check('…ni lo eliminado', !q('.prims-elim')); ui.admin = true; pinta();
+  check('Quien administra sí, con Recuperar', /3 ago · eliminada hoy/.test(q('.prims-elim').textContent) && !!q('[data-act="recuperar-primada"][data-id="7"]'));
+  ui.eliminadas = null; ui.overlay = ov; pinta();
+}
 const antesBorrar = st().primadas.length;
 click(`[data-act="borrar-primada"][data-id="${idMenu}"]`);   // confirm() stubbeado a true
 eq('Eliminar desde el "···" borra la primada', st().primadas.length, antesBorrar - 1);
@@ -1712,7 +1720,17 @@ section('La próxima: Voy / No voy, sin Balance hasta el día');
   Object.assign(ui, { yo, overlay: null, view: 'detalle' }); A.seleccionarPrimada(pr);
   check('Pregunta por el nombre y no hay Balance', /Voy Prueba, ¿vas/.test(q('#screen').textContent) && !q('[data-act="toggle-balance-panel"]') && !q('[data-act="compartir-informe"]'));
   click('[data-act="responder"][data-estado="va"]');
-  check('"Voy" lo deja en la lista', Store.select.respuestaDe(Store.select.activePrimada(), yo) === 'va' && /Vas el/.test(q('#screen').textContent));
+  check('"Voy" lo deja en la lista', Store.select.respuestaDe(Store.select.activePrimada(), yo) === 'va' && /Vas/.test(q('.vas-linea').textContent));
+  {
+    const p = Store.select.activePrimada(), t = () => q('#screen').textContent;
+    check('Dice el día; al asistente no le pide la hora', /9 de mayo/.test(q('.cita-dia').textContent) && !q('[data-act="poner-cita"]') && !q('.cita a'));
+    ui.yo = h; window.View.render(st(), ui); click('[data-act="poner-cita"]'); check('A quien organiza sí: abre los campos', !!q('[data-ch="hora-primada"]') && !!q('[data-ch="dir-primada"]'));
+    const poner = (c, v) => { const i = q(`[data-ch="${c}"]`); i.value = v; i.dispatchEvent(new window.Event('change', { bubbles: true })); };
+    poner('hora-primada', '19:30'); poner('dir-primada', 'Calle "Rara" 1 & 2'); click('[data-act="close-overlay"]');
+    check('Hora, dirección y mapa', /7:30.p\..m\./.test(q('.cita-dia').textContent) && q('.cita-dir').textContent === 'Calle "Rara" 1 & 2' && /query=Calle%20%22Rara%22%201%20%26%202$/.test(q('.cita a').getAttribute('href')) && !q('[data-act="poner-cita"]'));
+    p.fecha = window.Util.diaDeFiesta(); p.mesContable = p.fecha.slice(0, 7); window.View.render(st(), ui); check('El mismo día, una línea con el mapa', /7:30.p\..m\. · Calle/.test(q('.cita-hoy').textContent) && !q('.cita'));
+    p.fecha = y + '-05-09'; p.mesContable = y + '-05'; ui.yo = yo; window.View.render(st(), ui);
+  }
   click('[data-act="responder"][data-estado="no"]');
   check('Se puede cambiar', Store.select.respuestaDe(Store.select.activePrimada(), yo) === 'no' && /No van/.test(q('#screen').textContent));
   A.setDiaPrimada(pr, ''); A.seleccionarPrimada(pr);

@@ -115,3 +115,19 @@ for (const w of [320, 390]) test('N8 — nada se sale de la pantalla ni queda ch
   expect(await sale(), 'crear').toEqual([]);
   const b = page.locator('.wz-prodrow .xmini'); if (await b.count()) { const r = await b.first().boundingBox(); expect(Math.min(r.width, r.height)).toBeGreaterThanOrEqual(36); }
 });
+
+test('N10 — el mismo día: la línea del lugar mide igual con o sin dirección, y un doble toque no abre el mapa', async ({ page }) => {
+  await abrirApp(page); let mapas = 0; await page.context().route(/google\.com\/maps/, r => { mapas++; r.abort(); });
+  const id = await ev(page, () => { const A = window.Store.actions, ids = ['Ana', 'Beto'].map(nombre => A.addPersona({ nombre, estado: 'ahorrador' })), f = window.Util.diaDeFiesta();
+    return A.createPrimada({ principalId: ids[0], mesContable: f.slice(0, 7), fecha: f, asistentes: [ids[1]], productos: [{ nombre: 'Poker', costoNeto: 2500, precioVenta: 3500 }] }); });
+  await entrarDetalle(page, id); await page.waitForTimeout(400);
+  const y = async () => (await page.locator('.asis').first().boundingBox()).y, a = await y();
+  const con = (h, d) => ev(page, ([p, h, d]) => { window.Store.actions.setHora(p, h); window.Store.actions.setDireccion(p, d); window.View.render(window.Store.select.state(), window.Controller._ui); }, [id, h, d]);
+  await con('19:00', ''); await expect(page.locator('.cita-hoy')).toContainText('7'); expect(await y()).toBe(a);
+  await con('19:00', 'Carrera 45 número 12-30, urbanización Los Almendros del Poblado, torre 4, apartamento 1502, Medellín'); expect(await y()).toBe(a);
+  await expect(page.locator('a.cita-hoy')).toHaveAttribute('href', /Medell/);
+  const m = await page.locator('a.cita-hoy').boundingBox(), px = m.x + 60, py = m.y + m.height / 2; await irHome(page); await page.waitForTimeout(400);
+  await ev(page, ([x, y]) => { const b = document.querySelector('[data-act="entrar-primada"], .hoy-card, [data-act="ficha-mia"]'); b.style.cssText += ';position:fixed;z-index:99;left:' + (x - 40) + 'px;top:' + (y - 20) + 'px'; }, [px, py]);
+  await page.mouse.click(px, py); await page.waitForTimeout(60); await page.mouse.click(px, py); await page.waitForTimeout(500);
+  expect(mapas).toBe(0); expect(page.context().pages().length).toBe(1); await expect(page.locator('a.cita-hoy')).toBeVisible();
+});

@@ -48,7 +48,7 @@
       // `coverPropio` (v7) DEBE ir al jsonb: marca el cover como HISTÓRICO propio (registro de primadas pasadas).
       // Si no se persiste, al recargar vuelve a false → coverDe usa el cover VIGENTE y el ajuste "Cómo fue en su
       // momento" se PIERDE (se veía en memoria pero no sobrevivía al reload).
-      data: { pago: p.pago, cover: p.cover, coverPropio: p.coverPropio, productos: p.productos, asistencias: p.asistencias, noVan: p.noVan || [], entrega: p.entrega || null, fecha: p.fecha },
+      data: { pago: p.pago, cover: p.cover, coverPropio: p.coverPropio, productos: p.productos, asistencias: p.asistencias, noVan: p.noVan || [], entrega: p.entrega || null, hora: p.hora || null, conLugar: !!p.conLugar, fecha: p.fecha },
     };
   }
   function rowToPrimada(r) {
@@ -69,6 +69,7 @@
       asistencias: d.asistencias,
       noVan: d.noVan,
       entrega: d.entrega,
+      hora: d.hora, conLugar: d.conLugar,
     };
   }
   function settingsToRow(s) {
@@ -108,6 +109,9 @@
      SOLO lectura: la fuente de verdad es Supabase. Nunca se escribe lógica de dominio aquí
      como autoridad; es un reflejo del último estado para ver sin conexión. */
   function cacheWrite(state) {
+    // La dirección de una primada que ya pasó tampoco se queda en la copia del celular.
+    const S = (typeof window !== 'undefined' ? window : globalThis).Store;
+    if (state && state.lugares && S) { const v = {}; state.primadas.forEach(function (p) { if (state.lugares[p.id] && S.select.sirveLugar(p)) v[p.id] = state.lugares[p.id]; }); state = Object.assign({}, state, { lugares: v }); }
     try { if (typeof localStorage !== 'undefined') localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
   }
   function cacheRead() {
@@ -164,18 +168,21 @@
     if (mode === 'supabase' && client) {
       const desde = abrirLectura();
       try {
-        const [pe, pr, se, co, ri] = await Promise.all([
+        const [pe, pr, se, co, ri, lu] = await Promise.all([
           run(client.from('personas').select('*'), 'load.personas'),
           run(client.from('primadas').select('*'), 'load.primadas'),
           run(client.from('settings').select('*'), 'load.settings'),
           opts.sinConsumos ? null : leerConsumos(function (q) { return q; }),
           leerRifas(),
+          leerLugares(),
         ]);
         leidoDeNube = true;
         if (opts.antes) opts.antes();
-        const filas = reaplicar({ personas: pe.data || [], primadas: pr.data || [], settings: se.data || [], consumos: co }, desde);
+        const filas = reaplicar({ personas: pe.data || [], primadas: pr.data || [], settings: se.data || [], consumos: co, lugares: lu }, desde);
+        if (lu && lu.sinSesion) filas.lugares = [];   // ni la que espera en la cola
         const app = fromRows(filas);
         app.rifas = ri;
+        app.lugares = filas.lugares && filas.lugares.reduce(function (o, r) { o[r.id] = r.direccion; return o; }, {});
         if (opts.sinConsumos) app.primadas.forEach(function (p) { p.consumos = null; });
         return app;
       } catch (e) {
@@ -183,6 +190,7 @@
         // Resiliencia de LECTURA: si la red/Supabase falla, cae al espejo local (caché solo-lectura,
         // CLAUDE.md). No deja la app en blanco por un parpadeo de red. La escritura sigue siendo nube.
         const cache = opts.sinCache ? null : cacheRead();
+        if (cache && cache.lugares && client.auth && client.auth.getSession && !(await sesionViva())) cache.lugares = {};
         if (cache) return cache;
         throw e;
       } finally { cerrarLectura(); }
@@ -194,6 +202,16 @@
   async function leerRifas() {
     try {
       const r = await run(client.from('rifas').select('*').order('id', { ascending: false }).limit(3), 'load.rifas');
+      return Array.isArray(r && r.data) ? r.data : null;
+    } catch (e) { return null; }
+  }
+  async function sesionViva() { try { return !!(await conTope(client.auth.getSession(), 'sesion')).data.session; } catch (e) { return true; } }
+  // La dirección de cada primada (supabase/lugares.sql): solo la entrega a quien entró. Sin sesión, ninguna (y sale la que hubiera en
+  // el celular); si falla, null = "no se sabe".
+  async function leerLugares() {
+    try {
+      if (client.auth && client.auth.getSession && !(await conTope(client.auth.getSession(), 'sesion')).data.session) { const v = []; v.sinSesion = true; return v; }
+      const r = await run(client.from('lugares').select('*'), 'load.lugares');
       return Array.isArray(r && r.data) ? r.data : null;
     } catch (e) { return null; }
   }
@@ -404,7 +422,7 @@
       : n ? 'La cuenta ya estaba cerrada: no ' + (n === 1 ? 'quedó 1 consumo' : 'quedaron ' + n + ' consumos')
       : r.some(function (o) { return o.t === 'congelado'; }) ? 'La cuenta ya estaba cerrada: ese cambio no quedó'
       : r.some(function (o) { return o.t === 'tarde'; }) ? 'La primada ya empezó, o esa persona ya organiza o pagó: sigue en la lista'
-      : r.some(function (o) { return o.t === 'primadas'; }) ? 'Esa primada ya no está: el cambio no quedó'
+      : r.some(function (o) { return (o.t === 'primadas' && o.op !== 'delete') || o.t === 'lugares'; }) ? 'Esa primada ya no está: el cambio no quedó'
       : 'Ese cambio solo lo puede hacer quien administra la app';
     rechazoListeners.forEach(function (fn) { fn(msg); });
   }
@@ -421,6 +439,7 @@
       const fila = copia(primadaToRow(p)), antes = sombras[id]; sombras[id] = fila;
       if (!antes) return { t: 'primadas', op: 'insert', id, row: copia(fila) };   // nueva
       const patch = difPrimada(antes, fila); return patch ? { t: 'primadas', op: 'patch', id, patch } : null; }
+    if (kind === 'lugar') { const d = (state.lugares || {})[id]; return d ? { t: 'lugares', op: 'upsert', row: { id, direccion: d } } : { t: 'lugares', op: 'delete', id }; }
     if (kind === 'settings') return { t: 'settings', op: 'upsert', row: settingsToRow(state.settings) };
     // Llave Bre-B: RPC que solo toca esa columna (cualquier autenticado). Autocontenida: lleva el valor.
     if (kind === 'llave') { const p = (state.personas || []).find(x => x.id === id); if (p && sombrasPer[id]) sombrasPer[id].breb = p.breB || null; return p ? { t: 'personas', op: 'rpc', fn: 'set_llave_persona', args: { p_id: id, p_breb: p.breB || '' } } : null; }
@@ -441,6 +460,11 @@
     if (o.op === 'update') return run(tbl.update(o.set).eq('id', o.id).select('id'), 'q.update.' + o.t).then(function (r) { if (!r.data || !r.data.length) throw new Error('row-level: ' + o.t); });
     // "duplicate" = ya había entrado y se perdió la respuesta: está guardado, no es un rechazo.
     if (o.op === 'insert') return run(tbl.insert(o.row), 'q.insert.' + o.t).catch(function (e) { if (!/duplicate|already exists|23505/i.test(e.message)) throw e; });
+    // Eliminar una primada es solo de quien administra (supabase/primadas_admin.sql). Sin permiso tampoco da error: no borra nada.
+    if (o.op === 'delete' && o.t === 'primadas') return run(tbl.delete().eq('id', o.id).select('id'), 'q.delete.primadas').then(async function (r) {
+      if (r.data && r.data.length) return;
+      if (((await run(client.from('primadas').select('id').eq('id', o.id), 'q.leer.primadas')).data || []).length) throw new Error('row-level: primadas');
+    });
     if (o.op === 'delete') return run(tbl.delete().eq('id', o.id), 'q.delete.' + o.t);
     if (o.op === 'rpc') return run(client.rpc(o.fn, o.args), 'q.rpc.' + o.fn);
     if (o.op === 'delete-where') { let q = tbl.delete(); o.where.forEach(([c, v]) => { q = q.eq(c, v); }); return run(q, 'q.deletewhere.' + o.t); }
@@ -470,7 +494,7 @@
     return null;
   }
   // Un error es DEFINITIVO (descartar) si es de RLS/validación/duplicado; si no, es de RED (reintentar).
-  function esDefinitivo(msg) { return /row-level|\bRLS\b|no autoriz|not authorized|unauthorized|permission denied|violates|duplicate|already exists|invalid input|42501|23505|23502|23503|22P02|PGRST202|could not find the function|out of range|22008/i.test(String(msg || '')); }
+  function esDefinitivo(msg) { return /row-level|\bRLS\b|no autoriz|not authorized|unauthorized|permission denied|violates|duplicate|already exists|invalid input|42501|23505|23502|23503|22P02|PGRST202|could not find the function|could not find the table|out of range|22008/i.test(String(msg || '')); }
   function flush() {
     if (!vaciando) {
       parado = false;
@@ -574,6 +598,24 @@
       const map = {}; (res.data || []).forEach(r => { map[r.user_id] = r.email; }); return map;
     } catch (e) { return {}; }
   }
+  // ¿Quien entró administra? Decide qué se le OFRECE (eliminar y recuperar primadas); quien manda es la base. null = no se supo.
+  async function soyAdmin() {
+    if (mode !== 'supabase' || !client || !(client.auth && client.auth.getSession)) return false;
+    try {
+      const s = (await conTope(client.auth.getSession(), 'sesion')).data.session; if (!s) return false;
+      const r = await run(client.from('profiles').select('role').eq('user_id', s.user.id), 'rol');
+      return !!(r.data && r.data[0] && r.data[0].role === 'admin');
+    } catch (e) { return null; }
+  }
+  // Primadas eliminadas en los últimos 30 días (solo quien administra). null = no se pudo leer.
+  async function eliminadas() {
+    if (mode !== 'supabase' || !client) return [];
+    try {
+      const r = await run(client.rpc('primadas_eliminadas'), 'eliminadas');
+      return (r.data || []).map(function (x) { return { id: x.id, primadaId: x.primada_id, nombre: x.nombre, fecha: x.fecha || '', mesContable: x.mes_contable, cuando: x.cuando, asistencias: [] }; });
+    } catch (e) { return null; }
+  }
+  async function recuperar(id) { const r = await run(client.rpc('recuperar_primada', { p_id: id }), 'recuperar'); avisarCambio(); return r.data; }
   // Borra la cuenta del usuario en sesión (Apple 5.1.1(v)): RPC delete_own_account (SECURITY DEFINER).
   // Anonimiza sus consumos (apuntado_por→NULL, fila INTACTA) y borra profiles + auth.users. NO toca el
   // libro colectivo → saldos de primadas cerradas idénticos. Lanza si no hay backend o si el RPC rechaza
@@ -637,7 +679,7 @@
   }
 
   const Api = {
-    init, load, commit, fetchConsumos, fetchApuntadores, deleteOwnAccount, subscribeConsumos, subscribePresence,
+    init, load, commit, fetchConsumos, fetchApuntadores, soyAdmin, eliminadas, recuperar, deleteOwnAccount, subscribeConsumos, subscribePresence,
     subscribeCambios, sombrear, usarNormalizador: function (fn) { normalizar = fn; },
     onQueueChange, onRechazo, flush, queueState: function () { return { pendientes: cola.length, error: colaError, tipo: colaTipo }; },
     mode: function () { return mode; },

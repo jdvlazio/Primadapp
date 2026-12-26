@@ -136,7 +136,7 @@ alrededor de cada primada mensual, no a diario.
   de los datos de primadas. **Transparencia total — todos ven todo** (confianza familiar).
 - **RLS = frontera real de seguridad** (no el frontend):
   - `SELECT`: **todos** los autenticados.
-  - `INSERT / UPDATE / DELETE` de **datos de primadas**: **todos** los autenticados.
+  - `INSERT / UPDATE` de **datos de primadas**: **todos** los autenticados. `DELETE` de una primada: solo **admin** (26 dic 2026).
   - **settings globales y `personas`** (directorio): control **adicional del admin**. **Excepción: la llave Bre-B**
     la puede cargar **cualquier autenticado** vía la RPC `set_llave_persona(p_id, p_breb)` (SECURITY DEFINER, solo
     toca `breb`; SQL en `supabase/set_llave_persona.sql`). Nombre y estado siguen solo-admin: deciden el reparto.
@@ -326,15 +326,15 @@ El JS vive en módulos separados. **Respetar la separación es la regla #1.**
   (el modelo lo soporta vía `createPrimada`/acciones; el editor simple los mueve juntos).
 - Toda feature nueva debe caber en esta IA (home ↔ detalle). Si no cabe → **pausar y consultar**.
 
-## Modelo de datos (esquema v11 — DEFINITIVO)
+## Modelo de datos (esquema v12 — DEFINITIVO)
 ```
-AppState  { schemaVersion:11, settings{cover{ahorrador,invitado}, defaultProducts[]},
-            personas[], primadas[], rifas[], activePrimadaId }
+AppState  { schemaVersion:12, settings{cover{ahorrador,invitado}, defaultProducts[]},
+            personas[], primadas[], rifas[], lugares{primadaId:dirección}, activePrimadaId }
 Rifa      { id:'YYYY-MM', fecha, segura:bool, numeros:{personaId:'47'}, sorteo:{numero,fecha}|null }   // solo lectura: la escribe la base
 Persona   { id, nombre, estado:'ahorrador'|'invitado', breB:string|null, oculta:bool }   // oculta (v10): ya no participa
 Primada   { id, nombre, fecha:'YYYY-MM-DD', mesContable:'YYYY-MM',
             organizadorPrincipalId:personaId|null, pago{ breB:string|null },
-            cover{ahorrador,invitado}, coverPropio:bool, productos[], asistencias[], consumos[], noVan[{personaId}], entrega:{fecha,monto}|null, estado:'abierta'|'cerrada' }
+            cover{ahorrador,invitado}, coverPropio:bool, productos[], asistencias[], consumos[], noVan[{personaId}], entrega:{fecha,monto}|null, hora:'HH:MM'|null, conLugar:bool, estado:'abierta'|'cerrada' }
             // noVan (v8): avisaron que NO van. Quien va es una asistencia normal; nadie está en las dos (manda la asistencia).
             // coverPropio (v7): cover HISTÓRICO propio (registro de primadas pasadas). coverDe usa primada.cover
             //   aunque esté abierta; cerrar no lo pisa. Default false = usa el cover vigente como cualquier primada.
@@ -402,6 +402,7 @@ Consumo   { id, personaId, productoId, cantidad:1, apuntadoPor, createdAt }   //
 
 ### Migración v1 → … → v7 (implementada)
 `migrate()` detecta la versión y converge a la actual (normalizador tolerante).
+- **Salto v11 → v12 (hora y lugar):** se agregan `Primada.hora`, `Primada.conLugar` y `lugares{}` (tabla aparte, `supabase/lugares.sql`, va ANTES que el código).
 - **Salto v10 → v11 (rifa):** se agrega `rifas` (default `[]`; tabla en `supabase/rifa.sql`). Si la tabla no existe o no responde, la app sigue igual.
 - **Salto v9 → v10 (ya no participa):** se agrega `Persona.oculta` (default `false`; columna en `supabase/persona_oculta.sql`, va ANTES que el código).
 - **Salto v8 → v9 (cobro):** se agregan `Asistencia.aviso` y `Primada.entrega` (default `null`; no se inventa nada de lo ya pagado). En una
@@ -726,6 +727,12 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   Las filas no se abren (nada que apuntar ni pagar). **Vale la última respuesta** entre celulares, pero un "No voy" que llega tarde no quita a
   quien ya pagó u organiza, ni a nadie si la primada ya empezó (`resolverNoVan`). La de este mes SIN día no pregunta: ofrece "Poné el día…"
   al final, y tras el primer consumo ese botón deja de verse pero CONSERVA SU HUECO (quitarlo corría los productos bajo el dedo). La que viene nunca cae en Pasadas ni es molde de "Igual que".
+- **HORA Y DIRECCIÓN (Juan, 26 dic 2026; `citaCard`, `citaHoy`).** Se ponen en Configurar › Nombre, fecha y lugar. La hora la ve cualquiera; **la dirección, solo quien entró**: es
+  la casa de alguien y cualquiera con el link lee `primadas`, por eso vive en `lugares` y la primada solo dice `conLugar`. No va al historial ni a las copias, y desde las 6 a. m. del día
+  siguiente la base ya no la entrega y se borra. Sí viaja en "Preguntar en el grupo" y en "Agendar". "Agendar" (Google Calendar) no sale en iPhone: ahí no se puede llegar al Calendario. Cambiar el día NO la borra en el acto (al corregir la fecha se pasa por días vencidos).
+  El mismo día es SIEMPRE una línea de 44px, con o sin dirección: si llega desde otro celular, los productos no se corren.
+- **ELIMINAR Y RECUPERAR: SOLO ADMINS (Juan y Paulis; 26 dic 2026, `supabase/primadas_admin.sql`).** Lo impone la base; la app solo esconde (`ui.admin`). Lo eliminado queda 30 días al final de
+  Primadas con "Recuperar", que la trae con sus consumos (la dirección no vuelve). Una primada que reaparece en otro celular se lee entera (`refrescar`), o la cuenta saldría de menos.
 - **AVISOS DEL CELULAR (dic 2026).** Los programa el MISMO teléfono con el plugin LocalNotifications de la app instalada (`js/avisos.js`), sin
   servidor ni Firebase: en la web no existen. `select.avisosDe` dice cuáles: "¿Vas?" (5 días antes, si no respondió), "Es hoy." (si va) y
   "¿Ya pagaste tu cuenta?" (al día siguiente), a las 11 a. m., solo con día puesto y nunca al anfitrión. El teléfono solo sabe lo que vio la última vez que
@@ -739,7 +746,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   para ELEGIR gente (`select.personasVigentes`: anfitrión, organizadores, asistentes, "Igual que", "¿Quién sos?") y de "Sin responder". El recap, sus
   primadas, las cuentas y las estadísticas quedan idénticos; el "¿Quién sos?" del recap sí la muestra. Se cambia en Ajustes › persona; quedan en "Ya no participan".
   Una lista nueva para elegir gente usa `personasVigentes`, no `personasOrdenadas`.
-- **DESCARTADO por el PM (22 dic 2026), no volver a proponer:** mensaje de cobro para todo el grupo · gastos de la primada (cada producto
+- **DESCARTADO por el PM (22 y 26 dic 2026), no volver a proponer:** pago por parejas · foto de cada primada · mensaje de cobro para todo el grupo · gastos de la primada (cada producto
   ya lleva su costo) · código QR para entrar.
 - **ENVIAR LA CUENTA ≠ CERRAR LA CUENTA (fricción en una primada real, oct 2026).** Son dos acciones
   independientes: **enviar** (`compartir-informe` → PNG por WhatsApp) sirve **en cualquier momento**, abierta o

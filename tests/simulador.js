@@ -14,7 +14,7 @@ function rng(s) { return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.im
 class Mundo {
   constructor(o = {}) {
     this.t = Date.parse(o.hoy || '2026-12-19T22:00:00-05:00'); this.q = []; this.n = 0; this.r = rng(o.seed || 1); this.cels = []; this.lat = o.lat || (() => 20 + this.r() * 80);
-    this.T = { personas: new Map(), primadas: new Map(), settings: new Map(), consumos: new Map(), rifas: new Map() }; this.log = []; this.rtDesorden = !!o.rtDesorden;
+    this.T = { personas: new Map(), primadas: new Map(), settings: new Map(), consumos: new Map(), rifas: new Map(), lugares: new Map() }; this.log = []; this.rtDesorden = !!o.rtDesorden;
     this.borraEnCerrada = o.borraEnCerrada !== false;   // docs/SCHEMA.md §6: DELETE de consumos = autenticados, sin mirar cerrada
   }
   at(ms, fn) { const e = { t: this.t + ms, n: this.n++, fn }; this.q.push(e); return e; }
@@ -30,8 +30,9 @@ class Mundo {
     const S = this.T[q.t], err = (code, message) => ({ data: null, error: { code, message } });
     const val = (r, c) => { const m = /^data->>(.+)$/.exec(c); const v = m ? (r.data || {})[m[1]] : r[c]; return v === undefined ? null : v; };
     const pasa = r => q.f.every(([op, c, v]) => op === 'gt' ? val(r, c) > v : val(r, c) === v);
-    const fk = row => q.t === 'consumos' ? (!this.T.primadas.has(row.primada_id) || !this.T.personas.has(row.persona_id)) : q.t === 'primadas' ? row.organizador_principal_id && !this.T.personas.has(row.organizador_principal_id) : false;
+    const fk = row => q.t === 'lugares' ? !this.T.primadas.has(row.id) : q.t === 'consumos' ? (!this.T.primadas.has(row.primada_id) || !this.T.personas.has(row.persona_id)) : q.t === 'primadas' ? row.organizador_principal_id && !this.T.personas.has(row.organizador_principal_id) : false;
     const RLS = err('42501', 'new row violates row-level security policy for table "' + q.t + '"');
+    if (q.t === 'lugares' && !ses) return err('42501', 'permission denied for table lugares');
     if (q.op === 'select') { let v = [...S.values()].filter(pasa); if (q.ord) v.sort((a, b) => a.id < b.id ? -1 : 1); return { data: cp(v.slice(0, Math.min(q.lim || 1000, 1000))), error: null }; }
     if (q.op === 'rpc') { if (!ses) return err('42501', 'permission denied for function'); const p = this.T.personas.get(q.a.p_id); if (p) p.breb = (q.a.p_breb || '').trim() || null; return { data: null, error: null }; }
     if (q.op === 'insert' || q.op === 'upsert') { const r = cp(q.row), hay = S.has(r.id);
@@ -43,11 +44,11 @@ class Mundo {
       if (q.t === 'consumos') { r.apuntado_por = r.apuntado_por || ses.user.id; r.created_at = r.created_at || new Date(this.t).toISOString(); }
       S.set(r.id, Object.assign({}, S.get(r.id), r)); if (q.t === 'consumos') this.rt({ eventType: 'INSERT', new: cp(r) }); return { data: null, error: null }; }
     if (q.op === 'update') { if (!ses || (q.t === 'personas' && !ses.admin)) return { data: [], error: null }; const v = [...S.values()].filter(pasa); for (const r of v) { const x = Object.assign({}, r, cp(q.row)); if (fk(x)) return err('23503', 'violates foreign key constraint'); S.set(r.id, x); } return { data: v.map(r => ({ id: r.id })), error: null }; }
-    if (q.op === 'delete') { if (!ses) return { data: null, error: null };
-      [...S.values()].filter(pasa).forEach(r => { if (q.t === 'consumos' && !this.borraEnCerrada && this.T.primadas.get(r.primada_id).estado === 'cerrada') return;
+    if (q.op === 'delete') { if (!ses || (q.t === 'primadas' && !ses.admin)) return { data: [], error: null }; const van = [];
+      [...S.values()].filter(pasa).forEach(r => { van.push({ id: r.id }); if (q.t === 'primadas') this.T.lugares.delete(r.id); if (q.t === 'consumos' && !this.borraEnCerrada && this.T.primadas.get(r.primada_id).estado === 'cerrada') return;
         S.delete(r.id); if (q.t === 'consumos') this.rt({ eventType: 'DELETE', old: { id: r.id } });
         if (q.t === 'primadas') [...this.T.consumos.values()].forEach(c => { if (c.primada_id === r.id) { this.T.consumos.delete(c.id); this.rt({ eventType: 'DELETE', old: { id: c.id } }); } }); });
-      return { data: null, error: null }; }
+      return { data: van, error: null }; }
   }
   rt(ev) { this.cels.forEach(c => c.canales.forEach(ch => { if (!ch.pg || !ch.on_) return; const d = this.rtDesorden ? this.r() * 800 : 60; const dar = () => { if (c.vivo && c.red === 'ok' && c.canales.includes(ch)) ch.pg.forEach(f => f(cp(ev))); }; this.at(d, dar); if (this.rtDesorden && this.r() < .4) this.at(this.r() * 1500, dar); })); }
   cel(nombre, o = {}) { const c = new Cel(this, nombre, o); this.cels.push(c); this.ser = this.ser || c.api._ser; return c; }

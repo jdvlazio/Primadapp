@@ -84,10 +84,10 @@
   // Lectura/navegación (tabs, selector, abrir tarjetas, colapsar Balance, Configurar, copiar llave,
   // open-pagar) NO están aquí: la app es usable en LECTURA con solo el link. seleccionar-primada es local.
   const WRITE_ACTS = new Set([
-    'new-primada', 'wz-crear', 'cerrar-primada', 'reabrir-primada', 'borrar-primada',
+    'new-primada', 'wz-crear', 'recuperar-primada', 'cerrar-primada', 'reabrir-primada', 'borrar-primada',
     'add-asistencia', 'hacer-principal', 'ya-no-organiza', 'remove-asistencia', 'toggle-exonerado', 'item-plus', 'item-minus',
     'remove-producto', 'add-producto', 'marcar-pagado', 'set-no-pagado', 'toggle-pagado', 'add-persona', 'set-estado-persona', 'ocultar-persona',
-    'set-estado-momento', 'borrar-mi-cuenta', 'add-asis-nuevo', 'guardar-llave-enviar', 'cuenta-pagado', 'cobrar-pagado', 'open-ronda', 'apuntar-ronda', 'quitar-consumo', 'rehacer-consumo', 'responder', 'guardar-mi-llave', 'toggle-entrega',
+    'set-estado-momento', 'borrar-mi-cuenta', 'add-asis-nuevo', 'guardar-llave-enviar', 'cuenta-pagado', 'cobrar-pagado', 'open-ronda', 'apuntar-ronda', 'quitar-consumo', 'rehacer-consumo', 'poner-cita', 'responder', 'guardar-mi-llave', 'toggle-entrega',
   ]);
   // Ventana corta tras un cambio de persona en el que la lista se movió: descarta consumos accidentales.
   let bloqueoConsumoHasta = 0;
@@ -119,7 +119,7 @@
   function backendOn() { return !!(Auth && Auth.enabled()); }     // hay backend Supabase (RLS es la frontera real)
   // Acciones que vale la pena REPETIR tras iniciar sesión: frecuentes, de un toque y sin confirmación.
   // Las destructivas (cerrar/borrar) NO se repiten solas: el usuario vuelve a pedirlas a conciencia.
-  const REPETIBLES = { 'item-plus': 'apuntar', 'item-minus': 'apuntar', 'toggle-pagado': 'marcar pagos', 'add-asistencia': 'agregar asistentes', 'cuenta-pagado': 'marcar pagos', 'cobrar-pagado': 'marcar pagos', 'open-ronda': 'apuntar', 'quitar-consumo': 'deshacer', 'rehacer-consumo': 'apuntar', 'responder': 'responder', 'guardar-mi-llave': 'guardar tu llave', 'toggle-entrega': 'marcar la entrega' };
+  const REPETIBLES = { 'poner-cita': 'poner la hora y la dirección', 'ver-lugar': 'ver la dirección', 'item-plus': 'apuntar', 'item-minus': 'apuntar', 'toggle-pagado': 'marcar pagos', 'add-asistencia': 'agregar asistentes', 'cuenta-pagado': 'marcar pagos', 'cobrar-pagado': 'marcar pagos', 'open-ronda': 'apuntar', 'quitar-consumo': 'deshacer', 'rehacer-consumo': 'apuntar', 'responder': 'responder', 'guardar-mi-llave': 'guardar tu llave', 'toggle-entrega': 'marcar la entrega' };
   // El login saltaba MUDO ("Entrar · Te enviamos un código") y además se COMÍA el toque: el anfitrión tocaba
   // 🍺 + en la fiesta, veía una pantalla de correo sin explicación y, al volver, la cerveza no estaba apuntada
   // (auditoría de producto, sep 2026). Ahora la hoja dice a qué venía y el toque se reanuda solo.
@@ -261,7 +261,22 @@
     est.precioManual = true; est.precioDe = '';
     notaPrecio(caja, w);
   }
+  // Lo que solo puede quien administra (eliminar y recuperar primadas) ni se ofrece a los demás. Sin nube, el celular es de uno solo.
+  async function cargarRol() {
+    if (!sesionActiva) { ui.rol = undefined; ui.eliminadas = null; return; }
+    const r = await root.Api.soyAdmin(); if (r === null) return;
+    if (r !== !!ui.rol) { ui.rol = r; rerender({ remoto: true }); } ui.rol = r;
+    if (r) cargarEliminadas();
+  }
+  async function cargarEliminadas() {
+    if (!ui.rol) return;
+    await root.Api.flush();
+    const l = await root.Api.eliminadas(); if (!l) return;
+    const antes = JSON.stringify(ui.eliminadas); ui.eliminadas = l;
+    if (ui.view === 'primadas' && JSON.stringify(l) !== antes) rerender({ remoto: true });
+  }
   function rerender(opts) {
+    ui.admin = backendOn() ? !!ui.rol : true;
     ui.sesion = sesionActiva;
     ui.avisos = root.Avisos && root.Avisos.hay() ? (root.Avisos.pref() || 'no') : null;
     ui.authEstado = backendOn() ? (sesionActiva ? 'in' : 'out') : 'placeholder';
@@ -488,7 +503,7 @@
     }
 
     const b = ev.target.closest('[data-act]'); if (!b) return;
-    if (toqueCaidoEnOtro(ev, b)) return;
+    if (toqueCaidoEnOtro(ev, b)) { ev.preventDefault(); return; }   // preventDefault: "Cómo llegar" es un enlace
     // Android/móvil: si hay un input data-ch ENFOCADO con edición pendiente y el usuario toca una acción
     // que re-renderiza, el re-render DESTRUYE el input antes de que su evento 'change' (que en number/
     // type=number dispara al perder foco) alcance a correr → la edición se PIERDE. Caso real: el cover de
@@ -566,6 +581,8 @@
         return;
       }
       case 'volver-home':     volverHome(); return;          // ← Inicio en la topbar del detalle
+      case 'poner-cita': ui.overlay = 'config-primada'; ui.configSub = 'nombre'; rerender(); return;
+      case 'ver-lugar': if (!sesionActiva) pedirLogin(b, act); return;
       case 'open-config-primada': ui.overlay = 'config-primada'; ui.configSub = null; rerender(); return;  // nombre de la primada en la topbar del detalle
 
       // ----- panel de Balance del detalle (debajo de la Lista viva, mismo scroll): NO escritura -----
@@ -580,7 +597,7 @@
         rerender(); return;
       }
       case 'toggle-balance-panel': ui.balanceOpen = !View.balanceAbierto(Store.select.activePrimada(), ui); rerender(); return;
-      case 'open-primadas':        ui.view = 'primadas'; ui.desdePrimadas = false; rerender(); return;
+      case 'open-primadas':        ui.view = 'primadas'; ui.desdePrimadas = false; rerender(); cargarEliminadas(); return;
       case 'open-stats':           ui.statsAnio = b.dataset.anio; ui.overlay = 'stats'; rerender(); return;
       case 'toggle-asis-panel':    ui.asisOpen = !View.asisAbierto(Store.select.activePrimada(), ui); rerender(); return;
 
@@ -731,10 +748,19 @@
       case 'borrar-primada':
         const pB = (Store.select.state().primadas || []).find(x => x.id === id);
         const nB = pB ? String(pB.nombre || '').replace(/^primada\s+/i, '').trim() : '';
-        if (!root.confirm || root.confirm((nB ? '¿Borrar «' + nB + '»?' : '¿Borrar esta primada?') + ' Se pierden sus consumos y pagos. No se puede deshacer.')) {
-          A.borrarPrimada(id); if (!Store.select.state().primadas.length) subir(); ui.overlay = null; ui.primadaMenuId = null; View.toast('Primada borrada'); rerender(); return;
+        if (!root.confirm || root.confirm((nB ? '¿Eliminar «' + nB + '»?' : '¿Eliminar esta primada?') + (backendOn() ? ' Se puede recuperar durante 30 días, al final de Primadas.' : ' Se pierden sus consumos y pagos. No se puede deshacer.'))) {
+          A.borrarPrimada(id); if (!Store.select.state().primadas.length) subir(); ui.overlay = null; ui.primadaMenuId = null; View.toast('Primada eliminada'); rerender(); cargarEliminadas(); return;
         }
         break;
+      case 'recuperar-primada': {
+        b.disabled = true;
+        const x = (ui.eliminadas || []).find(y => String(y.id) === id);
+        root.Api.recuperar(Number(id)).then(() => Store.refrescar()).then(() => {
+          ui.eliminadas = (ui.eliminadas || []).filter(y => y !== x); rerender();
+          View.toast(x ? '✓ Recuperada: ' + x.nombre : '✓ Recuperada', 'ok'); cargarEliminadas();
+        }).catch(() => { b.disabled = false; View.toast('No se pudo recuperar. Probá de nuevo', 'err'); });
+        return;
+      }
       // "···" de una primada en el home → hoja con Cerrar/Reabrir/Eliminar (administrativas, sin swipe).
       case 'primada-menu': ui.primadaMenuId = id; ui.overlay = 'primada-menu'; rerender(); return;
 
@@ -974,7 +1000,13 @@
       }
       case 'preguntar-grupo': {
         const q = Store.select.activePrimada(); if (!q) return;
-        compartirLink(View.primadaDe(q) + (q.fecha ? ', el ' + Util.diaMes(q.fecha) : ', en ' + Util.monthName(q.mesContable).toLowerCase()) + '. ¿Vas? Respondé acá:', '?primada=' + encodeURIComponent(q.id)); return;
+        const dir = Store.select.direccionDe(q);
+        compartirLink((View.primadaDe(q) + (q.fecha ? ', el ' + Util.diaMes(q.fecha) + (q.hora ? ' ' + Util.aLas(q.hora) : '') + (dir ? ', en ' + dir : '') : ', en ' + Util.monthName(q.mesContable).toLowerCase())).replace(/\.$/, '') + '. ¿Vas? Respondé acá:', '?primada=' + encodeURIComponent(q.id)); return;
+      }
+      case 'al-calendario': {
+        const q = Store.select.state().primadas.find(x => x.id === id); if (!q) return;
+        root.open(Util.evento({ titulo: View.primadaDe(q), fecha: q.fecha, hora: q.hora, lugar: Store.select.direccionDe(q), link: location.origin + location.pathname + '?primada=' + encodeURIComponent(q.id) }), '_blank', 'noopener');
+        return;
       }
       case 'avisos-si':     b.disabled = true; Avisos.encender().then(ok => { cerrarHoja(); avisosYa(); rerender(); View.toast(ok ? '✓ Avisos activados' : 'Quedaron apagados. Se prenden en Ajustes', ok ? 'ok' : undefined); }); return;
       case 'avisos-no':     cerrarHoja(); rerender(); return;
@@ -1102,6 +1134,8 @@
       case 'mes-primada':    A.setMesContable(id, v); break;     // mes (ancla) editable; mueve el día si lo hay
       case 'dia-primada':    if (!A.setDiaPrimada(id, v)) { View.toast('Ese mes no tiene ese día', 'err');   // sin redibujar: se comía el toque siguiente
         const pd = Store.select.state().primadas.find(x => x.id === id), cd = document.querySelector('[data-ch="dia-primada"]'); if (pd && cd) cd.value = String(pd.fecha || '').slice(8); } break;      // día opcional (vacío = sin día)
+      case 'hora-primada':   A.setHora(id, v); break;
+      case 'dir-primada':    A.setDireccion(id, v); break;
       case 'breb-persona':   A.setBreBPersona(pid, v); break;
       // Covers en el `change` (blur): MISMO camino que onInput → quiet + actualización quirúrgica del header,
       // SIN re-render completo. Motivo (Android): si el cover está enfocado y el usuario toca OTRO control (p.ej.
@@ -1328,6 +1362,7 @@
       if (!yaCargo || root.Api.mode() !== 'supabase') return;
       await root.Api.flush();
       const abierta = ui.view === 'detalle' ? activeId() : null;
+      if (sesionActiva && ui.rol === undefined) cargarRol();   // abrió sin señal: todavía no se sabía
       const ok = await Store.refrescar(todo ? undefined : { sinConsumos: true });
       siFalloLeer(ok || root.Api.leyoNube());
       abrirCuentaDelLink(ok); abrirLlaveDelLink(ok); abrirPrimadaDelLink(ok); abrirRecapDelLink(ok);
@@ -1366,11 +1401,11 @@
         if (uid) setTimeout(() => root.Api.flush(), 0);   // lo que quedó esperando a que hubiera sesión
         if (uid === ultimoUid) return;
         ultimoUid = uid;
-        sesionActiva = !!session;
+        sesionActiva = !!session; if (!sesionActiva && yaCargo) Store.olvidarLugares();
         ui._apuntadoresCargados = false; ui.apuntadores = {}; ui.miUid = uid;   // otra cuenta: "Vos" es otra persona
-        cargarMiEmail();                        // para la presencia ("quién está apuntando")
+        cargarRol(); cargarMiEmail();                        // para la presencia ("quién está apuntando")
         if (View.renderAuthButton) View.renderAuthButton(sesionActiva ? 'in' : 'out');
-        if (ui.overlay === 'login' && sesionActiva) ui.overlay = ui.overlayPrevio === 'cuenta' || ui.overlayPrevio === 'cobrar' || ui.overlayPrevio === 'ultimo' || (ui.overlayPrevio === 'llave' && ui.llaveId) || (ui.overlayPrevio === 'ronda' && ui.ronda) ? ui.overlayPrevio : null;   // cerrar la hoja al iniciar sesión
+        if (ui.overlay === 'login' && sesionActiva) ui.overlay = ui.overlayPrevio === 'cuenta' || ui.overlayPrevio === 'config-primada' || ui.overlayPrevio === 'cobrar' || ui.overlayPrevio === 'ultimo' || (ui.overlayPrevio === 'llave' && ui.llaveId) || (ui.overlayPrevio === 'ronda' && ui.ronda) ? ui.overlayPrevio : null;   // cerrar la hoja al iniciar sesión
         appIniciada = false;
         // Recargar y, YA con los datos frescos pintados, repetir el toque que disparó el login.
         Promise.resolve(iniciarApp()).then(() => { if (sesionActiva) { reanudarIntento(); siguientePregunta(true); } });
@@ -1378,7 +1413,7 @@
       const session = await Auth.getSession();
       sesionActiva = !!session; ultimoUid = (session && session.user && session.user.id) || null;
       if (!soltarCambios) soltarCambios = root.Api.subscribeCambios(() => ponerAlDia({ sinConsumos: true }));
-      cargarMiEmail();
+      cargarRol(); cargarMiEmail();
     }
     await iniciarApp();                         // entra directo en LECTURA (login solo al editar)
   }

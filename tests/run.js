@@ -42,7 +42,7 @@ const CONFIG = require(JS('config.js')).CONFIG;
 
 /* ---------- Forma v4 ---------- */
 function assertFormaV4(name, s) {
-  eq(name + ': schemaVersion 11', s.schemaVersion, 11);
+  eq(name + ': schemaVersion 12', s.schemaVersion, 12);
   check(name + ': personas[]', Array.isArray(s.personas));
   check(name + ': primadas[]', Array.isArray(s.primadas));
   check(name + ': sin natilleras', !('natilleras' in s));
@@ -512,8 +512,8 @@ section("Migración: 'programada' (histórica) → 'abierta' con autosana");
 /* ============================================================ 8. Robustez */
 section('Robustez');
 {
-  const a = migrate(null); check('null → defaultState v11', a.schemaVersion === 11 && a.primadas.length === 0 && a.personas.length === 0);
-  const b = migrate(42); check('basura → defaultState v11', b.schemaVersion === 11 && Array.isArray(b.primadas));
+  const a = migrate(null); check('null → defaultState v12', a.schemaVersion === 12 && a.primadas.length === 0 && a.personas.length === 0);
+  const b = migrate(42); check('basura → defaultState v12', b.schemaVersion === 12 && Array.isArray(b.primadas));
   const d = defaultState(); check('defaultState forma v6', 'personas' in d && 'primadas' in d && 'settings' in d && !('ahorrosMensuales' in d));
   eq('defaultState cover sugerido 15000/10000', d.settings.cover.ahorrador + '/' + d.settings.cover.invitado, '15000/10000');
 }
@@ -604,7 +604,7 @@ section('Migración v5 → v6 (items{} → consumos[] filas)');
   };
   const s = migrate(v5);
   const p = s.primadas[0];
-  eq('v5→v6: schemaVersion 11', s.schemaVersion, 11);
+  eq('v5→v6: schemaVersion 12', s.schemaVersion, 12);
   eq('v5→v6: 3 filas de consumo (2 de Ana + 1 de Beto)', p.consumos.length, 3);
   check('v5→v6: asistencias sin items', p.asistencias.every(a => !('items' in a)));
   eq('v5→v6: Ana 2 cz', p.consumos.filter(c => c.personaId === 'per_a' && c.productoId === 'cz').length, 2);
@@ -726,7 +726,7 @@ section('Registro histórico: cover propio de la primada + estadoEnEseMomento po
       pago: { breB: null }, cover: { ahorrador: 8000, invitado: 12000 }, productos: [], asistencias: [], consumos: [], estado: 'cerrada' }],
     activePrimadaId: 'pm' };
   const mig = migrate(v6);
-  eq('Migración: schemaVersion = 11', mig.schemaVersion, 11);
+  eq('Migración: schemaVersion = 12', mig.schemaVersion, 12);
   eq('Migración v6→v7: coverPropio default false (tolerante)', mig.primadas[0].coverPropio, false);
   eq('Migración: cover histórico preservado', mig.primadas[0].cover.invitado, 12000);
 
@@ -1218,7 +1218,7 @@ section('deudoresPorPersona / cuentaDe / primadaAnterior / createPrimada({asiste
   check('La que viene no es molde de "Igual que"', !sel.porVenir(sel.primadaAnterior()));
   eq('En una que ya pasó no se responde', A.responderAsistencia(vieja, a, true), false);
   const m = Store.migrate({ schemaVersion: 7, personas: [], primadas: [{ id: 'z', nombre: 'Z', mesContable: '2020-01', asistencias: [] }] });
-  check('v7 → v8: sube con noVan vacío', m.schemaVersion === 11 && m.primadas[0].noVan.length === 0);
+  check('v7 → v8: sube con noVan vacío', m.schemaVersion === 12 && m.primadas[0].noVan.length === 0);
 }
 
 /* ---------- Resumen ---------- */
@@ -1390,6 +1390,24 @@ section('Recap: quiénes se juntaron');
   A.applyRemoteConsumo('p', { op: 'INSERT', consumo: { id: X, personaId: 'a', productoId: 'c', cantidad: 1 } }); check('Un id con código no entra por ninguna lista', !JSON.stringify(Store.select.state()).includes('onerror'));
   A.replaceConsumos('p', [{ id: 'k', personaId: 'a', productoId: 'c', cantidad: 1 }, { id: 'k2', personaId: X, productoId: 'c', cantidad: 1 }]); const p = Store.select.state().primadas;
   eq('Lo sano queda', [p.length, p[0].productos.length, p[0].asistencias.length, p[0].consumos.length].join(), '1,1,1,1'); A.replaceState(antes);
+}
+
+{ // v12: hora y dirección
+  const A = Store.actions, S = Store.select, antes = JSON.parse(JSON.stringify(S.state())), real = Util.diaDeFiesta;
+  eq('Dentro de una frase', [Util.aLas('13:00'), Util.aLas('01:15'), Util.aLas('12:00'), Util.aLas('')].join('|'), 'a la 1\u00a0p.\u00a0m.|a la 1:15\u00a0a.\u00a0m.|a las 12\u00a0p.\u00a0m.|');
+  eq('Hora en punto y con minutos', [Util.hora12('19:00'), Util.hora12('19:30'), Util.hora12('00:05'), Util.hora12('12:00'), Util.hora12('25:00'), Util.hora12(null)].join('|'), '7\u00a0p.\u00a0m.|7:30\u00a0p.\u00a0m.|12:05\u00a0a.\u00a0m.|12\u00a0p.\u00a0m.||');
+  const crudo = () => ({ schemaVersion: 11, personas: [{ id: 'a', nombre: 'Ana' }], activePrimadaId: 'p', lugares: { p: 'Calle 1', nadie: 'Calle 2', vieja: 'Calle 3' }, primadas: [{ id: 'p', fecha: '2027-01-23', mesContable: '2027-01', hora: '19:30' }, { id: 'vieja', fecha: '2026-01-05', mesContable: '2026-01', hora: '<b>' }, { id: 'sin', mesContable: '2027-03' }] });
+  Util.diaDeFiesta = () => '2027-01-10'; let m = Store.migrate(crudo()); const de = id => m.primadas.find(p => p.id === id);
+  eq('v11 → v12: la hora válida queda; lo demás, null', [de('p').hora, de('vieja').hora, de('sin').hora].join(), '19:30,,');
+  eq('Dirección: solo de primadas que existen y no pasaron', JSON.stringify(m.lugares), '{"p":"Calle 1"}'); eq('Idempotente', JSON.stringify(Store.migrate(JSON.parse(JSON.stringify(m)))), JSON.stringify(m));
+  A.replaceState(m); A.setHora('p', '20:15'); A.setDireccion('p', '  Carrera   7 ' + 'x'.repeat(200)); const p = S.state().primadas.find(x => x.id === 'p');
+  check('Se guarda aparte de la primada, limpia y corta', p.hora === '20:15' && p.conLugar && S.direccionDe(p).startsWith('Carrera 7 x') && S.direccionDe(p).length === 200 && !JSON.stringify(p).includes('Carrera'));
+  Util.diaDeFiesta = () => '2027-01-23'; check('El mismo día sigue', !!S.direccionDe(p)); Util.diaDeFiesta = () => '2027-01-24'; check('Al otro día ya no se muestra ni se deja poner', !S.direccionDe(p) && (A.setDireccion('p', 'Otra'), S.state().lugares.p !== 'Otra'));
+  Util.diaDeFiesta = () => '2027-01-10'; A.setDireccion('p', ''); check('Vacía: se quita', !S.state().lugares.p && !p.conLugar); A.setHora('p', ''); eq('Hora vacía', p.hora, null);
+  { const L = 'https://x/?primada=p', e = Util.evento({ id: 'p', titulo: 'Primada de Ana, Caro', fecha: '2027-01-31', hora: '19:30', lugar: 'Calle 1, apto 2', link: L });
+    check('Calendario: la hora de Colombia, y cruza de mes', e.includes('dates=20270201T003000Z%2F20270201T043000Z') && e.includes('location=Calle%201%2C%20apto%202'));
+    const t = Util.evento({ titulo: 'A', fecha: '2027-12-31', link: L }); check('Sin hora: todo el día, sin lugar', t.includes('dates=20271231%2F20280101') && !t.includes('location')); }
+  Util.diaDeFiesta = real; A.replaceState(antes);
 }
 
 console.log(`Resultado: ${pass} pasaron, ${fail} fallaron`);

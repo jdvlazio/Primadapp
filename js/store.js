@@ -2,7 +2,7 @@
    MODELO — Store (único dueño del estado) · esquema v4 DEFINITIVO
    Se carga tras CONFIG y Util.
    ------------------------------------------------------------
-   AppState  { schemaVersion:11, settings{cover,defaultProducts}, personas[], primadas[], rifas[], activePrimadaId }
+   AppState  { schemaVersion:12, settings{cover,defaultProducts}, personas[], primadas[], rifas[], lugares{}, activePrimadaId }
    Persona   { id, nombre, estado:'ahorrador'|'invitado', breB }
    Primada   { id, nombre, fecha:'YYYY-MM-DD', mesContable:'YYYY-MM', organizadorPrincipalId,
                pago{breB}, cover{ahorrador,invitado}, coverPropio:bool, productos[], asistencias[], consumos[], estado }
@@ -41,6 +41,7 @@
       personas: [],
       primadas: [],
       rifas: [],
+      lugares: {},
       activePrimadaId: null,
     };
   }
@@ -146,6 +147,16 @@
   function normAviso(v, pagado) { return pagado && /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : null; }
   function normEntrega(v) {
     return v && typeof v === 'object' && Number(v.monto) > 0 ? { fecha: /^\d{4}-\d{2}-\d{2}$/.test(String(v.fecha || '')) ? String(v.fecha) : '', monto: Number(v.monto) } : null;
+  }
+  // v12: hora de la primada ('19:00' o null). La DIRECCIÓN va aparte (`lugares`): la primada la lee cualquiera con el link.
+  function normHora(v) { return Util.hora12(v) ? String(v) : null; }
+  // ¿Todavía sirve decir dónde es? Hasta las 6 a. m. del día siguiente; sin día, hasta que se acabe su mes. La base hace la misma cuenta.
+  function sirveLugar(p) { return p.fecha ? p.fecha >= Util.diaDeFiesta() : String(p.mesContable || '') >= Util.mesDeFiesta(); }
+  // Lo vencido se descarta también acá: la copia del celular no puede guardar la dirección de alguien más allá de su día.
+  function normLugares(v, primadas) {
+    const o = {}; v = v && typeof v === 'object' ? v : {};
+    primadas.forEach(p => { const d = Object.prototype.hasOwnProperty.call(v, p.id) ? String(v[p.id] || '').trim().slice(0, 200) : ''; if (d && sirveLugar(p)) o[p.id] = d; });
+    return o;
   }
   // v11: la rifa de cada mes (la escribe la base; la app solo la muestra). Lo que no calza se descarta: nunca se muestra un número dudoso.
   function normRifas(v) {
@@ -289,6 +300,7 @@
         coverPropio: !!p.coverPropio,                  // v7: default false (idempotencia con normV4)
         noVan: normNoVan(p.noVan, p.asistencias),
         entrega: normEntrega(p.entrega),
+        hora: normHora(p.hora), conLugar: !!p.conLugar,   // v12
         productos,
         asistencias,
         consumos: p.consumos,                          // v3 no trae → ensureV6 los deriva de items
@@ -368,6 +380,7 @@
         coverPropio: !!p.coverPropio,                  // v7: cover HISTÓRICO propio (registro de primadas pasadas)
         noVan: normNoVan(p.noVan, p.asistencias),
         entrega: normEntrega(p.entrega),
+        hora: normHora(p.hora), conLugar: !!p.conLugar,   // v12
         productos,
         asistencias,
         consumos: p.consumos,                          // v6: se respetan; v4/v5: undefined → ensureV6 deriva de items
@@ -375,6 +388,7 @@
       };
     });
 
+    s.lugares = normLugares(raw.lugares, s.primadas);
     s.activePrimadaId = s.primadas.some(p => p.id === raw.activePrimadaId)
       ? raw.activePrimadaId : (s.primadas[0] ? s.primadas[0].id : null);
     return s;
@@ -418,7 +432,11 @@
   async function load() {
     try {
       const raw = Api ? await Api.load({ antes: flushQuiet }) : null;
-      if (raw && raw.rifas === null) raw.rifas = ((Api._cacheRead && Api._cacheRead()) || {}).rifas;
+      if (raw && (raw.rifas === null || raw.lugares === null)) {   // null = no se pudo leer: vale lo que había en el celular
+        const c = (Api._cacheRead && Api._cacheRead()) || {};
+        if (raw.rifas === null) raw.rifas = c.rifas;
+        if (raw.lugares === null) raw.lugares = c.lugares;
+      }
       state = migrate(raw);
       if (Api && Api.sombrear) Api.sombrear(state.primadas, state.personas);
     } catch (e) { state = defaultState(); }
@@ -436,9 +454,12 @@
     const n = ++pedido; let raw;
     try { raw = await Api.load(Object.assign({ antes: flushQuiet, sinCache: true }, opts)); } catch (e) { return false; }
     if (!raw || n < aplicado) return false;     // ya se aplicó una lectura más nueva
+    // Una primada que este celular no tenía (la recuperaron o la crearon) y sin sus consumos: se lee todo, o la cuenta saldría mal.
+    if (opts && opts.sinConsumos && raw.primadas.some(p => p.consumos == null && !findPrimada(p.id))) return refrescar(Object.assign({}, opts, { sinConsumos: false }));
     aplicado = n;
     raw.primadas.forEach(p => { if (p.consumos == null) { const q = findPrimada(p.id); p.consumos = q ? q.consumos : []; } });
     if (!raw.rifas) raw.rifas = state.rifas;
+    if (!raw.lugares) raw.lugares = state.lugares;
     const activa = state.activePrimadaId, antes = JSON.stringify(state);
     state = migrate(raw);
     if (state.primadas.some(p => p.id === activa)) state.activePrimadaId = activa;
@@ -453,6 +474,8 @@
 
   // Refresca el espejo local (caché de lectura) sin tocar la red. Para cambios LOCALES
   // (p.ej. activePrimadaId) que igual deben sobrevivir a un refresh en este dispositivo.
+  // Cerró la sesión: la dirección se va de la pantalla y de la copia del celular en ese momento, sin esperar otra lectura.
+  function olvidarLugares() { if (state && Object.keys(state.lugares || {}).length) { state.lugares = {}; mirrorLocal(); notify(); } }
   function mirrorLocal() { if (Api && Api._cacheWrite) Api._cacheWrite(state); }
 
   // commit(target): render inmediato (optimista) + upsert async en background.
@@ -742,6 +765,8 @@
       return p.fecha ? p.fecha > Util.diaDeFiesta() : String(p.mesContable || '') > Util.mesDeFiesta();
     },
     // ¿Ya se puede preguntar "¿vas?"? Solo con DÍA puesto: con el mes solo es una tentativa (Juan, 22 dic 2026).
+    direccionDe: (p) => (p && sirveLugar(p) && state.lugares[p.id]) || '',
+    sirveLugar: (p) => !!p && sirveLugar(p),
     preguntaVas(p) { return !!(p && p.fecha) && select.porVenir(p); },
     // 'va' | 'no' | null (sin responder)
     respuestaDe(p, personaId) {
@@ -1073,6 +1098,7 @@
         cover: { ...state.settings.cover },        // SNAPSHOT del cover vigente
         coverPropio: false,                        // v7: cover propio OFF (usa el vigente como cualquier primada nueva)
         noVan: [],
+        hora: null, conLugar: false,
         entrega: null,
         productos: productos_, asistencias, consumos: [],
         estado: 'abierta',
@@ -1103,6 +1129,15 @@
       p.fecha = f;
       commitQuiet({ kind: 'primada', id }); return true;
     },
+    setHora(id, hora) { const p = findPrimada(id); if (!p) return; p.hora = normHora(hora); commitQuiet({ kind: 'primada', id }); },
+    // La dirección va en su propia tabla (solo la lee quien entró y la base la borra al otro día). En la primada queda solo si HAY.
+    setDireccion(id, txt) {
+      const p = findPrimada(id); if (!p || !sirveLugar(p)) return;
+      const d = String(txt || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+      if (d) state.lugares[id] = d; else delete state.lugares[id];
+      if (p.conLugar !== !!d) { p.conLugar = !!d; commitQuiet({ kind: 'primada', id }); }
+      commitQuiet({ kind: 'lugar', id });
+    },
     // Al CERRAR se SELLA el cover vigente en el snapshot (historia congelada): de ahí en más coverDe usa
     // primada.cover, ya no settings. Antes de cerrar, una abierta deriva del cover vigente (ver coverDe).
     cerrarPrimada(id) { const p = findPrimada(id); if (!p) return; if (!p.coverPropio) p.cover = { ...state.settings.cover }; p.estado = 'cerrada'; commit({ kind: 'primada', id }); },
@@ -1110,7 +1145,7 @@
     reabrirPrimada(id) { const p = findPrimada(id); if (!p) return; if (p.estado === 'cerrada') p.coverPropio = true; p.estado = 'abierta'; commit({ kind: 'primada', id }); },
     borrarPrimada(id) {
       const vistos = ((findPrimada(id) || {}).consumos || []).length;   // si al llegar hay más, otro celular siguió apuntando: no se borra
-      state.primadas = state.primadas.filter(p => p.id !== id);
+      state.primadas = state.primadas.filter(p => p.id !== id); delete state.lugares[id];
       if (state.activePrimadaId === id) state.activePrimadaId = state.primadas[0] ? state.primadas[0].id : null;
       commit({ kind: 'primada', id, op: 'delete', vistos });
     },
@@ -1336,7 +1371,7 @@
     replaceState(raw) { state = migrate(raw); commit({ local: true }); },
   };
 
-  const Store = { load, refrescar, subscribe, subscribeSync, syncState, flushQuiet, select, actions, defaultState, migrate };
+  const Store = { load, refrescar, olvidarLugares, subscribe, subscribeSync, syncState, flushQuiet, select, actions, defaultState, migrate };
   root.Store = Store;
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = { Store, defaultState, migrate, select, actions, normProducts };

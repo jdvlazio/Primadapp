@@ -17,7 +17,7 @@
 <meta name="apple-mobile-web-app-title" content="Primadapp">
 <!-- build de ESTE HTML (sellado por scripts/stamp-sw.js). Verdad de tierra de qué versión corre:
      el check de versión compara version.json contra ESTO (no contra localStorage, que podía mentir). -->
-<meta name="build" content="20261226-100718-f497194">
+<meta name="build" content="20261226-143031-6c221ff">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -380,6 +380,20 @@
   .fld .seg-nav{align-self:flex-start}
   .fld .seg-nav .seg{min-height:var(--tap-input)}
   .fld+.cfg-hint{margin-top:var(--space-2)}
+  /* Cuándo y dónde, arriba de la que viene. */
+  .cita{margin-bottom:var(--space-4)}
+  .cita-dia{font-size:17px;font-weight:700;letter-spacing:-.01em}
+  .cita-dir{font-size:15px;color:var(--ink-soft);line-height:1.4;margin-top:2px;overflow-wrap:anywhere}
+  .cita-acc{display:flex;gap:var(--space-3);margin-top:var(--space-3)}
+  .cita-acc .mini{flex:0 0 calc(50% - var(--space-3)/2);min-height:var(--tap-input);text-decoration:none}
+  .cita .add-link,.cita-hoy{display:flex}
+  .cita-hoy{text-decoration:none;font-weight:600;height:var(--tap-input);max-width:100%}
+  .cita-hoy span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cita-hoy.quieta{color:var(--ink-soft);cursor:default}
+  .ti[type="time"]::-webkit-calendar-picker-indicator{filter:invert(1);opacity:.5}
+  .cfg-hora,.cfg-dir{margin-top:var(--space-3)}
+  .prims-elim .mini{min-height:var(--tap-input)}
+  .prims-elim .hist-fila{cursor:default}
   .add-link.al-ras{margin-left:calc(var(--space-2) * -1)}
   .add-link.hueco{visibility:hidden}
   .grp-n{font-weight:400}
@@ -464,10 +478,12 @@
   /* borde en var(--line) (no --line-soft, 1,16:1 = invisible): un campo cuyo borde no se ve deja de
      anunciarse como editable, justo en Configurar, donde TODO es editable. DESIGN.md §2.3. */
   .ti{font-family:inherit;font-size:16px;min-height:var(--tap-input);padding:var(--space-2) var(--space-3);border:1px solid var(--line);border-radius:var(--radius-md);background:var(--paper);color:var(--ink);width:100%}
+  .ti::placeholder{color:var(--ink-soft);opacity:1}
+  textarea.ti{resize:none;line-height:1.35;display:block}
   /* Inputs nativos de fecha/mes: en iOS el control nativo rendea MÁS ALTO que el min-height y con el
      texto centrado → parecen botones grandes. appearance:none los ciñe al alto real del .ti (el picker
      sigue abriéndose al tocar) y text-align:left los vuelve campo, no botón. */
-  .ti[type="date"],.ti[type="month"]{-webkit-appearance:none;appearance:none;text-align:left}
+  .ti[type="date"],.ti[type="month"],.ti[type="time"]{-webkit-appearance:none;appearance:none;text-align:left}
   .grid2.cfg-fecha{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}   /* que el año del mes no se corte */
   /* Sin adornos del navegador: ni flechitas en los números ni su ícono de calendario. El mes lleva el mismo chevron que .sel. */
   input[type="number"]{-moz-appearance:textfield;appearance:textfield}
@@ -1084,17 +1100,17 @@
   <!-- ?v=__BUILD__ lo estampa scripts/stamp-sw.js (hook pre-commit), sincronizado con CACHE_VERSION.
        En iOS WKWebView el HTML recarga fresco pero el .js puede servirse del HTTP cache si la URL no
        cambia; el ?v= fuerza una URL distinta por build → cada deploy trae el código nuevo. -->
-  <script src="js/config.js?v=20261226-100718-f497194"></script>
-  <script src="js/util.js?v=20261226-100718-f497194"></script>
-  <script src="js/emojis.js?v=20261226-100718-f497194"></script>
-  <script src="js/api.js?v=20261226-100718-f497194"></script>
-  <script src="js/auth.js?v=20261226-100718-f497194"></script>
-  <script src="js/store.js?v=20261226-100718-f497194"></script>
-  <script src="js/avisos.js?v=20261226-100718-f497194"></script>
-  <script src="js/recap.js?v=20261226-100718-f497194"></script>
-  <script src="js/reloj-puente.js?v=20261226-100718-f497194"></script>
-  <script src="js/view.js?v=20261226-100718-f497194"></script>
-  <script src="js/controller.js?v=20261226-100718-f497194"></script>
+  <script src="js/config.js?v=20261226-143031-6c221ff"></script>
+  <script src="js/util.js?v=20261226-143031-6c221ff"></script>
+  <script src="js/emojis.js?v=20261226-143031-6c221ff"></script>
+  <script src="js/api.js?v=20261226-143031-6c221ff"></script>
+  <script src="js/auth.js?v=20261226-143031-6c221ff"></script>
+  <script src="js/store.js?v=20261226-143031-6c221ff"></script>
+  <script src="js/avisos.js?v=20261226-143031-6c221ff"></script>
+  <script src="js/recap.js?v=20261226-143031-6c221ff"></script>
+  <script src="js/reloj-puente.js?v=20261226-143031-6c221ff"></script>
+  <script src="js/view.js?v=20261226-143031-6c221ff"></script>
+  <script src="js/controller.js?v=20261226-143031-6c221ff"></script>
 
   <!-- PWA + propagación de versión (modelo de Otrofestiv) — fuerza la versión nueva en iOS SIN
        depender solo del SW (WKWebView lo termina entre sesiones, su controllerchange es flaky).
