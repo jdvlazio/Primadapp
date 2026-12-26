@@ -1,6 +1,7 @@
 // Tocar un aviso del celular con otra primada abierta: abre la correcta y "atrás" vuelve al inicio (no saca de la app).
 const { test, expect } = require('@playwright/test');
 const BASE = process.env.BASE_URL || 'http://localhost:4178';
+test.beforeEach(({ page }) => page.route(/supabase/i, r => r.abort()));   // sin nube: el celular es de uno solo
 test('AV1 — aviso con otra primada (o una hoja) abierta, y después "atrás"', async ({ page }) => {
   await page.goto(BASE + '/index.html'); await page.waitForFunction(() => window.__appReady);
   const ids = await page.evaluate(() => {

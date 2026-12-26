@@ -598,15 +598,28 @@
       const map = {}; (res.data || []).forEach(r => { map[r.user_id] = r.email; }); return map;
     } catch (e) { return {}; }
   }
-  // ¿Quien entró administra? Decide qué se le OFRECE (eliminar y recuperar primadas); quien manda es la base. null = no se supo.
-  async function soyAdmin() {
-    if (mode !== 'supabase' || !client || !(client.auth && client.auth.getSession)) return false;
+  // La cuenta con que se entró: { rol, persona, tomadas } (supabase/perfiles.sql). El rol decide qué se le OFRECE; quien manda es
+  // la base. `tomadas` = nombres que ya tienen dueño, solo si a esta cuenta le falta elegir. null = no se supo.
+  async function perfil() {
+    if (mode !== 'supabase' || !client || !(client.auth && client.auth.getSession)) return null;
     try {
-      const s = (await conTope(client.auth.getSession(), 'sesion')).data.session; if (!s) return false;
-      const r = await run(client.from('profiles').select('role').eq('user_id', s.user.id), 'rol');
-      return !!(r.data && r.data[0] && r.data[0].role === 'admin');
+      const s = (await conTope(client.auth.getSession(), 'sesion')).data.session; if (!s) return null;
+      const f = ((await run(client.from('profiles').select('role,persona_id').eq('user_id', s.user.id), 'perfil')).data || [])[0]; if (!f) return null;
+      const t = f.persona_id ? [] : (await run(client.rpc('personas_con_cuenta'), 'tomadas')).data || [];
+      return { uid: s.user.id, rol: f.role, persona: f.persona_id || null, tomadas: t.map(function (x) { return typeof x === 'string' ? x : x.personas_con_cuenta; }) };
     } catch (e) { return null; }
   }
+  // Une esta cuenta con una persona, una sola vez. Devuelve con cuál quedó; lanza si no se pudo ('tomado' = ya es de otra cuenta).
+  async function soyPersona(pid) {
+    try { return (await run(client.rpc('soy_persona', { p_id: pid }), 'soy')).data; }
+    catch (e) { throw new Error(/duplicate|unique/i.test(e.message) ? 'tomado' : e.message); }
+  }
+  // Solo quien administra: con qué correo entra cada persona, y soltar un nombre mal elegido (la app le vuelve a preguntar).
+  async function correos() {
+    try { const m = {}; ((await run(client.from('profiles').select('email,persona_id'), 'correos')).data || []).forEach(function (r) { if (r.persona_id) m[r.persona_id] = r.email || ''; }); return m; }
+    catch (e) { return null; }
+  }
+  async function soltarPersona(pid) { return ((await run(client.from('profiles').update({ persona_id: null }).eq('persona_id', pid).select('user_id'), 'soltar')).data || []).length; }
   // Primadas eliminadas en los últimos 30 días (solo quien administra). null = no se pudo leer.
   async function eliminadas() {
     if (mode !== 'supabase' || !client) return [];
@@ -679,7 +692,7 @@
   }
 
   const Api = {
-    init, load, commit, fetchConsumos, fetchApuntadores, soyAdmin, eliminadas, recuperar, deleteOwnAccount, subscribeConsumos, subscribePresence,
+    init, load, commit, fetchConsumos, fetchApuntadores, perfil, soyPersona, correos, soltarPersona, eliminadas, recuperar, deleteOwnAccount, subscribeConsumos, subscribePresence,
     subscribeCambios, sombrear, usarNormalizador: function (fn) { normalizar = fn; },
     onQueueChange, onRechazo, flush, queueState: function () { return { pendientes: cola.length, error: colaError, tipo: colaTipo }; },
     mode: function () { return mode; },

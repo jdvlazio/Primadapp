@@ -62,11 +62,11 @@ test('N3c — al crear: un día malo frena siempre, y cambiar de mes acomoda el 
 test('N9 — "Ya no participa": sale de las listas y se puede volver atrás', async ({ page }) => {
   await abrirApp(page); await sembrar(page); const ex = await ev(page, () => window.Store.actions.addPersona({ nombre: 'Exnovio', estado: 'invitado' }));
   const w = () => page.waitForTimeout(400), toca = async (a, x = '') => { await page.click(`[data-act="${a}"]${x}`); await w(); };
-  await page.locator('[data-act="open-ajustes"]').first().click(); await w(); await toca('toggle-ajustes-sec', '[data-sec="per-invitado"]'); await toca('editar-persona', `[data-pid="${ex}"]`);
+  await page.locator('[data-act="open-ajustes"]').first().click(); await w(); await toca('perfil-sec', '[data-sec="personas"]'); await toca('toggle-ajustes-sec', '[data-sec="per-invitado"]'); await toca('editar-persona', `[data-pid="${ex}"]`);
   await toca('ocultar-persona'); await expect(page.locator('.toast')).toContainText('Exnovio ya no sale en las listas');
   await expect(page.locator('.sheet')).toContainText('Ya no participan'); await toca('close-overlay');
   await page.click(SEL.nuevaPrimada); await w(); await expect(page.locator(SEL.wzPrincipal)).toContainText('Beto'); await expect(page.locator(SEL.wizard)).not.toContainText('Exnovio');
-  await toca('wz-cancelar'); await page.locator('[data-act="open-ajustes"]').first().click(); await w();
+  await toca('wz-cancelar'); await page.locator('[data-act="open-ajustes"]').first().click(); await w(); await toca('perfil-sec', '[data-sec="personas"]');
   if (!await page.locator(`[data-act="editar-persona"][data-pid="${ex}"]`).count()) await toca('toggle-ajustes-sec', '[data-sec="per-oculta"]');
   await toca('editar-persona', `[data-pid="${ex}"]`); await toca('ocultar-persona');
   expect(await ev(page, id => window.Store.select.persona(id).oculta, ex)).toBe(false);
@@ -82,7 +82,7 @@ test('N4 — doble toque en "Siguiente" no se salta los productos; "7.777" son s
 });
 
 test('N5 — doble toque al agregar una persona no muestra un error', async ({ page }) => {
-  await abrirApp(page); await page.click(SEL.ajustes); await page.click('[data-act="open-nueva-persona"]'); const n = page.locator('#np-nombre');
+  await abrirApp(page); await page.click(SEL.ajustes); await page.waitForTimeout(400); await page.click('[data-sec="personas"]'); await page.waitForTimeout(400); await page.click('[data-act="open-nueva-persona"]'); const n = page.locator('#np-nombre');
   await n.fill('Rosa'); await page.waitForTimeout(400); await page.click('[data-act="add-persona"]'); await page.click('[data-act="add-persona"]', { timeout: 500 }).catch(() => {}); await page.waitForTimeout(200);
   expect(await page.locator('.toast').allInnerTexts().then(t => t.join())).not.toContain('Escribí el nombre');
   expect(await ev(page, () => window.Store.select.state().personas.length)).toBe(1);
@@ -130,4 +130,82 @@ test('N10 — el mismo día: la línea del lugar mide igual con o sin dirección
   await ev(page, ([x, y]) => { const b = document.querySelector('[data-act="entrar-primada"], .hoy-card, [data-act="ficha-mia"]'); b.style.cssText += ';position:fixed;z-index:99;left:' + (x - 40) + 'px;top:' + (y - 20) + 'px'; }, [px, py]);
   await page.mouse.click(px, py); await page.waitForTimeout(60); await page.mouse.click(px, py); await page.waitForTimeout(500);
   expect(mapas).toBe(0); expect(page.context().pages().length).toBe(1); await expect(page.locator('a.cita-hoy')).toBeVisible();
+});
+
+// Una noche con catálogo largo: 12 personas y 11 productos, hoy.
+async function nocheLarga(page) {
+  return ev(page, () => { const A = window.Store.actions, hoy = window.Util.diaDeFiesta();
+    const ids = ['Ana', 'Beto', 'Caro', 'Dani', 'Eli', 'Fede', 'Gabi', 'Hugo', 'Juan David', 'Juan Pablo', 'Kike', 'María Fernanda Villamizar'].map(nombre => A.addPersona({ nombre, estado: 'ahorrador' }));
+    const em = [...'🍺🍻🥫🌭🥃💧🥤🍟🍫🍬🍿'], p = A.createPrimada({ principalId: ids[0], mesContable: hoy.slice(0, 7), fecha: hoy, asistentes: ids.slice(1), productos: em.map((emoji, i) => ({ nombre: 'Producto ' + (i + 1), emoji, costoNeto: 1000, precioVenta: 2000 })) });
+    return { p, ids }; });
+}
+const fila = (page, pid) => page.locator(`.asis-fila[data-pid="${pid}"]`);
+
+test('N11 — con la ficha abierta, el nombre se queda arriba al bajar y se va con su ficha', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 760 }); await abrirApp(page); const { p, ids } = await nocheLarga(page); await entrarDetalle(page, p); await page.waitForTimeout(400);
+  await fila(page, ids[1]).click(); await page.waitForTimeout(700);
+  const alFinal = () => ev(page, () => { const s = document.querySelector('.app-scroll'), r = document.querySelector('.asis.on').getBoundingClientRect(); s.scrollTop += r.bottom - 420; });
+  await alFinal(); const nom = () => ev(page, pid => ({ y: document.querySelector(`.asis-fila[data-pid="${pid}"]`).getBoundingClientRect().top - document.querySelector('.app-scroll').getBoundingClientRect().top }), ids[1]);   // desde donde empieza la lista: arriba puede estar "Sin señal"
+  expect(Math.round((await nom()).y)).toBe(0);
+  // Lo que se ve en ese punto es el nombre, no el producto que quedó debajo
+  expect(await ev(page, () => !!document.elementFromPoint(120, document.querySelector('.app-scroll').getBoundingClientRect().top + 20).closest('.asis.on > .asis-fila'))).toBe(true);
+  // Apuntar con el nombre arriba no mueve nada
+  const mas = page.locator('.asis.on [data-act="item-plus"]').last(), y = (await mas.boundingBox()).y; await mas.click(); await page.waitForTimeout(500);
+  expect(Math.abs((await page.locator('.asis.on [data-act="item-plus"]').last().boundingBox()).y - y)).toBeLessThan(1.5); expect(Math.round((await nom()).y)).toBe(0);
+  // Cerrarla desde arriba deja el nombre donde se tocó
+  await fila(page, ids[1]).click(); await page.waitForTimeout(700); const tras = (await nom()).y; expect(tras).toBeGreaterThanOrEqual(-1); expect(tras).toBeLessThan(40);
+  // Y abierta otra vez, más abajo de su ficha ya no está
+  await fila(page, ids[1]).click(); await page.waitForTimeout(700);
+  await ev(page, () => { const s = document.querySelector('.app-scroll'); s.scrollTop += document.querySelector('.asis.on').getBoundingClientRect().bottom + 5; });
+  expect((await nom()).y).toBeLessThan(-40);
+});
+
+test('N12 — letra más grande: se prende en el Perfil, queda guardada y nada se sale', async ({ browser }) => {
+  for (const ancho of [390, 360, 320]) {
+    const cx = await browser.newContext({ viewport: { width: ancho, height: 760 }, screen: { width: ancho, height: 760 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' }), page = await cx.newPage();
+    await page.route(/supabase/i, r => r.abort());
+    const abre = async () => { await page.goto('/'); await page.waitForFunction(() => window.__appReady === true); await ev(page, () => { const s = document.getElementById('splash'); if (s) s.remove(); }); };
+    await abre(); const { p } = await nocheLarga(page); await page.waitForTimeout(400); await page.click('[data-act="open-ajustes"]'); await page.waitForTimeout(400);
+    const boton = page.locator('[data-act="toggle-letra"]');
+    if (ancho < 350) { expect(await boton.count()).toBe(0); await cx.close(); continue; }   // no hay de dónde agrandar
+    const w = () => ev(page, () => window.innerWidth); expect(await w()).toBe(ancho);
+    await boton.click(); await page.waitForTimeout(500); const chico = Math.max(320, Math.round(ancho / 1.2)); expect(await w()).toBe(chico); await expect(boton).toHaveAttribute('aria-checked', 'true');
+    const cabe = async d => expect(await ev(page, () => [...document.querySelectorAll('.app-scroll, .sheet')].filter(x => x.offsetParent !== null || x.className.includes('app')).every(x => x.scrollWidth <= x.clientWidth)), d).toBe(true);
+    await cabe('ajustes'); await abre(); await page.waitForTimeout(300); expect(await w()).toBe(chico); await cabe('inicio');
+    await entrarDetalle(page, p); await page.waitForTimeout(500); await page.locator('.asis-fila').last().click(); await page.waitForTimeout(700); await cabe('primada');
+    await irHome(page); await page.waitForTimeout(400); await page.click('[data-act="open-ajustes"]'); await page.waitForTimeout(400); await boton.click(); await page.waitForTimeout(500); expect(await w()).toBe(ancho);
+    await cx.close();
+  }
+});
+
+test('N13 — con el nombre pegado, abrir a otro no mueve la fila tocada', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 760 }); await abrirApp(page); const { p } = await nocheLarga(page); await irHome(page); await entrarDetalle(page, p); await page.waitForTimeout(500);
+  const saltos = await ev(page, async () => {
+    const sc = document.querySelector('.app-scroll'), ids = [...document.querySelectorAll('.asis-fila')].map(f => f.dataset.pid), mal = [], f = id => document.querySelector(`.asis-fila[data-pid="${id}"]`), dos = () => new Promise(r => setTimeout(r, 380));
+    const abierta = id => f(id).getAttribute('aria-expanded') === 'true';
+    for (const [a, b] of [[4, 5], [2, 3], [5, 7]]) { if (!ids[b]) continue;
+      if (!abierta(ids[a])) { f(ids[a]).click(); await dos(); }
+      const alto = f(ids[a]).parentElement.offsetTop + f(ids[a]).parentElement.offsetHeight; sc.scrollTop = alto - 450; await dos();
+      const y = f(ids[b]).getBoundingClientRect().top; if (y < 60 || y > 600) { mal.push(['fuera', a, b, y]); continue; }
+      f(ids[b]).click(); const y2 = f(ids[b]).getBoundingClientRect().top; if (Math.abs(y2 - y) > 2) mal.push([a, b, y, y2]); await dos();
+    }
+    return mal;
+  });
+  expect(saltos).toEqual([]);
+});
+
+test('N14 — Perfil: doble toque, "atrás", foco del interruptor y lugar en la lista', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 600 }); await abrirApp(page); await nocheLarga(page); await irHome(page);
+  await page.click('[data-act="open-ajustes"]'); await page.waitForTimeout(450);
+  const c = await page.locator('[data-act="perfil-sec"][data-sec="personas"]').boundingBox(), x = c.x + 40, y = c.y + c.height / 2;
+  await page.mouse.click(x, y); await page.waitForTimeout(120); await page.mouse.click(x, y); await page.waitForTimeout(450);
+  await expect(page.locator('.sheet-title')).toHaveText('Personas');
+  if (!await page.locator('.persona-list [data-act="editar-persona"]').count()) { await page.click('[data-act="toggle-ajustes-sec"][data-sec="per-ahorrador"]'); await page.waitForTimeout(450); }
+  const lugar = () => page.evaluate(() => Math.round(document.querySelector('.sheet').scrollTop));
+  await page.evaluate(() => { document.querySelector('.sheet').scrollTop = 120; }); const antes = await lugar(); expect(antes).toBeGreaterThan(0);
+  await page.evaluate(() => document.querySelectorAll('[data-act="editar-persona"]')[3].click()); await page.waitForTimeout(450); expect(await lugar()).toBe(0);
+  await page.goBack(); await page.waitForTimeout(450); expect(await lugar()).toBe(antes);
+  await page.goBack(); await page.waitForTimeout(450); await expect(page.locator('.sheet-title')).toHaveText('Perfil');
+  const sw = page.locator('[data-act="toggle-letra"]');
+  if (await sw.count()) { await sw.focus(); await page.keyboard.press('Space'); expect(await page.evaluate(() => document.activeElement.dataset.act)).toBe('toggle-letra'); await page.keyboard.press('Space'); await expect(sw).toHaveAttribute('aria-checked', 'false'); }
 });

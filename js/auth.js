@@ -65,8 +65,8 @@
   }
 
   async function signOut() {
-    const c = client(); if (!c) return;
-    try { await c.auth.signOut(); } catch (e) {}
+    const c = client(); if (!c) return true;
+    try { const r = await c.auth.signOut(); return !(r && r.error); } catch (e) { return false; }   // sin señal la sesión sigue abierta
   }
 
   // Suscribe a cambios de sesión (SIGNED_IN al volver del magic link, SIGNED_OUT, etc.).

@@ -162,7 +162,7 @@ Cada componente se describe por su **clase + propiedades exactas**. Donde hay du
 histórico, se marca **✅ CANÓNICO** o **❌ LEGADO (eliminar)**.
 
 > 🧭 **NAVEGACIÓN VIGENTE — IA LISTA→DETALLE (estilo Tricount).** La app es **home (lista) ↔ detalle (primada)** con
-> `ui.view`, **sin tab bar**, topbar dinámica y back stack (`pushState`). **§2.8.1** (Ajustes plano + ··· config),
+> `ui.view`, **sin tab bar**, topbar dinámica y back stack (`pushState`). **§2.8.1** (Perfil + configurar),
 > **§2.11** (HOME) y **§2.11.1** (Balance panel) describen esta IA. Los **componentes** (fila de asistente §2.1,
 > Lista viva §2.1.2, inputs §2.3, botones §2.4, sheets §2.5, colores §1) **no cambiaron** — solo cambió el contenedor.
 > Donde abajo se nombren `tabbar` / `selector` / `gear de 4 tabs` en pasado, son **referencias históricas** ya
@@ -230,6 +230,10 @@ productos aparecen **inline** como chips + el bloque de **pago** debajo.
 **Orden:** por mayor consumo (`asistenciasPorConsumo`, DESC). **Decisión:** se **acepta el re-orden en vivo** — al
 +1 la persona puede subir de posición (sin congelar). Rol/cover/quitar siguen siendo **Configuración** (§2.8), no viven aquí.
 
+#### 2.1.2.b · Nombre pegado arriba y letra más grande (✅ CANÓNICO · 26 dic 2026)
+Con la ficha abierta, la fila del nombre se queda arriba: fondo `--paper`, sin línea ni sombra; debajo, 12px en los que los productos se desvanecen.
+En el Perfil, **"Letra más grande"** agranda la pantalla entera 1,2 veces: mismas proporciones, sin tamaños nuevos. De lado, vuelve a la normal.
+
 ### 2.1.L · Caja de asistente pesada (❌ LEGADO — eliminar)
 
 Implementación actual a reemplazar por 2.1:
@@ -290,7 +294,7 @@ El input **sí** lleva borde: es la affordance del control, no una caja decorati
 
 ### 2.5 · Overlay / sheet (✅ CANÓNICO)
 
-Pantallas secundarias (Personas, Ajustes, wizard) entran como sheet desde abajo.
+Pantallas secundarias (Personas, Perfil, wizard) entran como sheet desde abajo.
 
 | Clase | Propiedades canónicas |
 |---|---|
@@ -345,18 +349,17 @@ las mismas clases que la fila de Personas — mismo componente acordeón.
 `coverLinea`, `rolSelect` (el `select.sel` de rol desapareció). La lógica de precios y de cover **no** cambia;
 solo **dónde** se editan (rol → creación; exoneración → Agregar; identidad → creación).
 
-### 2.8.1 · Configuración: Ajustes PLANOS (home) + ··· del detalle (✅ CANÓNICO)
+### 2.8.1 · Perfil (home) + configurar del detalle (✅ CANÓNICO, 26 dic 2026)
 
 > *(El gear de 4 tabs `overlaySheet` — Primada | Calendario | Personas | Ajustes, context-aware `#gearBtn` — se
 > ELIMINÓ con la IA list→detalle. Su config se repartió en dos lugares según el alcance.)*
 
 **Config del EVENTO activo = el nombre en la topbar del detalle** → `configPrimadaSheet` (§2.8). Nada global.
 
-**Config GLOBAL = ⚙ del home → pantalla PLANA** (`ajustesSheet`, sin tabs). Secciones como **acordeones con (v)**,
-COLAPSADAS por defecto (la primera pantalla queda corta; "+ Agregar persona" a la mano): **Ahorradores · Invitados**
-(`per-ahorrador`/`per-invitado`, §2.9) · **Cover** · **Legal** · **Versión** — estado en `ui.ajustesSec` (Set),
-acción `toggle-ajustes-sec`. **Cuenta** NO colapsa (acción), con espaciado claro (`.cuenta-sec`: título → botón
-"Borrar mi cuenta" → nota).
+**PERFIL = tus iniciales en el home** (`ajustesSheet`). Cabecera: círculo de 56px con las iniciales (`.pf-cir`), nombre a 22px y correo a 14px. Debajo, una fila de 52px por cosa
+(`.pf-f`, 16px): etiqueta a la izquierda; a la derecha el valor con `›` si abre algo, o un interruptor (`.pf-sw`, 48×28, `role="switch"`) si se prende y se apaga. **Nunca un botón con texto
+del tipo "Activados · Apagar".** Subtítulo "La Primada" (`.pf-s`) con Personas y Cover, solo para quien puede editarlos. "Cerrar sesión" en teal; al pie, a 13px y atenuado, Privacidad y Borrar
+mi cuenta. Lo que tiene detalle (Llave, Personas, Cover) ocupa la hoja con "‹ Perfil" arriba. Sin líneas divisorias. Las iniciales del botón van a 15px en teal; sin nombre elegido, una silueta.
 
 **Reabrir / Eliminar una primada** ya no viven en un calendario: están en el **"···" por primada del HOME**
 (`rowMenuBtn` → `primadaMenuSheet`, §2.11) — Reabrir (si cerrada) / Eliminar (confirmación).
@@ -397,8 +400,8 @@ sumar varios. **Agregar es UN solo gesto** — la cortesía NO se decide aquí.
 
 La app **arranca en el HOME** (`ui.view='home'`): la lista de primadas ES la pantalla de inicio, no un overlay.
 
-**Topbar del home:** marca **Primadapp** + acciones `[+ Nueva primada] [⚙ Ajustes] [👤 Cuenta]`. El **"+"**
-(`new-primada`) es el **ÚNICO punto de creación** → wizard. El **⚙** abre Ajustes planos (§2.8.1).
+**Topbar del home:** marca **Primadapp** + acciones `[+ Nueva primada] [tus iniciales]`. El **"+"**
+(`new-primada`) es el **ÚNICO punto de creación** → wizard. Las **iniciales** abren el Perfil (§2.8.1).
 
 **Nombres:** `primadaDe(p)` → **"Primada de Sofía"** / "Primada de Ana y Beto" cuando el nombre son personas del directorio
 (un "Sofía" suelto parecía una persona). **Solo cuando va sola**: en una lista de primadas (la pantalla Primadas, la cuenta con varias) el
@@ -431,8 +434,7 @@ A quien organizó: "Te deben" arriba, "De otras primadas" debajo, `.falta-llave`
 **Primadas** (`ui.view='primadas'`, `primadasBody`): "‹ Inicio", título, y un bloque por año (el más nuevo arriba): "Estadísticas ›" de ese año (hoja), ganancia del
 año (la misma cifra de Estadísticas: solo cerradas, y dice cuál falta cerrar), el recap en ámbar (queda ahí para siempre) y las filas: nombre / día · personas, y a la derecha la ganancia y "faltan $X". El "···" vive acá.
 
-**Identidad del celular** (`laPrimada_yo`, solo local): la tarjeta **"¿Quién sos?"** se muestra una vez; "Ahora no" no vuelve a preguntar. Cambiar de persona vive en
-**Ajustes** ("Soy X · Cambiar"). No es login ni permiso: solo ordena la pantalla.
+**Cada correo es una persona:** "¿Quién sos?" se pregunta una sola vez, al entrar, y se confirma con el nombre. No hay "Cambiar" en ninguna parte.
 
 **"···" por primada** (`primada-menu` → `primadaMenuSheet`): **Reabrir** (si cerrada) / **Eliminar** (confirmación, sin swipe).
 
@@ -680,7 +682,7 @@ Modelo:
 6. **z-index de overlays:** `.overlay`=1100, `.toast`=1200. El aviso de señal (`.sync-linea`) no flota: es una línea propia arriba de lo que se desplaza.
 7. Header bajo el Island: `padding-top:env(safe-area-inset-top)` dentro de `@supports`.
 
-> **Si vuelve a fallar en otro device:** se puede re-agregar temporalmente un diagnóstico en Ajustes
+> **Si vuelve a fallar en otro device:** se puede re-agregar temporalmente un diagnóstico en el Perfil
 > que muestre `window.innerHeight`, `documentElement.clientHeight`, `visualViewport.height`,
 > `screen.height` y el alto de `.app` — esa comparación revela cuál medida = pantalla completa. Fue
 > la que confirmó que `innerHeight` daba corto y `100vh` (= alto de `.app`) era el correcto.

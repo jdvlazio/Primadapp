@@ -14,8 +14,8 @@ const SEL = {
   screen: '#screen',
   topbar: '#topbar',
   nuevaPrimada: '[data-act="new-primada"]',   // "+" en la topbar del HOME (único punto de creación → wizard)
-  ajustes: '[data-act="open-ajustes"]',        // ⚙ Ajustes (gear global interim) en la topbar del HOME
-  cuenta: '#authBtn',                          // 👤 Cuenta en la topbar del HOME
+  ajustes: '[data-act="open-ajustes"]',        // el Perfil (tus iniciales) en la topbar del HOME
+  cuenta: '#authBtn',                          // el mismo botón, por id
   hero: '.hero-card',                          // la tarjeta grande del HOME
   histFila: '.hist-fila',                      // fila de una primada en "Primadas"
   entrar: (id) => `[data-act="entrar-primada"][data-id="${id}"]`,
@@ -116,13 +116,16 @@ async function abrirConfig(page) {
   await page.click(SEL.configPrimada);
 }
 
-// Ajustes GLOBALES = pantalla PLANA (⚙ del HOME): Personas · Cover · Legal · Versión · Cuenta, sin tabs.
+// El Perfil (tus iniciales en el HOME).
 async function abrirGear(page) {
   await irHome(page);
   await page.click(SEL.ajustes);
 }
-// Secciones de Ajustes (per-ahorrador/per-invitado/cover/legal/version) = acordeones colapsados por defecto.
+// Dentro del Perfil: 'cover' y las personas (per-ahorrador / per-invitado, acordeones) están un toque adentro.
 async function abrirAjustesSec(page, sec) {
+  const ir = async k => { const b = page.locator(`[data-act="perfil-sec"][data-sec="${k}"]`); if (await b.count()) { await b.click(); await page.waitForTimeout(400); } };
+  if (!/^per-/.test(sec)) return ir(sec);
+  await ir('personas');
   const head = page.locator(`[data-act="toggle-ajustes-sec"][data-sec="${sec}"]`);
   if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click();
 }

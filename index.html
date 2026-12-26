@@ -3,6 +3,23 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<!-- LETRA MÁS GRANDE (preferencia de este celular): la página se dibuja en menos ancho y el teléfono la agranda entera, así
+     nada se descuadra. Va acá arriba para que no se vea el salto al abrir. Nunca baja de 320px, el ancho más angosto que se prueba. -->
+<script>
+(function () {
+  // Se mira la ventana de verdad: en pantalla partida es más angosta que la pantalla. De lado no se agranda: no queda alto.
+  var normal = 'width=device-width, initial-scale=1.0, viewport-fit=cover', prendida = false, puesto = normal;
+  function poner() {
+    var o = (screen.orientation && screen.orientation.type) || (Math.abs(window.orientation || 0) === 90 ? 'landscape' : '');
+    var w = Math.min(window.outerWidth || 1e4, screen.width, screen.height), va = prendida && w >= 350 && !/landscape/.test(o);
+    var v = va ? 'width=' + Math.max(320, Math.round(w / 1.2)) + ', viewport-fit=cover' : normal;
+    if (v !== puesto) { puesto = v; document.querySelector('meta[name="viewport"]').content = v; }
+  }
+  window.__letra = function (grande) { prendida = grande; poner(); };
+  window.addEventListener('resize', poner); window.addEventListener('orientationchange', poner);
+  try { if (localStorage.getItem('laPrimada_letra') === 'grande') window.__letra(true); } catch (e) {}
+})();
+</script>
 <title>Primadapp</title>
 
 <!-- PWA: instalable, standalone, dark teal -->
@@ -17,7 +34,7 @@
 <meta name="apple-mobile-web-app-title" content="Primadapp">
 <!-- build de ESTE HTML (sellado por scripts/stamp-sw.js). Verdad de tierra de qué versión corre:
      el check de versión compara version.json contra ESTO (no contra localStorage, que podía mentir). -->
-<meta name="build" content="20261226-143031-6c221ff">
+<meta name="build" content="20261226-165059-c0efca8">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -66,6 +83,7 @@
   /* Raíz: alto = 100vh (pantalla completa en standalone, fiable en cold-start; NO 100dvh ni
      innerHeight, que daban corto). Columna flex con .app-scroll como único hijo (IA list→detalle, sin tab bar). */
   .app{height:100vh;display:flex;flex-direction:column;background:var(--paper)}
+  .app::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:var(--paper);z-index:6;pointer-events:none}   /* lo que se desliza no pasa por debajo del reloj */
   .app-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-bottom:var(--space-4)}
   .wrap{max-width:var(--content-max);margin:0 auto;padding:var(--space-3) var(--space-4)}   /* EL margen: todo arranca acá */
 
@@ -484,7 +502,9 @@
      texto centrado → parecen botones grandes. appearance:none los ciñe al alto real del .ti (el picker
      sigue abriéndose al tocar) y text-align:left los vuelve campo, no botón. */
   .ti[type="date"],.ti[type="month"],.ti[type="time"]{-webkit-appearance:none;appearance:none;text-align:left}
-  .grid2.cfg-fecha{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}   /* que el año del mes no se corte */
+  .grid2.cfg-fecha{display:flex;flex-wrap:wrap}   /* que el año del mes no se corte: si no cabe, el día baja */
+  .cfg-fecha>.fld:first-child{flex:999 1 200px;min-width:0}
+  .cfg-fecha>.fld:last-child{flex:1 0 76px}
   /* Sin adornos del navegador: ni flechitas en los números ni su ícono de calendario. El mes lleva el mismo chevron que .sel. */
   input[type="number"]{-moz-appearance:textfield;appearance:textfield}
   input[type="number"]::-webkit-inner-spin-button,input[type="number"]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
@@ -704,6 +724,12 @@
   /* MODELO 3 — Lista viva (tab Consumos). Fila SIEMPRE visible, SIN caret; tap = activar (reveal inline). */
   .asis-fila{display:flex;align-items:center;gap:var(--space-3);min-height:var(--tap-row);width:100%;background:transparent;border:none;cursor:pointer;color:var(--ink);font-family:inherit;text-align:left;padding:var(--space-3) 0}
   .asis-fila:active{opacity:.7}
+  /* EL NOMBRE SIEMPRE A LA VISTA (Juan, 26 dic 2026): con la ficha abierta, la fila se queda arriba mientras se baja por los
+     productos; si no, no se veía a quién se le estaba apuntando. Se va con su ficha. */
+  .asis.on>.asis-fila{position:sticky;top:env(safe-area-inset-top);z-index:5;background:var(--paper)}
+  .asis.on>.asis-fila:active{opacity:1}
+  .asis.on>.asis-fila::after{content:"";position:absolute;left:0;right:0;top:100%;height:12px;background:linear-gradient(var(--paper),transparent);pointer-events:none}   /* los productos se desvanecen, no se cortan */
+  .sync-linea+.app-scroll .asis.on>.asis-fila{top:0}
   /* NOMBRE DE PERSONA: NUNCA se corta. Se intentó elidirlo con "…" para que la fila no creciera a dos
      líneas; es INACEPTABLE en esta familia, donde muchos comparten el primer nombre ("Juan David",
      "Juan Carlos", "Juan Pablo"): truncar deja "Juan C…" y dos personas distintas se ven IGUAL. El nombre
@@ -892,6 +918,25 @@
   .aj-acc-meta{flex:none;font-size:13px;font-weight:700;color:var(--ink-soft)}
   .aj-acc-body{padding:var(--space-1) 0 var(--space-3)}
   /* Cuenta (zona destructiva): separada por AIRE, sin línea. Espaciado claro título / botón / nota. */
+  /* Perfil: quién sos, y una fila por cosa. */
+  .pf-av{font-size:15px;font-weight:700}
+  .pf-cab{display:flex;align-items:center;gap:var(--space-3);padding-bottom:var(--space-4)}
+  .pf-cir{flex:none;width:56px;height:56px;border-radius:50%;background:var(--paper-2);display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;color:var(--accent)}
+  .pf-id{min-width:0}
+  .pf-n{font-size:22px;font-weight:700;line-height:1.2;overflow-wrap:anywhere}
+  .pf-c{font-size:14px;text-transform:none;letter-spacing:0;color:var(--ink-soft);margin-top:2px;overflow-wrap:anywhere}
+  .pf-f{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);width:100%;min-height:52px;padding:0;background:none;border:0;font-family:inherit;font-size:16px;font-weight:500;line-height:1.3;color:var(--ink);text-align:left;cursor:pointer}
+  .pf-v{display:flex;align-items:center;gap:6px;min-width:0;font-size:15px;font-weight:400;color:var(--ink-soft);overflow-wrap:anywhere;text-align:right}
+  .pf-sw{flex:none;width:48px;height:28px;border-radius:14px;background:var(--line);position:relative;transition:background .15s}
+  .pf-sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--ink-soft);transition:transform .15s}
+  [aria-checked="true"]>.pf-sw{background:var(--accent)}
+  [aria-checked="true"]>.pf-sw::after{transform:translateX(20px);background:var(--paper)}
+  .pf-f .mini,.prow-new .mini{min-height:var(--tap-input)}
+  .pf-s{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft);margin:var(--space-4) 0 0}
+  .pf-salir{color:var(--accent);margin-top:var(--space-2)}
+  .pf-pie{display:flex;flex-wrap:wrap;align-items:center;column-gap:var(--space-4);font-size:13px;color:var(--ink-soft)}
+  .pf-pie a,.pf-pie button{display:flex;align-items:center;min-height:var(--tap-input);padding:0;background:none;border:0;font:inherit;color:inherit;text-decoration:none;cursor:pointer}
+  .pf-ver{width:100%;font-size:12px;opacity:.7}
   .cuenta-sec{margin-top:var(--space-6);display:flex;flex-direction:column;gap:var(--space-3);align-items:flex-start}
   .cuenta-sec .sub{margin:0}
   .cuenta-nota{margin:0}
@@ -1100,17 +1145,17 @@
   <!-- ?v=__BUILD__ lo estampa scripts/stamp-sw.js (hook pre-commit), sincronizado con CACHE_VERSION.
        En iOS WKWebView el HTML recarga fresco pero el .js puede servirse del HTTP cache si la URL no
        cambia; el ?v= fuerza una URL distinta por build → cada deploy trae el código nuevo. -->
-  <script src="js/config.js?v=20261226-143031-6c221ff"></script>
-  <script src="js/util.js?v=20261226-143031-6c221ff"></script>
-  <script src="js/emojis.js?v=20261226-143031-6c221ff"></script>
-  <script src="js/api.js?v=20261226-143031-6c221ff"></script>
-  <script src="js/auth.js?v=20261226-143031-6c221ff"></script>
-  <script src="js/store.js?v=20261226-143031-6c221ff"></script>
-  <script src="js/avisos.js?v=20261226-143031-6c221ff"></script>
-  <script src="js/recap.js?v=20261226-143031-6c221ff"></script>
-  <script src="js/reloj-puente.js?v=20261226-143031-6c221ff"></script>
-  <script src="js/view.js?v=20261226-143031-6c221ff"></script>
-  <script src="js/controller.js?v=20261226-143031-6c221ff"></script>
+  <script src="js/config.js?v=20261226-165059-c0efca8"></script>
+  <script src="js/util.js?v=20261226-165059-c0efca8"></script>
+  <script src="js/emojis.js?v=20261226-165059-c0efca8"></script>
+  <script src="js/api.js?v=20261226-165059-c0efca8"></script>
+  <script src="js/auth.js?v=20261226-165059-c0efca8"></script>
+  <script src="js/store.js?v=20261226-165059-c0efca8"></script>
+  <script src="js/avisos.js?v=20261226-165059-c0efca8"></script>
+  <script src="js/recap.js?v=20261226-165059-c0efca8"></script>
+  <script src="js/reloj-puente.js?v=20261226-165059-c0efca8"></script>
+  <script src="js/view.js?v=20261226-165059-c0efca8"></script>
+  <script src="js/controller.js?v=20261226-165059-c0efca8"></script>
 
   <!-- PWA + propagación de versión (modelo de Otrofestiv) — fuerza la versión nueva en iOS SIN
        depender solo del SW (WKWebView lo termina entre sesiones, su controllerchange es flaky).

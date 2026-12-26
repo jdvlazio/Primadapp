@@ -123,6 +123,7 @@ function abrirGear() {
 // Las secciones de Ajustes (per-ahorrador/per-invitado/cover/legal/version) son acordeones colapsados por
 // defecto; expandir antes de tocar su contenido.
 function abrirAjustesSec(sec) {
+  const ir = q(`[data-act="perfil-sec"][data-sec="${/^per-/.test(sec) ? 'personas' : sec}"]`); if (ir) click(ir);
   const head = q(`[data-act="toggle-ajustes-sec"][data-sec="${sec}"]`);
   if (head && head.getAttribute('aria-expanded') !== 'true') click(head);
 }
@@ -144,7 +145,8 @@ eq('localStorage limpio → 0 personas', st().personas.length, 0);
 
 /* ---------- 1. Directorio de personas (gear global interim → Personas) ---------- */
 section('Personas: alta desde el gear global (⚙ → Personas)');
-abrirGear('personas');   // home › ⚙ › tab Personas
+abrirGear(); check('Perfil sin sesión ni nombre: personas y cover, y nada de cuenta', !!q('[data-act="perfil-sec"][data-sec="cover"]') && !q('[data-act="cerrar-sesion"]'));
+click('[data-act="perfil-sec"][data-sec="personas"]');
 check('Pantalla Personas visible', !q('#overlay').hidden && /Agregar persona/.test(q('#overlay').innerHTML));
 click('[data-act="open-nueva-persona"]');            // despliega el form al pie (sin cajas siempre abiertas)
 setVal('#np-nombre', 'Ana'); setVal('#np-estado', 'ahorrador'); click('[data-act="add-persona"]');
@@ -889,7 +891,7 @@ check('Cerrada: el consumo se ve como chip de solo lectura (.chip.has.ro)', !!q(
 /* ---------- 8c. Directorio: cambiar estado NO reescribe snapshots (INVARIANTE #1) vía UI ---------- */
 section('Directorio: cambiar estado vigente conserva la historia (INV#1)');
 eq('Snapshot de Beto en la asistencia = invitado', betoAsis().estadoEnEseMomento, 'invitado');
-abrirGear('personas');   // home › ⚙ (Ajustes plano)
+abrirGear(); click('[data-act="perfil-sec"][data-sec="personas"]');
 check('Beto aparece en 1 primada (historia)', Store.select.aparicionesDe(beto.id) === 1);
 // Acordeones colapsados por defecto: expandir "Invitados" (Beto es invitado) para llegar a su fila.
 check('Personas: grupos colapsados por defecto (sin persona-fila visible)', !q('#overlay .persona-fila'));
@@ -901,22 +903,22 @@ eq('Estado VIGENTE de Beto ahora = ahorrador', Store.select.persona(beto.id).est
 eq('Snapshot histórico INTACTO (sigue invitado)', betoAsis().estadoEnEseMomento, 'invitado');
 check('Reparto no cambió: Beto sigue sin contar como ahorradora (snapshot)',
   Store.select.asistenciasAhorradoras(prm()).every(a => a.personaId !== beto.id));
-// AJUSTES PLANO (sin tabs): al salir del drill-in, Personas/Cover/Legal/Versión/Cuenta viven en el mismo scroll.
-click('[data-act="cerrar-persona-edit"]');                     // back de la edición enfocada → lista + secciones
-check('Ajustes plano: secciones Personas/Cover/Legal/Versión presentes (acordeones)',
-  /aj-acc-title">Cover/.test(q('#overlay').innerHTML) && /aj-acc-title">Legal/.test(q('#overlay').innerHTML)
-  && /aj-acc-title">Versión/.test(q('#overlay').innerHTML) && !/data-act="overlay-tab"/.test(q('#overlay').innerHTML));
-// Expandir Ahorradores (Beto ya es ahorrador) → aparece la persona-fila; expandir Legal → el enlace.
+// PERFIL: al salir de una persona se vuelve a Personas, y de ahí al Perfil.
+click('[data-act="cerrar-persona-edit"]');
 abrirAjustesSec('per-ahorrador');
 check('Expandir Ahorradores muestra las filas (persona-fila)', !!q('#overlay .persona-fila'));
-abrirAjustesSec('legal');
-check('Expandir Legal enlaza la Política de Privacidad', !!q('#overlay a[href="privacy.html"]'));
-// FASE 2b: "Borrar mi cuenta" (Apple 5.1.1(v)) SOLO con sesión. Sin sesión (modo local en jsdom): ausente.
-check('Sin sesión: Ajustes NO ofrece "Borrar mi cuenta"', !q('[data-act="borrar-mi-cuenta"]'));
-// La View es pura (state, ui)→DOM: con ui.sesion=true el botón aparece (gate de UI; el RPC lo gatea el server).
-window.View.render(st(), Object.assign({}, window.Controller._ui, { overlay: 'ajustes', sesion: true }));
-check('Con sesión: aparece "Borrar mi cuenta"', !!q('[data-act="borrar-mi-cuenta"]'));
-check('La nota aclara que las primadas se conservan', /se conservan/.test(q('#overlay').innerHTML));
+click('[data-act="perfil-sec"][data-sec=""]');
+check('"‹ Perfil" vuelve, con la Política de Privacidad a la vista', !!q('#overlay [data-sec="cover"]') && !!q('#overlay a[href="privacy.html"]'));
+// "Borrar mi cuenta" (Apple 5.1.1(v)) SOLO con sesión.
+check('Sin sesión: no ofrece "Borrar mi cuenta"', !q('[data-act="borrar-mi-cuenta"]'));
+const verPerfil = x => { window.View.render(st(), Object.assign({}, window.Controller._ui, { overlay: 'ajustes', perfilSec: null }, x)); return q('#overlay'); };
+{ const o = verPerfil({ sesion: true, authEstado: 'in', admin: false, editor: false, yo: beto.id, miEmail: 'beto@x.co' });
+  check('Con sesión: su nombre, su correo, cerrar sesión y borrar su cuenta', /Beto/.test(o.textContent) && /beto@x\.co/.test(o.textContent) && !!q('[data-act="cerrar-sesion"]') && !!q('[data-act="borrar-mi-cuenta"]'));
+  check('Quien no edita no ve Personas ni Cover', !q('#overlay [data-sec="personas"]') && !q('#overlay [data-sec="cover"]'));
+  verPerfil({ editor: false, perfilSec: 'personas', yo: beto.id }); check('…ni forzando la pantalla', !/Agregar persona/.test(q('#overlay').innerHTML));
+  verPerfil({ editor: false, editPersonaId: ana.id, yo: beto.id }); check('…ni el detalle de otra persona', !q('#overlay [data-ch="rename-persona"]'));
+  verPerfil({ sesion: true, editor: true, admin: false, editPersonaId: beto.id, correos: null }); check('Un editor no ve correos', !q('[data-act="soltar-persona"]'));
+  verPerfil({ sesion: true, editor: true, admin: true, editPersonaId: beto.id, correos: { [beto.id]: 'beto@x.co' } }); check('Quien administra ve con qué correo entra', /beto@x\.co/.test(q('#overlay').textContent) && !!q('[data-act="soltar-persona"]')); }
 click('[data-act="close-overlay"]');
 check('Pantalla cerrada', q('#overlay').hidden);
 
@@ -924,7 +926,7 @@ check('Pantalla cerrada', q('#overlay').hidden);
 section('Navegación list→detalle + back stack (pushState/popstate)');
 irHome();
 check('Home: hero de la activa + sin tab bar (#tabbar eliminado)', !!q('.hero-card') && !q('#tabbar'));
-check('Home: la topbar ofrece "+" y ⚙ (Ajustes)', !!q('#topbar [data-act="new-primada"]') && !!q('#topbar [data-act="open-ajustes"]'));
+check('Home: la topbar ofrece solo "+" y el Perfil', qa('#topbar button').length === 2 && !!q('#topbar [data-act="new-primada"]') && !!q('#topbar [data-act="open-ajustes"]'));
 entrarDetalle();
 check('Entrar: vista detalle (← Inicio + Lista viva + chip de Balance)', enDetalle() && !!q('[data-act="toggle-balance-panel"]'));
 check('Back stack: pushState dejó una entrada de detalle (history.state.lp)', !!(window.history.state && window.history.state.lp === 1));
@@ -1592,9 +1594,13 @@ section('Inicio: "¿Quién sos?" una vez, mi cuenta arriba; "Primada de …"');
   check('Todo pagado → una línea: saludo + "Al día"', !q('.yo-card') && /Hola, Beto.*Al día/.test(q('.yo-linea').textContent));
   check('Cambiar de persona NO está en el inicio', !q('[data-act="open-yo"]'));
   click('#topbar [data-act="open-ajustes"]');
-  check('…está en Ajustes: "Soy Beto · Cambiar"', /Soy Beto · Cambiar/.test(q('#overlay [data-act="open-yo"]').textContent));
-  click('[data-act="open-yo"]'); click('#overlay [data-act="yo-saltar"]');
-  check('"No mostrar mi cuenta" la quita', !q('.yo-card') && !q('.yo-linea'));
+  check('…ni en el Perfil: ya sabe quién es, con sus iniciales arriba', /Beto/.test(q('.pf-cab').textContent) && !q('#overlay [data-act="open-yo"]') && q('#authBtn').textContent.trim() === 'B');
+  click('[data-act="perfil-sec"][data-sec="llave"]'); setVal('#overlay [data-ch="breb-persona"]', '@beto1'); click('[data-act="perfil-sec"][data-sec=""]');
+  check('Pone su llave desde el Perfil', Store.select.persona(be).breB === '@beto1' && /@beto1/.test(q('#overlay').textContent));
+  click('[data-act="close-overlay"]'); window.Controller._ui.yo = '-'; irHome(); irPrimadas(); irHome();
+  check('Sin persona no hay saludo', !q('.yo-card') && !q('.yo-linea'));
+  window.Controller._ui.overlay = 'yo'; window.View.render(st(), Object.assign({}, window.Controller._ui, { tomadas: [an] }));
+  check('Un nombre que ya tiene dueño no se ofrece', !q(`[data-act="set-yo"][data-pid="${an}"]`) && !!q(`[data-act="set-yo"][data-pid="${ca}"]`)); click('[data-act="close-overlay"]');
 }
 
 /* ---------- La cuenta para quien paga ---------- */
@@ -1794,9 +1800,9 @@ section('Avisos: los programa el teléfono, pocos y solo con permiso');
   A.setPagado(id, be, true); await esperar(1700);
   check('Si ya pagó, el recordatorio de pago se cancela', pend.map(x => x.extra.tipo).join() === 'hoy');
   irHome(); click('[data-act="open-ajustes"]'); click('[data-act="toggle-avisos"]'); await esperar(1700);
-  check('Apagarlos en Ajustes borra lo programado', pend.length === 0 && /Activar avisos/.test(q('[data-act="toggle-avisos"]').textContent));
+  check('Apagarlos en Ajustes borra lo programado', pend.length === 0 && q('[data-act="toggle-avisos"]').getAttribute('aria-checked') === 'false');
   permiso = 'denied'; click('[data-act="toggle-avisos"]'); await esperar(1700);
-  check('Con el permiso negado siguen apagados', pend.length === 0 && /Activar avisos/.test(q('[data-act="toggle-avisos"]').textContent));
+  check('Con el permiso negado siguen apagados', pend.length === 0 && q('[data-act="toggle-avisos"]').getAttribute('aria-checked') === 'false');
   click('[data-act="close-overlay"]'); window.Avisos.alTocar(window.Controller._abrirAviso);
   tocar({ notification: { extra: { tipo: 'hoy', primada: id } } });
   check('Tocar el aviso abre esa primada', window.Controller._ui.view === 'detalle' && Store.select.activePrimada().id === id);

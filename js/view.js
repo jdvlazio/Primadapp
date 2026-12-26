@@ -315,6 +315,7 @@
     'wallet':     '<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>',
     'landmark':   '<line x1="3" x2="21" y1="22" y2="22"/><line x1="6" x2="6" y1="18" y2="11"/><line x1="10" x2="10" y1="18" y2="11"/><line x1="14" x2="14" y1="18" y2="11"/><line x1="18" x2="18" y1="18" y2="11"/><polygon points="12 2 20 7 4 7"/>',
     'coins':      '<circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/>',
+    'a-large-small': '<path d="M21 14h-5"/><path d="M16 16v-3.5a2.5 2.5 0 0 1 5 0V16"/><path d="M4.5 13h6"/><path d="m3 16 4.5-9 4.5 9"/>',
     'bell':       '<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>',
     'map-pin':    '<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
     'calendar':   '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
@@ -984,15 +985,19 @@
   // año→mes, vía la hoja) + la OPERACIÓN de la activa debajo. El historial ya NO es una lista aparte:
   // vive dentro del selector. CREAR vive SOLO en el gear global › Primadas › "Nueva primada".
   // ── TOPBAR (dinámica por vista) ────────────────────────────────────────────
-  function authIcon(estado) { return estado === 'in' ? 'log-out' : (estado === 'out' ? 'log-in' : 'user'); }
+  // Las iniciales de quien entró; sin nombre elegido, una silueta. Dos palabras, dos letras: "Juan Pablo" → JP.
+  function iniciales(ui) {
+    const per = yoId(ui) && S().persona(yoId(ui));
+    return per ? String(per.nombre).trim().split(/\s+/).slice(0, 2).map(w => (Array.from(w)[0] || '').toUpperCase()).join('') : '';
+  }
 
-  // HOME: marca + acciones [ + Nueva primada · ⚙ Ajustes · 👤 Cuenta ]. El "+" es el ÚNICO punto de creación.
+  // HOME: marca + [ + Nueva primada · tus iniciales = Perfil ]. El "+" es el ÚNICO punto de creación.
   function topbarHome(state, ui) {
     return `<div class="brand"><h1>Primad<span class="accent">app</span></h1></div>
       <div class="header-actions">
         <button class="gear" data-act="new-primada" title="Nueva primada" aria-label="Nueva primada">${icon('plus-circle')}</button>
-        <button class="gear" data-act="open-ajustes" title="Ajustes" aria-label="Ajustes">${icon('settings-2')}</button>
-        <button class="gear" id="authBtn" title="Cuenta" aria-label="Cuenta">${icon(authIcon(ui && ui.authEstado))}</button>
+        ${ui && ui.authEstado === 'out' ? `<button class="gear" id="authBtn" data-act="open-ajustes" title="Entrar" aria-label="Entrar">${icon('log-in')}</button>`
+          : `<button class="gear" id="authBtn" data-act="open-ajustes" title="Perfil" aria-label="Tu perfil">${iniciales(ui) ? `<span class="pf-av">${e(iniciales(ui))}</span>` : icon('user')}</button>`}
       </div>`;
   }
 
@@ -1262,16 +1267,21 @@
       <div class="sheet-body"><div class="cobrar-tot${total ? '' : ' ya'}">${total ? $peso(total) : 'Todo cobrado'}</div>${mias.length || otras.length ? pagar : '<div class="cobrar-quien">Nadie debe nada.</div>'}</div></div>`;
   }
 
-  /* CADA QUIEN VE LO SUYO (dic 2026). La app no tiene registro: la identidad es de este CELULAR (`ui.yo`, la guarda
-     el Controller en localStorage). Se pregunta UNA vez, sin bloquear; '-' = "Ahora no". Es solo para mostrar: no da
-     ni quita permisos (de eso se encarga el login). */
+  /* CADA QUIEN VE LO SUYO. Cada correo es una persona (26 dic 2026, supabase/perfiles.sql): se elige UNA vez y queda fijo; '-' = no está
+     en la lista. `ui.yo` lo mantiene el Controller. Es solo para mostrar: los permisos van en el rol de la cuenta. */
   function yoId(ui) { const y = ui && ui.yo; return (y && y !== '-' && S().persona(y)) ? y : null; }
   function yoPregunta(state, ui) {
-    if (!state.personas.length || yoId(ui) || (ui && ui.yo === '-')) return '';
+    if (!state.personas.length || yoId(ui) || (ui && (ui.yo === '-' || ui.yoEspera))) return '';
+    const fuera = ui && ui.authEstado === 'out', prop = !fuera && ui && ui.yoPropuesto && S().persona(ui.yoPropuesto);
+    if (prop) return `<div class="yo-card">
+      <div class="yo-hola">¿Sos ${e(prop.nombre)}?</div>
+      <div class="yo-sub">Se elige una sola vez y queda con tu correo.</div>
+      <div class="yo-acc"><button class="mini" data-act="set-yo" data-pid="${e(prop.id)}">Sí, soy yo</button><button class="mini ghost" data-act="open-yo">Soy otra persona</button></div>
+    </div>`;
     return `<div class="yo-card">
       <div class="yo-hola">¿Quién sos?</div>
-      <div class="yo-sub">Elegí tu nombre y la app te muestra tu cuenta apenas la abras.</div>
-      <div class="yo-acc"><button class="mini" data-act="open-yo">Elegir mi nombre</button><button class="mini ghost" data-act="yo-saltar">Ahora no</button></div>
+      <div class="yo-sub">${fuera ? 'Entrá con tu correo y la app te muestra tu cuenta apenas la abras.' : 'Elegí tu nombre y la app te muestra tu cuenta apenas la abras.'}</div>
+      <div class="yo-acc"><button class="mini" data-act="open-yo">${fuera ? 'Entrar' : 'Elegir mi nombre'}</button><button class="mini ghost" data-act="yo-saltar">Ahora no</button></div>
     </div>`;
   }
   function gananciasSheet(state, ui) {
@@ -1312,13 +1322,13 @@
         <button class="btn ghost" data-act="avisos-no">Ahora no</button></div></div>`;
   }
   function yoSheet(state, ui) {
-    const yo = yoId(ui);
-    const per = state.personas.filter(x => !x.oculta || x.id === yo || (ui && ui.recapTras)).sort((a, b) => a.nombre.localeCompare(b.nombre, (root.CONFIG || {}).locale, { sensitivity: 'base' }));
+    const rec = ui && ui.recapTras, tom = (!rec && ui && ui.tomadas) || [];   // un nombre que ya tiene dueño no se ofrece
+    const per = state.personas.filter(x => rec || (!x.oculta && !tom.includes(x.id))).sort((a, b) => a.nombre.localeCompare(b.nombre, (root.CONFIG || {}).locale, { sensitivity: 'base' }));
     return `<div class="sheet full"><div class="sheet-head"><div class="sheet-title">¿Quién sos?</div>
         <button class="gear" data-act="close-overlay" aria-label="Cerrar">${icon('x')}</button></div>
-      <div class="sheet-body"><div class="cfg-hint">${ui && ui.recapTras ? `Elegí tu nombre y mirá tu ${e(ui.recapTras)}.` : 'Se recuerda solo en este celular.'}</div>
-        <div class="cfg-lista">${per.map(x => `<button class="cfg-fila" data-act="set-yo" data-pid="${e(x.id)}"><span class="cfg-id"><span class="cfg-t">${e(x.nombre)}</span></span>${x.id === yo && !(ui && ui.recapTras) ? `<span class="cfg-ok">${icon('check')}</span>` : ''}</button>`).join('')}</div>
-        ${ui && ui.recapTras ? `<button class="add-link al-ras" data-act="recap-general">No estoy en la lista</button>` : yo ? `<button class="add-link al-ras" data-act="yo-saltar">No mostrar mi cuenta</button>` : ''}
+      <div class="sheet-body"><div class="cfg-hint">${rec ? `Elegí tu nombre y mirá tu ${e(rec)}.` : 'Se elige una sola vez y queda con tu correo.'}</div>
+        <div class="cfg-lista">${per.map(x => `<button class="cfg-fila" data-act="set-yo" data-pid="${e(x.id)}"><span class="cfg-id"><span class="cfg-t">${e(x.nombre)}</span></span></button>`).join('')}</div>
+        <button class="add-link al-ras" data-act="${rec ? 'recap-general' : 'yo-saltar'}">No estoy en la lista</button>
       </div></div>`;
   }
 
@@ -1652,44 +1662,11 @@
           <div class="seg-nav sm">${seg('ahorrador')}${seg('invitado')}</div></div>
         <label class="fld"><span>Bre-B</span>
           <input class="ti breb" data-ch="breb-persona" data-pid="${e(per.id)}" value="${per.breB ? e(per.breB) : ''}" placeholder="Bre-B" aria-label="Bre-B"></label>
+        ${ui && ui.correos && ui.correos[per.id] ? `<div class="fld"><span>Entra con</span><div class="pf-f"><span class="pf-c">${e(ui.correos[per.id])}</span><button class="mini" data-act="soltar-persona" data-pid="${e(per.id)}">No es suyo</button></div></div>` : ''}
         <div class="muted small mt-3">${ap ? ('Aparece en ' + ap + ' primada' + (ap > 1 ? 's' : '')) : 'Sin primadas todavía'}</div>
         <div class="mt-3"><button class="menu-item cfg-noorg" data-act="ocultar-persona" data-pid="${e(per.id)}">${icon('user')}${per.oculta ? 'Vuelve a participar' : 'Ya no participa'}</button>
         <div class="muted small">${per.oculta ? 'Hoy no sale en las listas para armar primadas.' : 'Deja de salir en las listas. Su historia y el recap quedan igual.'}</div></div>
       </div>`;
-  }
-
-  function ajustesBody(state, ui) {
-    const c = state.settings.cover;
-    // Build incrustado (meta sellado) → para confirmar de un vistazo qué versión corre en el device.
-    const build = (typeof document !== 'undefined' && (document.querySelector('meta[name="build"]') || {}).content) || '—';
-    // "Borrar mi cuenta" (Apple 5.1.1(v)): SOLO con sesión. Revoca el acceso; el libro de las primadas se
-    // conserva (es colectivo). Distinto de cerrar una primada. La acción la gatea el RPC (último admin, etc.).
-    // Cuenta: NO colapsable (acción importante), con espaciado claro entre título, botón y nota.
-    const cuenta = (ui && ui.sesion)
-      ? `<div class="cuenta-sec">
-          <div class="sub danger-sub">Cuenta</div>
-          <button class="mini danger" data-act="borrar-mi-cuenta">${icon('trash-2')}Borrar mi cuenta</button>
-          <div class="muted small cuenta-nota">Se elimina tu acceso (correo). Las cuentas de las primadas se conservan.</div>
-        </div>`
-      : '';
-    // Cover / Legal / Versión como ACORDEONES (v): colapsados por defecto.
-    const coverBody = `<div class="grid2">
-        <label class="fld"><span>Ahorrador</span>
-          <input class="ti" type="number" inputmode="numeric" min="0" step="500" data-ch="cover-ahorrador" value="${c.ahorrador}"></label>
-        <label class="fld"><span>Invitado</span>
-          <input class="ti" type="number" inputmode="numeric" min="0" step="500" data-ch="cover-invitado" value="${c.invitado}"></label>
-      </div>`;
-    const legalBody = `<a class="link-legal" href="privacy.html" target="_blank" rel="noopener">Política de Privacidad</a>`;
-    const versionBody = `<div class="muted small">${e(build)}</div>`;
-    const yo = state.personas.length
-      ? `<button class="add-link al-ras" data-act="open-yo">${icon('user')}${yoId(ui) ? `Soy ${e(nombrePersona(yoId(ui)))} · Cambiar` : 'Elegir quién soy en este celular'}</button>` : '';
-    // Solo en la app instalada que ya sabe avisar (ui.avisos: 'si' | 'no'; en la web no existe).
-    const avisos = ui && ui.avisos && yoId(ui)
-      ? `<button class="add-link al-ras" data-act="toggle-avisos" aria-pressed="${ui.avisos === 'si'}">${icon('bell')}${ui.avisos === 'si' ? 'Avisos activados · Apagar' : 'Activar avisos'}</button>` : '';
-    return `${yo}${avisos}${accAjustes('cover', 'Cover', '', ajustesSecAbierta(ui, 'cover'), coverBody)}
-      ${accAjustes('legal', 'Legal', '', ajustesSecAbierta(ui, 'legal'), legalBody)}
-      ${accAjustes('version', 'Versión', '', ajustesSecAbierta(ui, 'version'), versionBody)}
-      ${cuenta}`;
   }
 
   // Sheet a pantalla completa con seg-nav Personas | Ajustes.
@@ -1803,7 +1780,7 @@
         <div class="wz-title">Revisá y creá</div>
         <div class="sheet-body">${wizardRevisar(state, w)}</div>
         <div class="wz-nav"><button class="mini ghost" data-act="wz-atras">Atrás</button>
-          <button class="btn" data-act="wz-crear">${icon('plus-circle')}Crear primada</button></div>
+          <button class="btn" data-act="wz-crear">${icon('plus-circle')}Crear</button></div>
       </div>`;
     }
     const titulos = ['Organizadores', 'Productos', 'Fecha'];
@@ -1812,7 +1789,7 @@
     const atras = w.paso > 1 ? `<button class="mini ghost" data-act="wz-atras">Atrás</button>` : `<button class="mini ghost" data-act="wz-cancelar">Cancelar</button>`;
     const adelante = w.paso < 3
       ? `<button class="btn" data-act="wz-siguiente">Siguiente</button>`
-      : `<button class="btn" data-act="wz-crear">${icon('plus-circle')}Crear primada</button>`;
+      : `<button class="btn" data-act="wz-crear">${icon('plus-circle')}Crear</button>`;
     return `<div class="sheet full wz">
       <div class="sheet-head">
         <div class="wz-steps">${stepper}</div>
@@ -1828,26 +1805,37 @@
   //   Primada (config del evento activo: Asistentes/Productos) · Calendario (todas las primadas: crear/
   //   eliminar/reabrir) · Personas (directorio) · Ajustes (globales). Antes "Primadas" mezclaba config +
   //   calendario en un scroll → mala IA; ahora son tabs distintos. seg-nav full-width (`.cols4`) para 4 tabs.
-  // AJUSTES GLOBALES = pantalla PLANA (sin tabs), abierta desde el ⚙ del home. Secciones por aire:
-  // Personas (lista compacta + drill-in) · Cover · Legal · Versión · Cuenta. Reusa personasBody + ajustesBody.
-  // Drill-in de persona: cuando se edita una (editPersonaId), la hoja muestra SOLO el editor enfocado.
+  // PERFIL (26 dic 2026) = la única puerta a lo propio y a lo del grupo, desde tus iniciales. Reemplaza Ajustes y el botón de salir.
+  // "La Primada" (personas, cover) solo para quien puede editarlo. Una cosa por pantalla: `ui.perfilSec` 'personas' | 'cover' | 'llave'.
   function ajustesSheet(state, ui) {
-    const editando = ui && ui.editPersonaId && S().persona(ui.editPersonaId);
-    if (editando) {
-      return `<div class="sheet full">
-        <div class="sheet-head"><div class="sheet-title">Persona</div>
-          <button class="gear" data-act="close-overlay" aria-label="Cerrar">${icon('x')}</button></div>
-        <div class="sheet-body">${personaEditView(editando, ui)}</div>
-      </div>`;
-    }
-    return `<div class="sheet full">
-      <div class="sheet-head"><div class="sheet-title">Ajustes</div>
-        <button class="gear" data-act="close-overlay" aria-label="Cerrar">${icon('x')}</button></div>
-      <div class="sheet-body">
-        <div class="ajustes-sec"><div class="sub">Personas</div>${personasBody(state, ui)}</div>
-        <div class="ajustes-sec">${ajustesBody(state, ui)}</div>
-      </div>
-    </div>`;
+    ui = ui || {};
+    const hoja = (t, cuerpo) => `<div class="sheet full"><div class="sheet-head"><div class="sheet-title">${t}</div>
+        <button class="gear" data-act="close-overlay" aria-label="Cerrar">${icon('x')}</button></div><div class="sheet-body">${cuerpo}</div></div>`;
+    const volver = `<button class="back-link" data-act="perfil-sec" data-sec="">${icon('chevron-left')}Perfil</button>`;
+    const c = state.settings.cover, per = yoId(ui) && S().persona(yoId(ui)), sec = ui.perfilSec;
+    if (ui.editor && ui.editPersonaId && S().persona(ui.editPersonaId)) return hoja('Persona', personaEditView(S().persona(ui.editPersonaId), ui));
+    if (sec === 'personas' && ui.editor) return hoja('Personas', volver + personasBody(state, ui));
+    if (sec === 'cover' && ui.editor) return hoja('Cover', `${volver}<div class="grid2">
+        <label class="fld"><span>Ahorrador</span>
+          <input class="ti" type="number" inputmode="numeric" min="0" step="500" data-ch="cover-ahorrador" value="${e(c.ahorrador)}"></label>
+        <label class="fld"><span>Invitado</span>
+          <input class="ti" type="number" inputmode="numeric" min="0" step="500" data-ch="cover-invitado" value="${e(c.invitado)}"></label>
+      </div>`);
+    if (sec === 'llave' && per) return hoja('Tu llave Bre-B', `${volver}<label class="fld"><span>Para recibir los pagos cuando organizás</span>
+          <input class="ti breb" data-ch="breb-persona" data-pid="${e(per.id)}" value="${e(per.breB || '')}" placeholder="@tullave" aria-label="Tu llave Bre-B" autocapitalize="none" autocomplete="off" spellcheck="false"></label>`);
+    const fila = (s2, t, v) => `<button class="pf-f" data-act="perfil-sec" data-sec="${s2}"><span>${t}</span><span class="pf-v">${v}${icon('chevron-right', 'sm')}</span></button>`;
+    const sw = (act, t, on) => `<button class="pf-f" role="switch" data-act="${act}" aria-checked="${on ? 'true' : 'false'}"><span>${t}</span><span class="pf-sw" aria-hidden="true"></span></button>`;
+    const build = (typeof document !== 'undefined' && (document.querySelector('meta[name="build"]') || {}).content) || '—';
+    const cab = per ? `<div class="pf-cab"><span class="pf-cir" aria-hidden="true">${e(iniciales(ui))}</span><div class="pf-id"><div class="pf-n">${e(per.nombre)}</div>${ui.miEmail ? `<div class="pf-c">${e(ui.miEmail)}</div>` : ''}</div></div>`
+      : `${ui.miEmail ? `<div class="pf-c">${e(ui.miEmail)}</div>` : ''}${state.personas.length && !ui.yoEspera ? `<button class="pf-f" data-act="open-yo"><span>Elegir mi nombre</span>${icon('chevron-right', 'sm')}</button>` : ''}`;
+    // Avisos: solo en la app instalada que ya sabe avisar. "Borrar mi cuenta" es obligatorio para Apple (5.1.1(v)).
+    return hoja('Perfil', `${cab}
+      ${per ? fila('llave', 'Llave Bre-B', per.breB ? `<span>${e(per.breB)}</span>` : '<span>Ponerla</span>') : ''}
+      ${ui.avisos && per ? sw('toggle-avisos', 'Avisos', ui.avisos === 'si') : ''}
+      ${ui.letra ? sw('toggle-letra', 'Letra más grande', ui.letra === 'grande') : ''}
+      ${ui.editor ? `<div class="pf-s">La Primada</div>${fila('personas', 'Personas', `<span>${state.personas.filter(x => !x.oculta).length}</span>`)}${fila('cover', 'Cover', `<span>${$peso(c.ahorrador)} · ${$peso(c.invitado)}</span>`)}` : ''}
+      ${ui.sesion ? '<button class="pf-f pf-salir" data-act="cerrar-sesion">Cerrar sesión</button>' : ''}
+      <div class="pf-pie"><a href="privacy.html" target="_blank" rel="noopener">Privacidad</a>${ui.sesion ? '<button data-act="borrar-mi-cuenta">Borrar mi cuenta</button>' : ''}<span class="pf-ver">Versión ${e(build)}</span></div>`);
   }
   // (LEGADO ELIMINADO) `primadaAdminFila` (Reabrir/Eliminar en la lista del gear › Calendario) se quitó:
   // esas acciones viven ahora en el "···" por primada del HOME (`rowMenuBtn` → `primadaMenuSheet`).
@@ -1861,6 +1849,7 @@
      edición ni se pelea con el foco. Los cambios estructurales
      (consumos, roles, abonos, navegación) sí re-renderizan.
      ============================================================ */
+  const LISTA_PER = 'ajustes:personas:'; let scrollPer = 0;
   let lastOverlayKey = null;   // overlay del último render (para preservar el scroll del .sheet entre re-renders)
   // ¿Alguien está llenando la hoja abierta? (campo con foco, o algo escrito sin guardar)
   function hojaEnUso() {
@@ -1900,9 +1889,10 @@
     // El re-render reescribe els.overlay.innerHTML → recrea el .sheet (el scroll vive ahí, overflow:auto) y
     // saltaría al TOPE en cada toggle interno (p.ej. desplegar una persona). PRESERVAMOS el scrollTop del
     // .sheet cuando seguimos en el MISMO overlay (mismo overlayKey); al cambiar de overlay/tab, arranca arriba.
-    const overlayKey = ui.wizard ? 'wizard' : (ui.overlay ? ui.overlay + (ui.overlay === 'config-primada' ? ':' + (ui.configSub || '') : '') : null);
+    const overlayKey = ui.wizard ? 'wizard' : (ui.overlay ? ui.overlay + (ui.overlay === 'config-primada' ? ':' + (ui.configSub || '') : ui.overlay === 'ajustes' ? ':' + (ui.perfilSec || '') + ':' + (ui.editPersonaId || '') : '') : null);
     const prevSheet = els.overlay.querySelector('.sheet');
-    const keepScroll = (prevSheet && overlayKey && overlayKey === lastOverlayKey) ? prevSheet.scrollTop : 0;
+    const keepScroll = (prevSheet && overlayKey && overlayKey === lastOverlayKey) ? prevSheet.scrollTop : overlayKey === LISTA_PER && String(lastOverlayKey).startsWith(LISTA_PER) ? scrollPer : 0;
+    if (prevSheet && lastOverlayKey === LISTA_PER) scrollPer = prevSheet.scrollTop;   // al volver de una persona, la lista sigue donde estaba
 
     if (opts && opts.remoto && overlayKey && overlayKey === lastOverlayKey && hojaEnUso()) return;
 
@@ -2113,15 +2103,6 @@
       </div>`;
   }
 
-  // Actualiza el ícono del botón de cuenta según el estado de auth:
-  // 'user' (backend off, placeholder) · 'log-in' (backend on, sin sesión) · 'log-out' (autenticado).
-  function renderAuthButton(estado) {
-    const btn = document.getElementById('authBtn'); if (!btn) return;
-    const name = estado === 'in' ? 'log-out' : (estado === 'out' ? 'log-in' : 'user');
-    btn.innerHTML = icon(name);
-    btn.setAttribute('title', estado === 'in' ? 'Cerrar sesión' : (estado === 'out' ? 'Iniciar sesión' : 'Cuenta'));
-  }
-
   // Restaura topbar/tabbar/engranaje al entrar autenticado (tras el login).
   function showAppChrome() {
     if (els.tabbar) els.tabbar.style.display = '';
@@ -2195,22 +2176,26 @@
   // scroll: la fila tocada se queda donde estaba. Es la Vista ajustando su propio scroll → MVC intacto.
   // Si el scroll ya está en 0 no hay margen para compensar (queda clampeado): mejora igual, no puede empeorar.
   // Devuelve el RESIDUAL: los px que NO se pudieron compensar (0 = la fila quedó clavada donde estaba).
+  // Cuánto hay que bajar para que la ficha quede pegada arriba, sin meterse bajo el reloj del celular. Se mide la CAJA de la
+  // persona y no su fila: la fila de quien está abierto se queda quieta arriba (sticky) y su posición no dice dónde está.
+  function aireArriba(fila, sc) {
+    const app = document.querySelector('.app'), franja = app ? parseFloat(getComputedStyle(app, '::before').height) || 0 : 0, r = sc.getBoundingClientRect();
+    return fila.parentElement.getBoundingClientRect().top - Math.max(r.top, franja) - 8;
+  }
   function anclarFila(personaId, topAntes) {
     const sc = document.querySelector('.app-scroll');
     const fila = document.querySelector(`.asis-fila[data-pid="${e(personaId)}"]`);
     if (!sc || !fila || topAntes == null) return 0;
-    const delta = fila.getBoundingClientRect().top - topAntes;
+    // Se mide la CAJA: la fila puede estar pegada arriba y entonces no dice cuánto se movió.
+    const delta = fila.parentElement.getBoundingClientRect().top - topAntes;
     if (delta) sc.scrollTop += delta;
-    let residual = Math.round(fila.getBoundingClientRect().top - topAntes);
+    let residual = Math.round(fila.parentElement.getBoundingClientRect().top - topAntes);
     // CLAMPEO: si arriba no había suficiente scroll para devolver, la fila igual se movió. En vez de dejarla
     // donde caiga (medido: hasta 500px de salto, con un `item-plus` quedando bajo el dedo), se la FIJA en un
     // sitio DETERMINISTA —pegada arriba— para que el resultado sea siempre el mismo y el usuario lo aprenda.
     if (residual) {
-      // OJO: `offsetTop` es relativo al `offsetParent`, que HOY es el body y coincide con el scroller por
-      // geometría, no por construcción. Si algún día aparece un `position:relative/sticky` entre `.app-scroll`
-      // y la fila, esto hay que recalcularlo (p. ej. con getBoundingClientRect contra el rect del scroller).
-      sc.scrollTop = Math.max(0, fila.offsetTop - 8);
-      residual = Math.round(fila.getBoundingClientRect().top - topAntes);
+      sc.scrollTop += aireArriba(fila, sc);
+      residual = Math.round(fila.parentElement.getBoundingClientRect().top - topAntes);
     }
     return residual;
   }
@@ -2221,7 +2206,7 @@
     const sc = document.querySelector('.app-scroll'), fila = document.querySelector(`.asis-fila[data-pid="${e(personaId)}"]`);
     if (!sc || !fila || fila.getAttribute('aria-expanded') !== 'true') return 0;
     const caja = fila.closest('.asis-item') || fila.parentElement, r = sc.getBoundingClientRect();
-    const sobra = caja.getBoundingClientRect().bottom + 8 - r.bottom, techo = fila.getBoundingClientRect().top - r.top - 8;
+    const sobra = caja.getBoundingClientRect().bottom + 8 - r.bottom, techo = aireArriba(fila, sc);
     const mover = Math.min(sobra, techo);
     if (mover < 8) return 0;
     const quieto = root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -2234,7 +2219,7 @@
     const sc = document.querySelector('.app-scroll'), fila = document.querySelector(`.asis-fila[data-pid="${e(personaId)}"]`);
     if (!sc || !fila) return;
     const caja = fila.closest('.asis-item') || fila.parentElement, r = sc.getBoundingClientRect();
-    if (caja.getBoundingClientRect().bottom > r.bottom) sc.scrollTop += fila.getBoundingClientRect().top - r.top - 8;
+    if (caja.getBoundingClientRect().bottom > r.bottom) sc.scrollTop += aireArriba(fila, sc);
   }
   // Tras un cambio que altera lo de ARRIBA, devuelve el nodo tocado a donde estaba bajo el dedo. Devuelve lo que
   // no se pudo compensar (sin scroll disponible) para que el controller descarte un segundo toque accidental.
@@ -2246,6 +2231,6 @@
     return Math.round(n.getBoundingClientRect().top - topAntes);
   }
 
-  root.View = { margenNota, margenCorta, primadaDe, textoAviso, ordenBalance, cobrarFilas, esMia, enVivoDe, gananciaAbierta, anclarNodo, cache, render, showAppChrome, renderAuthButton, renderSync, onSyncLento, balanceAbierto, asisAbierto, toast, shareInforme, informeTemplateHTML, acomodarInforme, flashConsumo, anclarFila, subirFicha, mostrarFicha, llaveDe };
+  root.View = { margenNota, margenCorta, primadaDe, textoAviso, ordenBalance, cobrarFilas, esMia, enVivoDe, gananciaAbierta, anclarNodo, cache, render, showAppChrome, renderSync, onSyncLento, balanceAbierto, asisAbierto, toast, shareInforme, informeTemplateHTML, acomodarInforme, flashConsumo, anclarFila, subirFicha, mostrarFicha, llaveDe };
   if (typeof module !== 'undefined' && module.exports) module.exports = { View: root.View };
 })(typeof window !== 'undefined' ? window : globalThis);

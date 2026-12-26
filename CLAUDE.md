@@ -137,7 +137,7 @@ alrededor de cada primada mensual, no a diario.
 - **RLS = frontera real de seguridad** (no el frontend):
   - `SELECT`: **todos** los autenticados.
   - `INSERT / UPDATE` de **datos de primadas**: **todos** los autenticados. `DELETE` de una primada: solo **admin** (26 dic 2026).
-  - **settings globales y `personas`** (directorio): control **adicional del admin**. **Excepción: la llave Bre-B**
+  - **settings globales y `personas`** (directorio): los cambian **admins y editores** (`profiles.role`; `puede_editar()`; 26 dic 2026). Borrar una persona, un correo o una primada: solo admin. **Excepción: la llave Bre-B**
     la puede cargar **cualquier autenticado** vía la RPC `set_llave_persona(p_id, p_breb)` (SECURITY DEFINER, solo
     toca `breb`; SQL en `supabase/set_llave_persona.sql`). Nombre y estado siguen solo-admin: deciden el reparto.
     En el cliente, `setBreBPersona` commitea `{kind:'llave'}` → `Api` lo traduce a esa RPC (no al upsert de personas).
@@ -233,7 +233,7 @@ js/recap.js        ← Recap (el año en pantalla completa; recibe datos ya calc
 js/reloj-puente.js ← Puente con el reloj: solo lo llama la app instalada, para pedir el pase de entrada (`watch-auth`)
 js/view.js         ← View (VISTA: render puro estado→DOM)            [PASO 1: mínimo · tabs en PASO 2]
 js/controller.js   ← Controller (eventos por delegación → Store.actions) + bootstrap [PASO 1: mínimo]
-tests/             ← run.js (modelo) · api.js · celulares.js + simulador.js (varios celulares) · e2e.js · *.spec.js (Playwright)
+tests/             ← run.js (modelo) · api.js · perfil.js (cuentas y personas) · celulares.js + simulador.js (varios celulares) · e2e.js · *.spec.js (Playwright)
 package.json       ← solo para npm test; jsdom como devDependency (no entra a producción)
 ```
 Orden de carga de los `<script>`: **config → util → emojis → api → auth → store → avisos → recap → reloj-puente → view → controller**.
@@ -283,13 +283,13 @@ El JS vive en módulos separados. **Respetar la separación es la regla #1.**
   - **Fichas:** Primadas (la próxima y, con un toque, todas) → pantalla **Primadas** · La rifa → su hoja · Tus ganancias → su hoja · Por cobrar → hoja con los círculos.
 - **PRIMADAS (`ui.view='primadas'`)**: todas, por año, con estadísticas y recap de cada año y el **"···"** (Reabrir / Eliminar). Una primada abierta desde ahí vuelve ahí
   (`ui.desdePrimadas`; "atrás" también: `nivelUi`). Cada pantalla conserva su scroll.
-  - **Topbar del home:** **"+" Nueva primada** (ÚNICO punto de creación → wizard) · **⚙ Ajustes** (pantalla plana) · **👤 Cuenta**.
+  - **Topbar del home:** **"+" Nueva primada** (ÚNICO punto de creación → wizard) · **tus iniciales = Perfil** (sin entrar, lleva a entrar). Nada más arriba.
   - **"···" por primada** (en Primadas) → hoja con **Reabrir** (si cerrada) / **Eliminar** (con confirmación, sin swipe).
 - **DETALLE = espacio operativo de la primada activa.**
   - **Topbar del detalle:** **← Inicio** (`volver-home`) · **el NOMBRE "Ana + Caro ›" ES el botón de configurar**
     (`open-config-primada` → hoja `configPrimadaSheet`: una LISTA de filas, ver "Configurar sin riesgo"). *(Oct 2026: antes era un engranaje
     idéntico al de Ajustes de la app en el home y no se distinguían. Patrón "Info del grupo" de WhatsApp: lo que es
-    de algo se abre tocando ese algo. El engranaje vive SOLO en el home = Ajustes de la app.)*
+    de algo se abre tocando ese algo.)*
   - **Cuerpo:** **Lista viva** (Consumos, Modelo 3) **+ panel de Balance** debajo (mismo scroll, subordinado). Un chip
     **"Balance ›/⌄"** lo despliega/colapsa (`toggle-balance-panel`, `ui.balanceOpen`). Default por FASE (`faseCobro`): en curso =
     colapsado; CERRADA **o abierta con su día YA PASADO** = desplegado y Asistentes plegado (oct 2026: casi nunca se
@@ -310,12 +310,9 @@ El JS vive en módulos separados. **Respetar la separación es la regla #1.**
     deuda y llave (`pago.breB`, respaldo en la persona). Cerrar no detiene los pagos (INV#4). El auto-abono del principal
     sigue en el modelo (`real+pendiente=teórico`), solo no se pinta.
   - **Presencia** ("X está apuntando") y el **indicador offline** viven DENTRO del detalle (se desuscriben en el home).
-- **Ajustes GLOBALES = pantalla PLANA (sin tabs)**, desde el ⚙ del home (`ajustesSheet`). Secciones como
-  **ACORDEONES con (v)**, COLAPSADAS por defecto (la primera pantalla queda corta; "Agregar persona" a la mano):
-  **Ahorradores** · **Invitados** (`per-ahorrador`/`per-invitado`) · **Cover** · **Legal** · **Versión** —
-  estado en `ui.ajustesSec` (Set), acción `toggle-ajustes-sec`. **Cuenta** NO colapsa (acción), con espaciado
-  claro (`.cuenta-sec`). "+ Agregar persona" siempre visible. Reusa `personasBody` + `ajustesBody` (drill-in
-  `personaEditView`). (El viejo gear de 4 tabs, `overlaySheet`/`calendarioBody`/`primadaConfigTab`, se ELIMINÓ.)
+- **PERFIL (Juan, 26 dic 2026; `ajustesSheet`, `ui.perfilSec`)** = la única puerta a lo propio y a lo del grupo: nombre y correo, Llave Bre-B, Avisos y Letra más
+  grande (interruptores), Cerrar sesión. **"La Primada" (Personas · Cover) solo la ven admins y editores.** Al pie, chico: Privacidad, Borrar mi cuenta (Apple lo exige) y la versión.
+  ⚠️ No sumar cosas sueltas acá: una fila por cosa, y lo que tiene detalle vive un toque adentro (con su "atrás"). Reemplazó Ajustes, el engranaje y el botón de salir.
 - **Fondo** (tesorería futura) ya NO es un tab: se reubicará en una pasada futura (placeholder pendiente).
 - **Identidad de la primada (TODO editable en Configurar, commitQuiet):** **Nombre** (por defecto = suma de TODOS
   los organizadores `nombreSugerido`, `renombrarPrimada`) · **Mes** (`mesContable`, el ancla; `setMesContable` —
@@ -506,6 +503,11 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   justo para mostrar sus productos, sin perder de vista la fila tocada; mientras se mueve no se aceptan consumos (`bloqueoConsumoHasta`).
 - **NOMBRES QUE NO SE CONFUNDEN (`select.nombreDistinto`, dic 2026):** primer nombre, salvo que otra persona del directorio lo comparta
   ("Juan Pablo"). Lo usan `nombreSugerido` y `View.nombreClaro`, que completa al MOSTRAR las primadas viejas sin tocar lo guardado.
+- **EL NOMBRE SIEMPRE A LA VISTA (26 dic 2026):** con la ficha abierta, la fila queda pegada arriba (`.asis.on>.asis-fila`, sticky) mientras se baja por los productos.
+  ⚠️ Por eso el sitio de una ficha se mide en su CAJA (`.asis`: `aireArriba`, `anclarFila`), nunca en `fila.offsetTop`: pegada, la fila no dice dónde está. `.app::before` tapa la franja del reloj del celular.
+- **LETRA MÁS GRANDE (26 dic 2026):** en el Perfil, por celular (`laPrimada_letra`, no es dominio). Agranda TODO parejo 1,2 veces cambiando el `viewport` (`__letra`, en el `<head>`): la
+  página se dibuja en menos ancho, nunca menos de 320px. Mira la ventana (pantalla partida) y de lado vuelve a la normal. No tocar tamaños uno por uno ni usar `zoom`. No se ofrece en pantallas de menos de 350px ni en la app de Android (su WebView ignora ese ancho y
+  ya sigue la letra del teléfono). La cuenta que se comparte y el recap no cambian.
 - **LO ÚLTIMO APUNTADO (26 dic 2026, `ultimoSheet`):** con celulares y relojes a la vez algo se apunta dos veces. Hoja con todos los consumos de la primada y
   "Deshacer" en cada uno (`quitarConsumo`, por id: no el más reciente). **Reemplaza al ⓘ por persona**; no volver a ponerlo. Lista FIJA mientras se ve (`ui.ultFijo`).
 - **CONFIRMACIÓN IMPLÍCITA al apuntar:** `View.flashConsumo(pid, prodId)` — destello corto (`transform`, no
@@ -570,7 +572,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
 6. Tests viven en `tests/`. El script de prueba se llama `npm test` ó `node tests/run.js`.
 
 ## Pruebas (correr antes de dar por terminado un cambio)
-- **Antes de CADA publicación:** `npm test` (modelo, api, varios celulares, código ajeno, e2e) y `npx playwright test` (incluye `escenarios.spec.js`).
+- **Antes de CADA publicación:** `npm test` (modelo, api, varios celulares, código ajeno, perfil, e2e) y `npx playwright test` (incluye `escenarios.spec.js`).
 - **`tests/celulares.js`** (motor en `tests/simulador.js`): varios celulares con los módulos reales contra una nube en memoria, con cortes de señal, sesión
   vencida y noches al azar. Todo cambio en `js/api.js` o en lo que se sincroniza lleva su caso ahí. `APP_JS=<carpeta js>` la corre contra otra versión.
 - **`tests/escenarios.spec.js`**: anfitrión apurado, links viejos y pantallas de 320 y 390px (nada se sale).
@@ -610,7 +612,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   la red), pero la recarga se aplica **solo cuando es segura** —sin hoja abierta, sin campo con foco y tras 15 s sin
   tocar la pantalla—; si no, reintenta cada segundo. Antes un teléfono con la app en pantalla (típico en plena
   primada) nunca tomaba un deploy. Recargar no pierde datos (Supabase + cola offline); solo se pierde la
-  persona desplegada. Verificado simulando un build nuevo: recarga sola en reposo y NO recarga con un campo enfocado. ⚙ **Ajustes muestra el build vigente** para confirmar a ojo qué versión corre en el celular.
+  persona desplegada. Verificado simulando un build nuevo: recarga sola en reposo y NO recarga con un campo enfocado. **El Perfil muestra el build vigente** al pie, para confirmar a ojo qué versión corre en el celular.
   **Al abrir o volver a la app, si todavía no la tocaron, se actualiza de una** (dic 2026: antes esperaba 15 s y quien la usaba enseguida seguía en la vieja).
   Tope por versión: 3 intentos y luego uno cada 5 min.
 - **Cold-start en iOS PWA — alto fiable (RESUELTO):** el fix nació por la tabbar "muy arriba" al lanzar; con la IA
@@ -678,10 +680,11 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
 - **`aportadoPor`** por producto (default = principal) permite que un co-organizador frontee productos.
 - **Cover "fijo" = un único valor vigente** (ahorrador/invitado), **editable hacia adelante**; sugerido inicial
   **$15.000 / $10.000**. El cover de una asistencia (`coverDe`) se **DERIVA según el estado**: primada **ABIERTA →
-  usa el cover VIGENTE** (`settings.cover`, en vivo) → editar el cover en Ajustes refleja los totales de **todas las
+  usa el cover VIGENTE** (`settings.cover`, en vivo) → editar el cover en Perfil refleja los totales de **todas las
   abiertas al instante**, sin depender de re-sellar/persistir un snapshot por primada (robusto ante recargas);
   primada **CERRADA → usa su snapshot CONGELADO** (`primada.cover`, historia, INVARIANTE #4). **Una primada que ya está EN COBRO no cambia de precio:** `setCover` le deja
-  antes el cover que tenía (`coverPropio`), y reabrir una cerrada conserva el suyo. El **snapshot se sella
+  antes el cover que tenía (`coverPropio`), y reabrir una cerrada conserva el suyo. **Un cover vacío o negativo no se guarda** (queda el que
+  había; $0 se escribe con un 0). El **snapshot se sella
   al CERRAR** (`cerrarPrimada` copia el cover vigente). `setCover` solo guarda `settings` + re-render (no toca primadas).
 - **REGISTRO DE PRIMADAS PASADAS (v7) — `coverPropio` + estado histórico.** Para anotar una primada de un mes anterior
   (cuando el cover y los estados eran otros): **cover PROPIO** (`setCoverPrimada` → `primada.cover` + `coverPropio=true`;
@@ -703,7 +706,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   al **REPARTO** y pagaba el **cover equivocado**, sin que nadie lo notara (único hallazgo con consecuencia
   económica). Hoy la hoja "Agregar asistente" lleva `altaInline`: **nombre + estado en CHIPS (Invitado por
   defecto) + Agregar**, sin salir de la hoja, y la persona **entra a esa primada de una**. El estado va en
-  chips **porque la elección tiene que VERSE**. *(El alta de Ajustes conserva su default ahorrador: ahí se dan
+  chips **porque la elección tiene que VERSE**. *(El alta de Perfil › Personas conserva su default ahorrador: ahí se dan
   de alta los de la natillera.)* ⚠️ El campo se **limpia ANTES** de mutar: cada acción commitea y el commit ya
   dispara render con el `ui` de ese momento.
 - **POR COBRAR EN EL HOME — la deuda no puede desaparecer al cerrar (auditoría de producto, sep 2026).** Una
@@ -738,15 +741,15 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   "¿Ya pagaste tu cuenta?" (al día siguiente), a las 11 a. m., solo con día puesto y nunca al anfitrión. El teléfono solo sabe lo que vio la última vez que
   se abrió la app: por eso el de pago PREGUNTA y no dice cifra. Al salir de la app se programan ya, sin espera. Antes del permiso del teléfono sale UNA vez la hoja
   "¿Te avisamos de las primadas?" (`avisosSheet`): al elegir el nombre, al responder, tras "Ya pagué" o al abrir la app si ya tenía nombre (nunca en plena fiesta). "Ahora no" no insiste; se
-  prenden y apagan en Ajustes. **En cascada** (Juan, 22 dic 2026; `siguientePregunta`): mirar no pide nada; al escribir pide correo → se cumple lo que tocó → quién sos → avisos.
+  prenden y apagan en el Perfil. **En cascada** (Juan, 22 dic 2026; `siguientePregunta`): mirar no pide nada; al escribir pide correo → se cumple lo que tocó → quién sos → avisos.
   Llegada real confirmada por Juan en iPhone (22 dic 2026); en Android falta.
 - **TUS GANANCIAS (dic 2026).** Ficha del inicio, solo para quien ya entró a un reparto → hoja con cada primada cerrada, las que faltan por
   cerrar y la ganancia del fondo (`select.gananciasDe`; año más reciente con algo; estado de ENTONCES).
 - **YA NO PARTICIPA (`Persona.oculta`, Juan, 23 dic 2026).** Para quien dejó de venir (exparejas de primos): nunca se borra a nadie. Sale de las listas
   para ELEGIR gente (`select.personasVigentes`: anfitrión, organizadores, asistentes, "Igual que", "¿Quién sos?") y de "Sin responder". El recap, sus
-  primadas, las cuentas y las estadísticas quedan idénticos; el "¿Quién sos?" del recap sí la muestra. Se cambia en Ajustes › persona; quedan en "Ya no participan".
+  primadas, las cuentas y las estadísticas quedan idénticos; el "¿Quién sos?" del recap sí la muestra. Se cambia en Perfil › Personas; quedan en "Ya no participan".
   Una lista nueva para elegir gente usa `personasVigentes`, no `personasOrdenadas`.
-- **DESCARTADO por el PM (22 y 26 dic 2026), no volver a proponer:** pago por parejas · foto de cada primada · mensaje de cobro para todo el grupo · gastos de la primada (cada producto
+- **DESCARTADO por el PM (22 y 26 dic 2026), no volver a proponer:** "Otra igual" en el inicio (casi todo son rondas distintas) · que la pantalla no se apague · "Van N" de cada producto · pago por parejas · foto de cada primada · mensaje de cobro para todo el grupo · gastos de la primada (cada producto
   ya lleva su costo) · código QR para entrar.
 - **ENVIAR LA CUENTA ≠ CERRAR LA CUENTA (fricción en una primada real, oct 2026).** Son dos acciones
   independientes: **enviar** (`compartir-informe` → PNG por WhatsApp) sirve **en cualquier momento**, abierta o
@@ -777,9 +780,11 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
     **"Otra igual"** (23 dic 2026) deja marcada la ronda anterior, con su mezcla, de esa primada (`ui.rondaUlt`, no se guarda) para revisar y apuntar; **"Todos/Ninguno"**.
   - **UNA lista de deudas, por PERSONA** (hoja `cobrarSheet`): la deuda por
     primada se lee en la fila de la primada ("faltan $77.500"). `primadaDe(p)` → "Primada de Sofía".
-  - **Cada quien ve lo suyo:** `ui.yo` en `localStorage` `laPrimada_yo` (preferencia del celular, NO dominio, NO permiso;
-    `'-'` = "Ahora no"). Decide el saludo y la tarjeta grande.
-    **Cambiar vive solo en Ajustes** (PM, dic 2026: se hace una vez; en el inicio era fricción).
+  - **CADA CORREO ES UNA PERSONA, PARA SIEMPRE (Juan, 26 dic 2026; `profiles.persona_id`, `supabase/perfiles.sql`, `cargarPerfil`).** Al entrar por primera vez la app
+    pregunta UNA vez "¿Quién sos?", lo confirma con el nombre y queda con la cuenta: vale en todos sus celulares. Sin "Cambiar". Un nombre con dueño no se ofrece. Si se eligió mal,
+    solo un admin lo suelta (Personas › "Entra con … · No es suyo") y la app le vuelve a preguntar. A quien ya había elegido en su celular se le propone ese nombre ("¿Sos X?"); nunca se une solo: pudo ser el recap de otra persona. Sin entrar no hay saludo ni cuenta
+    propia (los links de cobro y el recap siguen abriendo). `ui.yo` / `laPrimada_yo` es solo la copia del celular (para saludar sin señal) y `laPrimada_yoDe` dice de qué cuenta es.
+    Decide el saludo y la tarjeta grande; los permisos van en el rol, nunca en la persona.
   - **NADA SE DICE DOS VECES (auditoría de duplicados, dic 2026):** la tarjeta de la primada no repite lo que se debe; todos
     pagaron lo dice SOLO el Balance; un solo nombre, "Cerrar la cuenta", y un solo botón a la vez (al pie del
     Balance; arriba solo si está plegado y todos pagaron, así marcar el último pago no mueve la lista); la cuenta de una sola deuda no repite el monto. **Mi consumo en vivo** (`View.enVivoDe`/`miConsumo`) sale en la tarjeta de

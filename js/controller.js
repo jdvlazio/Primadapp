@@ -99,7 +99,7 @@
   function toqueCaidoEnOtro(ev, b) {
     if (!ev.detail) return false;                       // teclado o programático: no hay dedo
     const u = ultimoToque, d = b.dataset, t = Date.now();
-    const k = [d.act, d.pid, d.id, d.prod, d.sub, d.estado, d.i].join('|');
+    const k = [d.act, d.pid, d.id, d.prod, d.sub, d.sec, d.estado, d.i].join('|');
     const cae = t - u.t < 350 && Math.abs(ev.clientX - u.x) < 24 && Math.abs(ev.clientY - u.y) < 24 && k !== u.k;
     ultimoToque = { t, x: ev.clientX, y: ev.clientY, k: cae ? u.k : k };
     return cae;
@@ -108,14 +108,22 @@
   // ?cuenta=<personaId> del link personal: se lee UNA vez al cargar y se aplica tras hidratar.
   let cuentaDelLink = null, llaveDelLink = null, recapDelLink = null, primadaDelLink = null;   // ?primada=<id>: la invitación a la próxima
   try { const q = new URLSearchParams(location.search); cuentaDelLink = q.get('cuenta'); llaveDelLink = q.get('llave'); primadaDelLink = q.get('primada'); recapDelLink = q.get('recap'); } catch (_) {}
-  // Quién sos EN ESTE CELULAR (personaId, '-' = "Ahora no", null = sin responder). Preferencia del aparato, no dato
-  // de dominio: por eso no pasa por el Store ni viaja a Supabase.
+  // Quién sos (personaId, '-' = "no estoy en la lista", null = sin responder). Lo guarda la CUENTA (Api.perfil); esto es la copia del
+  // celular, para saludar sin señal. YO_DE = de qué cuenta es la copia: sin eso, viene de cuando se elegía por celular.
   const YO_KEY = 'laPrimada_yo';
   try { ui.yo = localStorage.getItem(YO_KEY) || null; } catch (_) { ui.yo = null; }
   // Qué recap ya se vio en este celular: la tarjeta grande no insiste (sigue en "Primadas").
   const VISTO_KEY = 'laPrimada_recapVisto';
   try { ui.recapVisto = localStorage.getItem(VISTO_KEY) || null; } catch (_) {}
-  function guardarYo(v) { ui.yo = v; try { localStorage.setItem(YO_KEY, v); } catch (_) {} }
+  // Letra más grande: también es de este celular. null = acá no se ofrece.
+  const LETRA_KEY = 'laPrimada_letra', cap = root.Capacitor;
+  try { if (root.__letra && !(cap && cap.getPlatform && cap.getPlatform() === 'android') && Math.min(screen.width, screen.height) >= 350 && matchMedia('(pointer: coarse)').matches) ui.letra = localStorage.getItem(LETRA_KEY) === 'grande' ? 'grande' : 'normal'; } catch (_) {}
+  const YO_DE = 'laPrimada_yoDe';
+  function yoDe() { try { return localStorage.getItem(YO_DE); } catch (_) { return null; } }
+  function guardarYo(v, de) {
+    ui.yo = v;
+    try { if (v) localStorage.setItem(YO_KEY, v); else localStorage.removeItem(YO_KEY); if (v && de) localStorage.setItem(YO_DE, de); else localStorage.removeItem(YO_DE); } catch (_) {}
+  }
   function backendOn() { return !!(Auth && Auth.enabled()); }     // hay backend Supabase (RLS es la frontera real)
   // Acciones que vale la pena REPETIR tras iniciar sesión: frecuentes, de un toque y sin confirmación.
   // Las destructivas (cerrar/borrar) NO se repiten solas: el usuario vuelve a pedirlas a conciencia.
@@ -135,6 +143,11 @@
     if (navigator.share) navigator.share({ title: 'La Primada', text, url }).catch(err => { if (!err || err.name !== 'AbortError') copiar(); });
     else copiar();
   }
+  // Un cover a medio escribir (vacío) o negativo no vale: queda el que había. $0 se escribe con un 0.
+  const coverDe = t => { const v = String(t.value).trim(); return v === '' || Number(v) < 0 ? t.defaultValue : v; };
+  const coverListo = t => { t.value = t.defaultValue = coverDe(t); return t.value; };
+  // Tras redibujar, el foco vuelve al mismo control (teclado y lectores de pantalla).
+  function refoco(act) { const n = document.querySelector(`#overlay [data-act="${act}"]`); if (n) n.focus({ preventScroll: true }); }
   function enfocar(id) { setTimeout(() => { const n = document.getElementById(id); if (n) n.focus(); }, 50); }
   // ¿El pago lo está marcando quien debe? (es su celular, o llegó por su link personal)
   function esPropio(pid) { return ui.yo === pid || (ui.overlay === 'cuenta' && ui.cuentaLink === pid); }
@@ -261,29 +274,58 @@
     est.precioManual = true; est.precioDe = '';
     notaPrecio(caja, w);
   }
-  // Lo que solo puede quien administra (eliminar y recuperar primadas) ni se ofrece a los demás. Sin nube, el celular es de uno solo.
-  async function cargarRol() {
-    if (!sesionActiva) { ui.rol = undefined; ui.eliminadas = null; return; }
-    const r = await root.Api.soyAdmin(); if (r === null) return;
-    if (r !== !!ui.rol) { ui.rol = r; rerender({ remoto: true }); } ui.rol = r;
-    if (r) cargarEliminadas();
+  // Quién es esta cuenta y qué puede. Admin: todo. Editor: personas y cover. Sin nube, el celular es de uno solo.
+  let turnoPerfil = 0;   // solo vale la última lectura, y ninguna que haya empezado antes de elegir nombre
+  const elegidoAntes = () => { try { const v = !yoDe() && localStorage.getItem(YO_KEY); return v && v !== '-' ? v : null; } catch (_) { return null; } };   // de cuando se elegía por celular
+  async function cargarPerfil() {
+    const uid = ultimoUid, turno = ++turnoPerfil; ui.tomadas = null; ui.yoPropuesto = null;
+    if (!sesionActiva) { ui.rol = undefined; ui.eliminadas = null; ui.correos = null; ui.yoEspera = false; if (ui.yo && ui.yo !== '-' && !yoDe()) ui.yo = null; return; }
+    if (yoDe() && yoDe() !== uid) guardarYo(null);          // entró otra cuenta en este celular
+    ui.yoEspera = !ui.yo || !yoDe();                         // todavía no se sabe: no se pregunta de más
+    const r = await root.Api.perfil(); if (!r || turno !== turnoPerfil || uid !== ultimoUid || r.uid !== uid) return;
+    ui.rol = r.rol; ui.yoEspera = false; ui.tomadas = r.tomadas;
+    const viejo = elegidoAntes();
+    if (r.persona) guardarYo(r.persona, uid);
+    // Había un nombre elegido en este celular, pero pudo ser el recap de otra persona: se propone, no se une solo.
+    else if (viejo && !r.tomadas.includes(viejo)) { ui.yo = null; ui.yoPropuesto = viejo; }
+    else if (!(ui.yo === '-' && yoDe() === uid)) guardarYo(null);
+    rerender({ remoto: true });
+    if (r.rol === 'admin') { cargarEliminadas(); cargarCorreos(); }
+  }
+  async function cargarCorreos() { const m = await root.Api.correos(); if (m && ui.rol === 'admin') { ui.correos = m; if (ui.editPersonaId) rerender({ remoto: true }); } }
+  // Une la cuenta con el nombre elegido. Queda para siempre: se confirma con el nombre.
+  async function elegirYo(pid, b) {
+    if (backendOn()) {
+      if (!b.closest('.yo-card') && root.confirm && !root.confirm(`¿Sos ${nomDe(pid, 'esta persona')}? Queda con tu correo.`)) return;
+      const uid = ultimoUid; b.disabled = true; turnoPerfil++;
+      try { const q = await root.Api.soyPersona(pid); if (uid !== ultimoUid) return; turnoPerfil++; guardarYo(q, uid); }
+      catch (e) {
+        if (uid !== ultimoUid) return; b.disabled = false;
+        if (e.message === 'tomado') { ui.yoPropuesto = null; ui.tomadas = (ui.tomadas || []).concat(pid); View.toast('Ese nombre ya está con otro correo', 'err'); rerender(); }
+        else View.toast('No se pudo guardar. Probá de nuevo en un momento.', 'err');
+        return;
+      }
+      if (ui.overlay !== 'yo') { rerender(); return; }
+    } else guardarYo(pid);
+    ui.cobrarFijo = null; ui.overlay = null; siguientePregunta(); rerender();   // de hoja a hoja SIN dibujar en medio: el "atrás" en camino cerraba la recién abierta
   }
   async function cargarEliminadas() {
-    if (!ui.rol) return;
+    if (ui.rol !== 'admin') return;
     await root.Api.flush();
     const l = await root.Api.eliminadas(); if (!l) return;
     const antes = JSON.stringify(ui.eliminadas); ui.eliminadas = l;
     if (ui.view === 'primadas' && JSON.stringify(l) !== antes) rerender({ remoto: true });
   }
   function rerender(opts) {
-    ui.admin = backendOn() ? !!ui.rol : true;
+    ui.admin = backendOn() ? ui.rol === 'admin' : true;
+    ui.editor = ui.admin || ui.rol === 'editor'; ui.miEmail = miEmail;
     ui.sesion = sesionActiva;
     ui.avisos = root.Avisos && root.Avisos.hay() ? (root.Avisos.pref() || 'no') : null;
     ui.authEstado = backendOn() ? (sesionActiva ? 'in' : 'out') : 'placeholder';
     // Cerró el login sin entrar: lo que había tocado se olvida. Si no, al entrar otro día se marcaba ese pago solo.
     if (ui.overlay !== 'login' && !sesionActiva) { ui.intentoSel = null; ui.loginMotivo = null; }
     anotarPagadas();
-    if (ui.overlay !== 'yo') ui.recapTras = null;
+    if (ui.overlay !== 'yo') { ui.recapTras = null; ui.yoDesde = false; }
     fijarOrdenBalance(); fijarCobrar();
     const antes = opts && opts.remoto ? circulosALaVista() : [];
     View.render(Store.select.state(), ui, opts);
@@ -303,7 +345,7 @@
   function avisosYa() {
     clearTimeout(avisosTimer);
     if (!Avisos || !Avisos.hay() || !yaCargo || (Avisos.pref() === 'si' && !Store.select.state().primadas.length)) return;   // sin datos no se sabe nada: no se borra lo ya programado
-    Avisos.sincronizar(Store.select.avisosDe(ui.yo).map(a => Object.assign({ tipo: a.tipo, primadaId: a.primada.id, cuando: a.cuando }, View.textoAviso(a))));
+    Avisos.sincronizar(Store.select.avisosDe(ui.yo || elegidoAntes()).map(a => Object.assign({ tipo: a.tipo, primadaId: a.primada.id, cuando: a.cuando }, View.textoAviso(a))));
   }
   // La hoja "¿Te avisamos?" sale UNA vez y explica antes de que el teléfono pida el permiso. Cerrarla es "Ahora no".
   function ofrecerAvisos(pid) {
@@ -315,13 +357,13 @@
   function siguientePregunta(trasEntrar) {
     preguntaEnEspera = !!(trasEntrar && ui.overlay);
     if (!yaCargo || ui.overlay || ui.wizard || ui.recap || cuentaDelLink || llaveDelLink || recapDelLink || primadaDelLink) return;
-    if (trasEntrar && sesionActiva && !ui.yo && Store.select.state().personas.length) { ui.overlay = 'yo'; rerender(); return; }
+    if (trasEntrar && sesionActiva && !ui.yo && !ui.yoEspera && !ui.yoPropuesto && Store.select.state().personas.length) { ui.overlay = 'yo'; rerender(); return; }
     ofrecerAvisos(ui.yo);
   }
   function abrirAviso(x) {
-    if (!yaCargo) { if (x.tipo === 'pago') cuentaDelLink = ui.yo; else primadaDelLink = x.primada; return; }   // la app arrancó con el toque
+    if (!yaCargo) { if (x.tipo === 'pago') cuentaDelLink = ui.yo || elegidoAntes(); else primadaDelLink = x.primada; return; }   // la app arrancó con el toque
     if (ui.recap) { ui.recap = null; root.Recap.cerrar(); }   // tapaba lo que el aviso vino a mostrar
-    if (x.tipo === 'pago') { ui.cuentaDesde = null; ui.overlay = 'cuenta'; ui.cuentaPid = ui.cuentaLink = ui.yo; rerender(); return; }
+    if (x.tipo === 'pago') { ui.cuentaDesde = null; ui.overlay = 'cuenta'; ui.cuentaPid = ui.cuentaLink = ui.yo || elegidoAntes(); rerender(); return; }
     ui.overlay = null;
     // Directo, sin pasar por el inicio: volverHome() deja un "atrás" en camino que cerraba la primada recién abierta.
     if (Store.select.state().primadas.some(p => p.id === x.primada)) { entrarDetalle(x.primada); return; }
@@ -381,7 +423,7 @@
     const base = ui.view === 'primadas' ? 1 : ui.view === 'detalle' && Store.select.activePrimada() ? (ui.desdePrimadas ? 2 : 1) : 0;
     if (ui.recap) return base + 1;                     // "atrás" lo cierra
     if (ui.wizard) return base + (ui.wizard.paso === 'rev' ? 2 : ui.wizard.paso);   // el asistente: un paso por nivel
-    return base + (ui.overlay ? 1 : 0) + (ui.overlay === 'config-primada' && ui.configSub ? 1 : 0) + (ui.cuentaDesde && (ui.overlay === 'cuenta' || (ui.overlay === 'login' && ui.overlayPrevio === 'cuenta')) ? 1 : 0) + (tras() ? 1 : 0) + (tieneAtras() ? 1 : 0) + (ui.overlay === 'ajustes' && ui.editPersonaId ? 1 : 0);
+    return base + (ui.overlay ? 1 : 0) + (ui.overlay === 'config-primada' && ui.configSub ? 1 : 0) + (ui.cuentaDesde && (ui.overlay === 'cuenta' || (ui.overlay === 'login' && ui.overlayPrevio === 'cuenta')) ? 1 : 0) + (tras() ? 1 : 0) + (ui.overlay === 'yo' && ui.yoDesde ? 1 : 0) + (tieneAtras() ? 1 : 0) + (ui.overlay === 'ajustes' ? (ui.perfilSec ? 1 : 0) + (ui.editPersonaId ? 1 : 0) : 0);
   }
   // La hoja que quedó debajo: cerrar el login o la llave abiertos desde "Por cobrar" (o desde una cuenta) vuelve ahí.
   const tras = () => (ui.overlay === 'login' || (ui.overlay === 'llave' && ui.llaveId)) && ['cobrar', 'cuenta', 'ultimo'].includes(ui.overlayPrevio) ? ui.overlayPrevio : null;
@@ -391,6 +433,7 @@
   function cerrarHoja() {
     if (tieneAtras()) { ui.desdeConfig = false; ui.overlay = 'config-primada'; ui.configSub = null; return; }
     if (ui.overlay === 'avisos') { if (Avisos && !Avisos.pref()) Avisos.apagar(); ui.overlay = ui.avisosTras || null; ui.avisosTras = null; return; }
+    if (ui.overlay === 'yo' && ui.yoDesde) { ui.overlay = 'ajustes'; return; }   // se abrió desde el Perfil
     const t = tras(); ui.overlayPrevio = null;
     if (t) { ui.overlay = t; return; }
     ui.overlay = ui.overlay === 'cuenta' ? ui.cuentaDesde : null; ui.cuentaDesde = null;
@@ -417,6 +460,7 @@
       else if (ui.wizard) { if (ui.wizard.paso === 1) ui.wizard = null; else wzAtras(); }
       else if (ui.overlay === 'config-primada' && ui.configSub) ui.configSub = null;
       else if (ui.overlay === 'ajustes' && ui.editPersonaId) ui.editPersonaId = null;
+      else if (ui.overlay === 'ajustes' && ui.perfilSec) ui.perfilSec = null;
       else if (ui.overlay) cerrarHoja();
       else subir();
     }
@@ -488,20 +532,7 @@
   /* ---------- Clicks (delegados en document) ---------- */
   function onClick(ev) {
     // IA list→detalle: no hay tab bar ni #gearBtn estático. La navegación va por data-act
-    // (entrar-primada / volver-home / open-ajustes / open-config-primada). Cuenta = #authBtn (topbar home).
-    // Botón de cuenta (auth) = OPT-IN: el login NO bloquea al entrar; se abre desde acá.
-    // Con sesión → cerrar sesión CON CONFIRMACIÓN (está pegado al engranaje → fácil de tocar por error).
-    // Sin sesión → abrir la hoja de login (cerrable). Sin backend → aviso.
-    if (ev.target.closest('#authBtn')) {
-      if (toqueCaidoEnOtro(ev, ev.target.closest('#authBtn'))) return;
-      if (Auth && Auth.enabled()) {
-        if (sesionActiva) {
-          if (!root.confirm || root.confirm('¿Cerrar sesión?')) { Auth.signOut(); View.toast('Sesión cerrada'); }
-        } else { ui.overlayPrevio = null; ui.overlay = 'login'; ui.loginEstado = 'form'; ui.loginError = null; ui.loginCodigo = ''; rerender(); }
-      } else { View.toast('Sesión no disponible'); }
-      return;
-    }
-
+    // (entrar-primada / volver-home / open-ajustes / open-config-primada). Perfil = tus iniciales (topbar home).
     const b = ev.target.closest('[data-act]'); if (!b) return;
     if (toqueCaidoEnOtro(ev, b)) { ev.preventDefault(); return; }   // preventDefault: "Cómo llegar" es un enlace
     // Android/móvil: si hay un input data-ch ENFOCADO con edición pendiente y el usuario toca una acción
@@ -518,6 +549,7 @@
     const id  = b.dataset.id;           // primadaId
     const prm = activeId();
     const A = Store.actions;
+    if (sesionActiva && REPETIBLES[act]) ui.intentoSel = null;   // ya lo está haciendo a mano: no se repite solo
 
     // GATE INVERTIDO (decisión #5): la app carga en LECTURA para cualquiera con el link; el login salta
     // SOLO al intentar ESCRIBIR. La frontera real es RLS (rechaza al anon); esto es el aviso amable.
@@ -559,10 +591,23 @@
         if (root.confirm && !root.confirm('¿Borrar tu cuenta? Se elimina tu acceso; las cuentas de las primadas se conservan. No se puede deshacer.')) return;
         b.disabled = true;
         Promise.resolve(root.Api && root.Api.deleteOwnAccount && root.Api.deleteOwnAccount())
-          .then(() => { View.toast('Cuenta borrada'); if (Auth && Auth.signOut) Auth.signOut(); })
+          .then(() => { guardarYo(null); View.toast('Cuenta borrada'); if (Auth && Auth.signOut) Auth.signOut(); })
           .catch((err) => { b.disabled = false; View.toast(err && err.message ? err.message : 'No se pudo borrar la cuenta'); });
         return;
       }
+
+      case 'cerrar-sesion':
+        if (root.confirm && !root.confirm('¿Cerrar sesión?')) return;
+        b.disabled = true;
+        Auth.signOut().then(ok => { if (!ok) { b.disabled = false; View.toast('No se pudo cerrar. Revisá la señal y probá de nuevo.', 'err'); return; }
+          guardarYo(null); ui.overlay = null; View.toast('Sesión cerrada'); rerender(); });
+        return;
+      case 'soltar-persona':
+        if (root.confirm && !root.confirm(`¿Ese correo no es de ${nomDe(pid, 'esta persona')}? La app le vuelve a preguntar quién es.`)) return;
+        b.disabled = true;
+        root.Api.soltarPersona(pid).then(() => { if (ui.correos) delete ui.correos[pid]; if (ui.yo === pid) guardarYo(null); View.toast(nomDe(pid, 'Esta persona') + ' ya no está con ese correo', 'ok'); rerender(); cargarPerfil(); })
+          .catch(() => { b.disabled = false; View.toast('No se pudo. Probá de nuevo en un momento.', 'err'); });
+        return;
 
       // ----- navegación list→detalle (IA Tricount) -----
       case 'entrar-primada': {   // hero/historial del home → abre el detalle
@@ -1008,18 +1053,19 @@
         root.open(Util.evento({ titulo: View.primadaDe(q), fecha: q.fecha, hora: q.hora, lugar: Store.select.direccionDe(q), link: location.origin + location.pathname + '?primada=' + encodeURIComponent(q.id) }), '_blank', 'noopener');
         return;
       }
-      case 'avisos-si':     b.disabled = true; Avisos.encender().then(ok => { cerrarHoja(); avisosYa(); rerender(); View.toast(ok ? '✓ Avisos activados' : 'Quedaron apagados. Se prenden en Ajustes', ok ? 'ok' : undefined); }); return;
+      case 'avisos-si':     b.disabled = true; Avisos.encender().then(ok => { cerrarHoja(); avisosYa(); rerender(); View.toast(ok ? '✓ Avisos activados' : 'Quedaron apagados. Se prenden en tu Perfil', ok ? 'ok' : undefined); }); return;
       case 'avisos-no':     cerrarHoja(); rerender(); return;
       case 'toggle-avisos':
-        if (Avisos.pref() === 'si') { Avisos.apagar(); avisosYa(); View.toast('Avisos apagados'); rerender(); return; }
-        Avisos.encender().then(ok => { avisosYa(); View.toast(ok ? '✓ Avisos activados' : 'Activalos en los ajustes del teléfono', ok ? 'ok' : 'err'); rerender(); }); return;
+        if (Avisos.pref() === 'si') { Avisos.apagar(); avisosYa(); View.toast('Avisos apagados'); rerender(); refoco(act); return; }
+        Avisos.encender().then(ok => { avisosYa(); View.toast(ok ? '✓ Avisos activados' : 'Activalos en los ajustes del teléfono', ok ? 'ok' : 'err'); rerender(); refoco(act); }); return;
+      case 'toggle-letra':  ui.letra = ui.letra === 'grande' ? 'normal' : 'grande'; try { localStorage.setItem(LETRA_KEY, ui.letra); } catch (_) {} root.__letra(ui.letra === 'grande'); rerender(); refoco(act); return;
       case 'open-recap':    pedirRecap(id); return;
       case 'recap-general': { const an = ui.recapTras; ui.overlay = null; abrirRecap(an, null); return; }
       case 'open-rifa': ui.overlay = 'rifa'; rerender(); return;
       case 'open-ganancias': ui.overlay = 'ganancias'; rerender(); return;
-      case 'open-yo':       ui.overlay = 'yo'; rerender(); return;
-      case 'set-yo':        { const an = ui.recapTras; ui.cobrarFijo = null; guardarYo(pid); ui.overlay = null; if (an) abrirRecap(an, pid); else { siguientePregunta(); rerender(); } return; }   // de hoja a hoja SIN dibujar en medio: el "atrás" en camino cerraba la recién abierta
-      case 'yo-saltar':     ui.cobrarFijo = null; guardarYo('-'); ui.overlay = null; rerender(); return;
+      case 'open-yo':       if (backendOn() && !sesionActiva) { pedirLogin(b, act); return; } ui.yoDesde = ui.overlay === 'ajustes'; ui.overlay = 'yo'; rerender(); return;
+      case 'set-yo':        { const an = ui.recapTras; if (an) { ui.overlay = null; abrirRecap(an, pid); } else elegirYo(pid, b); return; }   // el recap se mira sin cuenta: ahí no se une nada
+      case 'yo-saltar':     ui.cobrarFijo = null; guardarYo('-', sesionActiva ? ultimoUid : null); ui.overlay = null; rerender(); return;
       case 'open-cobrar':   ui.overlay = 'cobrar'; rerender(); return;
       case 'open-cuenta':   ui.cuentaDesde = ui.overlay === 'cobrar' ? 'cobrar' : null; ui.overlay = 'cuenta'; ui.cuentaPid = pid; ui.cuentaLink = null; rerender(); return;
       // CÍRCULO de "Por cobrar": el mismo gesto del Balance, sobre la primada de ESA fila (no la activa).
@@ -1068,8 +1114,11 @@
       // El link del wizard ("Agregar en Personas") dejaba al usuario ENCERRADO: seteaba el overlay pero
       // render() evalúa `if (ui.wizard)` primero, así que el wizard seguía pintado y Ajustes nunca aparecía.
       // Era el primer minuto de la app (sin ahorradores no se puede crear primada) → hay que cerrar el wizard.
-      case 'open-personas':   ui.wizard = null; ui.overlay = 'ajustes'; ui.editPersonaId = null; rerender(); return;
-      case 'open-ajustes':   ui.overlay = 'ajustes'; ui.editPersonaId = null; rerender(); return;
+      case 'open-personas':   ui.wizard = null; ui.overlay = 'ajustes'; ui.perfilSec = 'personas'; ui.editPersonaId = null; rerender(); return;
+      case 'open-ajustes':   // el Perfil; sin sesión, es la puerta para entrar
+        if (backendOn() && !sesionActiva) { pedirLogin(b, act); return; }
+        ui.overlay = 'ajustes'; ui.perfilSec = null; ui.editPersonaId = null; ui.nuevaPersona = false; rerender(); if (ui.rol === 'admin') cargarCorreos(); return;
+      case 'perfil-sec':     ui.perfilSec = b.dataset.sec || null; ui.editPersonaId = null; ui.nuevaPersona = false; rerender(); return;
       // Acordeón de Ajustes (Ahorradores/Invitados/Cover/Legal/Versión): (v) despliega/colapsa.
       case 'toggle-ajustes-sec': { const k = b.dataset.sec; if (ui.ajustesSec.has(k)) ui.ajustesSec.delete(k); else ui.ajustesSec.add(k); rerender(); return; }
       case 'close-overlay':  cerrarHoja(); if (preguntaEnEspera && !ui.overlay) siguientePregunta(true); rerender(); return;
@@ -1082,7 +1131,7 @@
         if (ui.configProd.has(id)) ui.configProd.delete(id); else ui.configProd.add(id);
         rerender(); return;
       }
-      case 'open-nueva-persona': ui.nuevaPersona = true; rerender(); return;
+      case 'open-nueva-persona': ui.nuevaPersona = true; rerender(); enfocar('np-nombre'); return;
       case 'add-persona': {
         const n = document.getElementById('np-nombre');
         const es = document.getElementById('np-estado');
@@ -1143,10 +1192,10 @@
       // re-render aquí DESTRUIRÍA ese control antes de que su tap registre → el tap se PIERDE. Quiet = el header
       // ya se refrescó en vivo (onInput) y el modelo está correcto; el re-render estructural llega en la próxima
       // interacción (el propio toggle, o cerrar Configurar). onInput ya cubre el vivo; esto es la red del blur.
-      case 'cover-ahorrador': A.setCover({ ahorrador: v }, { quiet: true }); break;
-      case 'cover-invitado':  A.setCover({ invitado: v }, { quiet: true }); break;
-      case 'cover-primada-ahorrador': A.setCoverPrimada(id, { ahorrador: v }, { quiet: true }); break;
-      case 'cover-primada-invitado':  A.setCoverPrimada(id, { invitado: v }, { quiet: true }); break;
+      case 'cover-ahorrador': A.setCover({ ahorrador: coverListo(t) }, { quiet: true }); break;
+      case 'cover-invitado':  A.setCover({ invitado: coverListo(t) }, { quiet: true }); break;
+      case 'cover-primada-ahorrador': A.setCoverPrimada(id, { ahorrador: coverListo(t) }, { quiet: true }); break;
+      case 'cover-primada-invitado':  A.setCoverPrimada(id, { invitado: coverListo(t) }, { quiet: true }); break;
       // Precios de producto de la primada → commitQuiet en el Store (sin re-render, no pierde foco).
       case 'costo-producto':  A.setPreciosProducto(prm, id, { costoNeto: v }); break;
       case 'venta-producto':  A.setPreciosProducto(prm, id, { precioVenta: v }); break;
@@ -1192,7 +1241,7 @@
     if (chLive === 'cover-primada-ahorrador' || chLive === 'cover-primada-invitado') {
       if (backendOn() && !sesionActiva) return;   // sin sesión: onChange/onClick abre el login; acá no escribimos
       const estado = chLive === 'cover-primada-ahorrador' ? 'ahorrador' : 'invitado';
-      Store.actions.setCoverPrimada(t.dataset.id, { [estado]: t.value }, { quiet: true });
+      Store.actions.setCoverPrimada(t.dataset.id, { [estado]: coverDe(t) }, { quiet: true });
       return;
     }
     // Cover GLOBAL en vivo (Ajustes): guarda el modelo POR TECLA (no espera al change/blur que en Android se
@@ -1201,7 +1250,7 @@
     if (chLive === 'cover-ahorrador' || chLive === 'cover-invitado') {
       if (backendOn() && !sesionActiva) return;
       const campo = chLive === 'cover-ahorrador' ? 'ahorrador' : 'invitado';
-      Store.actions.setCover({ [campo]: t.value }, { quiet: true });
+      Store.actions.setCover({ [campo]: coverDe(t) }, { quiet: true });
       return;
     }
     const esNombre = t.id === 'pn-nombre' || t.dataset.wz === 'nombre';
@@ -1280,7 +1329,6 @@
     appIniciada = true;
     if (View.showAppChrome) View.showAppChrome();
     // Ícono del botón de cuenta: 'in' si hay sesión real; 'user' (placeholder) si el backend está off.
-    if (View.renderAuthButton) View.renderAuthButton(Auth && Auth.enabled() ? (sesionActiva ? 'in' : 'out') : 'placeholder');
     rerender();                                // "Cargando…" (ligero, detrás del splash)
     // Dejar respirar la ENTRADA del splash en un main-thread limpio antes de la carga pesada (load + render
     // del home). Si no, el bootstrap janquea los primeros frames de la animación → el "glitch" en el celular.
@@ -1362,7 +1410,7 @@
       if (!yaCargo || root.Api.mode() !== 'supabase') return;
       await root.Api.flush();
       const abierta = ui.view === 'detalle' ? activeId() : null;
-      if (sesionActiva && ui.rol === undefined) cargarRol();   // abrió sin señal: todavía no se sabía
+      if (sesionActiva && ui.rol === undefined) cargarPerfil();   // abrió sin señal: todavía no se sabía
       const ok = await Store.refrescar(todo ? undefined : { sinConsumos: true });
       siFalloLeer(ok || root.Api.leyoNube());
       abrirCuentaDelLink(ok); abrirLlaveDelLink(ok); abrirPrimadaDelLink(ok); abrirRecapDelLink(ok);
@@ -1384,7 +1432,7 @@
   function cargarMiEmail() {
     if (!(Auth && Auth.getUser)) return;
     if (!sesionActiva) { miEmail = null; return; }
-    Promise.resolve(Auth.getUser()).then(u => { const nuevo = u && u.email; if (nuevo !== miEmail) { miEmail = nuevo; rerender(); } }).catch(() => {});
+    Promise.resolve(Auth.getUser()).then(u => { const nuevo = u && u.email; if (nuevo !== miEmail) { miEmail = nuevo || null; rerender(); } }).catch(() => {});
   }
 
   // la sesión (login/logout, o al volver del magic link) se recargan los datos y se actualiza el ícono.
@@ -1403,17 +1451,19 @@
         ultimoUid = uid;
         sesionActiva = !!session; if (!sesionActiva && yaCargo) Store.olvidarLugares();
         ui._apuntadoresCargados = false; ui.apuntadores = {}; ui.miUid = uid;   // otra cuenta: "Vos" es otra persona
-        cargarRol(); cargarMiEmail();                        // para la presencia ("quién está apuntando")
-        if (View.renderAuthButton) View.renderAuthButton(sesionActiva ? 'in' : 'out');
+        const perfilListo = cargarPerfil(); cargarMiEmail();
+        if (!sesionActiva && ui.overlay === 'ajustes') { ui.overlay = null; ui.perfilSec = null; ui.editPersonaId = null; }
         if (ui.overlay === 'login' && sesionActiva) ui.overlay = ui.overlayPrevio === 'cuenta' || ui.overlayPrevio === 'config-primada' || ui.overlayPrevio === 'cobrar' || ui.overlayPrevio === 'ultimo' || (ui.overlayPrevio === 'llave' && ui.llaveId) || (ui.overlayPrevio === 'ronda' && ui.ronda) ? ui.overlayPrevio : null;   // cerrar la hoja al iniciar sesión
         appIniciada = false;
         // Recargar y, YA con los datos frescos pintados, repetir el toque que disparó el login.
-        Promise.resolve(iniciarApp()).then(() => { if (sesionActiva) { reanudarIntento(); siguientePregunta(true); } });
+        // No espera al perfil: con mala señal lo volvían a tocar y quedaba apuntado dos veces.
+        const lista = iniciarApp().then(reanudarIntento);
+        Promise.all([lista, perfilListo]).then(() => { if (sesionActiva) siguientePregunta(true); });
       });
       const session = await Auth.getSession();
       sesionActiva = !!session; ultimoUid = (session && session.user && session.user.id) || null;
       if (!soltarCambios) soltarCambios = root.Api.subscribeCambios(() => ponerAlDia({ sinConsumos: true }));
-      cargarRol(); cargarMiEmail();
+      cargarPerfil(); cargarMiEmail();
     }
     await iniciarApp();                         // entra directo en LECTURA (login solo al editar)
   }

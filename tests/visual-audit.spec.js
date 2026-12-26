@@ -254,7 +254,7 @@ test.describe('Ajustes: productos en Configurar + tabbar fija', () => {
     expect(await page.locator('.overlay [data-act="toggle-cfg-prod"]').count()).toBeGreaterThan(0);
     await page.click('[data-act="close-overlay"]');
     // Personas: LISTA COMPACTA (.persona-fila) dentro del acordeón Ahorradores (colapsado por defecto).
-    await abrirGear(page, 'personas');
+    await abrirGear(page); await page.waitForTimeout(400); await page.click('[data-act="perfil-sec"][data-sec="personas"]'); await page.waitForTimeout(400);
     await abrirAjustesSec(page, 'per-ahorrador');
     expect(await page.locator('.overlay .persona-fila').count()).toBeGreaterThan(0);
   });
@@ -285,7 +285,7 @@ test.describe('Ajustes: productos en Configurar + tabbar fija', () => {
   test('E4 — los <select> usan appearance:none + chevron (no flechas nativas)', async ({ page }) => {
     await appConPrimadaAbierta(page);
     // El select de rol salió de Configurar; usamos el select de estado del alta de Personas (mismas clases).
-    await abrirGear(page, 'personas');
+    await abrirGear(page); await page.waitForTimeout(400); await page.click('[data-act="perfil-sec"][data-sec="personas"]'); await page.waitForTimeout(400);
     await page.click('.overlay [data-act="open-nueva-persona"]');
     const sel = page.locator('.overlay select.sel').first();
     await expect(sel).toBeVisible();
@@ -357,7 +357,7 @@ test.describe('Ajustes: productos en Configurar + tabbar fija', () => {
   test('E7 — editar persona ENFOCADO (drill-in) en el tab Personas', async ({ page }) => {
     await abrirApp(page);
     await sembrarPersonas(page, [{ nombre: 'Ana', estado: 'ahorrador' }]);
-    await abrirGear(page, 'personas');
+    await abrirGear(page); await page.waitForTimeout(400); await page.click('[data-act="perfil-sec"][data-sec="personas"]'); await page.waitForTimeout(400);
     await abrirAjustesSec(page, 'per-ahorrador');                                     // expandir el acordeón
     await expect(page.locator('.overlay .persona-fila')).toBeVisible();              // lista compacta
     expect(await page.locator('.overlay [data-ch="rename-persona"]').count()).toBe(0); // lista: sin editor inline
@@ -379,7 +379,7 @@ test.describe('Ajustes: productos en Configurar + tabbar fija', () => {
       const A = window.Store.actions;
       for (let i = 1; i <= 20; i++) A.addPersona({ nombre: 'Persona ' + i, estado: i % 2 ? 'ahorrador' : 'invitado' });
     });
-    await abrirGear(page, 'personas');
+    await abrirGear(page); await page.waitForTimeout(400); await page.click('[data-act="perfil-sec"][data-sec="personas"]'); await page.waitForTimeout(400);
     await abrirAjustesSec(page, 'per-ahorrador');   // expandir ambos grupos → lista alta que scrollea
     await abrirAjustesSec(page, 'per-invitado');
     await page.evaluate(() => { document.querySelector('#overlay .sheet').scrollTop = 300; });
