@@ -248,7 +248,7 @@
   function proponerPrecio(t) {
     const caja = t.closest('.wz-prodrow, .prod-new'); if (!caja) return;
     const w = t.dataset.wz && ui.wizard ? ui.wizard.productos[Number(t.dataset.i)] : null, est = w || caja;   // el alta no se re-dibuja: guarda sus marcas en la caja
-    if (est.precioManual) return;
+    if (est.precioManual) { if (est.ventaProp) { ponerVenta(caja, w, est); notaPrecio(caja, w); } return; }   // escribió primero el costo
     const costo = caja.querySelector('#pn-costo, [data-wz="costoNeto"]'), venta = caja.querySelector('#pn-venta, [data-wz="precioVenta"]'), ant0 = est.precioDe;
     const ant = Store.select.precioAnterior(t.value);
     if (!ant && !ant0) return;                      // nada propuesto antes: no se toca lo que haya
@@ -268,9 +268,25 @@
     const caja = t.closest('.prod-new'), m = caja && caja.querySelector('.prod-mar'); if (!m) return;
     m.outerHTML = View.margenNota(caja.querySelector('#pn-costo').value, caja.querySelector('#pn-venta').value);
   }
+  // Se escribe el costo → la venta se propone. Nunca sobre una venta puesta a mano (ni la de la última vez): solo si está vacía o era propuesta.
+  function proponerVenta(t, caja, w, est) {
+    if (t.id === 'pn-venta' || t.dataset.wz === 'precioVenta') { est.ventaProp = false; est.ventaMano = t.value.trim() !== ''; return; }   // un 0 a mano (cortesía) también vale
+    const venta = caja.querySelector('#pn-venta, [data-wz="precioVenta"]');
+    if (est.ventaMano || (!est.ventaProp && Util.precio(venta.value) > 0)) return;
+    ponerVenta(caja, w, est);
+  }
+  // La de la última vez si el producto ya se vendió; si no, costo + lo de siempre.
+  function ponerVenta(caja, w, est) {
+    const venta = caja.querySelector('#pn-venta, [data-wz="precioVenta"]'), costo = Util.precio(caja.querySelector('#pn-costo, [data-wz="costoNeto"]').value) || 0;
+    const ant = Store.select.precioAnterior(caja.querySelector('#pn-nombre, [data-wz="nombre"]').value);
+    est.ventaProp = costo >= 100;                    // con una o dos cifras todavía está escribiendo
+    venta.value = !est.ventaProp ? (w ? 0 : '') : ant ? ant.precioVenta : costo + CONFIG.margenSugerido;
+    if (w) w.precioVenta = Util.precio(venta.value) || 0;
+  }
   function precioAMano(t) {
     const caja = t.closest('.wz-prodrow, .prod-new'); if (!caja) return;
     const w = t.dataset.wz && ui.wizard ? ui.wizard.productos[Number(t.dataset.i)] : null, est = w || caja;
+    proponerVenta(t, caja, w, est);
     est.precioManual = true; est.precioDe = '';
     notaPrecio(caja, w);
   }
@@ -677,7 +693,7 @@
         const anf = pl.organizadorPrincipalId;
         // En todas sus primadas en cobro que no la tenían, y en su ficha para las próximas.
         Store.select.state().primadas.filter(x => x.id === id || (x.organizadorPrincipalId === anf && Store.select.enCobro(x) && !View.llaveDe(x))).forEach(x => A.setLlavePrimada(x.id, v));
-        A.setBreBPersona(anf, v);
+        A.setBreBPersona(anf, v); if (Store.flushQuiet) Store.flushQuiet();   // si la app se cierra enseguida, la ficha también queda
         cerrarHoja(); ui.llaveId = null; ui.llaveTxt = ''; rerender(); View.toast('✓ Llave guardada', 'ok'); return;
       }
       case 'pedir-llave': {

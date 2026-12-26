@@ -34,7 +34,7 @@
 <meta name="apple-mobile-web-app-title" content="Primadapp">
 <!-- build de ESTE HTML (sellado por scripts/stamp-sw.js). Verdad de tierra de qué versión corre:
      el check de versión compara version.json contra ESTO (no contra localStorage, que podía mentir). -->
-<meta name="build" content="20261226-165059-c0efca8">
+<meta name="build" content="20261226-170916-709d380">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -363,6 +363,7 @@
   .yo-card{background:var(--paper-2);border:2px solid transparent;border-radius:var(--radius-xl);padding:var(--space-4);margin-bottom:var(--space-2)}
   .yo-hola{font-size:17px;font-weight:800;letter-spacing:-.01em}
   .yo-monto{font-size:48px;font-weight:700;line-height:1;letter-spacing:-.035em;color:var(--amber);font-variant-numeric:tabular-nums}
+  .yo-card.llave-antes{margin-bottom:var(--space-4)}
   .yo-sub{font-size:13px;color:var(--ink-soft);margin-top:var(--space-2)}
   .yo-linea{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0 var(--space-3)}
   .vas-acc{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-3);margin-top:var(--space-3)}
@@ -1145,17 +1146,17 @@
   <!-- ?v=__BUILD__ lo estampa scripts/stamp-sw.js (hook pre-commit), sincronizado con CACHE_VERSION.
        En iOS WKWebView el HTML recarga fresco pero el .js puede servirse del HTTP cache si la URL no
        cambia; el ?v= fuerza una URL distinta por build → cada deploy trae el código nuevo. -->
-  <script src="js/config.js?v=20261226-165059-c0efca8"></script>
-  <script src="js/util.js?v=20261226-165059-c0efca8"></script>
-  <script src="js/emojis.js?v=20261226-165059-c0efca8"></script>
-  <script src="js/api.js?v=20261226-165059-c0efca8"></script>
-  <script src="js/auth.js?v=20261226-165059-c0efca8"></script>
-  <script src="js/store.js?v=20261226-165059-c0efca8"></script>
-  <script src="js/avisos.js?v=20261226-165059-c0efca8"></script>
-  <script src="js/recap.js?v=20261226-165059-c0efca8"></script>
-  <script src="js/reloj-puente.js?v=20261226-165059-c0efca8"></script>
-  <script src="js/view.js?v=20261226-165059-c0efca8"></script>
-  <script src="js/controller.js?v=20261226-165059-c0efca8"></script>
+  <script src="js/config.js?v=20261226-170916-709d380"></script>
+  <script src="js/util.js?v=20261226-170916-709d380"></script>
+  <script src="js/emojis.js?v=20261226-170916-709d380"></script>
+  <script src="js/api.js?v=20261226-170916-709d380"></script>
+  <script src="js/auth.js?v=20261226-170916-709d380"></script>
+  <script src="js/store.js?v=20261226-170916-709d380"></script>
+  <script src="js/avisos.js?v=20261226-170916-709d380"></script>
+  <script src="js/recap.js?v=20261226-170916-709d380"></script>
+  <script src="js/reloj-puente.js?v=20261226-170916-709d380"></script>
+  <script src="js/view.js?v=20261226-170916-709d380"></script>
+  <script src="js/controller.js?v=20261226-170916-709d380"></script>
 
   <!-- PWA + propagación de versión (modelo de Otrofestiv) — fuerza la versión nueva en iOS SIN
        depender solo del SW (WKWebView lo termina entre sesiones, su controllerchange es flaky).

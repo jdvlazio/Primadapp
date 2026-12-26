@@ -29,6 +29,9 @@
     // las primadas viejas conservan su propio snapshot y NO se reescriben.
     defaultCover: { ahorrador: 15000, invitado: 10000 },
 
+    // Lo que se le suma al costo para PROPONER la venta de un producto nuevo (Juan, 26 dic 2026: "por lo pronto 1500", tal vez 2000 en 2027).
+    margenSugerido: 1500,
+
     // Catálogo base de productos (dos precios). Se copia (snapshot) al crear una primada.
     // La rifa se modela como producto normal con costoNeto 0 (ganancia bruta); el premio de costo fijo
     // lo manejará el módulo de tesorería futuro (ver CLAUDE.md).

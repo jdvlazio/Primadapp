@@ -837,11 +837,15 @@
     return `<div class="asis"><div class="asis-fila"><span class="asis-fila-stack"><span class="asis-fila-id"><b>${e(nombrePersona(a.personaId))}</b></span>
       <span class="asis-sub">${rolTag(a.estadoEnEseMomento)}${a.rol === 'principal' ? '<span class="dot prin"></span><span class="rol-tag">Anfitrión</span>' : ''}</span></span></div></div>`;
   }
+  // La llave se pide ANTES de la fiesta, solo a quien va a recibir los pagos y solo si no la tiene (Juan, 26 dic 2026).
+  const faltaMiLlave = (p, ui) => p.estado === 'abierta' && !!yoId(ui) && p.organizadorPrincipalId === yoId(ui) && !llaveDe(p);
+  const llaveCard = (p, ui) => faltaMiLlave(p, ui) ? `<div class="yo-card llave-antes"><div class="yo-hola">Poné tu llave Bre-B</div><div class="yo-sub">Así ese día ya te pueden pagar.</div>
+      <div class="yo-acc"><button class="btn" data-act="open-mi-llave" data-id="${e(p.id)}">Poner mi llave</button></div></div>` : '';
   function porVenirBody(p, ui) {
     const nombres = ids => ids.map(nombrePersona).sort((x, y) => x.localeCompare(y, 'es')).map(e).join(', ');
     const pregunta = S().preguntaVas(p), falta = pregunta ? S().sinResponder(p) : [], no = (p.noVan || []).map(x => x.personaId).filter(id => S().persona(id));
     const grupo = (t, n) => `<div class="grp-head"><span class="grp-titulo">${t} <span class="grp-n">${n}</span></span></div>`;
-    return `${pregunta ? citaCard(p, ui) + vasCard(p, ui) : pedirDia(p)}<div class="por-venir">${grupo(!p.fecha && p.asistencias.length && p.asistencias.every(a => a.rol !== 'asistente') ? 'Organizan' : 'Van', p.asistencias.length)}
+    return `${llaveCard(p, ui)}${pregunta ? citaCard(p, ui) + vasCard(p, ui) : pedirDia(p)}<div class="por-venir">${grupo(!p.fecha && p.asistencias.length && p.asistencias.every(a => a.rol !== 'asistente') ? 'Organizan' : 'Van', p.asistencias.length)}
       <div class="asis-list">${S().asistenciasLista(p).map(asistenteQuieto).join('') || '<div class="empty-soft">Nadie todavía</div>'}</div>
       <div class="asis-add">${pickerAsistentes(p, ui)}</div>
       ${falta.length ? `${grupo('Sin responder', falta.length)}<div class="vas-nombres">${nombres(falta)}</div>
@@ -1136,6 +1140,7 @@
       const resp = (est, t, ya) => `<button class="mom-bot vas ${r === est ? 'ya' : r || est === 'no' ? 'gh' : ''}" data-act="responder" data-id="${e(p.id)}" data-pid="${e(pid)}" data-estado="${est}" aria-pressed="${r === est}">${r === est ? icon('check', 'sm') + ya : t}</button>`;
       pie = resp('va', 'Voy', 'Vas') + resp('no', 'No voy', 'No vas');
     }
+    if (faltaMiLlave(p, ui)) pie += bot(`data-act="open-mi-llave" data-id="${e(p.id)}"`, 'Poner mi llave', 'gh falta-llave');
     return caja(abrir, 'La próxima', nombre(), sub, pie);
   }
   // LA RIFA. `rifaSalio`: el número de la lotería con las dos cifras que cuentan encendidas.

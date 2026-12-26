@@ -1011,6 +1011,18 @@ eq('Wizard: el emoji aparece al escribir, aun con errores', emo0(), '🍺');
 click('[data-act="wz-prod-add"]');
 teclear('[data-wz="nombre"][data-i="1"]', 'Cerveza artesanal');
 check('Wizard: la segunda cerveza recibe otro emoji', (e => e && e !== '🍺')(q('[data-wz="emoji"][data-i="1"]').value));
+{
+  const c1 = '[data-wz="costoNeto"][data-i="1"]', v1 = '[data-wz="precioVenta"][data-i="1"]', M = window.CONFIG.margenSugerido;
+  teclear(c1, '5'); check('Wizard: con una cifra no propone venta', Number(q(v1).value) === 0);
+  teclear(c1, '5000'); eq('Wizard: el costo propone la venta', Number(q(v1).value), 5000 + M);
+  teclear(c1, '6000'); eq('Wizard: la propuesta sigue al costo', Number(q(v1).value), 6000 + M);
+  teclear(v1, '9000'); teclear(c1, '7000'); eq('Wizard: una venta puesta a mano no se toca', q(v1).value, '9000');
+  teclear(v1, '0'); teclear(c1, '8000'); eq('Wizard: un 0 a mano es cortesía y se respeta', q(v1).value, '0');
+  const n1 = '[data-wz="nombre"][data-i="1"]', ant = window.Store.select.precioAnterior('Costeñita').precioVenta;
+  teclear(v1, ''); teclear(c1, '8000'); teclear(n1, 'costenita'); eq('Wizard: costo antes que nombre → la venta de la última vez', Number(q(v1).value), ant);
+  teclear(n1, 'Cerveza artesanal'); eq('Wizard: y si deja de ser ese, costo más lo de siempre', Number(q(v1).value), 8000 + M);
+  teclear(v1, ''); teclear(c1, '0'); check('Wizard: sin costo no inventa venta', Number(q(v1).value) === 0);
+}
 click('[data-act="wz-prod-remove"][data-i="1"]');
 const pv0 = () => q('[data-wz="precioVenta"][data-i="0"]').value, nota0 = () => q('.wz-step .prod-prev');
 teclear('[data-wz="nombre"][data-i="0"]', 'costenita');
@@ -1741,6 +1753,15 @@ section('La próxima: Voy / No voy, sin Balance hasta el día');
   check('Se puede cambiar', Store.select.respuestaDe(Store.select.activePrimada(), yo) === 'no' && /No van/.test(q('#screen').textContent));
   A.setDiaPrimada(pr, ''); A.seleccionarPrimada(pr);
   check('Sin día es una tentativa: no pregunta, ofrece poner el día', !/¿vas|¿Vas|Sin responder/.test(q('#screen').textContent) && !q('[data-act="responder"]') && !q('[data-act="preguntar-grupo"]') && !q('[data-act="toggle-balance-panel"]') && /Poné el día/.test(q('#screen').textContent));
+  {
+    const pp = Store.select.activePrimada(), h = pp.organizadorPrincipalId, antes = [ui.yo, pp.pago.breB, Store.select.persona(h).breB];
+    pp.pago.breB = null; Store.select.persona(h).breB = null; ui.yo = null; window.View.render(st(), ui);
+    check('La llave que falta: a los demás no se les pide', !q('[data-act="open-mi-llave"]'));
+    ui.yo = h; window.View.render(st(), ui); click('[data-act="open-mi-llave"]'); q('#llave-breb').value = '@antes'; click('[data-act="guardar-mi-llave"]');
+    check('Quien recibe los pagos la pone antes de la primada', pp.pago.breB === '@antes' || Store.select.activePrimada().pago.breB === '@antes');
+    check('Puesta, no se vuelve a pedir', !q('[data-act="open-mi-llave"]') && Store.select.persona(h).breB === '@antes');
+    const pf = Store.select.activePrimada(); ui.yo = antes[0]; pf.pago.breB = antes[1]; Store.select.persona(h).breB = antes[2]; window.View.render(st(), ui);
+  }
   irPrimadas(); check('En Primadas dice "Sin día" y no "¿Vas?"', (t => /Sin día/.test(t) && !/¿Vas\?|No vas/.test(t))(q(`.hist-fila[data-id="${pr}"]`).textContent)); irHome();
   A.setDiaPrimada(pr, 9); ui.view = 'detalle'; A.seleccionarPrimada(pr);
   let mandado = null; window.navigator.share = o => { mandado = o; return Promise.resolve(); };

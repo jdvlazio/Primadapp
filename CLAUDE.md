@@ -550,6 +550,8 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   línea en `CATALOGO` (emojis hasta la versión 13; los tests avisan si pisa a otra). Los productos ya guardados no cambian.
 - **Precio de la última vez** (`precioAnterior`): al escribir un producto se proponen su costo y venta más recientes. Solo si es el MISMO
   producto (`Emojis.mismoProducto`: Sprite y Coca-Cola comparten emoji, no precio) y nunca sobre lo puesto a mano.
+- **La venta se propone** (`proponerVenta`, Juan, 26 dic 2026): al escribir el costo de un producto nuevo, la venta sale con $1.500 más
+  (`CONFIG.margenSugerido`; puede subir a $2.000 en 2027). Nunca sobre una venta puesta a mano ni sobre el precio de la última vez.
 - **Cuánto deja cada producto** (`View.margenNota`, 23 dic 2026): al escribir los precios dice "Cada uno deja $X" y avisa en ámbar si no deja ganancia o
   pierde; no bloquea (puede ser a propósito). También al crear una primada (`margenCorta`, al lado de los precios) y al copiar otra ("X: no deja ganancia"). Hubo un producto real vendido a su costo sin que nadie lo notara.
 - **ASISTENTES: se confirman días antes** (Juan, 23 dic 2026). Agregar a alguien ese día es la excepción: la hoja "Agregar asistente" se queda como está.
@@ -730,6 +732,8 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   Las filas no se abren (nada que apuntar ni pagar). **Vale la última respuesta** entre celulares, pero un "No voy" que llega tarde no quita a
   quien ya pagó u organiza, ni a nadie si la primada ya empezó (`resolverNoVan`). La de este mes SIN día no pregunta: ofrece "Poné el día…"
   al final, y tras el primer consumo ese botón deja de verse pero CONSERVA SU HUECO (quitarlo corría los productos bajo el dedo). La que viene nunca cae en Pasadas ni es molde de "Igual que".
+- **LA LLAVE ANTES DE LA PRIMADA (`llaveCard`, Juan, 26 dic 2026):** a quien recibe los pagos y no tiene llave se le pide en el detalle de la que viene y en la
+  tarjeta grande. ⚠️ **El día se acuerda por WhatsApp:** no reproponer votar fechas en la app.
 - **HORA Y DIRECCIÓN (Juan, 26 dic 2026; `citaCard`, `citaHoy`).** Se ponen en Configurar › Nombre, fecha y lugar. La hora la ve cualquiera; **la dirección, solo quien entró**: es
   la casa de alguien y cualquiera con el link lee `primadas`, por eso vive en `lugares` y la primada solo dice `conLugar`. No va al historial ni a las copias, y desde las 6 a. m. del día
   siguiente la base ya no la entrega y se borra. Sí viaja en "Preguntar en el grupo" y en "Agendar". "Agendar" (Google Calendar) no sale en iPhone: ahí no se puede llegar al Calendario. Cambiar el día NO la borra en el acto (al corregir la fecha se pasa por días vencidos).
