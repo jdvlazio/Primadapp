@@ -568,6 +568,7 @@ Cuatro señales, todas **presentación pura** (los cálculos no cambian; `saldoD
   marca → un relevo si está ocupado (cervezas: 🟡 🟠 🟤 🔵…). Tolera errores ("kosteñita"). `data-auto`: `'1'` = se sigue sugiriendo;
   `'0'` = **puesto a mano** (en el wizard, `prod.emojiManual`). Borrar el campo lo devuelve a sugerido. El Store completa lo que llegue vacío.
 - **Nombre bien escrito (dic 2026):** `.nom-prop`, link de 44px bajo el nombre; aparece al escribir, no al salir del campo (movería lo que se va a tocar).
+- **Ya los vendimos (dic 2026):** `.ya-chip`, 44px, fondo `--paper-2` sin borde; encendido en `--accent`. Van ARRIBA del formulario (6; 8 en el asistente) y no se corren al tocarlos.
 - **Precio de la última vez (dic 2026):** junto con el emoji se llenan costo y venta (`Store.select.precioAnterior`) y sale `.prod-prev`:
   en el alta "Precio de la última vez · 19 nov"; en el wizard una sola línea al pie, "Precios de la última vez". Nunca pisa un precio puesto a mano (`precioManual`). Tocar un precio lo selecciona.
 - **Sin re-render:** la autosugerencia escribe **directo** el `value` del emoji hermano (listener `input` del

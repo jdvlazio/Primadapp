@@ -78,6 +78,18 @@
     }
     return null;
   }
+  // LO QUE YA VENDIMOS: cada producto una sola vez ("Club" y "Club Colombia" son el mismo), con su nombre y precio más
+  // recientes, los más pedidos primero. `fuera`: nombres que ya están en la primada.
+  function vendidos(fuera, max) {
+    const orden = p => p.fecha || (p.mesContable || '') + '-00', l = [];
+    state.primadas.slice().sort((a, b) => orden(b).localeCompare(orden(a))).forEach(p => (p.productos || []).forEach(x => {
+      const n = (p.consumos || []).filter(c => c.productoId === x.id).reduce((s, c) => s + (Number(c.cantidad) || 0), 0);
+      if (!n || !(Number(x.precioVenta) > 0)) return;
+      const ya = l.find(y => Emojis.mismoProducto(y.nombre, x.nombre));
+      if (ya) ya.unidades += n; else l.push({ nombre: x.nombre, emoji: x.emoji, unidades: n });
+    }));
+    return l.filter(x => !(fuera || []).some(n => Emojis.mismoProducto(n, x.nombre))).sort((a, b) => b.unidades - a.unidades).slice(0, max || 6);
+  }
   // Producto de la primada que YA usa este emoji (excluyendo `exceptId`). null si el emoji es "no real" o libre.
   function productoConEmoji(primada, emoji, exceptId) {
     const em = emojiReal(emoji); if (!em) return null;
@@ -526,7 +538,7 @@
 
   /* ---------- Selectores (lectura / derivados puros) ---------- */
   const select = {
-    emojiPara, precioAnterior,
+    emojiPara, precioAnterior, vendidos,
     state: () => state,
     activePrimada: () => (state ? state.primadas.find(p => p.id === state.activePrimadaId) || null : null),
     persona: (id) => (state ? state.personas.find(p => p.id === id) || null : null),
@@ -789,7 +801,7 @@
       return (p.noVan || []).some(x => x.personaId === personaId) ? 'no' : null;
     },
     // QUÉ AVISARLE a esta persona en su celular (Juan, 22 dic 2026: pocos y puntuales). Solo primadas CON día y solo lo que
-    // todavía no pasó: 'vas' (5 días antes, si no respondió), 'hoy' (si va) y 'pago' (al día siguiente). A las 11 a. m.
+    // todavía no pasó: 'vas' (5 días antes, si no respondió), 'hoy' (si va), 'pago' (al día siguiente) y 'pago2' (a los 7 días, el último). A las 11 a. m.
     // El teléfono solo sabe lo que vio la última vez que se abrió la app: por eso 'pago' pregunta y no afirma una deuda.
     avisosDe(personaId, ahora) {
       if (!personaId || !select.persona(personaId)) return [];
@@ -804,7 +816,7 @@
         if (viene && select.sinResponder(p).indexOf(personaId) >= 0) poner('vas', -5);
         if (!a || a.rol === 'principal') return;            // al anfitrión no se le recuerda su propia primada
         if (p.estado === 'abierta') poner('hoy', 0);
-        if (!select.primadaIncompleta(p) && select.saldoDe(p, a) > 0) poner('pago', 1);   // sin cover y sin consumos no hay nada que pagar
+        if (!select.primadaIncompleta(p) && select.saldoDe(p, a) > 0) { poner('pago', 1); poner('pago2', 7); }   // sin cover y sin consumos no hay nada que pagar
       });
       // LA RIFA, solo a los ahorradores: el día 1 (salen los números) y el día que juega. Nada mientras la fecha no esté confirmada.
       const yo = select.persona(personaId);

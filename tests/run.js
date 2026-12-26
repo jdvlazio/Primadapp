@@ -775,6 +775,11 @@ section('Precio de la última vez');
   check('Trae el de la primada más reciente por fecha, no la última creada', pa && pa.precioVenta === 4000 && pa.costoNeto === 3000);
   eq('Producto nunca vendido → null', Store.select.precioAnterior('Tequila'), null);
   eq('Vacío → null', Store.select.precioAnterior(''), null);
+  const A = Store.actions, S = Store.select, vende = (mes, l) => { const p = A.createPrimada({ principalId: id, organizadores: [id], mesContable: mes, productos: l.map(([nombre, emoji, , v]) => ({ nombre, emoji, costoNeto: 1000, precioVenta: v })) });
+    const P = S.state().primadas.find(x => x.id === p); l.forEach(([n, , c]) => { for (let i = 0; i < c; i++) A.changeItem(p, id, P.productos.find(x => x.nombre === n).id, 1); }); };
+  vende('2021-01', [['Club', '🍺', 3, 5000], ['Agua', '💧', 4, 3000], ['Los Cuates', '🌵', 0, 7000]]); vende('2021-02', [['Club Colombia', '🍺', 2, 3500], ['Papas', '🍟', 1, 9000]]);
+  eq('Ya vendidos: juntos los que son el mismo, más pedidos primero, sin lo que nunca se pidió', S.vendidos().map(x => x.nombre + x.unidades).join(), 'Club Colombia5,Agua4,Papas1');
+  eq('Sin los que ya están en la primada, aunque se llamen distinto', S.vendidos(['Club', 'papas']).map(x => x.nombre).join(), 'Agua'); eq('Con tope', S.vendidos([], 1).length, 1);
 }
 
 /* ============================================================ 12d. Emoji ÚNICO por producto (por primada) */
@@ -1233,7 +1238,8 @@ section('Avisos: qué se le avisa a cada quien');
   check('Ya pasaron los 5 días antes: no pregunta tarde', t(be, new Date(y, 2, 16)) === '');
   check('Al anfitrión no se le avisa', t(an) === '');
   A.responderAsistencia(id, be, false); check('Dijo que no: nada', t(be) === '');
-  A.responderAsistencia(id, be, true); check('Dijo que va: hoy y pago', t(be) === 'hoy,pago');
+  A.responderAsistencia(id, be, true); check('Dijo que va: hoy, pago y el segundo de pago a los 7 días', t(be) === 'hoy,pago,pago2' && new Date(S.avisosDe(be)[2].cuando).getDate() === 27);
+  check('Pasado el primero, queda el segundo; después, ninguno', t(be, new Date(y, 2, 22)) === 'pago2' && t(be, new Date(y, 2, 28)) === '');
   A.setPagado(id, be, true); check('Ya pagó: sin recordatorio de pago', t(be) === 'hoy');
   A.setPagado(id, be, false); A.toggleCoverExonerado(id, be); check('Sin cover ni consumos: no se le pregunta si pagó', t(be) === 'hoy'); A.toggleCoverExonerado(id, be);
   A.setPagado(id, be, false); A.setDiaPrimada(id, ''); check('Sin día: nada', t(be) === '');

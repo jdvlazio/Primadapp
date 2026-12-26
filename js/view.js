@@ -722,6 +722,7 @@
     if (!p || p.estado === 'cerrada') return `<div class="sheet">${head}<div class="empty-soft">La cuenta está cerrada</div></div>`;
     return `<div class="sheet">${head}
       <div class="sheet-body prod-new">
+        ${vendidosChips(S().vendidos(p.productos.map(x => x.nombre)), [])}
         ${prodIdInput('', '', 'id="pn-emoji"', 'id="pn-nombre"', false)}
         ${nombreProp('')}
         <div class="prod-new-bot">
@@ -863,7 +864,7 @@
     if (a.rifa) return { titulo: 'La rifa', cuerpo: a.tipo === 'rifaNumeros' ? `Ya salieron los números de ${Util.monthName(a.rifa.id).toLowerCase()}. Mirá el tuyo.` : `Hoy juega. ${a.numero ? 'Tu número es el ' + a.numero : 'Mirá tu número'}.` };
     const cuerpo = a.tipo === 'vas' ? `Es el ${Util.diaMes(a.primada.fecha)}. ¿Vas?`
       : a.tipo === 'hoy' ? (a.primada.hora ? `Es hoy ${Util.aLas(a.primada.hora)}` : 'Es hoy.')
-      : '¿Ya pagaste tu cuenta?';
+      : a.tipo === 'pago2' ? '¿Todavía te falta pagarla? Tocá para ver tu cuenta.' : '¿Ya pagaste tu cuenta?';
     return { titulo: primadaDe(a.primada), cuerpo };
   }
 
@@ -925,6 +926,12 @@
       </div>`;
   }
 
+  // LO QUE YA VENDIMOS, a un toque (dic 2026). Encendido = es el que está puesto. No se reordenan ni se van al tocarlos.
+  function vendidosChips(lista, puestos) {
+    const on = n => puestos.some(x => root.Emojis.mismoProducto(x, n));
+    return lista.length ? `<div class="ya"><div class="home-sub">Ya los vendimos</div><div class="ya-chips">${lista.map(x =>
+      `<button type="button" class="ya-chip${on(x.nombre) ? ' on' : ''}" data-act="usar-vendido" data-nom="${e(x.nombre)}" aria-pressed="${on(x.nombre)}">${e(x.emoji)} ${e(x.nombre)}</button>`).join('')}</div></div>` : '';
+  }
   // De cuándo es el precio que se llenó solo. Vacío = no se propuso ninguno (o ya lo cambiaron a mano).
   // "¿Quisiste decir Poker?" — aparece MIENTRAS se escribe (al salir del campo movería lo que se va a tocar).
   function nombreProp(nombre) {
@@ -946,6 +953,7 @@
     const cerrada = p.estado === 'cerrada';
     const filas = p.productos.map(prod => productoConfigRow(p, prod, ui)).join('');
     const alta = cerrada ? '' : `<div class="prod-new">
+      ${vendidosChips(S().vendidos(p.productos.map(x => x.nombre)), [])}
       ${prodIdInput('', '', 'id="pn-emoji"', 'id="pn-nombre"', false)}
       ${nombreProp('')}
       <div class="prod-new-bot">
@@ -1731,6 +1739,7 @@
       </div>
     </div>`).join('');
     return `<div class="wz-step">
+      ${vendidosChips(S().vendidos([], 8), w.productos.map(x => x.nombre).filter(Boolean))}
       <div class="prodlist">${filas || '<div class="empty-soft">Sin productos: agregá lo que se va a vender.</div>'}</div>
       ${precioPrevio(w.productos.some(x => x.precioDe) ? 'Precios de la última vez' : '')}
       <button class="mini ghost mt-3" data-act="wz-prod-add">${icon('plus-circle')}Agregar</button>
@@ -1801,7 +1810,7 @@
     const adelante = w.paso < 3
       ? `<button class="btn" data-act="wz-siguiente">Siguiente</button>`
       : `<button class="btn" data-act="wz-crear">${icon('plus-circle')}Crear</button>`;
-    return `<div class="sheet full wz">
+    return `<div class="sheet full wz${w.paso === 2 ? ' alto' : ''}">
       <div class="sheet-head">
         <div class="wz-steps">${stepper}</div>
         <button class="gear" data-act="wz-cancelar" aria-label="Cerrar">${icon('x')}</button>

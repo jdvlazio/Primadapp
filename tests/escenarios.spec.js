@@ -244,3 +244,38 @@ test('N21 — "Al día" abre lo que ya pagaste, con su detalle, y "atrás" lo ci
   expect(await ev(page, () => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await page.goBack(); await expect(page.locator('#overlay')).toBeHidden();
 });
+
+// Una primada vieja con cosas vendidas (una con nombre larguísimo) y la de hoy, que solo tiene Poker.
+const conVendidos = (page, ids) => ev(page, i => { const A = window.Store.actions, S = window.Store.select, h = window.Util.diaDeFiesta();
+  const v = A.createPrimada({ principalId: i[0], mesContable: '2021-03', fecha: '2021-03-06', productos: [['Smirnoff', '🧊', 13000, 14500], ['Agua', '💧', 2000, 3500], ['Aguardiente Antioqueño Sin Azúcar Grande', '🥃', 4000, 6000]].map(([nombre, emoji, costoNeto, precioVenta]) => ({ nombre, emoji, costoNeto, precioVenta })) });
+  S.state().primadas.find(p => p.id === v).productos.forEach((x, n) => { for (let k = 0; k <= n; k++) A.changeItem(v, i[0], x.id, 1); });
+  const hoy = A.createPrimada({ principalId: i[0], mesContable: h.slice(0, 7), fecha: h, asistentes: [i[1]], productos: [{ nombre: 'Poker', emoji: '🍺', costoNeto: 2000, precioVenta: 3500 }] }); A.seleccionarPrimada(hoy); return hoy; }, ids);
+
+for (const alto of [640, 900]) test('N22 — ' + alto + ': un producto ya vendido se agrega sin escribir, desde la ficha y desde Configurar', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: alto });
+  await abrirApp(page); const { ids } = await sembrar(page); const hoy = await conVendidos(page, ids); await entrarDetalle(page, hoy); await page.waitForTimeout(400);
+  const de = () => ev(page, h => window.Store.select.state().primadas.find(p => p.id === h).productos.map(x => [x.nombre, x.emoji, x.costoNeto, x.precioVenta].join()), hoy);
+  await ev(page, i => { Object.assign(window.Controller._ui, { overlay: 'add-prod', addProdPid: i }); window.View.render(window.Store.select.state(), window.Controller._ui); }, ids[1]);
+  const c = n => page.locator(`.ya-chip[data-nom="${n}"]`);
+  await expect(c('Smirnoff')).toBeVisible(); expect(await page.locator('.ya-chip').evaluateAll(l => l.every(b => b.getBoundingClientRect().height >= 44 && b.getBoundingClientRect().right <= 320))).toBe(true);
+  await page.waitForTimeout(500); await expect(page.locator('.prod-mar')).toBeHidden(); const y = (await c('Agua').boundingBox()).y; await page.fill('#pn-costo', '999');
+  await c('Smirnoff').click(); await expect(page.locator('#pn-nombre')).toHaveValue('Smirnoff'); await expect(page.locator('#pn-venta')).toHaveValue('14500'); await expect(page.locator('#pn-costo')).toHaveValue('13000'); await expect(c('Smirnoff')).toHaveClass(/on/); expect(Math.abs((await c('Agua').boundingBox()).y - y)).toBeLessThan(2);
+  await page.waitForTimeout(400); await c('Agua').click(); await expect(page.locator('#pn-venta')).toHaveValue('3500'); await expect(page.locator('#pn-emoji')).toHaveValue('💧'); await expect(page.locator('.ya-chip.on')).toHaveCount(1);
+  await page.fill('#pn-nombre', 'smirnof'); await expect(c('Agua')).not.toHaveClass(/on/);
+  await page.waitForTimeout(400); await c('Agua').click(); await page.click('#overlay [data-act="add-producto"]');
+  expect((await de())[1]).toBe('Agua,💧,2000,3500'); expect(await ev(page, h => window.Store.select.state().primadas.find(p => p.id === h).consumos.length, hoy)).toBe(1);
+  await ev(page, () => { Object.assign(window.Controller._ui, { overlay: 'config-primada', configSub: 'productos' }); window.View.render(window.Store.select.state(), window.Controller._ui); });
+  await expect(c('Agua')).toHaveCount(0); await page.waitForTimeout(500); const y2 = (await c('Smirnoff').boundingBox()).y; await c('Smirnoff').click(); expect(Math.abs((await c('Smirnoff').boundingBox()).y - y2)).toBeLessThan(2); await page.waitForTimeout(400); await page.click('#overlay [data-act="add-producto"]'); expect((await de())[2]).toBe('Smirnoff,🧊,13000,14500');
+});
+
+for (const alto of [640, 900]) test('N23 — ' + alto + ': al crear una primada, los ya vendidos se prenden y se apagan sin correrse', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: alto });
+  await abrirApp(page); const { ids } = await sembrar(page); await conVendidos(page, ids); await irHome(page); await page.click('[data-act="new-primada"]');
+  await ev(page, () => { window.Controller._ui.wizard.paso = 2; window.View.render(window.Store.select.state(), window.Controller._ui); });
+  const c = page.locator('.ya-chip', { hasText: 'Smirnoff' }), filas = page.locator('.wz-prodrow'), n = await filas.count(); await page.waitForTimeout(500); const y = (await c.boundingBox()).y;
+  await c.click(); await expect(filas).toHaveCount(n + 1); await expect(c).toHaveClass(/on/); await page.waitForTimeout(400); expect(Math.abs((await c.boundingBox()).y - y)).toBeLessThan(2);
+  await expect(page.locator('[data-wz="precioVenta"]').last()).toHaveValue('14500');
+  await page.waitForTimeout(400); await c.click(); await expect(filas).toHaveCount(n); await expect(c).not.toHaveClass(/on/);
+  await page.locator('[data-act="wz-prod-add"]').click(); await page.locator('[data-wz="nombre"]').last().fill('Smirnoff'); await expect(c).toHaveClass(/on/);
+  expect(await ev(page, () => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});

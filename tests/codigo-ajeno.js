@@ -21,6 +21,7 @@ w.addEventListener('load', async () => {
     S.actions.replaceState(base());
     if (malos) { const st = S.select.state(), M = o => JSON.parse(JSON.stringify(o, (k, v) => typeof v === 'string' && /^(p[123]|q[123]|c[12]|kq[123])$/.test(v) ? v + '"><b class=pwn>' : v)); Object.assign(st, M(st)); for (const k of ['primadaId', 'personaId', 'cuentaId', 'cuentaPersonaId', 'yo', 'personaActiva', 'asisOpenId']) uiBase[k] += '"><b class=pwn>'; uiBase.recibos = new Set([uiBase.personaId]); conRonda('"><b class=pwn>'); }
     for (const view of ['home', 'primadas', 'detalle']) for (const overlay of hojas) { try { w.View.render(S.select.state(), { ...uiBase, view, overlay: /^perfil:/.test(overlay || '') ? 'ajustes' : overlay, perfilSec: (overlay || '').split(':')[1], editor: true, admin: true, sesion: true }); mira(view + ' · ' + overlay + (malos ? ' (ids)' : '')); } catch (e) { errores.push(overlay + ': ' + e.message); } }
+    w.View.render(S.select.state(), { ...uiBase, view: 'home', wizard: { paso: 2, principalId: '', coorg: [], productos: [{ nombre: B('w'), emoji: B('w'), costoNeto: 1, precioVenta: 2 }], fecha: '', mesContable: mes, invitar: [], candidatos: [] } }); ok('faltan los ya vendidos en el asistente', !!w.document.querySelector('.ya-chip')); mira('asistente · productos' + (malos ? ' (ids)' : ''));
     for (const p of S.select.state().primadas) { const h = w.document.createElement('div'); h.innerHTML = w.View.informeTemplateHTML(p); ok('el informe', !h.querySelector('.pwn')); }
   }
   // Con clics de verdad: se toca cada control de cada pantalla

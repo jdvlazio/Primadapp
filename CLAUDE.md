@@ -550,6 +550,8 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   línea en `CATALOGO` (emojis hasta la versión 13; los tests avisan si pisa a otra). Los productos ya guardados no cambian.
 - **Precio de la última vez** (`precioAnterior`): al escribir un producto se proponen su costo y venta más recientes. Solo si es el MISMO
   producto (`Emojis.mismoProducto`: Sprite y Coca-Cola comparten emoji, no precio) y nunca sobre lo puesto a mano.
+- **Ya los vendimos** (`select.vendidos`, `vendidosChips`, Juan, 26 dic 2026): al agregar un producto (ficha, Configurar y asistente) salen a un toque los que ya se vendieron, los
+  más pedidos primero, sin repetir ("Club" y "Club Colombia" son uno, con el nombre más reciente). En el alta llena los campos; en el asistente prende y apaga. ⚠️ No se mueven al tocarlos. Con ellos a la vista el teclado no se abre solo.
 - **La venta se propone** (`proponerVenta`, Juan, 26 dic 2026): al escribir el costo de un producto nuevo, la venta sale con $1.500 más
   (`CONFIG.margenSugerido`; puede subir a $2.000 en 2027). Nunca sobre una venta puesta a mano ni sobre el precio de la última vez.
 - **Cuánto deja cada producto** (`View.margenNota`, 23 dic 2026): al escribir los precios dice "Cada uno deja $X" y avisa en ámbar si no deja ganancia o
@@ -742,7 +744,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   Primadas con "Recuperar", que la trae con sus consumos (la dirección no vuelve). Una primada que reaparece en otro celular se lee entera (`refrescar`), o la cuenta saldría de menos.
 - **AVISOS DEL CELULAR (dic 2026).** Los programa el MISMO teléfono con el plugin LocalNotifications de la app instalada (`js/avisos.js`), sin
   servidor ni Firebase: en la web no existen. `select.avisosDe` dice cuáles: "¿Vas?" (5 días antes, si no respondió), "Es hoy." (si va) y
-  "¿Ya pagaste tu cuenta?" (al día siguiente), a las 11 a. m., solo con día puesto y nunca al anfitrión. El teléfono solo sabe lo que vio la última vez que
+  "¿Ya pagaste tu cuenta?" (al día siguiente; a los 7 días, uno más y último: "¿Todavía te falta pagarla?"), a las 11 a. m., solo con día puesto y nunca al anfitrión. El teléfono solo sabe lo que vio la última vez que
   se abrió la app: por eso el de pago PREGUNTA y no dice cifra. Al salir de la app se programan ya, sin espera. Antes del permiso del teléfono sale UNA vez la hoja
   "¿Te avisamos de las primadas?" (`avisosSheet`): al elegir el nombre, al responder, tras "Ya pagué" o al abrir la app si ya tenía nombre (nunca en plena fiesta). "Ahora no" no insiste; se
   prenden y apagan en el Perfil. **En cascada** (Juan, 22 dic 2026; `siguientePregunta`): mirar no pide nada; al escribir pide correo → se cumple lo que tocó → quién sos → avisos.

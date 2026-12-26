@@ -263,6 +263,11 @@
     est.precioDe = ant ? 'Precio de la última vez · ' + (ant.primada.fecha ? Util.diaMes(ant.primada.fecha) : Util.monthName(ant.primada.mesContable)) : '';
     notaPrecio(caja, w);
   }
+  // El producto escrito a mano también enciende su botón (en el asistente, si no, tocarlo lo quitaría sin avisar).
+  function marcarVendidos(t) {
+    const puestos = t.id === 'pn-nombre' ? [t.value] : [...document.querySelectorAll('[data-wz="nombre"]')].map(x => x.value);
+    document.querySelectorAll('#overlay .ya-chip').forEach(c => { const on = puestos.some(n => n.trim() && root.Emojis.mismoProducto(n, c.dataset.nom)); c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); });
+  }
   // En el wizard la nota va UNA vez al pie de la lista (repetida en cada fila era ruido); en el alta, con su fecha.
   function notaPrecio(caja, w) {
     const n = w ? document.querySelector('.wz-step .prod-prev') : caja.querySelector('.prod-prev'); if (!n) return;
@@ -386,9 +391,9 @@
   let rifaDelAviso = null;
   function abrirAviso(x) {
     const rifa = /^rifa/.test(x.tipo);
-    if (!yaCargo) { if (rifa) rifaDelAviso = x.primada; else if (x.tipo === 'pago') cuentaDelLink = ui.yo || elegidoAntes(); else primadaDelLink = x.primada; return; }   // la app arrancó con el toque
+    if (!yaCargo) { if (rifa) rifaDelAviso = x.primada; else if (/^pago/.test(x.tipo)) cuentaDelLink = ui.yo || elegidoAntes(); else primadaDelLink = x.primada; return; }   // la app arrancó con el toque
     if (ui.recap) { ui.recap = null; root.Recap.cerrar(); }   // tapaba lo que el aviso vino a mostrar
-    if (x.tipo === 'pago') { ui.cuentaDesde = null; ui.overlay = 'cuenta'; ui.cuentaPid = ui.cuentaLink = ui.yo || elegidoAntes(); rerender(); return; }
+    if (/^pago/.test(x.tipo)) { ui.cuentaDesde = null; ui.overlay = 'cuenta'; ui.cuentaPid = ui.cuentaLink = ui.yo || elegidoAntes(); rerender(); return; }
     if (rifa) { ui.overlay = 'rifa'; ui.rifaMes = x.primada; rerender(); return; }
     ui.overlay = null;
     // Directo, sin pasar por el inicio: volverHome() deja un "atrás" en camino que cerraba la primada recién abierta.
@@ -651,6 +656,25 @@
         inp.focus(); inp.dispatchEvent(new Event('input', { bubbles: true }));
         return;
       }
+      case 'usar-vendido': {
+        const nom = b.dataset.nom, w = ui.wizard;
+        if (w) {   // en el asistente se prende y se apaga
+          wzSync();
+          const es = x => root.Emojis.mismoProducto(x.nombre || '', nom), sin = w.productos.filter(x => !es(x));
+          if (sin.length < w.productos.length) w.productos = sin;
+          else {
+            const ant = Store.select.precioAnterior(nom), i = w.productos.findIndex(x => !String(x.nombre || '').trim());
+            const f = { nombre: nom, emoji: Store.select.emojiPara(nom, w.productos.map(x => x.emoji)), emojiManual: false, costoNeto: ant ? ant.costoNeto : 0, precioVenta: ant ? ant.precioVenta : 0, precioDe: ant ? 'última vez' : '' };
+            if (i >= 0) w.productos[i] = f; else w.productos.push(f);
+          }
+          rerender(); return;
+        }
+        // En el alta llena los campos por el mismo camino que escribir el nombre, y manda sobre lo que hubiera.
+        const caja = b.closest('.prod-new'), inp = caja.querySelector('#pn-nombre');
+        caja.precioManual = caja.ventaMano = caja.ventaProp = false; caja.querySelector('#pn-emoji').dataset.auto = '1';
+        inp.value = nom; inp.dispatchEvent(new Event('input', { bubbles: true }));
+        return;
+      }
       case 'volver-home':     volverHome(); return;          // ← Inicio en la topbar del detalle
       case 'poner-cita': ui.overlay = 'config-primada'; ui.configSub = 'nombre'; rerender(); return;
       case 'ver-lugar': if (!sesionActiva) pedirLogin(b, act); return;
@@ -838,7 +862,7 @@
       // ----- asistencias -----
       // "+ Agregar" abre la hoja simple del directorio (overlay 'add-asis').
       // Producto nuevo desde la ficha de una persona (hoja 'add-prod'): crea el producto y le apunta 1.
-      case 'open-add-prod': ui.overlay = 'add-prod'; ui.addProdPid = pid || null; rerender(); setTimeout(() => { const n = document.getElementById('pn-nombre'); if (n) n.focus(); }, 50); return;
+      case 'open-add-prod': ui.overlay = 'add-prod'; ui.addProdPid = pid || null; rerender(); setTimeout(() => { const n = document.getElementById('pn-nombre'); if (n && !document.querySelector('#overlay .ya')) n.focus(); }, 50); return;   // con los ya vendidos a la vista, el teclado los taparía
       case 'open-add-asis': ui.desdeConfig = ui.overlay === 'config-primada'; ui.overlay = 'add-asis'; ui.nuevoAsis = false; ui.nuevoAsisNombre = ''; ui.nuevoAsisEstado = 'invitado'; rerender(); return;
       // ALTA EN LÍNEA de alguien que no está en el directorio, SIN salir de la hoja (antes: 9 toques y 3
       // pantallas hasta Ajustes). Default INVITADO: el que llega de sorpresa casi siempre lo es, y marcarlo
@@ -1283,7 +1307,7 @@
     const esNombre = t.id === 'pn-nombre' || t.dataset.wz === 'nombre';
     if (t.id === 'pn-costo' || t.id === 'pn-venta' || t.dataset.wz === 'costoNeto' || t.dataset.wz === 'precioVenta') { precioAMano(t); notaMargen(t); return; }
     if (esNombre) {
-      proponerPrecio(t); notaMargen(t);
+      proponerPrecio(t); notaMargen(t); marcarVendidos(t);
       const caja = t.closest('.wz-prodrow, .prod-new'), prop = caja && caja.querySelector('.nom-prop');
       if (prop) { const bien = root.Emojis.bienEscrito(t.value); prop.hidden = !bien; prop.querySelector('b').textContent = bien ? Util.titleCase(bien) : ''; }
       const emojiEl = (t.id === 'pn-nombre')

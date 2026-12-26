@@ -1815,7 +1815,7 @@ section('Avisos: los programa el teléfono, pocos y solo con permiso');
   check('Al responder, primero explica; el teléfono todavía no pregunta', window.Controller._ui.overlay === 'avisos' && pedidos === 0);
   click('[data-act="avisos-si"]'); await esperar(1700);
   check('Con "Sí, avisame" se cierra', !window.Controller._ui.overlay);
-  check('Al responder pide permiso una vez y programa hoy + pago', pedidos === 1 && pend.map(x => x.extra.tipo).join() === 'hoy,pago');
+  check('Al responder pide permiso una vez y programa hoy y los dos de pago', pedidos === 1 && pend.map(x => x.extra.tipo).join() === 'hoy,pago,pago2');
   check('Textos con el nombre de la primada y sin cifras', pend.every(x => x.title === 'Primada de Ana' && !/\$/.test(x.body)));
   check('A las 11 a. m. del día', pend[0].schedule.at.getHours() === 11 && pend[0].schedule.at.getDate() === 20);
   A.setPagado(id, be, true); await esperar(1700);
@@ -1829,7 +1829,7 @@ section('Avisos: los programa el teléfono, pocos y solo con permiso');
   check('Tocar el aviso abre esa primada', window.Controller._ui.view === 'detalle' && Store.select.activePrimada().id === id);
   tocar({ notification: { extra: { tipo: 'rifa', primada: '2027-01' } } });
   check('Tocar el de la rifa abre la rifa', window.Controller._ui.overlay === 'rifa');
-  tocar({ notification: { extra: { tipo: 'pago', primada: id } } });
+  tocar({ notification: { extra: { tipo: 'pago2', primada: id } } });
   check('Tocar el de pago abre su cuenta', window.Controller._ui.overlay === 'cuenta' && window.Controller._ui.cuentaPid === be);
   click('[data-act="close-overlay"]');
   // Al elegir el nombre se ofrece una sola vez; "Ahora no" no insiste.
