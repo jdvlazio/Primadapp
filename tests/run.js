@@ -1090,6 +1090,12 @@ section('deudoresPorPersona / cuentaDe / primadaAnterior / createPrimada({asiste
   check('Ronda: la ganancia sube 2 márgenes', Store.select.ganancia(p()) === gan0 + 2000);
   check('Ronda: producto que no es de la primada → nada', A.apuntarRonda(id, 'otro', [a]) === 0 && p().consumos.length === 2);
   check('Ronda: nadie elegido → nada', A.apuntarRonda(id, pr, []) === 0 && A.apuntarRonda(id, pr) === 0);
+  { const u = Store.select.ultimosConsumos(p()), n = p().consumos.length;
+    check('Lo último: lo más nuevo primero', u.length === n && u[0].id === p().consumos[n - 1].id);
+    check('Quitar uno: solo ese', A.quitarConsumo(id, u[1].id) === true && p().consumos.length === n - 1 && !p().consumos.some(c => c.id === u[1].id));
+    check('Quitar el mismo otra vez → nada', A.quitarConsumo(id, u[1].id) === false && p().consumos.length === n - 1);
+    A.apuntarRonda(id, pr, [u[1].personaId]);
+    A.cerrarPrimada(id); check('Cuenta cerrada: no se quita', A.quitarConsumo(id, u[0].id) === false && p().consumos.length === n); A.reabrirPrimada(id); }
   A.cerrarPrimada(id);
   check('Ronda: cuenta cerrada → nada (INV#4)', A.apuntarRonda(id, pr, [a, b, c]) === 0 && p().consumos.length === 2);
 }

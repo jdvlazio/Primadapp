@@ -17,7 +17,7 @@
 <meta name="apple-mobile-web-app-title" content="Primadapp">
 <!-- build de ESTE HTML (sellado por scripts/stamp-sw.js). Verdad de tierra de qué versión corre:
      el check de versión compara version.json contra ESTO (no contra localStorage, que podía mentir). -->
-<meta name="build" content="20261225-000034-bb6ee91">
+<meta name="build" content="20261226-100718-f497194">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -174,7 +174,7 @@
   .asis-toggle:active{opacity:.7}
   .asis-toggle>.icon,.balance-toggle>.icon{margin-left:auto;color:var(--ink-soft)}   /* la flecha cierra la columna derecha */
   .asis-toggle .icon{width:18px;height:18px}
-  .asis-ronda{display:flex}
+  .asis-ronda{display:flex;justify-content:space-between}.asis-ronda .add-link+.add-link,.asis-ronda span+.add-link{padding-right:0}
   .asis-add{display:flex;margin-bottom:var(--space-4)}
   /* enlace de acción en texto (sin caja): teal, con su ícono */
   /* POR COBRAR (hoja): el total y una fila por persona con su círculo. */
@@ -386,6 +386,10 @@
   /* Una ronda: el botón queda siempre a la vista aunque la lista de gente sea larga. */
   .sheet.ronda{padding-bottom:0}   /* el aire de abajo lo pone el pie: si lo pone la hoja, asoman chips debajo del botón */
   .ronda .chip.on{background:var(--pos-bg)}
+  .ronda .chip{position:relative}.ronda .chip:disabled{opacity:.4}
+  .ronda-de{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ronda-q .add-link{flex:none}
+  .ronda .wz-chips{row-gap:var(--space-3)}
+  .ronda-m{position:absolute;top:-10px;right:-6px;min-width:22px;padding:0 5px;box-sizing:border-box;border-radius:var(--radius-xl);background:var(--accent);color:var(--paper);font-size:12px;font-style:normal;font-weight:700;line-height:20px;text-align:center;white-space:nowrap}
   .ronda-pie{position:sticky;bottom:0;display:flex;padding:var(--space-3) 0 calc(var(--space-5) + max(env(safe-area-inset-bottom), 20px));margin-top:var(--space-4);background:var(--paper)}
   .ronda-pie .btn:disabled{background:var(--paper-3);color:var(--ink-soft);cursor:default}
   /* "···" de opciones (Reabrir/Eliminar): al final de cada fila de Primadas. */
@@ -413,11 +417,11 @@
   .toast.over-sheet{bottom:auto;top:calc(var(--space-4) + max(env(safe-area-inset-top), 12px));transform:translateX(-50%) translateY(-20px)}
   .toast.over-sheet.show{transform:translateX(-50%) translateY(0)}
 
-  /* Indicador de sincronización con la nube (lo crea View.renderSync). Discreto, esquina superior. */
+  /* Indicador de sincronización con la nube (lo crea View.renderSync): su propia línea arriba, nunca encima de un valor. */
   .login-sent .add-link{align-self:center}
   .login-err{color:var(--alert);font-size:16px;font-weight:500;line-height:1.4}
-  .sync-indicator{pointer-events:none;position:fixed;top:var(--space-2);right:var(--space-2);z-index:1300;font-size:11px;font-weight:700;padding:var(--space-1) var(--space-3);border-radius:var(--radius-xl);background:var(--paper-3);color:var(--ink-soft);border:1px solid var(--line);box-shadow:0 6px 18px -10px rgba(0,0,0,.6)}
-  .sync-indicator.err{background:var(--alert-bg);color:var(--alert);border-color:var(--alert)}
+  .sync-linea{flex:none;box-sizing:border-box;width:100%;max-width:var(--content-max);margin:0 auto;padding:calc(var(--space-2) + env(safe-area-inset-top)) var(--space-4) var(--space-1);font-size:13px;line-height:1.4;color:var(--amber)}
+  .con-aviso .topbar{padding-top:var(--space-2)}   /* el aire de la cámara ya lo puso el aviso */
 
   /* Pantalla de login (auth gate, magic link) */
   /* Login = HOJA desde abajo (overlay + .sheet, igual que el resto). El form/sent viven en .sheet-body. */
@@ -698,6 +702,10 @@
   .asis-fila-id .asis-check{flex:none}
   .asis-sub{font-size:13px;color:var(--ink-soft);display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap}
   .asis-sub .rol-tag,.asis-sub .dot{flex:none}
+  .asis-sub .dot{margin-right:calc(var(--space-1) * -1)}
+  .asis-sub{flex-wrap:nowrap;height:22px;line-height:22px}.asis-sub>*{line-height:22px}   /* alto fijo: el primer consumo no corre nada */
+  .asis-q.nom{flex:0 1 auto;min-width:0;display:flex;gap:4px}.asis-q.nom>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .asis-q{flex:none;white-space:nowrap;font-variant-numeric:tabular-nums}
   .asis-fila-id.saldado>b{color:var(--ink-soft);font-weight:400}   /* saldada: se atenúa, con ✓ teal */
   /* CHECK de pago (patrón "marcar completado"): círculo vacío = debe, relleno teal con ✓ = pagó. */
   .asis-pay{flex:none;display:inline-flex;align-items:center;justify-content:center;width:var(--tap-row);min-height:var(--tap-row);background:transparent;border:none;cursor:pointer;padding:0;color:var(--accent-ink)}
@@ -743,15 +751,13 @@
   /* cerrada = solo lectura: la misma fila, más densa y sin controles. */
   .chip.has.ro{min-height:var(--tap-sec);font-weight:400}
   .consumo-vacio{padding:var(--space-1) 0}
-  /* Auditoría (C2): botón ⓘ discreto + panel colapsado (hora · producto · quién apuntó). */
-  .aud-btn{margin-top:var(--space-2);color:var(--ink-soft);display:inline-flex;align-items:center;justify-content:flex-start;min-height:var(--tap-input);min-width:var(--tap-input)}   /* target 44px (medía 24×25) */
-  .aud-btn.on{color:var(--accent)}
-  .aud-panel{margin-top:var(--space-2);padding-top:var(--space-2);display:flex;flex-direction:column;gap:var(--space-1)}
-  .aud-head{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-soft);margin-bottom:var(--space-1)}
-  .aud-row{display:flex;gap:var(--space-2);align-items:baseline;font-size:13px}
-  .aud-hora{color:var(--ink-soft);font-variant-numeric:tabular-nums;flex:none;min-width:44px;white-space:nowrap}   /* ancho auto: es-CO "11:11 a. m." no cabía en 44px y se partía en 2 líneas */
-  .aud-prod{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .aud-quien{color:var(--ink-soft);flex:none;max-width:45%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  /* Lo último apuntado (hoja): quién, qué, cuándo, y "Deshacer" en su sitio. Lo deshecho no se va: se tacha. */
+  .ult-sub{display:flex;align-items:center;min-height:var(--tap-input);font-size:13px;color:var(--ink-soft)}.ult-sub .add-link{padding-left:0}
+  .ult-fila{display:flex;align-items:center;gap:var(--space-3);min-height:64px;padding:var(--space-2) 0}
+  .ult-id{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;font-size:15px;overflow-wrap:anywhere}
+  .ult-id b{font-weight:500;font-size:16px}.ult-id small{font-size:13px;color:var(--ink-soft)}
+  .ult-fila .add-link{flex:none;justify-content:flex-end;min-width:88px;padding-right:0}
+  .ult-fila.no b,.ult-fila.no span{color:var(--ink-soft);text-decoration:line-through}
   /* chips: catálogo del wizard (co-organizadores) + productos DISPONIBLES en la lista viva (tap = +1). */
   .chips{display:flex;flex-wrap:wrap;gap:var(--space-2)}
   .chip{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--tap-sec);font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;border:2px solid var(--line);background:var(--paper-2);color:var(--ink);border-radius:var(--radius-md);padding:var(--space-2) var(--space-3)}
@@ -1078,17 +1084,17 @@
   <!-- ?v=__BUILD__ lo estampa scripts/stamp-sw.js (hook pre-commit), sincronizado con CACHE_VERSION.
        En iOS WKWebView el HTML recarga fresco pero el .js puede servirse del HTTP cache si la URL no
        cambia; el ?v= fuerza una URL distinta por build → cada deploy trae el código nuevo. -->
-  <script src="js/config.js?v=20261225-000034-bb6ee91"></script>
-  <script src="js/util.js?v=20261225-000034-bb6ee91"></script>
-  <script src="js/emojis.js?v=20261225-000034-bb6ee91"></script>
-  <script src="js/api.js?v=20261225-000034-bb6ee91"></script>
-  <script src="js/auth.js?v=20261225-000034-bb6ee91"></script>
-  <script src="js/store.js?v=20261225-000034-bb6ee91"></script>
-  <script src="js/avisos.js?v=20261225-000034-bb6ee91"></script>
-  <script src="js/recap.js?v=20261225-000034-bb6ee91"></script>
-  <script src="js/reloj-puente.js?v=20261225-000034-bb6ee91"></script>
-  <script src="js/view.js?v=20261225-000034-bb6ee91"></script>
-  <script src="js/controller.js?v=20261225-000034-bb6ee91"></script>
+  <script src="js/config.js?v=20261226-100718-f497194"></script>
+  <script src="js/util.js?v=20261226-100718-f497194"></script>
+  <script src="js/emojis.js?v=20261226-100718-f497194"></script>
+  <script src="js/api.js?v=20261226-100718-f497194"></script>
+  <script src="js/auth.js?v=20261226-100718-f497194"></script>
+  <script src="js/store.js?v=20261226-100718-f497194"></script>
+  <script src="js/avisos.js?v=20261226-100718-f497194"></script>
+  <script src="js/recap.js?v=20261226-100718-f497194"></script>
+  <script src="js/reloj-puente.js?v=20261226-100718-f497194"></script>
+  <script src="js/view.js?v=20261226-100718-f497194"></script>
+  <script src="js/controller.js?v=20261226-100718-f497194"></script>
 
   <!-- PWA + propagación de versión (modelo de Otrofestiv) — fuerza la versión nueva en iOS SIN
        depender solo del SW (WKWebView lo termina entre sesiones, su controllerchange es flaky).

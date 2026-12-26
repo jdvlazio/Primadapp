@@ -460,11 +460,13 @@
     let m = mirada[o.prm];
     if (!m || Date.now() - m.en > 3000) m = mirada[o.prm] = { en: Date.now(), fila: ((await run(client.from('primadas').select('*').eq('id', o.prm), 'q.leer.primadas')).data || [])[0] };
     const f = m.fila; if (!f) return o.op === 'insert' ? { t: 'primadas' } : null;
+    // ¿Ya había entrado y solo se perdió la respuesta? Entonces quedó: decir "no quedó" hacía apuntarlo dos veces.
+    const d = f.data || {}, va = (d.asistencias || []).some(function (a) { return o.row && a.personaId === o.row.persona_id; }), esta = (d.productos || []).some(function (x) { return o.row && x.id === o.row.producto_id; });
+    if (o.op === 'insert' && (f.estado === 'cerrada' || !va || !esta) && ((await run(client.from('consumos').select('id').eq('id', o.row.id), 'q.leer.consumos')).data || []).length) return { ya: true };
     if (f.estado === 'cerrada') return o.op === 'insert' ? { t: 'consumos' } : { t: 'congelado' };
     if (o.op !== 'insert') return null;
-    const d = f.data || {};
-    if (!(d.asistencias || []).some(function (a) { return a.personaId === o.row.persona_id; })) return { t: 'consumos', motivo: 'persona' };
-    if (!(d.productos || []).some(function (x) { return x.id === o.row.producto_id; })) return { t: 'consumos', motivo: 'producto' };
+    if (!va) return { t: 'consumos', motivo: 'persona' };
+    if (!esta) return { t: 'consumos', motivo: 'producto' };
     return null;
   }
   // Un error es DEFINITIVO (descartar) si es de RLS/validación/duplicado; si no, es de RED (reintentar).
@@ -505,7 +507,10 @@
       if (!(await haySesion())) { sinSesion(); break; }
       try {
         const tarde = await llegaTarde(o);
-        if (tarde) { cola.shift(); rechazar(tarde); colaWrite(); emitCola(); continue; }
+        // Lo apuntado y deshecho antes de enviarse no se anuncia como perdido.
+        const des = tarde && !tarde.ya && o.t === 'consumos' && o.op === 'insert' ? cola.findIndex(function (x) { return x.t === 'consumos' && x.op === 'delete' && x.id === o.row.id; }) : -1;
+        if (des > 0) { cola.splice(des, 1); cola.shift(); colaWrite(); emitCola(); continue; }
+        if (tarde) { cola.shift(); if (!tarde.ya) rechazar(tarde); else if (lecturas) hechas.push(o); colaWrite(); emitCola(); continue; }
         await execOp(o); cola.shift(); if (lecturas) hechas.push(o);
         if (o.t !== 'consumos') { avisar = true; mirada = {}; }
         colaWrite(); colaError = null; colaTipo = null; emitCola();
@@ -593,6 +598,9 @@
           if (op === 'DELETE') {
             const id = payload.old && payload.old.id;
             if (id != null && lecturas) hechas.push({ t: 'consumos', op: 'delete', id: id });   // más nuevo que la lectura en curso
+            // Si alguien lo borró es porque había entrado: un reintento nuestro (se perdió la respuesta) lo haría volver solo.
+            const k = id == null || vaciando ? -1 : cola.findIndex(function (o) { return o.t === 'consumos' && o.op === 'insert' && o.row.id === id; });
+            if (k >= 0) { cola.splice(k, 1); colaWrite(); emitCola(); }
             if (id != null && opts.onChange) opts.onChange({ op: 'DELETE', id: id });
             return;
           }

@@ -552,12 +552,10 @@
       stats.sort((a, b) => (b.personas - a.personas) || (b.unidades - a.unidades) || (a.i - b.i));
       const rank = new Map(); stats.forEach((s, k) => rank.set(s.id, k)); return rank;
     },
-    // AUDITORÍA (bajo demanda): cada fila con su hora y quién la apuntó, ordenada por hora.
-    detalleConsumoDe(primada, a) {
-      return (primada.consumos || [])
-        .filter(c => c.personaId === a.personaId)
-        .map(c => ({ prod: primada.productos.find(p => p.id === c.productoId) || null, cantidad: Number(c.cantidad) || 1, apuntadoPor: c.apuntadoPor, createdAt: c.createdAt }))
-        .sort((x, y) => String(x.createdAt || '') < String(y.createdAt || '') ? -1 : 1);
+    // LO ÚLTIMO APUNTADO en toda la primada, de lo más nuevo a lo más viejo. Copias: la hoja las deja fijas mientras se ve.
+    ultimosConsumos(primada) {
+      const t = c => Date.parse(c.createdAt) || 0;   // la nube y el celular escriben la hora con formatos distintos
+      return (primada.consumos || []).map((c, i) => ({ c, i })).sort((x, y) => t(y.c) - t(x.c) || y.i - x.i).map(x => ({ ...x.c }));
     },
     totalAsistencia(primada, a) { return select.coverDe(primada, a) + select.consumoDe(primada, a); },
     // PRESENTACIÓN (no muta el Store): asistencias de mayor a menor totalAsistencia (el que más debe
@@ -1260,7 +1258,7 @@
       if (!Array.isArray(p.consumos)) p.consumos = [];
       const n = Math.trunc(Number(delta)) || 0;
       for (let k = 0; k < n; k++) {                 // +n: n filas nuevas (cada una granular)
-        const c = { id: Util.uid('cns'), personaId, productoId: prodId, cantidad: 1, apuntadoPor: null, createdAt: nowIso() };
+        const c = { id: Util.uid('cns'), personaId, productoId: prodId, cantidad: 1, apuntadoPor: null, createdAt: nowIso(), mio: true };   // mio: de este celular; la nube pone quién
         p.consumos.push(c);
         commit({ kind: 'consumo', op: 'insert', id: c.id, primadaId });
       }
@@ -1270,6 +1268,13 @@
         if (idx < 0) break;
         const id = p.consumos[idx].id; p.consumos.splice(idx, 1); commit({ kind: 'consumo', op: 'delete', id, primadaId });
       }
+    },
+
+    // Quita UN consumo puntual (desde "Lo último"). Devuelve si lo quitó.
+    quitarConsumo(primadaId, id) {
+      const p = findPrimada(primadaId); if (!p || p.estado === 'cerrada') return false;
+      const i = (p.consumos || []).findIndex(c => c.id === id); if (i < 0) return false;
+      p.consumos.splice(i, 1); commit({ kind: 'consumo', op: 'delete', id, primadaId }); return true;
     },
 
     // Una ronda: 1 unidad de `prodId` a cada persona. Mismo camino que +1 (una fila por consumo). Todo lo que no

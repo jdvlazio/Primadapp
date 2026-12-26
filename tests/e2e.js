@@ -318,22 +318,32 @@ click(`[data-act="item-minus"][data-pid="${beto.id}"][data-prod="cerveza"]`);
 eq('El − corrige a 1 (borró la fila más reciente)', cervezas(), 1);
 click(`[data-act="item-plus"][data-pid="${beto.id}"][data-prod="cerveza"]`);   // de vuelta a 2
 
-// Auditoría (C2): el detalle por evento NO se exhibe; el ⓘ lo abre bajo demanda.
-check('Auditoría: ⓘ presente con consumos', !!q(`[data-act="toggle-auditoria"][data-pid="${beto.id}"]`));
-check('Auditoría: panel NO se exhibe por defecto', !q('.aud-panel'));
-click(`[data-act="toggle-auditoria"][data-pid="${beto.id}"]`);
-check('Auditoría: al tocar ⓘ aparece el panel con 2 eventos', !!q('.aud-panel') && q('.aud-panel').querySelectorAll('.aud-row').length === 2);
-click(`[data-act="toggle-auditoria"][data-pid="${beto.id}"]`);
-{ // Los correos son privados: "Vos" y "Otra persona"; el correo solo si la base lo entregó (admin)
-  const aj = Store.select.activePrimada ? Store.select.activePrimada() : Store.select.state().primadas.find(x => x.id === Store.select.state().activePrimadaId), as = { personaId: beto.id };
-  const cs = aj.consumos.filter(c => c.personaId === beto.id), antes = cs.map(c => c.apuntadoPor), ui = window.Controller._ui;
-  cs[0].apuntadoPor = 'yo1'; cs[1].apuntadoPor = 'otro1'; ui.auditPid = beto.id; ui.miUid = 'yo1'; ui.apuntadores = { yo1: 'yo@x.co' }; window.View.render(Store.select.state(), ui);
-  const quien = () => [...document.querySelectorAll('.aud-quien')].map(x => x.textContent).sort().join('|');
-  check('Quién apuntó: "Vos" y "Otra persona", sin correos', quien() === 'Otra persona|Vos');
-  ui.apuntadores = { yo1: 'yo@x.co', otro1: 'b@x.co' }; window.View.render(Store.select.state(), ui); check('El admin sí ve el correo del otro', quien() === 'Vos|b@x.co');
-  cs.forEach((c, i) => { c.apuntadoPor = antes[i]; }); ui.miUid = null; ui.apuntadores = {}; ui.auditPid = null; window.View.render(Store.select.state(), ui);
+// La fila dice qué lleva cada quien; el estado solo cuando es la excepción.
+{ const sub = pid => q(`.asis-fila[data-pid="${pid}"] .asis-sub`).textContent.replace(/\s+/g, ' ');
+  check('Fila: dice lo que lleva (×2)', /×2/.test(sub(beto.id)), sub(beto.id)); }
+// Lo último apuntado: reemplaza al ⓘ por persona; quita ESA fila y la deja a la vista para rehacerla.
+{ const pr = () => Store.select.state().primadas.find(x => x.id === Store.select.state().activePrimadaId), ui = window.Controller._ui;
+  check('Ya no hay ⓘ por persona', !q('[data-act="toggle-auditoria"]'));
+  click('[data-act="open-ultimo"]');
+  const n = pr().consumos.length, filas = () => [...document.querySelectorAll('.ult-fila')];
+  check('Lo último: una fila por consumo, lo más nuevo primero', filas().length === n && q('.ult-fila [data-id]').dataset.id === Store.select.ultimosConsumos(pr())[0].id);
+  const id = filas()[1].querySelector('[data-id]').dataset.id, prev = pr().consumos.find(c => c.id === id);
+  click(`[data-act="quitar-consumo"][data-id="${id}"]`);
+  check('Deshacer: quita exactamente ese y la fila no se mueve', pr().consumos.length === n - 1 && !pr().consumos.some(c => c.id === id) && filas().length === n && filas()[1].classList.contains('no'));
+  click(`[data-act="rehacer-consumo"][data-id="${id}"]`);
+  check('Rehacer: vuelve para la misma persona y producto', pr().consumos.length === n && pr().consumos.filter(c => c.personaId === prev.personaId && c.productoId === prev.productoId).length === 2 && !q('.ult-fila.no'));
+  click(`[data-act="quitar-consumo"][data-id="${id}"]`); check('Y se puede deshacer otra vez', pr().consumos.length === n - 1);
+  click(`[data-act="rehacer-consumo"][data-id="${id}"]`);
+  Store.actions.applyRemoteConsumo(pr().id, { op: 'INSERT', consumo: { id: 'cnsremoto', personaId: beto.id, productoId: 'cerveza', cantidad: 1, apuntadoPor: 'otro1', createdAt: new Date().toISOString() } });
+  if (pr().consumos.some(c => c.id === 'cnsremoto')) {
+    check('Lo que llega de otro celular se ofrece arriba sin correr las filas', filas().length === n && /Ver 1 nuevo/.test(q('.ult-sub').textContent));
+    click('.ult-sub [data-act="open-ultimo"]'); check('Al tocarlo entra', filas().length === n + 1);
+    check('Quién: "Otra persona", sin correo', /Otra persona/.test(q('.ult-fila').textContent));
+    ui.apuntadores = { otro1: 'b@x.co' }; window.View.render(Store.select.state(), ui); check('El admin sí ve el correo', /b@x\.co/.test(q('.ult-fila').textContent)); ui.apuntadores = {};
+    click('[data-act="quitar-consumo"][data-id="cnsremoto"]');
+  } else check('el consumo remoto entró', false);
+  click('[data-act="close-overlay"]');
 }
-check('Auditoría: se cierra al re-tocar', !q('.aud-panel'));
 
 /* ---------- 6. Cover automático + exoneración ---------- */
 section('Cover automático por tipo + exoneración manual');
@@ -1445,6 +1455,38 @@ section('Apuntar una ronda: un producto para varios');
   click('[data-act="ronda-todos"]');
   check('Ronda: Ninguno los quita', !q('.ronda [data-act="ronda-quien"].on'));
   click('[data-act="close-overlay"]');
+  { // MEZCLADA: varios productos, cada uno para los suyos
+    const ro = p().productos[1].id, n0 = p().consumos.length, cu = (x, y) => p().consumos.filter(k => k.personaId === x && k.productoId === y).length;
+    const b0 = [cu(an, pr), cu(ca, ro), cu(be, pr), cu(be, ro)];
+    click('[data-act="open-ronda"]'); click(`[data-act="ronda-prod"][data-prod="${pr}"]`); [an, be].forEach(x => click(`[data-act="ronda-quien"][data-pid="${x}"]`));
+    click(`[data-act="ronda-prod"][data-prod="${ro}"]`); [be, ca].forEach(x => click(`[data-act="ronda-quien"][data-pid="${x}"]`));
+    const bt = () => q('[data-act="apuntar-ronda"]').textContent;
+    check('Mezclada: el botón resume todo', /Apuntar 4/.test(bt()) && /🍺 ×2/.test(bt()) && /🥃 ×2/.test(bt()));
+    check('Mezclada: cada persona muestra lo suyo, primero lo activo', q(`[data-act="ronda-quien"][data-pid="${be}"] .ronda-m`).textContent === '🥃🍺');
+    click('[data-act="apuntar-ronda"]');
+    check('Mezclada: a cada quien lo suyo y nada más', p().consumos.length === n0 + 4 && cu(an, pr) === b0[0] + 1 && cu(ca, ro) === b0[1] + 1 && cu(be, pr) === b0[2] + 1 && cu(be, ro) === b0[3] + 1);
+    click('[data-act="open-ronda"]'); click('[data-act="ronda-otra"]'); check('Otra igual repite la mezcla', /Apuntar 4/.test(bt()));
+    click('[data-act="close-overlay"]'); click('[data-act="open-ronda"]');
+    click(`[data-act="ronda-quien"][data-pid="${an}"]`); check('Primero la gente: pide qué', /Elegí qué/.test(bt()) && q('[data-act="apuntar-ronda"]').disabled);
+    click(`[data-act="ronda-prod"][data-prod="${ro}"]`); check('…y al elegir el producto queda lista', bt() === 'Apuntar 1 Ron');
+    click(`[data-act="ronda-prod"][data-prod="${ro}"]`); click(`[data-act="ronda-prod"][data-prod="${pr}"]`); check('Producto equivocado: se suelta y se cambia sin volver a marcar gente', bt() === 'Apuntar 1 Cerveza');
+    click('[data-act="close-overlay"]');
+  }
+  { // Otro celular cambia algo con la ronda abierta: nada se corre y nada se traba
+    const chips = () => [...document.querySelectorAll('.ronda [data-act="ronda-quien"]')].map(x => x.textContent.replace(/[^A-Za-zó]/g, '')).join();
+    const x3 = A.addProducto(id, { nombre: 'Agua', emoji: '💧', costoNeto: 1000, precioVenta: 2000 }), di = mk('Dora', 'invitado'); A.addAsistencia(id, di);
+    click('[data-act="open-ronda"]'); click(`[data-act="ronda-prod"][data-prod="${x3}"]`); click(`[data-act="ronda-quien"][data-pid="${an}"]`);
+    const c0 = chips(); A.setPagado(id, ca, true); A.removeAsistencia(id, di); check('Ronda abierta: un pago o una baja de otro celular no cambia la fila de nombres', chips() === c0 && q(`[data-act="ronda-quien"][data-pid="${di}"]`).disabled);
+    A.removeProducto(id, x3); click(`[data-act="ronda-quien"][data-pid="${ca}"]`); click(`[data-act="ronda-prod"][data-prod="${pr}"]`);
+    check('Ronda: si quitan el producto activo, la gente queda marcada para otro', q('[data-act="apuntar-ronda"]').textContent === 'Apuntar 2 Cerveza', q('[data-act="apuntar-ronda"]').textContent);
+    const ro = p().productos[1].id; click(`[data-act="ronda-prod"][data-prod="${ro}"]`); check('El producto activo manda: nadie lo tiene todavía', !q('.ronda [data-act="ronda-quien"].on') && /Ron/.test(q('.ronda-de').textContent));
+    click(`[data-act="ronda-quien"][data-pid="${be}"]`); click(`[data-act="ronda-prod"][data-prod="${ro}"]`); check('Con varios productos, volver a tocar uno no suelta a su gente', /Apuntar 3/.test(q('[data-act="apuntar-ronda"]').textContent));
+    A.setPagado(id, ca, false); click('[data-act="close-overlay"]');
+  }
+  { const V = window.View, el = () => document.getElementById('syncIndicator');
+    V.renderSync({ pendientes: 2, error: 'x', tipo: 'red' }, true); check('Sin señal: línea propia, no flota', el() && el().parentElement.classList.contains('app') && /2 guardados/.test(el().textContent));
+    V.renderSync({ pendientes: 1, error: null, tipo: null }, true); check('Al volver la señal pasa a "Guardando…" sin irse', el() && el().textContent === 'Guardando…');
+    V.renderSync({ pendientes: 0 }, true); check('Sin pendientes, se va', !el()); V.renderSync({ pendientes: 1 }, true); check('Guardar normal no se anuncia', !el()); V.renderSync({ pendientes: 0 }, true); }
   A.setPagado(id, be, true); click('[data-act="open-ronda"]');
   click(`[data-act="ronda-prod"][data-prod="${pr}"]`); click(`[data-act="ronda-quien"][data-pid="${be}"]`); click('[data-act="apuntar-ronda"]');
   check('Ronda a quien ya pagó: el aviso lo nombra', /Ya había pagado: Beto/.test(q('#toast').textContent));

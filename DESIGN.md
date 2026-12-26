@@ -87,7 +87,7 @@ salmón). El **copy** debe coincidir con el registro del color (ver "Voz y tono"
 | **Resuelto / definitivo** | `--accent` (teal) | cerrado, primario, valor logrado | Ganancia, "Entregado", activo, principal, acción primaria, el **✓** de quien pagó | afirmativo, en pasado/presente |
 | **Éxito puntual** | `--pos` (verde) | confirmación de una acción que acaba de salir bien | check de pago, toast "✓ saldado" | celebratorio, breve |
 | **Pendiente / en proceso** | `--amber` (ámbar) | algo abierto que **falta resolver** — **normal y esperado**, NI error NI urgencia | **Por cobrar** (héroe), **abierta sin actividad** (`.dot.idle`), **incompleta / "Próximamente"** (`.badge.warn`) | **neutral y prospectivo** ("Por cobrar", "Falta principal") — **nunca** alarmista |
-| **Destructivo / error** | `--alert` (salmón) | acción irreversible o fallo real — **STOP** | Borrar (`.mini.danger`, `.danger-sub`), error de sync (`.sync-indicator.err`) | de advertencia, confirmación explícita |
+| **Destructivo / error** | `--alert` (salmón) | acción irreversible o fallo real — **STOP** | Borrar (`.mini.danger`, `.danger-sub`), (el aviso de señal NO: es ámbar, `.sync-linea`) | de advertencia, confirmación explícita |
 
 **Por qué la deuda es ÁMBAR y no salmón** (decisión ratificada): cobrar es un **proceso normal en curso**, no un
 error ni una emergencia. Pintar "los que deben" en salmón leería como alarma/culpa; en ámbar lee como
@@ -225,7 +225,7 @@ productos aparecen **inline** como chips + el bloque de **pago** debajo.
 | **Lo consumido se lee por TINTA** | Nombre `--ink`/700 y `×N` 17px/700 en `--ink`; el teal queda en el `+` |
 | **Confirmación al apuntar** | Destello corto (`flashNum`, `transform` + color hacia `--accent`) sobre el `×N` y sobre el total de la persona. Respeta `prefers-reduced-motion`. |
 | **Cerrada** | la misma fila sin controles (`.chip.has.ro`, `×N` al borde derecho); el pago SIGUE activo (INVARIANTE #4) pero **se marca desde el Balance** |
-| **Auditoría** (ⓘ) | `toggle-auditoria` dentro del reveal (igual que antes) |
+| **Qué lleva** (`.asis-sub`, `subFila`; dic 2026) | Bajo el nombre, lo consumido (`🍺 ×2`), un solo renglón y en orden del catálogo; si no cabe, `+N`. "Ahorrador" solo se dice cuando no ha pedido nada; Invitado y Anfitrión, siempre |
 
 **Orden:** por mayor consumo (`asistenciasPorConsumo`, DESC). **Decisión:** se **acepta el re-orden en vivo** — al
 +1 la persona puede subir de posición (sin congelar). Rol/cover/quitar siguen siendo **Configuración** (§2.8), no viven aquí.
@@ -490,11 +490,15 @@ descartan 300 ms. Las identidades del modelo no cambian: solo cambió qué se mu
 
 ### 2.11.2 · Apuntar una ronda (✅ CANÓNICO · dic 2026)
 
-Link sobre la lista de asistentes (`open-ronda` → `rondaSheet`): **un producto + varias personas**. Nada viene marcado; el botón fijo al
+Link sobre la lista de asistentes (`open-ronda` → `rondaSheet`): **varios productos, cada uno para los suyos**. Se toca un producto y a su gente, otro
+y a la suya. Lo elegido va en una marca SOBRE el botón (`.ronda-m`: `×2` en el producto, sus emojis en la persona): el botón no crece y nada se corre. Nada viene marcado; el botón fijo al
 pie dice exactamente lo que va a pasar ("Apuntar 5 Club Colombia") y está apagado hasta tener ambos. La ficha por persona no cambia.
 Los productos van en el orden del catálogo. Los `:hover` de chips viven bajo `@media(hover:hover)`: en táctil el
 hover se queda pegado y un chip sin marcar parecía marcado.
 Arriba, si ya hubo una en esa primada, **"Otra igual"** (`.ronda-otra`: `.btn.ghost` con los nombres debajo) marca lo mismo sin apuntarlo.
+
+**Lo último** (`open-ultimo` → `ultimoSheet`, a la derecha del mismo renglón): cada consumo con quién, qué, hora y "Vos"/"Otra persona", y **Deshacer** en su
+fila. La lista queda fija mientras se ve: lo deshecho se tacha y ofrece "Rehacer"; lo que llega de otro celular se ofrece arriba ("Ver 2 nuevos").
 
 ### 2.11.3 · La próxima y Tus ganancias (✅ CANÓNICO · dic 2026)
 - **Pregunta:** `.yo-card` con dos botones iguales de ancho ("Voy" primario, "No voy" secundario). Respondida, se pliega a UNA línea con la
@@ -629,7 +633,7 @@ Desviaciones **intencionales** del canónico, con razón. Aprobadas por el PO.
 | `.chip` (picker "+ Agregar") | `border:2px solid var(--line)` | Es un **control interactivo** (chip-picker de productos), no una caja decorativa. El borde es la affordance, como en inputs |
 | `.ti` / `.sel` / `.step` | `border:2px solid var(--line)` | Inputs y steppers: el borde es affordance de control, permitido (§2.3) |
 | ~~`.tabbar` / `.tab.active`~~ | **ELIMINADO** (IA list→detalle): ya no hay tab bar inferior. El alto de la app sigue anclado por `.app{height:100vh}` con `.app-scroll` como único hijo flex. Ver "App shell y scroll — fix del cold-start" |
-| `.toast` opacidad/blur raw | sombras y alphas a negro | Componentes flotantes (toast, sync-indicator); profundidad sobre oscuro |
+| `.toast` opacidad/blur raw | sombras y alphas a negro | Componentes flotantes (toast); profundidad sobre oscuro |
 | `.informe-*` — **ESCALA PROPIA en px** (940px de ancho, tipografía ~2,5× la de la app) | no usa `--space-*` ni la escala tipográfica de §2 | **No es una pantalla, es un RASTER de ancho fijo.** La escala de la app está construida para 390px; el informe se rasteriza a 940px y se mira **ajustado al ancho** en un chat. Lo que decide su legibilidad es la **fracción del ancho** que ocupa el texto, no el tamaño absoluto → sus medidas son propias y se expresan en px. *(Ya era así antes de sep 2026: el componente nunca usó los tokens de espaciado.)* **Por qué 940:** a 380px la relación era **4,5:1** y el teléfono ajustaba la imagen **por ALTO** (se veía a 166pt en una pantalla de 390pt → había que hacer zoom y la vista previa recortaba la cabecera). **Por debajo de ~2,1:1 el ajuste pasa a ser por ANCHO.** Medido hoy: 15 personas **1,59:1** · 22 personas **1,66:1** · 30 personas y 20 productos **2,15:1** (caso extremo, justo en el borde: la natillera real ronda 12-15). ⚠️ **Cualquier cambio que suba la relación por encima de ~2,1:1 rompe la legibilidad del documento.** Dos trampas verificadas con el rasterizador real (html2canvas 1.4.1), no con el DOM: **(1)** los hijos flex de la banda necesitan `min-width:0` — sin él, como `.informe-kv` es `nowrap`, el mínimo intrínseco lo fija el texto y el bloque se sale de la tarjeta: con un nombre de anfitrión largo se salía **+325px** y las cifras de Cover/Margen/Reembolso **desaparecían del PNG**; **(2)** html2canvas mide mal un **nodo de texto suelto** dentro de un flex con `letter-spacing` (el rótulo salía "R EPARTOA A HORRADORES") y también `text-transform:capitalize` (la fecha salía "Sáb, 28  Feb2026") → todo texto en un flex va **envuelto en su propio `<span>`** y sin `capitalize` |
 | `.informe-*` (informe compartible PNG) | superficie **CLARA** con literales (`#fff`, `#0d1716`, `#e3e8e7`, …) | **Captura-only**: vive offscreen (`.informe-host`) solo para rasterizarse a imagen vía html2canvas; **no es UI de la app**. El tema es oscuro y no hay token de superficie clara → literales aprobados. Acento/ámbar sí salen de tokens (`--accent`/`--amber`). Fuente Instrument Sans + cola de emoji (`Apple Color Emoji`…) para color en el canvas. Trigger `data-act="compartir-informe"` (ícono `share-2`) en la cabecera, visible si hay consumo/cover. Comparte vía `navigator.share({files})`; fallback = descarga del PNG |
 
@@ -671,7 +675,7 @@ Modelo:
 4. **`.app-scroll`** = `flex:1 1 auto; min-height:0; overflow-y:auto` (**único hijo flex y único scroller**;
    como `.app` tiene el alto correcto desde el cold-start, llega al borde inferior físico).
 5. *(LEGADO)* La tab bar (`.tabbar`, hijo flex al fondo) se ELIMINÓ con la IA list→detalle. Ya no hay barra inferior.
-6. **z-index de overlays:** `.overlay`=1100, `.toast`=1200, `.sync-indicator`=1300.
+6. **z-index de overlays:** `.overlay`=1100, `.toast`=1200. El aviso de señal (`.sync-linea`) no flota: es una línea propia arriba de lo que se desplaza.
 7. Header bajo el Island: `padding-top:env(safe-area-inset-top)` dentro de `@supports`.
 
 > **Si vuelve a fallar en otro device:** se puede re-agregar temporalmente un diagnóstico en Ajustes

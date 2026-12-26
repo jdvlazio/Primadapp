@@ -304,7 +304,6 @@
     'chevron-down':'<path d="m6 9 6 6 6-6"/>',
     'chevron-left':'<path d="m15 18-6-6 6-6"/>',
     'chevron-right':'<path d="m9 18 6-6-6-6"/>',
-    'info':       '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
     'more-vertical':'<circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/>',
     'rotate-ccw': '<path d="M3 2v6h6"/><path d="M3 8a9 9 0 1 0 2.6-5.6L3 8"/>',
     'eye':        '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
@@ -483,11 +482,7 @@
       const ro = cons.map(prod =>
         `<span class="chip has ro"><span class="chip-nom">${e(prod.emoji)} ${e(prod.nombre)}</span> <b class="chip-q">×${S().cantidadDe(p, a, prod)}</b></span>`).join('');
       const vacioRO = cons.length ? '' : '<div class="muted small consumo-vacio">Sin consumo</div>';
-      const auditOpenRO = ui && ui.auditPid === a.personaId;
-      const auditBtnRO = cons.length
-        ? `<button class="xmini aud-btn ${auditOpenRO ? 'on' : ''}" data-act="toggle-auditoria" data-pid="${e(a.personaId)}" aria-expanded="${auditOpenRO ? 'true' : 'false'}" aria-label="Quién apuntó y a qué hora">${icon('info', 'sm')}</button>`
-        : '';
-      return `<div class="chips-viva">${ro}${vacioRO}</div>${auditBtnRO}${auditOpenRO ? auditoriaPanel(p, a, ui) : ''}`;
+      return `<div class="chips-viva">${ro}${vacioRO}</div>`;
     }
     // ══ ORDEN ESTABLE: TODOS los productos, SIEMPRE, en orden de catálogo ══════════════════════════════
     // ANTES la lista se partía en dos grupos (consumidos arriba, disponibles abajo): al apuntar, el producto
@@ -510,35 +505,28 @@
         </span>`;
     }).join('');
     const chipsCons = filas, chipsDisp = '', vacio = '';
-    const consumidos = S().consumidosDe(p, a);
-    // AUDITORÍA (C2): el detalle por evento (hora + quién apuntó) NO se exhibe; se pide con el ⓘ.
-    const auditOpen = ui && ui.auditPid === a.personaId;
-    const auditBtn = consumidos.length
-      ? `<button class="xmini aud-btn ${auditOpen ? 'on' : ''}" data-act="toggle-auditoria" data-pid="${e(a.personaId)}" aria-expanded="${auditOpen ? 'true' : 'false'}" aria-label="Quién apuntó y a qué hora">${icon('info', 'sm')}</button>`
-      : '';
     // PRODUCTO NUEVO desde la ficha (fricción reportada en primadas reales, oct 2026): agregar un ASISTENTE
     // era obvio ("+ Agregar" a la vista) pero agregar un PRODUCTO solo existía escondido en ⚙ Configurar ›
     // Productos. El caso real es "alguien pide algo que no estaba en la lista": se resuelve desde la ficha de
     // ESA persona, y el producto se crea y se le apunta en el mismo gesto. Va al pie de la rejilla, así que
     // no mueve nada de lo que ya está (orden estable: el producto nuevo entra al final del catálogo).
     const addProd = `<button class="add-link add-prod" data-act="open-add-prod" data-pid="${e(a.personaId)}">${icon('plus-circle')}Producto nuevo</button>`;
-    return `<div class="chips-viva">${chipsCons}${chipsDisp}${vacio}</div>${addProd}${auditBtn}${auditOpen ? auditoriaPanel(p, a, ui) : ''}`;
+    return `<div class="chips-viva">${chipsCons}${chipsDisp}${vacio}</div>${addProd}`;
   }
 
-  // Panel de AUDITORÍA (colapsado tras el ⓘ): cada consumo con su HORA + producto + QUIÉN lo apuntó
-  // Los correos son privados: cada quien se reconoce como "Vos" y los demás son "Otra persona". Solo el
-  // admin recibe los correos (lo decide la base: supabase/correos_privados.sql).
-  function auditoriaPanel(p, a, ui) {
-    const eventos = S().detalleConsumoDe(p, a);
-    if (!eventos.length) return '<div class="aud-panel"><div class="muted small">Sin eventos</div></div>';
-    const map = (ui && ui.apuntadores) || {}, mio = ui && ui.miUid;
-    const filas = eventos.map(ev => {
-      const quien = ev.apuntadoPor ? (ev.apuntadoPor === mio ? 'Vos' : map[ev.apuntadoPor] || 'Otra persona') : '—';
-      const prod = ev.prod ? `${e(ev.prod.emoji)} ${e(ev.prod.nombre)}` : '—';
-      return `<div class="aud-row"><span class="aud-hora">${Util.horaCorta(ev.createdAt)}</span><span class="aud-prod">${prod}</span><span class="aud-quien">${e(quien)}</span></div>`;
-    }).join('');
-    return `<div class="aud-panel"><div class="aud-head">Quién apuntó cada cosa</div>${filas}</div>`;
+  // QUÉ LLEVA CADA QUIEN (dic 2026): el renglón de abajo del nombre repetía "Ahorrador" en casi todos; ahora dice lo que
+  // pidió. Se nombra la excepción (Invitado, Anfitrión). Siempre UN renglón, en el orden del catálogo: apuntar no cambia el alto.
+  function subFila(p, a, esPrin) {
+    const cons = S().resumenConsumoDe(p, a), inv = a.estadoEnEseMomento !== 'ahorrador';
+    if (!cons.length) return rolTag(a.estadoEnEseMomento) + (esPrin ? '<span class="dot prin"></span><span class="rol-tag">Anfitrión</span>' : '');
+    // Lo que entra en 320px sin cortar una cantidad: 4 emojis (2 si además dice Anfitrión o Invitado); un nombre ocupa por dos.
+    const peso = x => conEmoji(x.prod) ? 1 : 2, tope = inv || esPrin ? 2 : 4, ver = [];
+    let van = 0; for (const x of cons) { if (ver.length && van + peso(x) > (ver.length === cons.length - 1 ? tope : tope - (inv || esPrin ? 0 : 1))) break; ver.push(x); van += peso(x); }
+    return (esPrin ? '<span class="dot prin"></span><span class="rol-tag">Anfitrión</span>' : inv ? rolTag(a.estadoEnEseMomento) : '')
+      + ver.map(({ prod, cantidad }) => conEmoji(prod) ? `<span class="asis-q">${e(prod.emoji)} ×${cantidad}</span>` : `<span class="asis-q nom"><span>${e(prod.nombre)}</span> ×${cantidad}</span>`).join('')
+      + (cons.length > ver.length ? `<span class="asis-q mas">+${cons.length - ver.length}</span>` : '');
   }
+  function conEmoji(prod) { const em = String((prod && prod.emoji) || '').trim(); return !!em && em !== '•'; }
 
   // MODELO 3 — Lista viva: la fila del asistente está SIEMPRE visible (nombre + total), sin chevron ni
   // acordeón. Tap en la fila = ACTIVAR (única activa a la vez, `ui.activaPid`); al activarse, sus productos
@@ -558,7 +546,7 @@
     const fila = `<button class="asis-fila ${activa ? 'on' : ''}${S().saldoDe(p, a) === 0 ? ' saldada' : ''}" data-act="activar-asis" data-pid="${e(a.personaId)}" aria-expanded="${activa ? 'true' : 'false'}">
           <span class="asis-fila-stack">
             <span class="asis-fila-id ${saldado ? 'saldado' : ''}"><b>${e(nombrePersona(a.personaId))}</b>${checkInline}</span>
-            <span class="asis-sub">${rolTag(a.estadoEnEseMomento)}${esPrin ? '<span class="dot prin"></span><span class="rol-tag">Anfitrión</span>' : ''}</span>
+            <span class="asis-sub">${subFila(p, a, esPrin)}</span>
           </span>
           <span class="acc-amt">${$peso(total)}</span>
         </button>`;
@@ -636,35 +624,80 @@
   }
   // Va ARRIBA de la lista: con 16 personas, al pie quedaba a dos pantallas de distancia en plena fiesta.
   function rondaLink(p) {
-    return (p.estado !== 'cerrada' && p.asistencias.length > 1 && p.productos.length)
-      ? `<div class="asis-ronda"><button class="add-link" data-act="open-ronda">${icon('users')}Apuntar una ronda</button></div>` : '';
+    const ronda = p.estado !== 'cerrada' && p.asistencias.length > 1 && p.productos.length;
+    const ult = (p.consumos || []).length;   // ocupa su sitio desde antes: que aparezca no mueve nada
+    if (!ronda && !ult) return '';
+    return `<div class="asis-ronda">${ronda ? `<button class="add-link" data-act="open-ronda">${icon('users')}Apuntar una ronda</button>` : '<span></span>'}
+      ${ult ? '<button class="add-link" data-act="open-ultimo">Lo último</button>' : ''}</div>`;
+  }
+
+  // LO ÚLTIMO APUNTADO (dic 2026): con varios celulares y relojes a la vez, la misma cerveza se puede apuntar dos veces.
+  // La lista queda FIJA mientras se ve (`ui.ultFijo`): lo que llega de otro celular se ofrece arriba y lo deshecho se queda
+  // en su sitio, para que ningún "Deshacer" cambie de dueño bajo el dedo. Los correos son privados: "Vos" u "Otra persona".
+  function ultimoSheet(state, ui) {
+    const p = S().activePrimada(), cerrada = !p || p.estado === 'cerrada';
+    const head = `<div class="sheet-head"><div class="sheet-title">Lo último</div>
+      <button class="gear" data-act="close-overlay" aria-label="Cerrar">${icon('x')}</button></div>`;
+    if (!p) return `<div class="sheet">${head}</div>`;   // otro celular la eliminó: el controller vuelve al inicio
+    const filas = (ui && ui.ultFijo) || (p ? S().ultimosConsumos(p) : []), nuevo = (ui && ui.ultNuevo) || {};
+    const vivos = new Set(((p && p.consumos) || []).map(c => c.id)), vistos = new Set(filas.map(f => f.id).concat(Object.values(nuevo)));
+    const faltan = [...vivos].filter(id => !vistos.has(id)).length;
+    const map = (ui && ui.apuntadores) || {}, mio = ui && ui.miUid;
+    const fila = f => {
+      const esta = vivos.has(nuevo[f.id] || f.id);
+      const prod = p.productos.find(x => x.id === f.productoId), va = p.asistencias.some(x => x.personaId === f.personaId);
+      const quien = f.mio || (f.apuntadoPor && f.apuntadoPor === mio) ? 'Vos' : f.apuntadoPor ? map[f.apuntadoPor] || 'Otra persona' : '';
+      const btn = cerrada || (!esta && !(prod && va)) ? '' : `<button class="add-link" data-act="${esta ? 'quitar-consumo' : 'rehacer-consumo'}" data-id="${e(f.id)}">${esta ? 'Deshacer' : 'Rehacer'}</button>`;
+      return `<div class="ult-fila${esta ? '' : ' no'}"><div class="ult-id"><b>${e(nombrePersona(f.personaId))}</b><span>${prod ? (conEmoji(prod) ? e(prod.emoji) + ' ' : '') + e(prod.nombre) : '—'}</span>
+          <small>${va ? e([f.createdAt ? Util.horaCorta(f.createdAt) : '', quien].filter(Boolean).join(' · ')) : 'Ya no está en la primada'}</small></div>${btn}</div>`;
+    };
+    const sub = faltan ? `<button class="add-link" data-act="open-ultimo">Ver ${faltan} ${faltan === 1 ? 'nuevo' : 'nuevos'}</button>` : `<span>${cerrada ? 'La cuenta está cerrada.' : 'Por si algo se apuntó dos veces.'}</span>`;
+    return `<div class="sheet full">${head}<div class="sheet-body"><div class="ult-sub">${sub}</div>${filas.length ? filas.map(fila).join('') : '<div class="empty-soft">Nada apuntado todavía.</div>'}</div></div>`;
   }
 
   // APUNTAR UNA RONDA (dic 2026): "cinco cervezas para estos cinco" eran 10 toques y 7 desplazamientos, ficha por
-  // ficha. Acá: qué (uno) + para quiénes (varios) + un botón que dice exactamente qué se va a apuntar. 1 a cada uno;
-  // la ficha de cada persona sigue igual para todo lo demás. Nada viene marcado: no se apunta sin elegir.
+  // ficha. MEZCLADA: se toca un producto y a quienes lo pidieron, otro producto y a los suyos, y se apunta todo junto.
+  // Lo elegido va en una marca SOBRE el botón (`.ronda-m`), no adentro: si el botón creciera, los demás se correrían
+  // bajo el dedo. Nada viene marcado: no se apunta sin elegir.
+  // Resumen de una ronda: [{ prod, n }] en el orden del catálogo, solo con quien y lo que sigue estando.
+  function rondaResumen(p, sel) {
+    return p.productos.map(prod => ({ prod, n: p.asistencias.filter(a => sel.has(a.personaId + '|' + prod.id)).length })).filter(x => x.n);
+  }
+  function rondaTexto(rs) { return rs.map(({ prod, n }) => `${conEmoji(prod) ? prod.emoji : prod.nombre} ×${n}`).join('  '); }
   function rondaSheet(state, ui) {
     const p = S().activePrimada();
     const head = `<div class="sheet-head"><div class="sheet-title">Apuntar una ronda</div>
       <button class="gear" data-act="close-overlay" aria-label="Cerrar">${icon('x')}</button></div>`;
     if (!p || p.estado === 'cerrada') return `<div class="sheet">${head}<div class="empty-soft">La cuenta está cerrada.</div></div>`;
-    const r = ui.ronda || { prod: null, pids: new Set() };
+    const r = ui.ronda || { prod: null, sel: new Set(), espera: new Set() };
     const prod = p.productos.find(x => x.id === r.prod) || null;
-    const gente = p.asistencias.slice().sort(porNombre);
-    const n = gente.filter(a => r.pids.has(a.personaId)).length;
-    const chipP = x => `<button class="chip ${prod === x ? 'on' : ''}" data-act="ronda-prod" data-prod="${e(x.id)}" aria-pressed="${prod === x ? 'true' : 'false'}">${x.emoji && x.emoji !== '•' ? e(x.emoji) + ' ' : ''}${e(x.nombre)}</button>`;
-    const chipA = a => { const on = r.pids.has(a.personaId);
-      return `<button class="chip ${on ? 'on' : ''}" data-act="ronda-quien" data-pid="${e(a.personaId)}" aria-pressed="${on ? 'true' : 'false'}">${e(nombrePersona(a.personaId))}${a.pagado && !S().esPrincipal(p, a) ? '<i>pagó</i>' : ''}</button>`; };
-    const listo = prod && n > 0;
+    // La gente y los productos quedan como estaban AL ABRIR (`r.fija`): si otro celular quita a alguien o marca un pago, nada
+    // se corre bajo el dedo. Quien ya no está sigue en su sitio, apagado y sin sumar.
+    const fija = r.fija || { prods: p.productos, gente: p.asistencias.map(a => ({ personaId: a.personaId, pago: a.pagado && !S().esPrincipal(p, a) })) };
+    const gente = fija.gente.slice().sort(porNombre), hayP = new Set(p.productos.map(x => x.id)), hayA = new Set(p.asistencias.map(a => a.personaId));
+    const rs = rondaResumen(p, r.sel), total = rs.reduce((t, x) => t + x.n, 0), esperan = gente.some(a => hayA.has(a.personaId) && r.espera.has(a.personaId));
+    const marca = t => t ? `<em class="ronda-m">${t}</em>` : '';
+    const chipP = x => { const y = rs.find(k => k.prod.id === x.id), on = !!prod && prod.id === x.id;
+      return `<button class="chip ${on ? 'on' : ''}" data-act="ronda-prod" data-prod="${e(x.id)}" ${hayP.has(x.id) ? '' : 'disabled'} aria-pressed="${on ? 'true' : 'false'}">${conEmoji(x) ? e(x.emoji) + ' ' : ''}${e(x.nombre)}${marca(y ? '×' + y.n : '')}</button>`; };
+    const chipA = a => {
+      const suyos = p.productos.filter(x => r.sel.has(a.personaId + '|' + x.id)), esta = hayA.has(a.personaId);
+      // Marcado = tiene el producto ACTIVO; lo demás se ve solo en la marca, con el activo primero.
+      const on = esta && (prod ? r.sel.has(a.personaId + '|' + prod.id) : suyos.length || r.espera.has(a.personaId));
+      if (on && prod) suyos.sort((x, y) => (y.id === prod.id) - (x.id === prod.id));
+      const m = suyos.slice(0, suyos.length > 3 ? 2 : 3).map(x => conEmoji(x) ? e(x.emoji) : e(x.nombre.charAt(0))).join('') + (suyos.length > 3 ? '+' + (suyos.length - 2) : '');
+      return `<button class="chip ${on ? 'on' : ''}" data-act="ronda-quien" data-pid="${e(a.personaId)}" ${esta ? '' : 'disabled'} aria-pressed="${on ? 'true' : 'false'}">${e(nombrePersona(a.personaId))}${a.pago ? '<i>pagó</i>' : ''}${marca(esta ? m : '')}</button>`; };
+    const listo = total > 0 && !esperan;
+    const todos = gente.filter(a => hayA.has(a.personaId)).every(a => prod ? r.sel.has(a.personaId + '|' + prod.id) : r.espera.has(a.personaId) || p.productos.some(x => r.sel.has(a.personaId + '|' + x.id)));
     // La ronda anterior de ESTA primada (la recuerda el celular mientras la app está abierta), solo con quien sigue estando.
-    const u = ui.rondaUlt && ui.rondaUlt.prm === p.id ? ui.rondaUlt : null, up = u && p.productos.find(x => x.id === u.prod);
-    const us = up ? u.pids.filter(x => gente.some(a => a.personaId === x)) : [];
-    const otra = us.length ? `<button class="btn ghost ronda-otra" data-act="ronda-otra"><span>Otra igual: ${up.emoji && up.emoji !== '•' ? e(up.emoji) : e(up.nombre)} ×${us.length}</span><small>${e(us.map(nombrePersona).join(', '))}</small></button>` : '';
-    const lbl = listo ? `Apuntar ${n} ${e(prod.nombre)}` : prod ? 'Elegí para quiénes' : n ? 'Elegí qué' : 'Elegí qué y para quiénes';
+    const u = ui.rondaUlt && ui.rondaUlt.prm === p.id ? ui.rondaUlt : null, us = u ? rondaResumen(p, u.sel) : [];
+    const uq = u ? gente.filter(a => us.some(x => u.sel.has(a.personaId + '|' + x.prod.id))) : [];
+    const otra = us.length ? `<button class="btn ghost ronda-otra" data-act="ronda-otra"><span>Otra igual: ${e(rondaTexto(us))}</span><small>${e(uq.map(a => nombrePersona(a.personaId)).join(', '))}</small></button>` : '';
+    const lbl = listo ? (rs.length === 1 ? `Apuntar ${total} ${e(rs[0].prod.nombre)}` : rs.length < 4 && rs.every(x => conEmoji(x.prod)) ? `Apuntar ${total}:  ${e(rondaTexto(rs))}` : `Apuntar ${total} · ${rs.length} productos`)
+      : esperan ? 'Elegí qué' : prod ? 'Elegí para quiénes' : 'Elegí qué y para quiénes';
     return `<div class="sheet full ronda">${head}<div class="sheet-body">
         ${otra}
         <div class="home-sub">Qué</div><div class="wz-chips">${p.productos.map(chipP).join('')}</div>
-        <div class="home-sub ronda-q"><span>Para quiénes</span><button class="add-link" data-act="ronda-todos">${n === gente.length ? 'Ninguno' : 'Todos'}</button></div><div class="wz-chips">${gente.map(chipA).join('')}</div>
+        <div class="home-sub ronda-q"><span class="ronda-de">Para quiénes${prod ? ' · ' + (conEmoji(prod) ? e(prod.emoji) + ' ' : '') + e(prod.nombre) : ''}</span><button class="add-link" data-act="ronda-todos">${todos ? 'Ninguno' : 'Todos'}</button></div><div class="wz-chips">${gente.map(chipA).join('')}</div>
       </div><div class="ronda-pie"><button class="btn" data-act="apuntar-ronda" ${listo ? '' : 'disabled'}>${lbl}</button></div></div>`;
   }
 
@@ -1835,6 +1868,7 @@
     if (ui.wizard)                                              els.overlay.innerHTML = wizardSheet(state, ui);
     else if (ui.overlay === 'login')                           els.overlay.innerHTML = loginSheet(state, ui);
     else if (ui.overlay === 'pagar')                           els.overlay.innerHTML = pagarSheet(state, ui);
+    else if (ui.overlay === 'ultimo')                          els.overlay.innerHTML = ultimoSheet(state, ui);
     else if (ui.overlay === 'ronda')                           els.overlay.innerHTML = rondaSheet(state, ui);
     else if (ui.overlay === 'yo')                              els.overlay.innerHTML = yoSheet(state, ui);
     else if (ui.overlay === 'avisos')                          els.overlay.innerHTML = avisosSheet();
@@ -1855,6 +1889,7 @@
     if (keepScroll) { const ns = els.overlay.querySelector('.sheet'); if (ns) ns.scrollTop = keepScroll; }
     lastOverlayKey = overlayKey;
     els.overlay.hidden = !(ui.wizard || ui.overlay);
+    if (els.toast.classList.contains('show')) els.toast.classList.toggle('over-sheet', !els.overlay.hidden);   // un aviso que sigue a la vista no tapa el botón de la hoja recién abierta
     const titulo = els.overlay.querySelector('.sheet-title, .wz-title');   // el lector de pantalla anuncia qué hoja se abrió
     els.overlay.setAttribute('aria-label', titulo ? titulo.textContent.trim() : '');
   }
@@ -2058,18 +2093,34 @@
   // markup de index.html). { pendientes, error } viene del Store.subscribeSync.
   // Indicador offline/sync: vive DENTRO del detalle (no en el home). `visible` lo gatea el controller
   // (ui.view==='detalle'); fuera del detalle se oculta aunque haya pendientes (se ven al entrar a operar).
+  // Va en su PROPIA línea, arriba de lo que se desplaza: el aviso anterior flotaba y tapaba los valores. Lo normal (guardar
+  // en un instante) no se anuncia: solo si demora más de 2 s. Al aparecer o irse se compensa el scroll; devuelve true si
+  // aun así algo se corrió, para que el controller no acepte toques por un momento.
+  let syncLento = null, syncListo = false;
   function renderSync(s, visible) {
-    if (typeof document === 'undefined') return;
+    if (typeof document === 'undefined') return false;
     let el = document.getElementById('syncIndicator');
-    const hayError = s && s.error && s.tipo !== 'rechazo';   // el rechazo se avisa una vez, con toast
-    const hayPend = s && s.pendientes > 0;
-    if (visible === false || (!hayError && !hayPend)) { if (el) el.remove(); return; }
-    if (!el) { el = document.createElement('div'); el.id = 'syncIndicator'; el.className = 'sync-indicator'; document.body.appendChild(el); }
-    const n = s.pendientes;
-    el.classList.toggle('err', !!hayError);
-    el.textContent = s.tipo === 'red' ? `Sin conexión · ${n} por enviar`
-      : s.tipo === 'sesion' ? `Entrá para guardar ${n} ${n === 1 ? 'cambio' : 'cambios'}` : 'Guardando…';
+    const hayError = !!(s && s.error && s.tipo !== 'rechazo');   // el rechazo se avisa una vez, con toast
+    const hayPend = !!(s && s.pendientes > 0);
+    if (!hayPend || hayError) { clearTimeout(syncLento); syncLento = null; syncListo = hayError; }   // de "Sin señal" pasa a "Guardando…" sin irse y volver
+    else if (!syncLento) syncLento = setTimeout(() => { syncListo = true; if (alSyncLento) alSyncLento(); }, 2000);
+    const ver = visible !== false && (hayError || (hayPend && syncListo)), app = document.querySelector('.app'), sc = document.querySelector('.app-scroll');
+    if (ver) {
+      const n = s.pendientes, txt = s.tipo === 'red' ? `Sin señal${n ? ` · ${n} ${n === 1 ? 'guardado' : 'guardados'} en este celular` : ''}`
+        : s.tipo === 'sesion' ? `Entrá para guardar ${n} ${n === 1 ? 'cambio' : 'cambios'}` : 'Guardando…';
+      if (el) { el.textContent = txt; return false; }
+      el = document.createElement('div'); el.id = 'syncIndicator'; el.className = 'sync-linea'; el.setAttribute('role', 'status'); el.textContent = txt;
+    } else if (!el) return false;
+    if (!app || !sc) return false;
+    const y = els.screen ? els.screen.getBoundingClientRect().top : 0, bajado = sc.scrollTop > 0;
+    if (ver) app.insertBefore(el, sc); else el.remove();
+    app.classList.toggle('con-aviso', ver);
+    const d = els.screen ? els.screen.getBoundingClientRect().top - y : 0;
+    if (bajado) sc.scrollTop += d;
+    return !!els.screen && Math.abs(els.screen.getBoundingClientRect().top - y) > 1;
   }
+  let alSyncLento = null;
+  function onSyncLento(fn) { alSyncLento = fn; }
 
   // Actualización QUIRÚRGICA del header de cover de un grupo (Ahorradores/Invitados) en Configurar.
   // Para el ajuste EN VIVO del cover de "Cómo fue en su momento": el "Cover $X" de ARRIBA cambia mientras
@@ -2154,6 +2205,6 @@
     return Math.round(n.getBoundingClientRect().top - topAntes);
   }
 
-  root.View = { margenNota, margenCorta, primadaDe, textoAviso, ordenBalance, cobrarFilas, esMia, enVivoDe, gananciaAbierta, anclarNodo, cache, render, showAppChrome, renderAuthButton, renderSync, balanceAbierto, asisAbierto, toast, shareInforme, informeTemplateHTML, acomodarInforme, flashConsumo, anclarFila, subirFicha, mostrarFicha, llaveDe };
+  root.View = { margenNota, margenCorta, primadaDe, textoAviso, ordenBalance, cobrarFilas, esMia, enVivoDe, gananciaAbierta, anclarNodo, cache, render, showAppChrome, renderAuthButton, renderSync, onSyncLento, balanceAbierto, asisAbierto, toast, shareInforme, informeTemplateHTML, acomodarInforme, flashConsumo, anclarFila, subirFicha, mostrarFicha, llaveDe };
   if (typeof module !== 'undefined' && module.exports) module.exports = { View: root.View };
 })(typeof window !== 'undefined' ? window : globalThis);

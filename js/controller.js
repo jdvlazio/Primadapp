@@ -74,7 +74,7 @@
   const ui = { view: 'home', balanceOpen: null, asisOpen: null, gananciaOpen: null, recibos: new Set(), overlay: null, activaPid: null, wizard: null,
                authEstado: 'placeholder', editPersonaId: null, nuevaPersona: false,
                configSub: null, configPid: null, configProd: new Set(), pagarPid: null,
-               auditPid: null, apuntadores: {}, miUid: null, presentes: [],
+               ultFijo: null, ultNuevo: {}, apuntadores: {}, miUid: null, presentes: [],
                primadaMenuId: null, ajustesSec: new Set(), pagadoCon: {}, recap: null, recapTras: null, loginEstado: 'form', loginEmail: '', statsAnio: null,
                desdePrimadas: false, cuentaDesde: null, recapVisto: null };   // desdePrimadas: el detalle se abrió desde "Primadas" → vuelve ahí
   let sesionActiva = false;   // hay sesión Supabase (gate INVERTIDO: lectura sin sesión, escritura requiere login)
@@ -87,7 +87,7 @@
     'new-primada', 'wz-crear', 'cerrar-primada', 'reabrir-primada', 'borrar-primada',
     'add-asistencia', 'hacer-principal', 'ya-no-organiza', 'remove-asistencia', 'toggle-exonerado', 'item-plus', 'item-minus',
     'remove-producto', 'add-producto', 'marcar-pagado', 'set-no-pagado', 'toggle-pagado', 'add-persona', 'set-estado-persona', 'ocultar-persona',
-    'set-estado-momento', 'borrar-mi-cuenta', 'add-asis-nuevo', 'guardar-llave-enviar', 'cuenta-pagado', 'cobrar-pagado', 'open-ronda', 'apuntar-ronda', 'responder', 'guardar-mi-llave', 'toggle-entrega',
+    'set-estado-momento', 'borrar-mi-cuenta', 'add-asis-nuevo', 'guardar-llave-enviar', 'cuenta-pagado', 'cobrar-pagado', 'open-ronda', 'apuntar-ronda', 'quitar-consumo', 'rehacer-consumo', 'responder', 'guardar-mi-llave', 'toggle-entrega',
   ]);
   // Ventana corta tras un cambio de persona en el que la lista se movió: descarta consumos accidentales.
   let bloqueoConsumoHasta = 0;
@@ -119,7 +119,7 @@
   function backendOn() { return !!(Auth && Auth.enabled()); }     // hay backend Supabase (RLS es la frontera real)
   // Acciones que vale la pena REPETIR tras iniciar sesión: frecuentes, de un toque y sin confirmación.
   // Las destructivas (cerrar/borrar) NO se repiten solas: el usuario vuelve a pedirlas a conciencia.
-  const REPETIBLES = { 'item-plus': 'apuntar', 'item-minus': 'apuntar', 'toggle-pagado': 'marcar pagos', 'add-asistencia': 'agregar asistentes', 'cuenta-pagado': 'marcar pagos', 'cobrar-pagado': 'marcar pagos', 'open-ronda': 'apuntar', 'responder': 'responder', 'guardar-mi-llave': 'guardar tu llave', 'toggle-entrega': 'marcar la entrega' };
+  const REPETIBLES = { 'item-plus': 'apuntar', 'item-minus': 'apuntar', 'toggle-pagado': 'marcar pagos', 'add-asistencia': 'agregar asistentes', 'cuenta-pagado': 'marcar pagos', 'cobrar-pagado': 'marcar pagos', 'open-ronda': 'apuntar', 'quitar-consumo': 'deshacer', 'rehacer-consumo': 'apuntar', 'responder': 'responder', 'guardar-mi-llave': 'guardar tu llave', 'toggle-entrega': 'marcar la entrega' };
   // El login saltaba MUDO ("Entrar · Te enviamos un código") y además se COMÍA el toque: el anfitrión tocaba
   // 🍺 + en la fiesta, veía una pantalla de correo sin explicación y, al volver, la cerveza no estaba apuntada
   // (auditoría de producto, sep 2026). Ahora la hoja dice a qué venía y el toque se reanuda solo.
@@ -181,7 +181,31 @@
   // Indicador offline/sync: solo visible mientras se OPERA (detalle). Guardamos el último estado de sync
   // y lo re-pintamos en cada render para que el cambio de vista (home↔detalle) lo oculte/muestre.
   let ultimoSync = null;
-  function refrescarSync() { if (View.renderSync) View.renderSync(ultimoSync, ui.view === 'detalle'); }
+  // Si el aviso de señal corrió la lista, por un momento no se aceptan consumos ni pagos: el dedo ya iba en camino.
+  function refrescarSync() {
+    if (!View.renderSync || !View.renderSync(ultimoSync, ui.view === 'detalle')) return;
+    bloqueoConsumoHasta = Math.max(bloqueoConsumoHasta, Date.now() + 500); bloqueoPagoHasta = Math.max(bloqueoPagoHasta, Date.now() + 500);
+  }
+  // La ronda guarda la gente y los productos de cuando se abrió: otro celular no los corre bajo el dedo.
+  function nuevaRonda() {
+    const p = Store.select.activePrimada();
+    return { prod: null, sel: new Set(), espera: new Set(), fija: p && { prods: p.productos.map(x => ({ ...x })), gente: p.asistencias.map(a => ({ personaId: a.personaId, pago: a.pagado && !Store.select.esPrincipal(p, a) })) } };
+  }
+  // Suelta lo que otro celular quitó: quien tenía solo ese producto queda marcado, a la espera de otro.
+  function rondaAlDia() {
+    const r = ui.ronda, p = Store.select.activePrimada(), hayP = new Set(p.productos.map(x => x.id)), hayA = new Set(p.asistencias.map(a => a.personaId)), sueltos = [];
+    if (r.prod && !hayP.has(r.prod)) r.prod = null;
+    [...r.sel].forEach(k => { const [q, x] = k.split('|'); if (hayP.has(x) && hayA.has(q)) return; r.sel.delete(k); if (hayA.has(q)) sueltos.push(q); });
+    sueltos.forEach(q => { if (![...r.sel].some(k => k.startsWith(q + '|'))) r.espera.add(q); });
+    r.espera.forEach(q => { if (!hayA.has(q)) r.espera.delete(q); });
+    return r;
+  }
+  // Quién es quién en "Lo último": solo el admin recibe correos de otros (los demás ven "Otra persona").
+  function cargarApuntadores() {
+    if (!root.Api || !root.Api.fetchApuntadores || ui._apuntadoresCargados) return;
+    ui._apuntadoresCargados = sesionActiva;   // sin sesión no llega nada: tras entrar se vuelve a pedir
+    Promise.all([root.Api.fetchApuntadores(), root.Auth ? root.Auth.getUser() : null]).then(([m, u]) => { ui.apuntadores = m || {}; ui.miUid = u ? u.id : null; if (!Object.keys(ui.apuntadores).length) ui._apuntadoresCargados = false; if (ui.overlay === 'ultimo') rerender(); }).catch(() => { ui._apuntadoresCargados = false; });
+  }
 
   // Con el Balance abierto, el orden de la gente queda FIJO (ver View.ordenBalance); al cerrarlo o salir se suelta.
   function fijarOrdenBalance() {
@@ -345,7 +369,7 @@
     return base + (ui.overlay ? 1 : 0) + (ui.overlay === 'config-primada' && ui.configSub ? 1 : 0) + (ui.cuentaDesde && (ui.overlay === 'cuenta' || (ui.overlay === 'login' && ui.overlayPrevio === 'cuenta')) ? 1 : 0) + (tras() ? 1 : 0) + (tieneAtras() ? 1 : 0) + (ui.overlay === 'ajustes' && ui.editPersonaId ? 1 : 0);
   }
   // La hoja que quedó debajo: cerrar el login o la llave abiertos desde "Por cobrar" (o desde una cuenta) vuelve ahí.
-  const tras = () => (ui.overlay === 'login' || (ui.overlay === 'llave' && ui.llaveId)) && (ui.overlayPrevio === 'cobrar' || ui.overlayPrevio === 'cuenta') ? ui.overlayPrevio : null;
+  const tras = () => (ui.overlay === 'login' || (ui.overlay === 'llave' && ui.llaveId)) && ['cobrar', 'cuenta', 'ultimo'].includes(ui.overlayPrevio) ? ui.overlayPrevio : null;
   // La cuenta de alguien abierta desde "Por cobrar" vuelve a la lista, no al inicio.
   // Agregar asistente y Exonerar cover, abiertas desde Configurar, vuelven ahí.
   const tieneAtras = () => !!ui.desdeConfig && (ui.overlay === 'exonerar' || ui.overlay === 'add-asis');
@@ -783,25 +807,64 @@
       case 'item-plus':         A.changeItem(prm, pid, b.dataset.prod, +1); marcarApuntando(); View.flashConsumo(pid, b.dataset.prod); break;
       case 'item-minus':        A.changeItem(prm, pid, b.dataset.prod, -1); marcarApuntando(); View.flashConsumo(pid, b.dataset.prod); break;
 
-      // ----- Una ronda: un producto para varios de una vez -----
-      case 'open-ronda':  ui.overlay = 'ronda'; ui.ronda = { prod: null, pids: new Set() }; rerender(); return;
-      case 'ronda-prod':  ui.ronda.prod = ui.ronda.prod === b.dataset.prod ? null : b.dataset.prod; rerender(); return;
-      case 'ronda-quien': if (!ui.ronda.pids.delete(pid)) ui.ronda.pids.add(pid); rerender(); return;
-      case 'ronda-todos': { const as = Store.select.activePrimada().asistencias; ui.ronda.pids = new Set(ui.ronda.pids.size === as.length ? [] : as.map(a => a.personaId)); rerender(); return; }
-      case 'ronda-otra': { const as = Store.select.activePrimada().asistencias; ui.ronda = { prod: ui.rondaUlt.prod, pids: new Set(ui.rondaUlt.pids.filter(x => as.some(a => a.personaId === x))) }; rerender(); return; }
+      // ----- Una ronda: varios productos, cada uno para quienes lo pidieron. `sel` = 'persona|producto'; `espera` = gente
+      // marcada antes de elegir qué. Volver a tocar el ÚNICO producto suelta a los suyos (era otro); si hay más, solo lo desactiva. -----
+      case 'open-ronda':  ui.overlay = 'ronda'; ui.ronda = nuevaRonda(); rerender(); return;
+      case 'ronda-prod': {
+        const r = rondaAlDia(), x = b.dataset.prod, as = Store.select.activePrimada().asistencias;
+        if (r.prod === x) { if ([...r.sel].every(k => k.split('|')[1] === x)) as.forEach(a => { if (r.sel.delete(a.personaId + '|' + x)) r.espera.add(a.personaId); }); r.prod = null; }
+        else { r.prod = x; r.espera.forEach(q => r.sel.add(q + '|' + x)); r.espera.clear(); }
+        rerender(); return;
+      }
+      case 'ronda-quien': {
+        const r = rondaAlDia(), conj = r.prod ? r.sel : r.espera, k = r.prod ? pid + '|' + r.prod : pid;
+        if (!conj.delete(k)) {
+          // Sin producto activo, tocar a quien ya tiene lo suyo lo desmarca.
+          const suyos = r.prod ? [] : [...r.sel].filter(z => z.startsWith(pid + '|'));
+          if (suyos.length) suyos.forEach(z => r.sel.delete(z)); else conj.add(k);
+        }
+        rerender(); return;
+      }
+      case 'ronda-todos': {
+        // Con un producto activo, "Todos" es para ese producto; sin producto, para la gente (y "Ninguno" la suelta entera).
+        const r = rondaAlDia(), pids = Store.select.activePrimada().asistencias.map(a => a.personaId);
+        if (r.prod) { const ks = pids.map(x => x + '|' + r.prod), hay = ks.every(k => r.sel.has(k)); ks.forEach(k => { if (hay) r.sel.delete(k); else r.sel.add(k); }); }
+        else {
+          const tiene = new Set([...r.sel].map(k => k.split('|')[0]).concat([...r.espera]));
+          if (pids.every(x => tiene.has(x))) { r.sel.clear(); r.espera.clear(); } else pids.forEach(x => { if (!tiene.has(x)) r.espera.add(x); });
+        }
+        rerender(); return;
+      }
+      case 'ronda-otra': { const pr = new Set([...ui.rondaUlt.sel].map(k => k.split('|')[1])); Object.assign(ui.ronda, { prod: pr.size === 1 ? [...pr][0] : null, sel: new Set(ui.rondaUlt.sel), espera: new Set() }); } rerender(); return;
       case 'apuntar-ronda': {
-        const r = ui.ronda, ap = Store.select.activePrimada();
-        const pr = ap && r && ap.productos.find(x => x.id === r.prod);
-        if (!pr || !r.pids.size) return;
+        const r = ui.ronda, ap = Store.select.activePrimada(); if (!ap || !r) return;
+        const ped = ap.productos.map(pr => ({ pr, pids: ap.asistencias.map(a => a.personaId).filter(x => r.sel.has(x + '|' + pr.id)) })).filter(x => x.pids.length);
+        if (!ped.length) return;
         ui.overlay = null; ui.ronda = null;                 // antes de mutar: cada commit re-renderiza
         // Quien ya había pagado queda con un consumo que nadie cobró: se NOMBRA, no se decide por el anfitrión.
-        const yaPagaron = [...r.pids].filter(x => ap.asistencias.some(a => a.personaId === x && a.pagado && !Store.select.esPrincipal(ap, a)));
-        const n = A.apuntarRonda(prm, pr.id, [...r.pids]);
-        ui.rondaUlt = { prm, prod: pr.id, pids: [...r.pids] };
+        const yaPagaron = ap.asistencias.filter(a => a.pagado && !Store.select.esPrincipal(ap, a) && ped.some(x => x.pids.includes(a.personaId))).map(a => a.personaId);
+        const n = ped.reduce((t, x) => t + A.apuntarRonda(prm, x.pr.id, x.pids), 0);
+        ui.rondaUlt = { prm, sel: new Set(r.sel) };
         marcarApuntando();
-        if (n) View.toast('Apuntado: ' + (pr.emoji && pr.emoji !== '•' ? pr.emoji + ' ' : '') + pr.nombre + ' ×' + n + (yaPagaron.length ? '. Ya había pagado: ' + yaPagaron.map(x => nomDe(x, '')).join(', ') : ''), 'ok');
+        if (n) View.toast('Apuntado: ' + ped.map(({ pr, pids }) => (pr.emoji && pr.emoji !== '•' ? pr.emoji + ' ' : '') + (ped.length === 1 || !pr.emoji || pr.emoji === '•' ? pr.nombre + ' ' : '') + '×' + pids.length).join(', ') + (yaPagaron.length ? '. Ya había pagado: ' + yaPagaron.map(x => nomDe(x, '')).join(', ') : ''), 'ok');
         else View.toast('No se apuntó nada', 'err');
         rerender(); return;
+      }
+      // ----- Lo último apuntado: la lista se toma al abrir y queda fija (tocar "Ver N nuevos" la vuelve a tomar) -----
+      case 'open-ultimo': {
+        const ap = Store.select.activePrimada(); if (!ap) return;
+        ui.overlay = 'ultimo'; ui.ultFijo = Store.select.ultimosConsumos(ap); ui.ultNuevo = {}; cargarApuntadores(); rerender(); return;
+      }
+      case 'quitar-consumo': {
+        const ap = Store.select.activePrimada(); if (!ap) return;
+        if (!A.quitarConsumo(ap.id, ui.ultNuevo[id] || id)) View.toast(ap.estado === 'cerrada' ? 'La cuenta está cerrada' : 'Ya lo habían deshecho', 'err');
+        marcarApuntando(); rerender(); return;
+      }
+      case 'rehacer-consumo': {
+        const ap = Store.select.activePrimada(), f = (ui.ultFijo || []).find(x => x.id === id); if (!ap || !f) return;
+        const antes = ap.consumos.length; ui.ultNuevo[id] = null; A.changeItem(ap.id, f.personaId, f.productoId, +1);
+        const q = Store.select.activePrimada().consumos; if (q.length > antes) ui.ultNuevo[id] = q[q.length - 1].id;
+        marcarApuntando(); rerender(); return;
       }
       // ----- Lista viva: activar/colapsar la persona (UNA a la vez). Tap otra reemplaza (colapsa la anterior). -----
       case 'activar-asis': {
@@ -818,16 +881,6 @@
         if (dura) bloqueoConsumoHasta = Date.now() + dura;
         return;
       }
-      // ----- Auditoría (C2): detalle por evento bajo demanda (lectura; carga quién→email una vez) -----
-      case 'toggle-auditoria': {
-        ui.auditPid = (ui.auditPid === pid) ? null : pid;
-        if (ui.auditPid && root.Api && root.Api.fetchApuntadores && !ui._apuntadoresCargados) {
-          ui._apuntadoresCargados = sesionActiva;   // sin sesión no llega nada: tras entrar se vuelve a pedir
-          Promise.all([root.Api.fetchApuntadores(), root.Auth ? root.Auth.getUser() : null]).then(([m, u]) => { ui.apuntadores = m || {}; ui.miUid = u ? u.id : null; rerender(); }).catch(() => {});
-        }
-        rerender(); return;
-      }
-
       // ----- gestión de productos del evento (en el overlay Configurar) -----
       case 'remove-producto': {
         const p = Store.select.activePrimada(), pr = p && p.productos.find(x => x.id === id); if (!pr) return;
@@ -1314,9 +1367,10 @@
         if (uid === ultimoUid) return;
         ultimoUid = uid;
         sesionActiva = !!session;
+        ui._apuntadoresCargados = false; ui.apuntadores = {}; ui.miUid = uid;   // otra cuenta: "Vos" es otra persona
         cargarMiEmail();                        // para la presencia ("quién está apuntando")
         if (View.renderAuthButton) View.renderAuthButton(sesionActiva ? 'in' : 'out');
-        if (ui.overlay === 'login' && sesionActiva) ui.overlay = ui.overlayPrevio === 'cuenta' || ui.overlayPrevio === 'cobrar' || (ui.overlayPrevio === 'llave' && ui.llaveId) || (ui.overlayPrevio === 'ronda' && ui.ronda) ? ui.overlayPrevio : null;   // cerrar la hoja al iniciar sesión
+        if (ui.overlay === 'login' && sesionActiva) ui.overlay = ui.overlayPrevio === 'cuenta' || ui.overlayPrevio === 'cobrar' || ui.overlayPrevio === 'ultimo' || (ui.overlayPrevio === 'llave' && ui.llaveId) || (ui.overlayPrevio === 'ronda' && ui.ronda) ? ui.overlayPrevio : null;   // cerrar la hoja al iniciar sesión
         appIniciada = false;
         // Recargar y, YA con los datos frescos pintados, repetir el toque que disparó el login.
         Promise.resolve(iniciarApp()).then(() => { if (sesionActiva) { reanudarIntento(); siguientePregunta(true); } });
@@ -1351,6 +1405,7 @@
       document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') avisosYa(); else revisar(); });
     }
     Store.subscribe((_s, o) => rerender(o));                 // re-render completo en cada commit del Store
+    if (View.onSyncLento) View.onSyncLento(refrescarSync);
     if (Store.subscribeSync) Store.subscribeSync(s => { ultimoSync = s; refrescarSync(); });
     init();
     await gate();                              // auth gate: login o app

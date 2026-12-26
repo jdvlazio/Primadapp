@@ -35,6 +35,20 @@ async function cierre(n, x) { await x.m.correr(30000); const p = x.nube(); if (p
   x = await mundo(); x.b.corte(); x.b.A.setPagado(P, 'beto', true); await x.m.correr(8000); x.a.A.cerrarPrimada(P); await x.m.correr(2000); x.b.vuelve(); await cierre('un pago tarde', x);
   check('un pago sí entra en la cerrada', x.nube().asistencias.find(q => q.personaId === 'beto').pagado);
 
+  // La nube recibió el consumo pero la respuesta se perdió: está guardado, no se puede decir que no quedó.
+  x = await mundo(); x.b.falla = q => q.op === 'insert' ? 'perdida' : null; x.b.A.changeItem(P, 'beto', 'poker', 1); await x.m.correr(500); x.b.corte();
+  check('el consumo sí llegó a la nube', x.nube().consumos.length === 5); x.b.falla = null; await x.m.correr(8000); x.a.A.cerrarPrimada(P); await x.m.correr(2000); x.b.vuelve(); await cierre('respuesta perdida y cuenta cerrada', x);
+  check('lo que sí quedó no se anuncia como perdido', x.nube().consumos.length === 5 && !x.b.avisos.length, x.b.avisos);
+
+  // Se perdió la respuesta, otro lo deshizo: el reintento no lo hace volver.
+  x = await mundo(); x.b.falla = q => q.op === 'insert' ? 'perdida' : null; x.b.A.changeItem(P, 'beto', 'poker', 1); await x.m.correr(1000);
+  { const nuevo = x.nube().consumos.find(k => !/^c\d$/.test(k.id)); x.a.A.quitarConsumo(P, nuevo.id); await x.m.correr(2000); x.b.falla = null; await cierre('deshecho por otro con el reintento pendiente', x);
+    check('un consumo deshecho no vuelve solo', x.nube().consumos.length === 4, x.nube().consumos.length); }
+  // Apuntado y deshecho sin señal: no hay nada que anunciar.
+  x = await mundo(); x.b.corte(); x.b.A.changeItem(P, 'beto', 'poker', 1); { const l = x.b.p(P).consumos; x.b.A.quitarConsumo(P, l[l.length - 1].id); }
+  await x.m.correr(8000); x.a.A.cerrarPrimada(P); await x.m.correr(2000); x.b.vuelve(); await cierre('apuntado y deshecho sin señal', x);
+  check('no avisa de algo que la misma persona deshizo', !x.b.avisos.length, x.b.avisos);
+
   console.log('\nConsumos de alguien o algo que otro celular quitó');
   for (const [n, f] of [['persona quitada', a => a.A.removeAsistencia(P, 'beto')], ['producto quitado', a => a.A.removeProducto(P, 'poker')]]) {
     x = await mundo(); x.b.corte(); x.b.A.changeItem(P, 'beto', 'poker', 1); x.b.A.changeItem(P, 'beto', 'poker', 1); await x.m.correr(8000); f(x.a); await x.m.correr(2000); x.b.vuelve(); await cierre(n, x);

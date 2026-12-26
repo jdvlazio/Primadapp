@@ -214,6 +214,8 @@ cualquiera con sesión leía los de todos. "Quién apuntó" dice "Vos" / "Otra p
   le entra ni un −1, y un consumo de alguien (o de un producto) que otro celular quitó no entra; siempre se avisa cuántos no quedaron. Borrar una
   primada en la que otro siguió apuntando no la borra. La llave Bre-B viaja con su anfitrión (`patch.de`), el directorio también envía solo lo que
   cambió, la sesión se mira antes de CADA envío y si una lectura falla se avisa una vez y se reintenta cada 10 s (`siFalloLeer`).
+- **Respuesta perdida:** antes de decir que un consumo "no quedó" se mira si su id ya está en la nube (`llegaTarde` → `ya`); decirlo mal hacía apuntarlo dos veces.
+- **El aviso de señal es una línea propia** (`renderSync`, `.sync-linea`), nunca encima de un valor; "Guardando…" solo si demora más de 2 s.
 - **La cola no bota nada por falta de sesión o de señal:** reintenta cada 10 s, espera a que alguien entre y, si el SDK del CDN no bajó,
   encola y lo vuelve a pedir. Los consumos se leen por páginas (Supabase corta callado en 1.000).
 - **Un cambio de OTRO celular no redibuja la hoja donde se está escribiendo** (`notify(true)` → `render(…, {remoto})` → `hojaEnUso`).
@@ -347,7 +349,7 @@ Consumo   { id, personaId, productoId, cantidad:1, apuntadoPor, createdAt }   //
   **−1 = DELETE** la fila más reciente. Resuelve el **lost-update** (dos +1 simultáneos = dos INSERT, no se pisan).
   Tabla `consumos` **relacional aparte** (NO en el jsonb de la primada). `apuntadoPor` = sesión que lo registró
   (auditoría). **Las fórmulas (ganancia, cover, informe) NO cambian:** solo la forma del dato; los selectores cuentan
-  desde `consumos`. Selectores nuevos: `resumenConsumoDe` (vista por defecto sumada) y `detalleConsumoDe` (auditoría).
+  desde `consumos`. Selectores nuevos: `resumenConsumoDe` (vista por defecto sumada) y `ultimosConsumos` (auditoría: hoja "Lo último").
 - **Organizadores = `rol` dentro de la asistencia** (asisten y consumen). El `principal` es la asistencia con `rol:'principal'`;
   `organizadorPrincipalId` es el puntero de integridad. **"Sin cover" se deriva del `rol`** (o de `coverExonerado`).
 - **`estadoEnEseMomento` es un SNAPSHOT inmutable** del estado que la persona tenía al asistir — igual que los precios.
@@ -503,6 +505,8 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   justo para mostrar sus productos, sin perder de vista la fila tocada; mientras se mueve no se aceptan consumos (`bloqueoConsumoHasta`).
 - **NOMBRES QUE NO SE CONFUNDEN (`select.nombreDistinto`, dic 2026):** primer nombre, salvo que otra persona del directorio lo comparta
   ("Juan Pablo"). Lo usan `nombreSugerido` y `View.nombreClaro`, que completa al MOSTRAR las primadas viejas sin tocar lo guardado.
+- **LO ÚLTIMO APUNTADO (26 dic 2026, `ultimoSheet`):** con celulares y relojes a la vez algo se apunta dos veces. Hoja con todos los consumos de la primada y
+  "Deshacer" en cada uno (`quitarConsumo`, por id: no el más reciente). **Reemplaza al ⓘ por persona**; no volver a ponerlo. Lista FIJA mientras se ve (`ui.ultFijo`).
 - **CONFIRMACIÓN IMPLÍCITA al apuntar:** `View.flashConsumo(pid, prodId)` — destello corto (`transform`, no
   toca layout) sobre la cifra que cambió y sobre el total de la persona. Apuntar **no avisaba NADA** (ni toast
   ni animación) y un consumo fantasma quedaba con aspecto de dato legítimo. Es **quirúrgico** (la Vista dibuja
@@ -519,7 +523,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
     (Reemplaza la escalera anterior de montos y aros ámbar por fila y nombres en teal.)
   - ⚠️ **RECHAZADO, no volver a proponer:** quitar los recuadros de los íconos de la cabecera, la tarjeta de la primada activa, o el
     marco de las hojas. "Le quitan estilo": son parte de la identidad.
-- **IDENTIDAD DE LA FILA EN DOS LÍNEAS (idea del PM, sep 2026):** **nombre** arriba (`.asis-fila-id`, lleva
+- **IDENTIDAD DE LA FILA EN DOS LÍNEAS (idea del PM, sep 2026; desde el 26 dic 2026 el subtexto dice QUÉ LLEVA cada quien, `subFila`):** **nombre** arriba (`.asis-fila-id`, lleva
   `.saldado`), **rol / Anfitrión** como **subtexto** debajo (`.asis-sub`), ambos en `.asis-fila-stack`. Con el
   rol en la MISMA línea, un nombre de tres palabras se comía el ancho y envolvía; bajándolo, el nombre dispone
   de la fila entera. Mismo patrón que `.acc-id-stack`. *(Los tests de Playwright miran `.asis-fila-stack .dot.prin`.)*
@@ -638,7 +642,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
       **Fase B HECHA:** sync en vivo (Postgres Changes + snapshot/incremental + reconexión), verificado contra Supabase real
       (INSERT/DELETE en vivo entre clientes; DELETE entregado por id por el gotcha de RLS).
       **Fase C HECHA:** (C1) cola de reintento OFFLINE persistente (tránsito, separada del dominio; flush al reconectar;
-      descarta rechazos definitivos); (C2) botón ⓘ de AUDITORÍA (detalle por evento: hora + quién apuntó, bajo demanda);
+      descarta rechazos definitivos); (C2) AUDITORÍA (hora + quién apuntó; hoy en "Lo último");
       (C3) PRESENCE ("X está apuntando", auto-coordinación). **Migración Supabase COMPLETA.**
       Auth por **CÓDIGO OTP** (no solo magic link): plantilla de email con `{{ .Token }}` + `signInWithOtp` sin `emailRedirectTo`.
 - [x] **HECHO — Refactor de IA: LISTA→DETALLE (estilo Tricount).** Reemplaza el tab bar por home (lista) + detalle
@@ -760,10 +764,10 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   Si es de este mes, pide el día: sin él no se sabe si marcar gente o preguntar.
 - **CINCO MEJORAS DE UX (dic 2026, aprobadas por el PM con antes/después).** Detalle visual en DESIGN.md.
   - **Cobrar primero:** ver Balance arriba.
-  - **Apuntar una ronda:** `rondaSheet` (link sobre la lista de asistentes) → un producto + varias personas →
+  - **Apuntar una ronda:** `rondaSheet` (link sobre la lista de asistentes) → **mezclada** (26 dic 2026): cada producto para los suyos (`ui.ronda.sel` = `persona|producto`; gente y productos FIJOS desde que se abre, `fija`) →
     `Store.actions.apuntarRonda(primadaId, prodId, personaIds)` (1 fila por persona, ignora repetidos y no asistentes, nada si
     está cerrada; devuelve cuántos). 5 personas: de 10 toques + 7 scrolls a 8 toques. La ficha por persona no cambia.
-    **"Otra igual"** (23 dic 2026) deja marcada la ronda anterior de esa primada (`ui.rondaUlt`, no se guarda) para revisar y apuntar; **"Todos/Ninguno"**.
+    **"Otra igual"** (23 dic 2026) deja marcada la ronda anterior, con su mezcla, de esa primada (`ui.rondaUlt`, no se guarda) para revisar y apuntar; **"Todos/Ninguno"**.
   - **UNA lista de deudas, por PERSONA** (hoja `cobrarSheet`): la deuda por
     primada se lee en la fila de la primada ("faltan $77.500"). `primadaDe(p)` → "Primada de Sofía".
   - **Cada quien ve lo suyo:** `ui.yo` en `localStorage` `laPrimada_yo` (preferencia del celular, NO dominio, NO permiso;
