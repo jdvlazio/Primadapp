@@ -80,14 +80,14 @@
     fechaCompleta(ymd) {
       const [y, m, d] = String(ymd || '').split('-').map(Number);
       if (!y || !m || !d) return '';
-      const s = new Date(y, m - 1, d).toLocaleDateString(CONFIG.locale, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+      const s = new Date(y, m - 1, d).toLocaleDateString(CONFIG.locale, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).replace('sept', 'sep');
       return s.charAt(0).toUpperCase() + s.slice(1);
     },
     // 'YYYY-MM-DD' → "6 jun" (día + mes corto, sin "de"). Para filas compactas (historial del home).
     diaMes(ymd) {
       const [y, m, d] = String(ymd || '').split('-').map(Number);
       if (!y || !m || !d) return '';
-      return new Date(y, m - 1, d).toLocaleDateString(CONFIG.locale, { day: 'numeric', month: 'short' }).replace(/ de /, ' ');
+      return new Date(y, m - 1, d).toLocaleDateString(CONFIG.locale, { day: 'numeric', month: 'short' }).replace(/ de /, ' ').replace('sept', 'sep');
     },
 
     // '19:00' → "7 p. m." · '19:30' → "7:30 p. m." (vacío o inválido → ''). El espacio no se parte.

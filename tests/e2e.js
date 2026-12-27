@@ -428,7 +428,7 @@ const cuerpo = q('#screen').innerHTML;
 // COBRO PRIMERO (dic 2026): titular = Por cobrar $7.000 · cuántos pagaron · llave · una fila por persona.
 check('Cobro: titular "Por cobrar" $7.000 en ámbar + "0 de 1 ya pagaron"',
   q('.bal-hero .bal-amount.por-cobrar').textContent === '$7.000' && /0 de 1 ya pagaron/.test(q('.bal-hero').textContent));
-check('Cobro: llave Bre-B del anfitrión (hay deuda)', /class="bal-breb">🔑 Bre-B <span class="breb-val">ana@bre-b<\/span>/.test(cuerpo));
+check('Cobro: llave Bre-B del anfitrión (hay deuda)', /class="bal-breb">Bre-B <span class="breb-val">ana@bre-b<\/span>/.test(cuerpo));
 check('Balance: el cobro va ANTES que la ganancia', cuerpo.indexOf('bal-lista') < cuerpo.indexOf('bal-gan'));
 check('Recibo plegado: no hay desglose hasta tocar el nombre', !q('.bal-desglose'));
 click(`[data-act="toggle-recibo"][data-pid="${beto.id}"]`);
@@ -438,7 +438,7 @@ click(`[data-act="toggle-recibo"][data-pid="${beto.id}"]`);
 check('Tocarlo de nuevo lo cierra', !q('.bal-desglose'));
 // REPARTO: a QUIÉNES. El Anfitrión (Ana) aparece marcado; el monto se dice una vez, no por fila.
 check('Ganancia y reparto: resumen "1 ahorrador · $X c/u" y Ana marcada Anfitrión',
-  q('.bal-gan-sub').textContent === '1 ahorrador · ' + window.Util.peso(Store.select.parteIgual(prm())) + ' c/u'
+  q('.bal-gan-sub').textContent === '1 ahorrador · ' + window.Util.peso(Store.select.parteIgual(prm())) + ' cada uno'
   && q('.bal-rep-list').textContent.split(',')[0] === ana.nombre && q('.bal-rep-list').children.length === 1);
 check('Composición: Cover · Margen · Reembolso a Ana $5.000 atenuado (.bal-row.dim)',
   /<span>Cover<\/span>/.test(cuerpo) && /<span>Margen<\/span>/.test(cuerpo)

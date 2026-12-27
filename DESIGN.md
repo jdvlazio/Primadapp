@@ -122,6 +122,22 @@ nunca como ritmo normal. Cualquier control nuevo hereda esto por los tokens — 
 | Bold | 700 | **primario** (nombre, monto, título), botones |
 | Display | 800 | wordmark, títulos de sheet/wizard |
 
+**Escala única (27 dic 2026).** Una cosa del mismo tipo se ve igual en todas las pantallas. Solo se cargan 400, 500 y 700 (600 y 800 se dibujaban
+como 700): no usar otros.
+| Qué | Tamaño y peso |
+|---|---|
+| Cifra principal: pantalla / hoja | 48 · 700 / 40 · 700 (la única mayor es la rifa, 64) |
+| Título de pantalla / de hoja, año | 28 · 700 / 22 · 700 |
+| **Nombre en una lista** (persona, primada, producto, opción) | **16 · 500** |
+| Valor a la derecha de una fila | 16 · 500 si es lo que se debe o se ganó; 16 · 400 `--ink-soft` si solo informa |
+| Rótulo de sección o de cifra | 14 · 700 `--ink-soft` |
+| Texto secundario (piso) | 14 · 400 `--ink-soft` |
+| Botón grande / chico / enlace | 15 · 700 / 14 · 700 / 14 · 700 |
+| Opción para elegir (ronda, ya los vendimos) | 14 · 500 |
+Excepciones: `.rc` (recap), `.informe-*` (imagen), burbuja de la ronda y nombres bajo los números de la rifa (12). **Textos:** "cada uno" y "en promedio" (sin
+abreviar), mes de tres letras ("12 sep"), "Te enviamos", "×N" sin punto antes, y la llave en la misma letra que el resto, sin 🔑.
+Donde otra sección de este documento diga 13px, vale esta tabla.
+
 Stack canónico: `font-family:"Instrument Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;`
 Carga: Google Fonts vía `<link>` (`wght@400;500;700`). Una sola familia para todo; la
 jerarquía se logra con **peso y tamaño**, nunca cambiando de fuente.
@@ -602,7 +618,7 @@ sostienen el peso/tamaño/aire, no las cajas.
 | Rol | Color | Peso | Tamaño | Dónde |
 |---|---|---|---|---|
 | **Primario** | `--ink` (#e2eeec) | 700 | 15px fila · 22px título primada · 14px monto | nombre de persona, monto/total, nombre de primada |
-| **Secundario** | `--ink-soft` (#8aa3a0) | 400 | **13px** (piso) | rol (Ahorrador/Invitado), meta (fecha, mes), cover, unidad del monto |
+| **Secundario** | `--ink-soft` (#8aa3a0) | 400 | **14px** (piso) | rol (Ahorrador/Invitado), meta (fecha, mes), cover, unidad del monto |
 | **Terciario** (sección) | `--ink-soft` | 600 | 14px, sin mayúsculas ni espaciado | título pequeño (Asistentes, Productos) |
 | **Display** | `--ink` | 800 | 22–40px | wordmark, `.sheet-title`, `.wz-title` |
 

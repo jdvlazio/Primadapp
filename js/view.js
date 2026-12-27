@@ -158,7 +158,7 @@
     const p = sola ? state.primadas.find(x => x.id === sola) : S().activePrimada();
     const anf = p && p.organizadorPrincipalId ? nombrePersona(p.organizadorPrincipalId) : 'el anfitrión';
     return `<div class="sheet">
-      <div class="sheet-head"><div class="sheet-title">🔑 Llave Bre-B de ${e(anf)}</div>
+      <div class="sheet-head"><div class="sheet-title">Llave Bre-B de ${e(anf)}</div>
         <button class="gear" data-act="close-overlay" aria-label="Cerrar">${icon('x')}</button></div>
       <div class="sheet-body llave-body">
         <p class="muted small">${sola ? 'Quien te debe la ve en su cuenta y te paga directo.' : 'Va en la cuenta de cobro para que cada quien pague directo, sin preguntar.'}</p>
@@ -477,7 +477,7 @@
       : '<div class="empty-soft">Nadie paga cover en esta primada.</div>';
     return `<div class="sheet full">${head}
       <div class="sheet-body">
-        <div class="muted small">Tocá a quién NO le cobrás cover (cortesía: niños, invitados gratis). Tocá de nuevo para volver a cobrarle.</div>
+        <div class="muted small">Tocá a quien no paga cover. Con otro toque, vuelve a pagar.</div>
         <div class="exon-list">${filas}</div>
       </div></div>`;
   }
@@ -1071,13 +1071,13 @@
     const heroe = `<div class="bal-hero">
         <div class="bal-label">Ganancia</div>
         <div class="bal-amount entregado">${$peso(st.ganancia)}</div>
-        <div class="bal-note">${st.nPrimadas} primada${st.nPrimadas === 1 ? '' : 's'} · ${$peso(st.gananciaPromedio)} prom.</div>
+        <div class="bal-note">${st.nPrimadas} primada${st.nPrimadas === 1 ? '' : 's'} · ${$peso(st.gananciaPromedio)} en promedio</div>
         ${sinSumar}
       </div>`;
     const row = (lbl, valStr) => `<div class="bal-row"><span>${lbl}</span><b>${valStr}</b></div>`;
     // Dos grupos: lo que es PROMEDIO por primada y lo que es TOTAL del año (el subtítulo lo dice una vez).
     const prodRow = (lbl, prod, valStr) => prod
-      ? row(lbl, `${e(prod.emoji)} ${e(prod.nombre)} · ${valStr}`) : '';
+      ? row(lbl, `${e(prod.emoji)} ${e(prod.nombre)}${valStr[0] === '×' ? ' ' : ' · '}${valStr}`) : '';
     // Sin ranking de personas (PM, dic 2026). "Más rentable" solo si es OTRO producto que el más vendido: si no, repite.
     const otro = st.masRentable && (!st.masVendido || st.masRentable.nombre !== st.masVendido.nombre) ? st.masRentable : null;
     const stats = `<div class="bal-group">
@@ -1561,7 +1561,7 @@
       // Al cobrar al último la llave deja de verse, pero su alto se RESERVA: si no, la lista subía y el dedo quedaba
       // sobre otra persona (pasaba en la cerrada, sin scroll para compensar).
       const breBLine = (breB && (debe || hueco))
-        ? `<div class="bal-breb${debe ? '' : ' hueco'}"${debe ? '' : ' aria-hidden="true"'}>🔑 Bre-B <span class="breb-val">${e(breB)}</span></div>` : '';
+        ? `<div class="bal-breb${debe ? '' : ' hueco'}"${debe ? '' : ' aria-hidden="true"'}>Bre-B <span class="breb-val">${e(breB)}</span></div>` : '';
       // Dos controles por fila, sin anidar: el NOMBRE abre el recibo; el CÍRCULO marca el pago. El anfitrión está
       // auto-saldado → columna vacía, para que los montos no se descuadren.
       const lista = filas.map(({ a, total, anf }) => {
@@ -1599,7 +1599,7 @@
     const cerrada = p.estado === 'cerrada', prinId = p.organizadorPrincipalId;
     const abierto = gananciaAbierta(p, ui, inf);
     const sub = ahorr.length
-      ? `${ahorr.length} ${ahorr.length === 1 ? 'ahorrador' : 'ahorradores'} · ${$peso(pi)} c/u`
+      ? `${ahorr.length} ${ahorr.length === 1 ? 'ahorrador' : 'ahorradores'} · ${$peso(pi)} cada uno`
       : 'Sin ahorradores aún';
     let det = '';
     if (abierto) {
@@ -2160,7 +2160,7 @@
     const err = (ui && ui.loginError) ? `<p class="login-err" role="alert">${e(ui.loginError)}</p>` : '';   // queda a la vista, no se va solo
     const cuerpo = enviado
       ? `<div class="login-sent">
-           <p>Lo mandamos a <b class="login-a">${e(email || 'tu correo')}</b></p>
+           <p>Lo enviamos a <b class="login-a">${e(email || 'tu correo')}</b></p>
            <input class="ti login-code" id="login-codigo" inputmode="numeric" autocomplete="one-time-code"
                   pattern="[0-9]*" maxlength="10" placeholder="Código" aria-label="Código del correo" value="${e((ui && ui.loginCodigo) || '')}">
            ${err}
@@ -2169,8 +2169,8 @@
          </div>`
       : `<div class="login-form">
            <p class="muted small">${(ui && ui.loginMotivo)
-              ? 'La primada se ve sin cuenta; para ' + e(ui.loginMotivo) + ' necesitás entrar. Te mandamos un código al correo.'
-              : 'Te mandamos un código al correo; pegalo acá.'}</p>
+              ? 'La primada se ve sin cuenta; para ' + e(ui.loginMotivo) + ' necesitás entrar. Te enviamos un código al correo.'
+              : 'Te enviamos un código al correo; pegalo acá.'}</p>
            <input class="ti" id="login-email" type="email" inputmode="email" autocomplete="email"
                   placeholder="tu@correo.com" value="${e(email)}" aria-label="Correo">
            ${err}

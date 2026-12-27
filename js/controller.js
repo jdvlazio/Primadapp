@@ -186,7 +186,7 @@
   function loginFalla(msg) { ui.loginError = msg || 'Algo falló. Probá de nuevo.'; rerender(); enfocar(ui.loginEstado === 'sent' ? 'login-codigo' : 'login-email'); }
   function pedirCodigo(otro) {
     Promise.resolve(Auth && Auth.signIn(ui.loginEmail))
-      .then(() => { ui.loginEstado = 'sent'; ui.loginError = null; ui.loginCodigo = ''; rerender(); if (otro) View.toast('Te mandamos otro código', 'ok'); enfocar('login-codigo'); })
+      .then(() => { ui.loginEstado = 'sent'; ui.loginError = null; ui.loginCodigo = ''; rerender(); if (otro) View.toast('Te enviamos otro código', 'ok'); enfocar('login-codigo'); })
       .catch((err) => loginFalla(err && err.message));
   }
   function pedirLogin(b, act) {
