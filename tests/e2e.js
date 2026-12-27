@@ -444,7 +444,7 @@ click(`[data-act="toggle-recibo"][data-pid="${beto.id}"]`);
 check('Tocarlo de nuevo lo cierra', !q('.bal-desglose'));
 // REPARTO: a QUIÉNES. El Anfitrión (Ana) aparece marcado; el monto se dice una vez, no por fila.
 check('Ganancia y reparto: resumen "1 ahorrador · $X c/u" y Ana marcada Anfitrión',
-  q('.bal-gan-sub').textContent === '1 ahorrador · ' + window.Util.peso(Store.select.parteIgual(prm())) + ' cada uno'
+  q('.bal-gan-sub').textContent === window.Util.peso(Store.select.parteIgual(prm())) + ' cada uno'
   && q('.bal-rep-list').textContent.split(',')[0] === ana.nombre && q('.bal-rep-list').children.length === 1);
 check('Composición: Cover · Margen · Reembolso a Ana $5.000 atenuado (.bal-row.dim)',
   /<span>Cover<\/span>/.test(cuerpo) && /<span>Margen<\/span>/.test(cuerpo)
@@ -494,7 +494,7 @@ check('Enviar cuenta: con deuda dice "Enviar cuenta de cobro" (sin repetir el mo
   }
 }
 check('Cerrar la cuenta: separado y explicado (.cerrar-zona con su frase)',
-  !!q('.balance-panel .cerrar-zona .cerrar-hint') && /Cerrar congela los consumos/.test(q('.cerrar-zona').textContent));
+  !!q('.balance-panel .cerrar-zona .cerrar-hint') && /^Congela los consumos\. Los pagos se siguen marcando\./.test(q('.cerrar-zona').textContent));
 check('Informe ABIERTA: la nota dice "Cuenta al …" (ya no "Provisional")',
   /informe-nota">Corte: /.test(window.View.informeTemplateHTML(prm())) && !/Provisional/.test(window.View.informeTemplateHTML(prm())));
 check('Trigger ya NO está en la topbar', !q('#topbar [data-act="compartir-informe"]'));
@@ -1409,6 +1409,7 @@ section('Wizard › Como {la anterior} · Home › Por persona › cuenta');
   click(`[data-act="open-cuenta"][data-pid="${be}"]`);
   check('La cuenta muestra la llave del anfitrión de esa primada', /ana@bre-b/.test(q('#overlay').textContent));
   check('Y el botón Enviar cuenta de cobro', !!q('[data-act="enviar-cuenta"]'));
+  check('En la cuenta de otra persona dice "Ya pagó"', q(`[data-act="cuenta-pagado"][data-id="${p1}"]`).textContent.trim() === 'Ya pagó');
   click(`[data-act="cuenta-pagado"][data-id="${p1}"]`);
   check('Ya pagué saca esa primada de la cuenta', !q(`[data-act="cuenta-pagado"][data-id="${p1}"]`));
   check('Sin más deuda cerrada: Todo cobrado', /Todo cobrado/.test(q('#overlay').textContent));

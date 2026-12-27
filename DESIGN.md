@@ -512,7 +512,7 @@ la topbar del detalle → el panel **no repite cabecera**.
 4. **Una fila por persona** (`.bal-lista > .bal-persona > .bal-linea`): nombre + monto (`toggle-recibo` abre SU recibo
    `.bal-desglose`) y, a la derecha, el check de pago (`toggle-pagado`; el anfitrión reserva la columna vacía). Son **dos blancos
    distintos**: mirar nunca marca un pago. Orden por total descendente, **estable**.
-5. **Ganancia y reparto** (`.bal-gan`, `toggle-ganancia`): una línea plegada con el total en teal y "10 ahorradores · $X c/u". Al abrir:
+5. **Ganancia y reparto** (`.bal-gan`, `toggle-ganancia`): una línea plegada con el total en teal y "$X cada uno" (cuántos y quiénes, al abrir; 27 dic 2026). Al abrir:
    nota, Cover · Margen · Reembolso (atenuado) · Sobrante, y los nombres que reciben (anfitrión marcado, el monto una sola
    vez). Se abre sola únicamente en la **cerrada sin deuda**: ahí el cobro terminó y toca repartir.
 

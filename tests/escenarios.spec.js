@@ -242,7 +242,7 @@ test('N20b — cerrada a mano: desmarcar a otra persona no la reabre', async ({ 
 test('N21b — quien pagó antes y debe la de hoy no lee "Todo pagado"', async ({ page }) => {
   await abrirApp(page); const { ids } = await sembrar(page);
   await ev(page, i => { const A = window.Store.actions, h = window.Util.diaDeFiesta(); A.createPrimada({ principalId: i[0], mesContable: h.slice(0, 7), fecha: h, asistentes: [i[1]] }); Object.assign(window.Controller._ui, { yo: i[1], overlay: 'cuenta', cuentaPid: i[1], view: 'home' }); A.seleccionarPrimada(window.Store.select.state().primadas[0].id); }, ids);
-  await expect(page.locator('.cuenta-ok')).toContainText('primadas anteriores'); await expect(page.locator('.cuenta-ya')).toHaveCount(1);
+  await expect(page.locator('.cuenta-ok')).toContainText('primadas anteriores'); await expect(page.locator('.cuenta-ya')).toHaveCount(1); await expect(page.locator('.cuenta-ya')).not.toContainText('Primada de');
 });
 
 test('N21 — "Al día" abre lo que ya pagaste, con su detalle, y "atrás" lo cierra', async ({ page }) => {

@@ -1393,7 +1393,7 @@
     const pagadas = paga && !filas.length ? S().pagadasDe(pid) : [];
     if (pagadas.length) return `<div class="sheet full">${head(yoId(ui) === pid ? 'Tu cuenta' : e(per.nombre))}<div class="sheet-body"><div class="cuenta-ok">${icon('check')}${state.primadas.some(p => p.estado === 'abierta' && !S().porVenir(p) && p.asistencias.some(a => a.personaId === pid && S().saldoDe(p, a) > 0)) ? 'No tenés pagos pendientes de primadas anteriores' : 'Todo pagado'}</div>
       ${pagadas.map(({ primada: p, asistencia: a, total }) => { const ab = ui.cuentaAbierta === p.id; return `<button class="cuenta-ya" data-act="cuenta-detalle" data-id="${e(p.id)}" aria-expanded="${ab}">
-        <span class="cuenta-ya-id"><b>${e(primadaDe(p))}</b><span class="muted small">${e(p.fecha ? Util.diaMes(p.fecha) : Util.monthName(p.mesContable))}</span></span><b class="cuenta-ya-n">${$peso(total)}</b>${icon(ab ? 'chevron-down' : 'chevron-right', 'sm')}</button>${ab ? desgloseHTML(p, a, 'bal-row', 'pagar-desglose') : ''}`; }).join('')}</div></div>`;
+        <span class="cuenta-ya-id"><b>${e(enLista(p))}</b><span class="muted small">${e(p.fecha ? Util.diaMes(p.fecha) : Util.monthName(p.mesContable))}</span></span><b class="cuenta-ya-n">${$peso(total)}</b>${icon(ab ? 'chevron-down' : 'chevron-right', 'sm')}</button>${ab ? desgloseHTML(p, a, 'bal-row', 'pagar-desglose') : ''}`; }).join('')}</div></div>`;
     if (!filas.length) return `<div class="sheet">${head(yoId(ui) === pid ? 'Tu cuenta' : e(per.nombre))}<div class="sheet-body"><div class="cuenta-ok">${icon('check')}${paga ? 'No tenés pagos pendientes de primadas anteriores' : 'Todo cobrado'}</div></div></div>`;
     const total = filas.reduce((t, x) => t + x.saldo, 0);
     const bloque = ({ primada: p, asistencia: a, saldo }) => {
@@ -1406,7 +1406,7 @@
         ${llave ? `<div class="pagar-to">${paga ? 'Pagale a' : 'Bre-B de'} <b>${e(prin)}</b>${paga ? ' por Bre-B' : ''}</div><div class="pagar-llave"><span class="pagar-llave-val breb-val">${e(llave)}</span>
             <button class="mini ghost" data-act="copiar-llave" data-llave="${e(llave)}">${icon('copy')}Copiar</button></div>`
           : paga ? sinLlaveHTML(p, ui) : `<div class="muted small">${e(prin)} no ha puesto su llave Bre-B.</div>`}
-        <button class="${paga ? (llave ? 'btn' : 'btn ghost') : 'mini'}" data-act="cuenta-pagado" data-pid="${e(pid)}" data-id="${e(p.id)}">${icon('check')}Ya pagué</button>
+        <button class="${paga && llave ? 'btn' : 'btn ghost'}" data-act="cuenta-pagado" data-pid="${e(pid)}" data-id="${e(p.id)}">${icon('check')}${paga ? 'Ya pagué' : 'Ya pagó'}</button>
         ${paga ? desgloseHTML(p, a, 'bal-row', 'pagar-desglose') : ''}
       </div>`;
     };
@@ -1487,7 +1487,7 @@
     // pagado. Se separa por AIRE (no por línea: DESIGN.md §1) y con una frase que dice qué hace.
     const cerrar = activa.estado === 'cerrada'
       ? `<div class="cerrar-zona"><div class="cerrar-hint">Reabrir permite volver a apuntar consumos.</div><button class="cerrar-link" data-act="reabrir-primada" data-id="${e(activa.id)}">${icon('rotate-ccw')}Reabrir la cuenta</button></div>`
-      : `<div class="cerrar-zona"><div class="cerrar-hint">¿Terminó la fiesta? Cerrar congela los consumos. Los pagos se siguen marcando después.</div><button class="cerrar-link" data-act="cerrar-primada" data-id="${e(activa.id)}">${icon('check')}Cerrar la cuenta</button></div>`;
+      : `<div class="cerrar-zona"><div class="cerrar-hint">Congela los consumos. Los pagos se siguen marcando.</div><button class="cerrar-link" data-act="cerrar-primada" data-id="${e(activa.id)}">${icon('check')}Cerrar la cuenta</button></div>`;
     const panel = abierto ? `<div class="balance-panel">${balancePrimada(activa, ui, enviar)}${cerrar}</div>` : '';
     return `${primadaDetalle(activa, ui)}<div class="balance-dock">${chip}${abierto ? '' : enviar}${panel}</div>${pedirDia(activa)}`;
   }
@@ -1608,7 +1608,7 @@
     const cerrada = p.estado === 'cerrada', prinId = p.organizadorPrincipalId;
     const abierto = gananciaAbierta(p, ui, inf);
     const sub = ahorr.length
-      ? `${ahorr.length} ${ahorr.length === 1 ? 'ahorrador' : 'ahorradores'} · ${$peso(pi)} cada uno`
+      ? `${$peso(pi)} cada uno`   // cuántos y quiénes: al abrir la fila
       : 'Sin ahorradores aún';
     let det = '';
     if (abierto) {

@@ -830,7 +830,8 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   otro celular sostiene el círculo del medio y, si algo se corrió, no acepta pagos por 700 ms (`sostenerCirculos`). Cerrar el login sin entrar
   olvida el toque pendiente.
   **Para quien PAGA** (dic 2026: es su cuenta o llegó por el link, `ui.cuentaLink`): "Hola, X", llave + "Ya pagué" grande primero y el
-  detalle debajo, sin "Enviar cuenta de cobro".
+  detalle debajo, sin "Enviar cuenta de cobro". Si la mira otro, el botón dice "Ya pagó" (27 dic 2026): nadie habla por quien debe.
+  ⚠️ El nombre se EDITA con el + ("Ana + Caro"): a Juan le gusta mucho más así; no reproponer cambiarlo por "y".
 - **CUATRO MEJORAS DE COBRO (22 dic 2026, pedidas por Juan tras ver el antes/después).**
   - **"Te deben":** quien organizó lo ve en la tarjeta grande (total y personas) y al tocarla, la hoja con los círculos: lo suyo arriba, lo "De otras
     primadas" debajo (`filasCobrar(ui, mias)`); nadie sale dos veces. La lista queda fija mientras se ve, también con todo cobrado.
