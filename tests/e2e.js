@@ -265,6 +265,7 @@ check('Ya NO existe la pastilla suelta de "disponible" (.chip sin .has)', !q('.c
   click(`[data-act="open-add-prod"][data-pid="${beto.id}"]`);
   const enter = el => el.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
   const nProd = prm().productos.length;
+  if (!q('#pn-nombre')) click('[data-act="otro-producto"]');
   setVal('#pn-nombre', 'Agua Cristal');
   enter(q('#pn-nombre'));
   check('Enter en el nombre del producto NO lo crea (pasaría con precio $0)', prm().productos.length === nProd && !q('#overlay').hidden);
@@ -276,6 +277,8 @@ check('Ficha: lleva "+ Producto nuevo" al pie de la rejilla', !!q(`[data-act="op
 {
   const nProdAntes = prm().productos.length;
   click(`[data-act="open-add-prod"][data-pid="${beto.id}"]`);
+  check('Producto nuevo: la hoja pregunta qué pidió', new RegExp('¿Qué pidió ' + beto.nombre).test(q('#overlay').textContent));
+  if (!q('#pn-nombre')) click('[data-act="otro-producto"]');
   check('Producto nuevo: abre la hoja con el botón que nombra a quién se le apunta',
     !q('#overlay').hidden && new RegExp('Agregar y apuntar 1 a ' + beto.nombre).test(q('#overlay').innerHTML));
   setVal('#pn-nombre', 'Michelada');
@@ -1006,9 +1009,13 @@ toca(beto.id);
 click('[data-act="wz-siguiente"]');                         // → paso 2
 check('Avanzó al paso 2 (productos)', /¿Qué se vende\?/.test(q('#overlay').innerHTML));
 // quitar todos los productos y agregar uno desde cero
-let nProd = qa('[data-act="wz-prod-remove"]').length;
-for (let i = 0; i < nProd; i++) click('[data-act="wz-prod-remove"]');
+check('Cada producto es una línea, sin campos a la vista', qa('.wz-prod').length > 0 && !q('[data-wz]'));
+let nProd = qa('.wz-prodrow').length;
+click('[data-act="wz-prod-abrir"][data-i="0"]'); check('Tocar la línea abre los campos de ese solo', qa('[data-wz="nombre"]').length === 1);
+click('[data-act="wz-prod-abrir"][data-i="1"]'); check('Abrir otro cierra el anterior', qa('[data-wz="nombre"]').length === 1 && !!q('[data-wz="nombre"][data-i="1"]'));
+for (let i = 0; i < nProd; i++) { if (!q('[data-wz="nombre"][data-i="0"]')) click('[data-act="wz-prod-abrir"][data-i="0"]'); click('[data-act="wz-prod-remove"]'); }
 click('[data-act="wz-prod-add"]');
+const irMes = m => { for (let i = 0; i < 400 && window.Controller._ui.wizard.mesContable !== m; i++) click(`[data-act="wz-mes"][data-id="${window.Controller._ui.wizard.mesContable < m ? 1 : -1}"]`); };
 const teclear = (sel, v) => { const n = q(sel); n.value = v; n.dispatchEvent(new window.Event('input', { bubbles: true })); };
 const emo0 = () => q('[data-wz="emoji"][data-i="0"]').value;
 teclear('[data-wz="nombre"][data-i="0"]', 'kosteñita');
@@ -1029,6 +1036,7 @@ check('Wizard: la segunda cerveza recibe otro emoji', (e => e && e !== '🍺')(q
   teclear(v1, ''); teclear(c1, '0'); check('Wizard: sin costo no inventa venta', Number(q(v1).value) === 0);
 }
 click('[data-act="wz-prod-remove"][data-i="1"]');
+click('[data-act="wz-prod-abrir"][data-i="0"]');
 const pv0 = () => q('[data-wz="precioVenta"][data-i="0"]').value, nota0 = () => q('.wz-step .prod-prev');
 teclear('[data-wz="nombre"][data-i="0"]', 'costenita');
 check('Wizard: propone el precio de la última vez y dice de cuándo es', Number(pv0()) === window.Store.select.precioAnterior('Costeñita').precioVenta && !nota0().hidden && /última vez/.test(nota0().textContent));
@@ -1054,9 +1062,13 @@ setVal('[data-wz="emoji"][data-i="0"]', '🍹');
 setVal('[data-wz="costoNeto"][data-i="0"]', '4000');
 setVal('[data-wz="precioVenta"][data-i="0"]', '12000');
 click('[data-act="wz-siguiente"]');                         // → paso 3
-check('Avanzó al paso 3 (Fecha: mes + día opcional)', /¿Cuándo es\?/.test(q('#overlay').innerHTML) && !!q('#wz-mes') && !!q('#wz-dia'));
-setVal('#wz-mes', '2026-06');
-setVal('#wz-dia', '15');
+check('Avanzó al paso 3 (Fecha: mes + día opcional)', /¿Cuándo es\?/.test(q('#overlay').innerHTML) && !!q('.cal') && /sin día todavía/.test(q('.cal-pie').textContent));
+irMes('2026-06');
+eq('Junio de 2026 empieza en lunes: el 1 va en la primera columna', q('.cal-d').style.gridColumnStart, '1');
+click('[data-act="wz-dia"][data-id="2026-06-15"]'); check('El calendario dice el día elegido', /Lunes 15 de junio/.test(q('.cal-pie').textContent));
+click('[data-act="wz-dia"][data-id="2026-06-15"]'); check('Tocarlo otra vez lo quita', /sin día todavía/.test(q('.cal-pie').textContent));
+click('[data-act="wz-dia"][data-id="2026-06-15"]'); click('[data-act="wz-mes"][data-id="1"]'); check('Pasar de mes suelta el día', !wz().fecha && wz().mesContable === '2026-07');
+click('[data-act="wz-mes"][data-id="-1"]'); click('[data-act="wz-dia"][data-id="2026-06-15"]');
 click('[data-act="wz-crear"]');                             // crear
 check('Wizard cerrado tras crear', q('#overlay').hidden);
 eq('Se creó 1 primada nueva', st().primadas.length, primadasAntes + 1);
@@ -1368,9 +1380,8 @@ section('Wizard › Como {la anterior} · Home › Por persona › cuenta');
   setVal('#wz-principal', ca);
   click(`[data-act="wz-toggle-inv"][data-pid="${an}"]`);   // Ana no viene
   click('[data-act="wz-crear"]');
-  check('De este mes sin día: lo pide en vez de dar a todos por confirmados', !!q('#wz-dia'));
-  q('#wz-dia').value = String(+window.Util.diaDeFiesta().slice(8));
-  q('#wz-mes').value = window.Util.diaDeFiesta().slice(0, 7);
+  check('De este mes sin día: lo pide en vez de dar a todos por confirmados', !!q('.cal') && !q('#overlay').hidden);
+  irMes(window.Util.diaDeFiesta().slice(0, 7)); click(`[data-act="wz-dia"][data-id="${window.Util.diaDeFiesta()}"]`);
   click('[data-act="wz-crear"]');
   const nueva = Store.select.activePrimada();
   check('Creada con Caro de anfitrión', nueva.organizadorPrincipalId === ca);
@@ -1777,9 +1788,9 @@ section('Igual que {la anterior}, con fecha futura: se pregunta, no se da por he
   A.createPrimada({ principalId: an, mesContable: '2020-08', fecha: '2020-08-08', asistentes: [be] });
   irHome(); click('[data-act="new-primada"]'); click('[data-act="wz-como"]');
   setVal('#wz-principal', an);
-  const y = +window.Util.currentMonth().slice(0, 4) + 1, mes = q('#wz-mes');
+  const y = +window.Util.currentMonth().slice(0, 4) + 1;
   check('Con el mes actual se eligen asistentes', !q('#wz-van').hidden && q('#wz-preg').hidden);
-  mes.value = y + '-03'; mes.dispatchEvent(new window.Event('input', { bubbles: true }));
+  irMes(y + '-03');
   check('Con un mes futuro avisa que les va a preguntar', q('#wz-van').hidden && !q('#wz-preg').hidden);
   click('[data-act="wz-crear"]');
   const p = Store.select.activePrimada();

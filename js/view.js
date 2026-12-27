@@ -529,7 +529,7 @@
     // ESA persona, y el producto se crea y se le apunta en el mismo gesto. Va al pie de la rejilla, así que
     // no mueve nada de lo que ya está (orden estable: el producto nuevo entra al final del catálogo).
     const addProd = `<button class="add-link add-prod" data-act="open-add-prod" data-pid="${e(a.personaId)}">${icon('plus-circle')}Producto nuevo</button>`;
-    return `<div class="chips-viva">${chipsCons}${chipsDisp}${vacio}</div>${addProd}`;
+    return `<div class="chips-viva">${chipsCons}${chipsDisp}${vacio}</div><div class="ficha-pie">${addProd}${pagarLink(p, a)}</div>`;
   }
 
   // QUÉ LLEVA CADA QUIEN (dic 2026): el renglón de abajo del nombre repetía "Ahorrador" en casi todos; ahora dice lo que
@@ -600,9 +600,10 @@
         <button class="mini ghost" data-act="set-no-pagado" data-pid="${e(a.personaId)}">Deshacer</button>
       </div>`;
     }
-    return `<div class="pay">
-      <button class="mini" data-act="open-pagar" data-pid="${e(a.personaId)}">${icon('log-in')}Pagar</button>
-    </div>`;
+    return p.estado === 'cerrada' ? `<div class="ficha-pie">${pagarLink(p, a)}</div>` : '';   // abierta: va en el renglón de "Producto nuevo"
+  }
+  function pagarLink(p, a) {
+    return S().esPrincipal(p, a) || a.pagado || S().totalAsistencia(p, a) <= 0 ? '' : `<button class="add-link pagar-l" data-act="open-pagar" data-pid="${e(a.personaId)}">Pagar${icon('chevron-right', 'sm')}</button>`;
   }
 
   // Hoja "Pagar": muestra la llave Bre-B del PRINCIPAL de esta primada (snapshot pago.breB, fallback
@@ -728,12 +729,14 @@
     const p = S().activePrimada();
     const pid = ui && ui.addProdPid;
     const nom = pid ? nombrePersona(pid) : '';
-    const head = `<div class="sheet-head"><div class="sheet-title">Producto nuevo</div>
+    const head = `<div class="sheet-head"><div class="sheet-title">${nom ? `¿Qué pidió ${e(nom)}?` : 'Producto nuevo'}</div>
       <button class="gear" data-act="close-overlay" aria-label="Cerrar">${icon('x')}</button></div>`;
     if (!p || p.estado === 'cerrada') return `<div class="sheet">${head}<div class="empty-soft">La cuenta está cerrada</div></div>`;
+    const ya = vendidosChips(S().vendidos(p.productos.map(x => x.nombre)), [], true);
+    if (ya && !ui.prodNuevo) return `<div class="sheet">${head}<div class="sheet-body prod-new">${ya}<button class="add-link al-ras" data-act="otro-producto">${icon('plus-circle')}Otro producto</button></div></div>`;
     return `<div class="sheet">${head}
       <div class="sheet-body prod-new">
-        ${vendidosChips(S().vendidos(p.productos.map(x => x.nombre)), [])}
+        ${ya}
         ${prodIdInput('', '', 'id="pn-emoji"', 'id="pn-nombre"', false)}
         ${nombreProp('')}
         <div class="prod-new-bot">
@@ -939,9 +942,9 @@
   }
 
   // LO QUE YA VENDIMOS, a un toque (dic 2026). Encendido = es el que está puesto. No se reordenan ni se van al tocarlos.
-  function vendidosChips(lista, puestos) {
+  function vendidosChips(lista, puestos, solo) {
     const on = n => puestos.some(x => root.Emojis.mismoProducto(x, n));
-    return lista.length ? `<div class="ya"><div class="home-sub">Ya los vendimos</div><div class="ya-chips">${lista.map(x =>
+    return lista.length ? `<div class="ya">${solo ? '' : '<div class="home-sub">Ya los vendimos</div>'}<div class="ya-chips" role="group" aria-label="Ya los vendimos">${lista.map(x =>
       `<button type="button" class="ya-chip${on(x.nombre) ? ' on' : ''}" data-act="usar-vendido" data-nom="${e(x.nombre)}" aria-pressed="${on(x.nombre)}">${e(x.emoji)} ${e(x.nombre)}</button>`).join('')}</div></div>` : '';
   }
   // De cuándo es el precio que se llenó solo. Vacío = no se propuso ninguno (o ya lo cambiaron a mano).
@@ -1715,12 +1718,9 @@
     const chips = gente.map(p => { const on = org.includes(p.id); return `<button class="chip${on ? ' on' : ''}" data-act="wz-org" data-pid="${e(p.id)}" aria-pressed="${on}">${e(p.nombre)}</button>`; }).join('');
     // ATAJO "Como {la anterior}": casi toda primada repite la gente y los productos de la última.
     const ant = S().primadaAnterior();
-    const como = ant && (ant.productos || []).length ? `<div class="wz-como">
-        <span class="wz-como-id"><b>Igual que ${e(nombreClaro(ant))}</b>
-          <span class="muted small">${(ant.asistencias || []).length} asistentes · ${ant.productos.length} productos</span></span>
-        <button class="mini" data-act="wz-como">Copiar</button>
-      </div>
-      <div class="muted small wz-o">o empezá de cero</div>` : '';
+    const como = ant && (ant.productos || []).length ? `<button class="wz-como" data-act="wz-como">
+        <span class="wz-prod-id"><span class="wz-prod-n">Igual que ${e(primadaDe(ant, true))}</span>
+          <span class="wz-prod-m">${(ant.asistencias || []).length} asistentes · ${ant.productos.length} productos</span></span>${icon('chevron-right', 'sm')}</button>` : '';
     return `<div class="wz-step">
       ${como}
       <div class="wz-title">¿Quién organiza?</div>
@@ -1729,39 +1729,45 @@
     </div>`;
   }
 
+  // Cada producto es UNA línea: nombre, cuánto deja y a cómo se vende. Al tocarla se abren sus campos, de a una (`abierto`).
   function wizardPaso2(state, w) {
-    // Fila de producto del wizard: emoji + nombre (ancho completo) arriba; costo/venta/quitar abajo.
-    // Evita apretar 5 controles en una sola línea en el ancho angosto del sheet.
-    const filas = w.productos.map((prod, i) => `<div class="wz-prodrow">
+    const filas = w.productos.map((prod, i) => {
+      const nom = (prod.nombre || '').trim(), venta = Util.precio(prod.precioVenta) || 0, m = venta - (Util.precio(prod.costoNeto) || 0);
+      const cab = nom ? `<button class="wz-prod" data-act="wz-prod-abrir" data-i="${i}" aria-expanded="${!!prod.abierto}">
+          <span class="wz-prod-id"><span class="wz-prod-n">${e(prod.emoji)} ${e(nom)}</span>${prod.abierto ? '' : `<span class="wz-prod-m${m <= 0 ? ' mar0' : ''}">${m > 0 ? 'Cada uno deja ' + $peso(m) : m === 0 ? 'No deja ganancia' : 'Pierde ' + $peso(-m)}</span>`}</span>
+          ${prod.abierto ? '' : `<span class="wz-prod-v">${$peso(venta)}</span>`}<span class="acc-caret${prod.abierto ? ' open' : ''}">${icon('chevron-down')}</span></button>` : '';
+      if (!prod.abierto && nom) return `<div class="wz-prodrow">${cab}</div>`;
+      return `<div class="wz-prodrow">${cab}
       ${prodIdInput(prod.emoji, prod.nombre, `data-wz="emoji" data-i="${i}"`, `data-wz="nombre" data-i="${i}"`, !!prod.emojiManual)}
       ${nombreProp(prod.nombre)}
       <div class="wz-prodrow-bot">
-        <label class="prodrow-f"><span>Costo</span><input class="ti num" type="number" min="0" step="500" inputmode="numeric" value="${prod.costoNeto}" data-wz="costoNeto" data-i="${i}"></label>
-        <label class="prodrow-f"><span>Venta</span><input class="ti num" type="number" min="0" step="500" inputmode="numeric" value="${prod.precioVenta}" data-wz="precioVenta" data-i="${i}"></label>
+        <label class="prodrow-f"><span>Costo</span><input class="ti num" type="number" min="0" step="500" inputmode="numeric" value="${e(prod.costoNeto)}" data-wz="costoNeto" data-i="${i}"></label>
+        <label class="prodrow-f"><span>Venta</span><input class="ti num" type="number" min="0" step="500" inputmode="numeric" value="${e(prod.precioVenta)}" data-wz="precioVenta" data-i="${i}"></label>
         ${margenCorta(prod.costoNeto, prod.precioVenta)}
-        <button class="xmini" data-act="wz-prod-remove" data-i="${i}" aria-label="quitar">${icon('trash-2', 'sm')}</button>
+        <button class="xmini" data-act="wz-prod-remove" data-i="${i}" aria-label="Quitar">${icon('trash-2', 'sm')}</button>
       </div>
-    </div>`).join('');
+      ${precioPrevio(prod.precioDe)}
+    </div>`; }).join('');
     return `<div class="wz-step">
-      ${vendidosChips(S().vendidos([], 8), w.productos.map(x => x.nombre).filter(Boolean))}
-      <div class="prodlist">${filas || '<div class="empty-soft">Sin productos: agregá lo que se va a vender.</div>'}</div>
-      ${precioPrevio(w.productos.some(x => x.precioDe) ? 'Precios de la última vez' : '')}
-      <button class="mini ghost mt-3" data-act="wz-prod-add">${icon('plus-circle')}Agregar</button>
+      ${vendidosChips(S().vendidos([], 8), w.productos.map(x => x.nombre).filter(Boolean), true)}
+      <div class="prodlist wz-prods-l">${filas}</div>
+      <button class="add-link al-ras" data-act="wz-prod-add">${icon('plus-circle')}Otro producto</button>
     </div>`;
   }
 
-  function wizardPaso3(state, w) {
-    const dia = w.diaMalo ? e(w.diaMalo) : (/^\d{4}-\d{2}-(\d{2})$/.exec(String(w.fecha)) || [])[1] || '';
-    return `<div class="wz-step">
-      <div class="grid2 cfg-fecha">
-        <label class="fld"><span>Mes</span>
-          <input class="ti" type="month" id="wz-mes" value="${e(w.mesContable)}"></label>
-        <label class="fld"><span>Día</span>
-          <input class="ti" type="number" min="1" max="31" inputmode="numeric" placeholder="—" id="wz-dia" value="${dia}"></label>
-      </div>
-      <div class="muted small mt-2">Si aún no sabés el día, dejalo vacío — lo agregás después en Configurar.</div>
-    </div>`;
+  // CALENDARIO al crear: el mes que se ve es el de la primada; el día es opcional (tocar el elegido lo quita). Siempre seis
+  // renglones, para que las flechas no se corran bajo el dedo al pasar de mes.
+  function calendario(w) {
+    const mes = String(w.mesContable).slice(0, 7), [y, m] = mes.split('-').map(Number), n = new Date(y, m, 0).getDate(), hueco = (new Date(y, m - 1, 1).getDay() + 6) % 7, hoy = Util.diaDeFiesta();
+    const dias = Array.from({ length: n }, (_, k) => { const f = mes + '-' + String(k + 1).padStart(2, '0'), on = f === w.fecha;
+      return `<button class="cal-d${on ? ' on' : ''}${f === hoy ? ' hoy' : ''}"${k ? '' : ` style="grid-column-start:${hueco + 1}"`} data-act="wz-dia" data-id="${f}" aria-pressed="${on}" aria-label="${e(largo(f))}"><span>${k + 1}</span></button>`; }).join('');
+    return `<div class="cal" id="wz-cal"><div class="cal-pie" aria-live="polite">${w.fecha ? e(largo(w.fecha)) : e(Util.monthName(mes)) + ', sin día todavía'}</div>
+      <div class="cal-top"><span class="cal-mes" aria-live="polite">${e(Util.monthYear(mes))}</span>
+        <button class="cal-f" data-act="wz-mes" data-id="-1" aria-label="Mes anterior">${icon('chevron-left')}</button><button class="cal-f" data-act="wz-mes" data-id="1" aria-label="Mes siguiente">${icon('chevron-right')}</button></div>
+      <div class="cal-g cal-s" aria-hidden="true">${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(x => `<span>${x}</span>`).join('')}</div>
+      <div class="cal-g cal-dias">${dias}</div></div>`;
   }
+  function largo(f) { return cap(new Date(f + 'T12:00:00').toLocaleDateString((root.CONFIG || {}).locale || 'es-CO', { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '')); }
 
   // "Como {la anterior}" en UNA pantalla: anfitrión (cambia cada mes), asistentes de la anterior ya
   // marcados (tocar quita), productos con sus precios (resumen) y fecha. Crear sale de aquí mismo.
@@ -1775,15 +1781,11 @@
     }).join('');
     const viene = S().porVenir({ fecha: w.fecha, mesContable: w.mesContable });
     const sinGan = w.productos.filter(x => (Number(x.precioVenta) || 0) <= (Number(x.costoNeto) || 0)).map(x => x.nombre);
-    const prods = w.productos.map(x => `${x.emoji ? x.emoji + ' ' : ''}${e(x.nombre)}`).join(' · ');
-    const dia = w.diaMalo ? e(w.diaMalo) : (/^\d{4}-\d{2}-(\d{2})$/.exec(String(w.fecha)) || [])[1] || '';
+    const prods = w.productos.map(x => `${x.emoji ? e(x.emoji) + ' ' : ''}${e(x.nombre)}`).join(' · ');
     return `<div class="wz-step">
       <label class="fld"><span>Anfitrión</span>${sel}</label>
       <div class="sub">Fecha</div>
-      <div class="grid2 cfg-fecha">
-        <label class="fld"><span>Mes</span><input class="ti" type="month" id="wz-mes" value="${e(w.mesContable)}"></label>
-        <label class="fld"><span>Día</span><input class="ti" type="number" min="1" max="31" inputmode="numeric" placeholder="—" id="wz-dia" value="${dia}"></label>
-      </div>
+      ${calendario(w)}
       <div class="sub">Asistentes</div>
       <div class="muted small wz-hint" id="wz-preg"${viene ? '' : ' hidden'}>Como todavía no llega el día, no se da a nadie por hecho: la app les pregunta si van cuando tenga día.</div>
       <div id="wz-van"${viene ? ' hidden' : ''}><div class="muted small wz-hint">Tocá a quien no viene para quitarlo. En la fiesta se puede agregar gente; los co-organizadores se asignan en Configurar.</div>
@@ -1807,7 +1809,7 @@
       </div>`;
     }
     const titulos = ['¿Quién organiza?', '¿Qué se vende?', '¿Cuándo es?'];
-    const cuerpo = w.paso === 1 ? wizardPaso1(state, w) : (w.paso === 2 ? wizardPaso2(state, w) : wizardPaso3(state, w));
+    const cuerpo = w.paso === 1 ? wizardPaso1(state, w) : (w.paso === 2 ? wizardPaso2(state, w) : `<div class="wz-step">${calendario(w)}</div>`);
     const atras = w.paso > 1 ? `<button class="mini ghost" data-act="wz-atras">Atrás</button>` : `<button class="mini ghost" data-act="wz-cancelar">Cancelar</button>`;
     const adelante = w.paso < 3
       ? `<button class="btn" data-act="wz-siguiente">Siguiente</button>`

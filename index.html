@@ -46,7 +46,7 @@
 <meta name="apple-mobile-web-app-title" content="Primadapp">
 <!-- build de ESTE HTML (sellado por scripts/stamp-sw.js). Verdad de tierra de qué versión corre:
      el check de versión compara version.json contra ESTO (no contra localStorage, que podía mentir). -->
-<meta name="build" content="20261227-120502-3d7a570">
+<meta name="build" content="20261227-131942-8fce8a6">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -237,10 +237,18 @@
   .cuenta-prm > .mini{align-self:flex-start;min-height:var(--tap-input)}
   .cuenta-ok{display:flex;align-items:center;gap:var(--space-2);color:var(--accent);font-weight:700;padding:var(--space-4) 0}
   /* Wizard › "Como {la anterior}" */
-  .wz-como{display:flex;align-items:center;gap:var(--space-3);padding:var(--space-3);border:1px solid var(--accent);border-radius:var(--radius-md)}
-  .wz-como-id{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-  .wz-o{text-align:center;margin:var(--space-3) 0}
-  .wz-como .mini,.wz-nav .mini{min-height:var(--tap-input)}
+  .wz-como,.wz-prod{display:flex;align-items:center;gap:var(--space-2);width:100%;min-height:56px;padding:0;border:0;background:none;font-family:inherit;text-align:left;color:var(--ink-soft);cursor:pointer}
+  .wz-como{margin-bottom:var(--space-4)}.wz-como:active,.wz-prod:active{opacity:.6}
+  .wz-prod-id{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;overflow-wrap:break-word}.wz-prod-n,.wz-prod-v{font-size:16px;font-weight:500;color:var(--ink)}.wz-prod-m{font-size:14px}.wz-prod-v{font-variant-numeric:tabular-nums}
+  .wz-prods-l:not(:empty){margin-top:var(--space-4)}
+  .cal-top{display:flex;align-items:center}.cal-mes{flex:1;font-size:16px;font-weight:500;color:var(--ink)}
+  .cal-f{width:44px;height:44px;display:flex;align-items:center;justify-content:center;border:0;background:none;color:var(--accent);cursor:pointer}
+  .cal-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center}.cal-s{font-size:14px;line-height:32px;color:var(--ink-soft)}.cal-dias{grid-template-rows:repeat(6,44px)}
+  .cal-d{display:flex;align-items:center;justify-content:center;padding:0;border:0;background:none;color:var(--ink);font-family:inherit;font-size:16px;font-weight:500;font-variant-numeric:tabular-nums;cursor:pointer}
+  .cal-d span{width:36px;height:36px;line-height:36px;border-radius:50%}.cal-d.hoy{color:var(--accent)}.cal-d.on span{background:var(--accent);color:var(--accent-ink);font-weight:700}
+  .cal-pie{font-size:14px;color:var(--ink-soft);margin-bottom:var(--space-2)}
+  .ficha-pie{display:flex;align-items:center;justify-content:space-between;min-height:var(--tap-input);margin-top:var(--space-2)}.ficha-pie .add-prod{margin-top:0}.pagar-l{margin-left:auto;padding-right:0}.pagar-l .icon{margin-right:-4px}
+  .wz-nav .mini{min-height:var(--tap-input)}
   .wz-hint{margin-bottom:var(--space-2)}
   .wz-prods{line-height:1.6}
   .wz-chips .chip .icon{width:14px;height:14px}
@@ -968,7 +976,7 @@
   .wz-barra i{flex:1;height:3px;border-radius:2px;background:var(--line)}
   .wz-barra i.on{background:var(--accent)}
   .wz-title{font-weight:700;font-size:17px;margin:var(--space-1) 0 var(--space-2)}
-  .wz-gente{margin-top:var(--space-3)}
+  .wz-chips.wz-gente{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));margin-top:var(--space-3)}.wz-gente .chip{border:0;border-radius:var(--radius-md);background:var(--paper-2);justify-content:flex-start;text-align:left;padding:var(--space-1) var(--space-2)}
   .wz-gente .chip.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)!important}
   @keyframes pop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
   .wz-chips{display:flex;flex-wrap:wrap;gap:var(--space-2)}
@@ -1174,17 +1182,17 @@
   <!-- ?v=__BUILD__ lo estampa scripts/stamp-sw.js (hook pre-commit), sincronizado con CACHE_VERSION.
        En iOS WKWebView el HTML recarga fresco pero el .js puede servirse del HTTP cache si la URL no
        cambia; el ?v= fuerza una URL distinta por build → cada deploy trae el código nuevo. -->
-  <script src="js/config.js?v=20261227-120502-3d7a570"></script>
-  <script src="js/util.js?v=20261227-120502-3d7a570"></script>
-  <script src="js/emojis.js?v=20261227-120502-3d7a570"></script>
-  <script src="js/api.js?v=20261227-120502-3d7a570"></script>
-  <script src="js/auth.js?v=20261227-120502-3d7a570"></script>
-  <script src="js/store.js?v=20261227-120502-3d7a570"></script>
-  <script src="js/avisos.js?v=20261227-120502-3d7a570"></script>
-  <script src="js/recap.js?v=20261227-120502-3d7a570"></script>
-  <script src="js/reloj-puente.js?v=20261227-120502-3d7a570"></script>
-  <script src="js/view.js?v=20261227-120502-3d7a570"></script>
-  <script src="js/controller.js?v=20261227-120502-3d7a570"></script>
+  <script src="js/config.js?v=20261227-131942-8fce8a6"></script>
+  <script src="js/util.js?v=20261227-131942-8fce8a6"></script>
+  <script src="js/emojis.js?v=20261227-131942-8fce8a6"></script>
+  <script src="js/api.js?v=20261227-131942-8fce8a6"></script>
+  <script src="js/auth.js?v=20261227-131942-8fce8a6"></script>
+  <script src="js/store.js?v=20261227-131942-8fce8a6"></script>
+  <script src="js/avisos.js?v=20261227-131942-8fce8a6"></script>
+  <script src="js/recap.js?v=20261227-131942-8fce8a6"></script>
+  <script src="js/reloj-puente.js?v=20261227-131942-8fce8a6"></script>
+  <script src="js/view.js?v=20261227-131942-8fce8a6"></script>
+  <script src="js/controller.js?v=20261227-131942-8fce8a6"></script>
 
   <!-- PWA + propagación de versión (modelo de Otrofestiv) — fuerza la versión nueva en iOS SIN
        depender solo del SW (WKWebView lo termina entre sesiones, su controllerchange es flaky).

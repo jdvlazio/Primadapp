@@ -543,7 +543,7 @@ la pregunta "¿vas?" no repite el día. El mismo día es UNA línea (`.cita-hoy`
 ### 2.12 · Pago BINARIO — "Pagar" + hoja con la llave Bre-B (✅ CANÓNICO)
 
 **No hay "Abonar" ni pagos parciales.** Cada asistencia está `pagado` o no. El que paga **se autosirve**.
-- **En la ficha del asistente** (operación, `.acc-body`, `pagoBlock`): si no pagó → botón **"Pagar {monto}"**
+- **En la ficha del asistente** (operación, `.acc-body`, `pagarLink`): si no pagó → **"Pagar ›"** a la derecha del renglón de "+ Producto nuevo" (`.ficha-pie`)
   (`open-pagar`); si pagó → `.pay.paid` = **"✓ Pagado"** (`.pay-state`, `--pos`) + **"Deshacer"** (`set-no-pagado`).
   El **principal** no muestra pago (auto-saldado). Activo aún con la cuenta **cerrada** (INVARIANTE #4).
 - **Hoja "Pagar a {Principal}"** (overlay `pagar`, `pagarSheet`, ajustada al contenido):
@@ -599,9 +599,12 @@ Cuatro señales, todas **presentación pura** (los cálculos no cambian; `saldoD
   marca → un relevo si está ocupado (cervezas: 🟡 🟠 🟤 🔵…). Tolera errores ("kosteñita"). `data-auto`: `'1'` = se sigue sugiriendo;
   `'0'` = **puesto a mano** (en el wizard, `prod.emojiManual`). Borrar el campo lo devuelve a sugerido. El Store completa lo que llegue vacío.
 - **Nombre bien escrito (dic 2026):** `.nom-prop`, link de 44px bajo el nombre; aparece al escribir, no al salir del campo (movería lo que se va a tocar).
-- **Ya los vendimos (dic 2026):** `.ya-chip`, dos columnas parejas, 44px, fondo `--paper-2` sin borde; encendido en `--accent`. Van ARRIBA del formulario (6; 8 en el asistente) y no se corren al tocarlos (en Configurar, el primer toque abre los campos).
+- **Ya los vendimos (dic 2026):** `.ya-chip`, dos columnas parejas, 44px, fondo `--paper-2` sin borde; encendido en `--accent`. Van ARRIBA del formulario (6; 8 en el asistente) y no se corren al tocarlos (en Configurar y en la ficha, el primer toque abre los campos). El rótulo solo va en Configurar: en las otras dos el título ya pregunta.
+- **Crear primada (27 dic 2026):** gente en columnas parejas (`.wz-gente`, mínimo 96px, sin borde, como `.ya-chip`); "Igual que {anterior}" es una fila de 56px con flecha;
+  cada producto, una línea (`.wz-prod`: nombre 16·500, "Cada uno deja" 14, venta a la derecha), con un solo producto abierto a la vez. **Calendario** (`.cal`): días de 44px, el elegido
+  en círculo `--accent`, hoy en letra `--accent`, el día en palabras bajo el título.
 - **Precio de la última vez (dic 2026):** junto con el emoji se llenan costo y venta (`Store.select.precioAnterior`) y sale `.prod-prev`:
-  en el alta "Precio de la última vez · 19 nov"; en el wizard una sola línea al pie, "Precios de la última vez". Nunca pisa un precio puesto a mano (`precioManual`). Tocar un precio lo selecciona.
+  en el alta "Precio de la última vez · 19 nov"; en el asistente, igual, dentro del producto abierto. Nunca pisa un precio puesto a mano (`precioManual`). Tocar un precio lo selecciona.
 - **Sin re-render:** la autosugerencia escribe **directo** el `value` del emoji hermano (listener `input` del
   controller) — **no** dispara render (no pierde foco), igual de seguro que `commitQuiet`. `wzSync`/`add-producto`
   leen ese `value` del DOM al confirmar.

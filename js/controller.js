@@ -40,19 +40,9 @@
         if (campo === 'emoji') w.productos[i].emojiManual = (el.dataset.auto === '0');
       });
     }
-    if (w.paso === 3 || w.paso === 'rev') {
-      const m = val('wz-mes'), antes = w.mesContable; let d = val('wz-dia');
-      if (m !== undefined && /^\d{4}-\d{2}$/.test(m)) w.mesContable = m;
-      // día OPCIONAL: compone w.fecha = mes-día (1–31) o '' (sin día)
-      const mes = /^\d{4}-\d{2}/.test(String(w.mesContable)) ? String(w.mesContable).slice(0, 7) : '';
-      if (d !== undefined) {
-        // Cambió el mes: el 31 pasa a ser el último día del nuevo, igual que en Configurar.
-        if (mes !== String(antes).slice(0, 7) && Util.fechaDe('2024-01', d)) d = String(Math.min(Number(d), new Date(+mes.slice(0, 4), +mes.slice(5), 0).getDate()));
-        const f = mes && d ? Util.fechaDe(mes, d) : '';
-        w.fecha = f || ''; w.diaMalo = f === null ? d : null;   // lo tecleado se conserva a la vista hasta corregirlo
-      }
-    }
   }
+  // Un solo producto abierto a la vez; el que quedó sin nombre se descarta.
+  function abrirProd(w, x) { w.productos = w.productos.filter(y => y === x || (y.nombre || '').trim()); w.productos.forEach(y => { y.abierto = y === x; }); }
 
   // ui = estado EFÍMERO (no dominio, no se persiste):
   // - activaPid: personaId de la fila ACTIVA en el tab Consumos (Modelo 3, lista viva; UNA a la vez).
@@ -274,18 +264,18 @@
     const ant = Store.select.precioAnterior(t.value);
     if (!ant && !ant0) return;                      // nada propuesto antes: no se toca lo que haya
     costo.value = ant ? ant.costoNeto : (w ? 0 : ''); venta.value = ant ? ant.precioVenta : (w ? 0 : '');
-    est.precioDe = ant ? 'Precio de la última vez · ' + (ant.primada.fecha ? Util.diaMes(ant.primada.fecha) : Util.monthName(ant.primada.mesContable)) : '';
+    est.precioDe = deCuando(ant);
     notaPrecio(caja, w);
   }
+  function deCuando(ant) { return ant ? 'Precio de la última vez · ' + (ant.primada.fecha ? Util.diaMes(ant.primada.fecha) : Util.monthName(ant.primada.mesContable)) : ''; }
   // El producto escrito a mano también enciende su botón (en el asistente, si no, tocarlo lo quitaría sin avisar).
   function marcarVendidos(t) {
-    const puestos = t.id === 'pn-nombre' ? [t.value] : [...document.querySelectorAll('[data-wz="nombre"]')].map(x => x.value);
+    const puestos = t.id === 'pn-nombre' ? [t.value] : ui.wizard.productos.map((x, i) => i === Number(t.dataset.i) ? t.value : x.nombre || '');
     document.querySelectorAll('#overlay .ya-chip').forEach(c => { const on = puestos.some(n => n.trim() && root.Emojis.mismoProducto(n, c.dataset.nom)); c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); });
   }
-  // En el wizard la nota va UNA vez al pie de la lista (repetida en cada fila era ruido); en el alta, con su fecha.
   function notaPrecio(caja, w) {
-    const n = w ? document.querySelector('.wz-step .prod-prev') : caja.querySelector('.prod-prev'); if (!n) return;
-    n.textContent = w ? (ui.wizard.productos.some(x => x.precioDe) ? 'Precios de la última vez' : '') : (caja.precioDe || '');
+    const n = caja.querySelector('.prod-prev'); if (!n) return;
+    n.textContent = (w || caja).precioDe || '';
     n.hidden = !n.textContent;
   }
   function notaMargen(t) {
@@ -717,14 +707,15 @@
           if (sin.length < w.productos.length) w.productos = sin;
           else {
             const ant = Store.select.precioAnterior(nom), i = w.productos.findIndex(x => !String(x.nombre || '').trim());
-            const f = { nombre: nom, emoji: Store.select.emojiPara(nom, w.productos.map(x => x.emoji)), emojiManual: false, costoNeto: ant ? ant.costoNeto : 0, precioVenta: ant ? ant.precioVenta : 0, precioDe: ant ? 'última vez' : '' };
+            const usados = w.productos.map(x => x.emoji), v = Store.select.vendidos([], 8).find(x => x.nombre === nom);   // el mismo emoji del botón, si está libre
+            const f = { nombre: nom, emoji: v && v.emoji && !usados.includes(v.emoji) ? v.emoji : Store.select.emojiPara(nom, usados), emojiManual: false, costoNeto: ant ? ant.costoNeto : 0, precioVenta: ant ? ant.precioVenta : 0, precioDe: deCuando(ant) };
             if (i >= 0) w.productos[i] = f; else w.productos.push(f);
           }
           rerender(); return;
         }
         // En el alta llena los campos por el mismo camino que escribir el nombre, y manda sobre lo que hubiera.
         let caja = b.closest('.prod-new');
-        if (!caja.querySelector('#pn-nombre')) {   // Configurar › Productos: los campos estaban guardados
+        if (!caja.querySelector('#pn-nombre')) {   // los campos estaban guardados
           ui.prodNuevo = true; rerender(); caja = document.querySelector('#overlay .prod-new');
           const bot = caja.querySelector('.prod-prev'); if (bot && bot.scrollIntoView) bot.scrollIntoView({ block: 'nearest' });
         }
@@ -833,8 +824,14 @@
       }
       // wzSync ANTES de mutar la lista: si no, el re-render reconstruye desde el modelo viejo y se
       // pierde lo tecleado (nombre + emoji) en las demás filas.
-      case 'wz-prod-add':    if (ui.wizard) { wzSync(); ui.wizard.productos.push({ emoji: '', nombre: '', costoNeto: 0, precioVenta: 0, emojiManual: false }); } rerender(); return;
+      case 'wz-prod-add':    if (ui.wizard) { wzSync(); const x = { emoji: '', nombre: '', costoNeto: 0, precioVenta: 0, emojiManual: false }; ui.wizard.productos.push(x); abrirProd(ui.wizard, x); rerender(); const n = document.querySelector('.wz-prodrow:last-child [data-wz="nombre"]'); if (n) n.focus(); } return;
       case 'wz-prod-remove': if (ui.wizard) { wzSync(); ui.wizard.productos.splice(Number(b.dataset.i), 1); } rerender(); return;
+      case 'wz-prod-abrir': { const w = ui.wizard; if (!w) return; wzSync(); const x = w.productos[Number(b.dataset.i)]; abrirProd(w, x && !x.abierto ? x : null); rerender();
+        const f = document.querySelector('.wz-prodrow [data-wz="costoNeto"]'); if (f && f.scrollIntoView) f.closest('.wz-prodrow').scrollIntoView({ block: 'nearest' }); return; }
+      // El mes que se ve es el de la primada; pasar de mes suelta el día elegido (lo dice el renglón de abajo).
+      case 'wz-mes': { const w = ui.wizard; if (!w) return; wzSync(); const [y, m] = w.mesContable.split('-').map(Number), d = new Date(y, m - 1 + Number(b.dataset.id), 1);
+        w.mesContable = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); w.fecha = ''; rerender(); return; }
+      case 'wz-dia': { const w = ui.wizard; if (!w) return; wzSync(); w.fecha = w.fecha === b.dataset.id ? '' : b.dataset.id; rerender(); return; }
       case 'wz-siguiente': {
         const w = ui.wizard; if (!w) return;
         if (ev.detail && Date.now() - pasoHace < 350) return;   // doble toque: se saltaba los productos sin mostrarlos
@@ -854,13 +851,12 @@
       case 'wz-crear': {
         const w = ui.wizard; if (!w) return;
         wzSync();
-        if (w.diaMalo) { View.toast('Ese mes no tiene ese día', 'err'); enfocar('wz-dia'); return; }
         if (w.paso === 'rev') {
           if (!w.principalId) { View.toast('Elegí el anfitrión', 'err'); return; }
           const per = Store.select.persona(w.principalId);
           if (!per) { View.toast('Elegí el anfitrión', 'err'); return; }
           // De este mes y sin día no se sabe si ya fue (se marcan asistentes) o si viene (se les pregunta): daba a todos por confirmados.
-          if (!w.fecha && w.mesContable === Util.mesDeFiesta()) { View.toast('Poné el día: así sabemos si preguntar quién va', 'err'); enfocar('wz-dia'); return; }
+          if (!w.fecha && w.mesContable === Util.mesDeFiesta()) { View.toast('Poné el día: así sabemos si preguntar quién va', 'err'); const c = document.getElementById('wz-cal'); if (c && c.scrollIntoView) c.scrollIntoView({ block: 'nearest' }); return; }
         }
         try {
           const id = A.createPrimada({
@@ -923,7 +919,7 @@
       // ----- asistencias -----
       // "+ Agregar" abre la hoja simple del directorio (overlay 'add-asis').
       // Producto nuevo desde la ficha de una persona (hoja 'add-prod'): crea el producto y le apunta 1.
-      case 'open-add-prod': ui.overlay = 'add-prod'; ui.addProdPid = pid || null; rerender(); setTimeout(() => { const n = document.getElementById('pn-nombre'); if (n && !document.querySelector('#overlay .ya')) n.focus(); }, 50); return;   // con los ya vendidos a la vista, el teclado los taparía
+      case 'open-add-prod': ui.overlay = 'add-prod'; ui.prodNuevo = false; ui.addProdPid = pid || null; rerender(); setTimeout(() => { const n = document.getElementById('pn-nombre'); if (n && !document.querySelector('#overlay .ya')) n.focus(); }, 50); return;   // con los ya vendidos a la vista, el teclado los taparía
       case 'open-add-asis': ui.desdeConfig = ui.overlay === 'config-primada'; ui.overlay = 'add-asis'; ui.nuevoAsis = false; ui.nuevoAsisNombre = ''; ui.nuevoAsisEstado = 'invitado'; rerender(); return;
       // ALTA EN LÍNEA de alguien que no está en el directorio, SIN salir de la hoja (antes: 9 toques y 3
       // pantallas hasta Ajustes). Default INVITADO: el que llega de sorpresa casi siempre lo es, y marcarlo
@@ -1336,13 +1332,6 @@
   // lo marca manual. Escribe DIRECTO el value del input hermano → NO re-renderiza (no pierde foco),
   // igual de seguro que commitQuiet. wzSync/add-producto leen ese value del DOM al confirmar.
   function onInput(ev) {
-    // "Igual que": según la fecha, se marcan asistentes o se les pregunta. Se alterna sin re-dibujar: hay un campo con foco.
-    if (ui.wizard && ui.wizard.paso === 'rev' && ev.target && /^wz-(mes|dia)$/.test(ev.target.id)) {
-      wzSync();
-      const viene = Store.select.porVenir({ fecha: ui.wizard.fecha, mesContable: ui.wizard.mesContable });
-      const a = document.getElementById('wz-preg'), b = document.getElementById('wz-van'); if (a && b) { a.hidden = !viene; b.hidden = viene; }
-      return;
-    }
     const t = ev.target; if (!t || !t.dataset) return;
     // Cover PROPIO en vivo (Configurar › "Cover de ese mes"): commitea el modelo EN CADA TECLA (evento `input`, no
     // espera al `change`/blur que en Android se PERDÍA), sin re-render → no pierde foco. La lista de Configurar lo
@@ -1376,7 +1365,7 @@
         // Los YA usados no se sugieren: en Configurar, los de la primada activa; en el wizard, las otras filas en pantalla.
         const usados = t.id === 'pn-nombre'
           ? ((Store.select.activePrimada() || {}).productos || []).map(x => x.emoji)
-          : [...document.querySelectorAll('[data-wz="emoji"]')].filter(x => x !== emojiEl).map(x => x.value);
+          : ui.wizard.productos.filter((x, i) => i !== Number(t.dataset.i)).map(x => x.emoji);
         const n = t.value.trim();
         // Con 1 o 2 letras solo si ya es algo ("Té"): si no, parpadearía el comodín mientras se escribe.
         emojiEl.value = (n.length > 2 || root.Emojis.conocido(n)) ? Store.select.emojiPara(n, usados) : '';

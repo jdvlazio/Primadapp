@@ -49,14 +49,18 @@ test('N3b — ese aviso no se come el toque siguiente', async ({ page }) => {
   await expect(page.locator('#overlay')).toBeHidden(); expect((await prim(page)).fecha).toBe('2019-05-04');
 });
 
-test('N3c — al crear: un día malo frena siempre, y cambiar de mes acomoda el 31', async ({ page }) => {
-  await abrirApp(page); await ev(page, () => window.Store.actions.addPersona({ nombre: 'Ana', estado: 'ahorrador' }));
+for (const [an, al] of [[320, 568], [390, 844]]) test(`N3c — ${an}: el calendario al crear: las flechas no se corren, cada día se deja tocar y el 31 de un mes no pasa al siguiente`, async ({ page }) => {
+  await page.setViewportSize({ width: an, height: al }); await abrirApp(page); await ev(page, () => window.Store.actions.addPersona({ nombre: 'Ana', estado: 'ahorrador' }));
   const w = () => page.waitForTimeout(400), sig = async () => { await page.click(SEL.wzSiguiente); await w(); };
   await page.click(SEL.nuevaPrimada); await page.locator(SEL.wzPrincipal).first().click(); await w(); await sig(); await sig();
-  await page.fill('#wz-dia', '45'); await page.click('[data-act="wz-atras"]'); await w(); await sig(); await expect(page.locator('#wz-dia')).toHaveValue('45');
-  await page.click(SEL.wzCrear); await expect(page.locator('.toast')).toContainText('no tiene ese día'); await expect(page.locator(SEL.wizard)).toBeVisible();
-  await page.fill('#wz-mes', '2019-03'); await page.fill('#wz-dia', '31'); await page.click('[data-act="wz-atras"]'); await w(); await sig();
-  await page.fill('#wz-mes', '2019-02'); await w(); await page.click(SEL.wzCrear); await w(); expect((await prim(page)).fecha).toBe('2019-02-28');
+  await ev(page, () => { window.Controller._ui.wizard.mesContable = '2019-03'; window.View.render(window.Store.select.state(), window.Controller._ui); }); await w();
+  const antes = page.locator('[data-act="wz-mes"][data-id="-1"]'), y = (await antes.boundingBox()).y;
+  await page.click('[data-id="2019-03-31"]'); await expect(page.locator('.cal-pie')).toHaveText('Domingo 31 de marzo');
+  await page.click('[data-act="wz-atras"]'); await w(); await sig(); await expect(page.locator('.cal-d.on')).toHaveText('31');
+  for (let k = 0; k < 3; k++) { await antes.click(); expect(Math.abs((await antes.boundingBox()).y - y)).toBeLessThan(1); }
+  await expect(page.locator('.cal-mes')).toHaveText('Diciembre 2018'); await expect(page.locator('.cal-d.on')).toHaveCount(0);
+  const m = await page.locator('.cal-d').evaluateAll(l => ({ alto: Math.min(...l.map(b => b.getBoundingClientRect().height)), der: Math.max(...l.map(b => b.getBoundingClientRect().right)) })); expect(m.alto).toBeGreaterThanOrEqual(44); expect(m.der).toBeLessThan(an - 12);
+  await page.click('[data-act="wz-mes"][data-id="1"]'); await page.click('[data-act="wz-mes"][data-id="1"]'); await page.click('[data-id="2019-02-28"]'); await w(); await page.click(SEL.wzCrear); await w(); expect((await prim(page)).fecha).toBe('2019-02-28');
 });
 
 test('N9 — "Ya no participa": sale de las listas y se puede volver atrás', async ({ page }) => {
@@ -76,7 +80,7 @@ test('N4 — doble toque en "Siguiente" no se salta los productos; "7.777" son s
   await abrirApp(page); await ev(page, () => window.Store.actions.addPersona({ nombre: 'Ana', estado: 'ahorrador' }));
   await page.click(SEL.nuevaPrimada); await page.locator(SEL.wzPrincipal).first().click(); await page.waitForTimeout(400);
   await page.click(SEL.wzSiguiente); await page.click(SEL.wzSiguiente); await expect(page.locator('.wz')).toContainText('¿Qué se vende?'); await expect(page.locator(SEL.wzCrear)).toHaveCount(0);
-  const costo = page.locator('.wz-prodrow input[type=number]').first(); await costo.fill('7.777'); await page.waitForTimeout(400);
+  await page.waitForTimeout(400); await page.locator('.wz-prod').first().click(); const costo = page.locator('.wz-prodrow input[type=number]').first(); await costo.fill('7.777'); await page.waitForTimeout(400);
   await page.click(SEL.wzSiguiente); await page.waitForTimeout(400); await page.click(SEL.wzCrear); await page.waitForTimeout(300);
   expect((await prim(page)).productos.some(x => x.costoNeto === 7777 || x.precioVenta === 7777)).toBe(true);
 });
@@ -283,13 +287,13 @@ for (const alto of [640, 900]) test('N22 — ' + alto + ': un producto ya vendid
   const c = n => page.locator(`.ya-chip[data-nom="${n}"]`);
   await page.waitForTimeout(400);   // que termine de subir la hoja
   await expect(c('Smirnoff')).toBeVisible(); expect(await page.locator('.ya-chip').evaluateAll(l => l.every(b => b.getBoundingClientRect().height >= 44 && b.getBoundingClientRect().right <= 320))).toBe(true);
-  await page.waitForTimeout(500); await expect(page.locator('.prod-mar')).toBeHidden(); const y = (await c('Agua').boundingBox()).y; await page.fill('#pn-costo', '999');
+  await expect(page.locator('#pn-nombre')).toHaveCount(0); await page.waitForTimeout(500); await page.click('[data-act="otro-producto"]'); await page.waitForTimeout(500); await expect(page.locator('.prod-mar')).toBeHidden(); const y = (await c('Agua').boundingBox()).y; await page.fill('#pn-costo', '999');
   await c('Smirnoff').click(); await expect(page.locator('#pn-nombre')).toHaveValue('Smirnoff'); await expect(page.locator('#pn-venta')).toHaveValue('14500'); await expect(page.locator('#pn-costo')).toHaveValue('13000'); await expect(c('Smirnoff')).toHaveClass(/on/); expect(Math.abs((await c('Agua').boundingBox()).y - y)).toBeLessThan(2);
   await page.waitForTimeout(400); await c('Agua').click(); await expect(page.locator('#pn-venta')).toHaveValue('3500'); await expect(page.locator('#pn-emoji')).toHaveValue('💧'); await expect(page.locator('.ya-chip.on')).toHaveCount(1);
   await page.fill('#pn-nombre', 'smirnof'); await expect(c('Agua')).not.toHaveClass(/on/);
   await page.waitForTimeout(400); await c('Agua').click(); await page.click('#overlay [data-act="add-producto"]');
   expect((await de())[1]).toBe('Agua,💧,2000,3500'); expect(await ev(page, h => window.Store.select.state().primadas.find(p => p.id === h).consumos.length, hoy)).toBe(1);
-  await ev(page, () => { Object.assign(window.Controller._ui, { overlay: 'config-primada', configSub: 'productos' }); window.View.render(window.Store.select.state(), window.Controller._ui); });
+  await ev(page, () => { Object.assign(window.Controller._ui, { overlay: 'config-primada', configSub: 'productos', prodNuevo: false }); window.View.render(window.Store.select.state(), window.Controller._ui); });
   await expect(c('Agua')).toHaveCount(0); await page.waitForTimeout(500); // Configurar: los campos están guardados; el primer toque los abre llenos y un doble toque no elige otro
   await expect(page.locator('#pn-nombre')).toHaveCount(0); const bx = await c('Smirnoff').boundingBox(), px = bx.x + bx.width / 2, py = bx.y + bx.height / 2; await page.mouse.click(px, py); await page.mouse.click(px, py); await expect(page.locator('#pn-nombre')).toHaveValue('Smirnoff');
   await expect(c('Smirnoff')).toHaveClass(/on/); await page.waitForTimeout(500); const y2 = (await c('Smirnoff').boundingBox()).y; await c('Smirnoff').click(); expect(Math.abs((await c('Smirnoff').boundingBox()).y - y2)).toBeLessThan(2); await page.waitForTimeout(400); await page.click('#overlay [data-act="add-producto"]'); expect((await de())[2]).toBe('Smirnoff,🧊,13000,14500');
@@ -301,7 +305,7 @@ for (const alto of [640, 900]) test('N23 — ' + alto + ': al crear una primada,
   await ev(page, () => { window.Controller._ui.wizard.paso = 2; window.View.render(window.Store.select.state(), window.Controller._ui); });
   const c = page.locator('.ya-chip', { hasText: 'Smirnoff' }), filas = page.locator('.wz-prodrow'), n = await filas.count(); await page.waitForTimeout(500); const y = (await c.boundingBox()).y;
   await c.click(); await expect(filas).toHaveCount(n + 1); await expect(c).toHaveClass(/on/); await page.waitForTimeout(400); expect(Math.abs((await c.boundingBox()).y - y)).toBeLessThan(2);
-  await expect(page.locator('[data-wz="precioVenta"]').last()).toHaveValue('14500');
+  await expect(page.locator('.wz-prod-v').last()).toHaveText(/14\.500/); await expect(page.locator('[data-wz]')).toHaveCount(0);
   await page.waitForTimeout(400); await c.click(); await expect(filas).toHaveCount(n); await expect(c).not.toHaveClass(/on/);
   await page.locator('[data-act="wz-prod-add"]').click(); await page.locator('[data-wz="nombre"]').last().fill('Smirnoff'); await expect(c).toHaveClass(/on/);
   expect(await ev(page, () => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);

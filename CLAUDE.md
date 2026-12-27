@@ -287,7 +287,8 @@ El JS vive en módulos separados. **Respetar la separación es la regla #1.**
   - **Sin "···" en las filas (Juan, 27 dic 2026):** Reabrir vive al pie del Balance; **Eliminar**, en Configurar › Nombre, fecha y lugar (solo admins, con confirmación). ⚠️ Nada que borre en la lista ni en la primera pantalla.
   - **MOVIMIENTO (27 dic 2026; `deslizar`, `subirHoja`, `bajarHoja` en la Vista, `onTouchStart` en el controller):** las pantallas entran y salen de lado (300 ms), las hojas suben (280) y bajan (220), también con el dedo. El estado cambia
     ENSEGUIDA; lo que se mueve no recibe toques y lo que se va es una copia sin acciones. Con algo sin guardar la hoja se resiste. Web Animations: no deja `transform` puesto (rompería el nombre pegado). Quien pidió menos movimiento no ve nada. `tests/movimiento.spec.js`.
-  - **Asistente:** se tocan nombres (`wz-org`): el primero recibe los pagos, los demás organizan con él. Título, barra y botones fijos; solo se deslizan los nombres.
+  - **Asistente:** se tocan nombres (`wz-org`): el primero recibe los pagos, los demás organizan con él. Título, barra y botones fijos; solo se deslizan los nombres. Los productos van en UNA línea cada uno
+    (tocarla abre sus campos, de a uno: `wz-prod-abrir`) y la fecha es un calendario (`calendario`, también en "Igual que"): el mes que se ve es el de la primada, el día se toca y se quita, siempre seis renglones para que las flechas no se corran.
 - **ABRIR SIN ESPERA (27 dic 2026):** la bienvenida completa sale una vez por celular; después el logo se va apenas llegan los datos (`__splashCorto`, DESIGN.md §7.0).
 - **VIBRACIÓN (`vibrar`):** al apuntar, quitar o cambiar un pago. La dan las apps instaladas (canal `toque` en iOS, plugin `Toque` en Android; desde iOS 10 y Android 8) y Chrome de Android; Safari no deja.
 - **DETALLE = espacio operativo de la primada activa.**
@@ -709,6 +710,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   la rejilla → hoja `addProdSheet` (mismo formulario y mismos ids `pn-*` que Configurar, hereda la autosugerencia
   de emoji) cuyo botón dice **"Agregar y apuntar 1 a {persona}"**: crea el producto y le apunta 1 en el mismo
   gesto (`addProducto` ahora **devuelve el id**). El producto entra **al final del catálogo** → no mueve la rejilla.
+  La hoja pregunta "¿Qué pidió Eddie?" con los ya vendidos; los campos salen al tocar uno o con "Otro producto" (27 dic 2026). "Pagar ›" va en el mismo renglón que "+ Producto nuevo".
   Configurar › Productos sigue igual (ahí se edita precio/costo y se agrega sin apuntar).
 - **ALTA EN LÍNEA DE UN ASISTENTE NUEVO — el default es INVITADO (auditoría de producto, sep 2026).** Agregar
   a alguien que no está en el directorio costaba **9 toques y 3 pantallas** (hoja → Ajustes → alta → volver),
