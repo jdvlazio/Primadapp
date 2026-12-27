@@ -227,7 +227,10 @@ test('N20b — cerrada a mano: desmarcar a otra persona no la reabre', async ({ 
   await page.click(`.bal-pay[data-pid="${ids[2]}"]`); await page.waitForTimeout(500);
   await page.click('.cerrar-link'); await page.waitForTimeout(500); expect((await prim(page)).estado).toBe('abierta');
   await page.locator('[data-act="cerrar-primada"]').first().click(); await page.waitForTimeout(500);
-  await page.click(`.bal-pay[data-pid="${ids[1]}"]`); expect((await prim(page)).estado).toBe('cerrada');
+  await expect(page.locator('.bal-lista')).toHaveCount(0); await page.click('[data-act="toggle-pagos"]'); await page.waitForTimeout(500);   // terminada: los pagos van plegados
+  const c = await page.locator(`.bal-pay[data-pid="${ids[1]}"]`).boundingBox(), x = c.x + c.width / 2, y = c.y + c.height / 2, debe = async () => (await prim(page)).asistencias.filter(a => !a.pagado && a.rol !== 'principal').map(a => a.personaId).join();
+  await page.mouse.click(x, y); await page.mouse.click(x, y); expect(await debe()).toBe(ids[1]);   // al volver la deuda cambia lo de arriba: el segundo toque seguido no marca nada
+  await expect(page.locator('.bal-amount.por-cobrar')).toBeVisible(); expect((await prim(page)).estado).toBe('cerrada');
 });
 
 test('N21b — quien pagó antes y debe la de hoy no lee "Todo pagado"', async ({ page }) => {

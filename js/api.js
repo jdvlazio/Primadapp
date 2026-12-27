@@ -604,13 +604,13 @@
       return reaplicar({ consumos: filas }, desde).consumos.filter(function (r) { return r.primada_id === primadaId; }).map(rowToConsumo);
     } finally { cerrarLectura(); }
   }
-  // Mapa user_id(uuid) → email, para el detalle de AUDITORÍA ("quién apuntó"). La base entrega
+  // Mapa user_id(uuid) → persona (o correo, si no eligió quién es), para el detalle de AUDITORÍA ("quién apuntó"). La base entrega
   // solo la fila propia; el admin recibe todas (supabase/correos_privados.sql); anon obtiene {}. Tolerante: cualquier fallo → {}.
   async function fetchApuntadores() {
     if (mode !== 'supabase' || !client) return {};
     try {
-      const res = await run(client.from('profiles').select('user_id,email'), 'fetch.apuntadores');
-      const map = {}; (res.data || []).forEach(r => { map[r.user_id] = r.email; }); return map;
+      const res = await run(client.from('profiles').select('user_id,email,persona_id'), 'fetch.apuntadores');
+      const map = {}; (res.data || []).forEach(r => { map[r.user_id] = r.persona_id || r.email; }); return map;
     } catch (e) { return {}; }
   }
   // La cuenta con que se entró: { rol, persona, tomadas } (supabase/perfiles.sql). El rol decide qué se le OFRECE; quien manda es

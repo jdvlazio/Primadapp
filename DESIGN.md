@@ -495,19 +495,23 @@ la topbar del detalle → el panel **no repite cabecera**.
    nota, Cover · Margen · Reembolso (atenuado) · Sobrante, y los nombres que reciben (anfitrión marcado, el monto una sola
    vez). Se abre sola únicamente en la **cerrada sin deuda**: ahí el cobro terminó y toca repartir.
 
+**Primada terminada** (`View.terminada`: cerrada y cobrada; dic 2026): el resultado primero. Ganancia a 48px en teal (`.bal-amount.entregado`), "7 ahorradores · $X cada
+uno", "Entregar al Tesorero" sin repetir la cifra, y dos líneas plegadas: **Pagos** (`toggle-pagos`) y **Reparto**. Si el Balance se abrió con deuda, la lista se queda
+como estaba hasta volver a entrar (`ui.balOrden.cobrando`): nada se esconde bajo el dedo.
+
 Se ancla el scroll al marcar un pago (`View.anclarNodo`) y, si la fila no pudo quedar quieta, los toques de pago se
 descartan 300 ms. Las identidades del modelo no cambian: solo cambió qué se muestra primero.
 
 ### 2.11.2 · Apuntar una ronda (✅ CANÓNICO · dic 2026)
 
 Link sobre la lista de asistentes (`open-ronda` → `rondaSheet`): **varios productos, cada uno para los suyos**. Se toca un producto y a su gente, otro
-y a la suya. Lo elegido va en una marca SOBRE el botón (`.ronda-m`: `×2` en el producto, sus emojis en la persona): el botón no crece y nada se corre. Nada viene marcado; el botón fijo al
+y a la suya. Lo elegido va en una marca SOBRE el botón (`.ronda-m`: `×2` en el producto, sus emojis en la persona): el botón no crece y nada se corre. Productos y gente van en una rejilla de dos columnas iguales, con "pagó" a la derecha; un nombre largo baja de renglón. Nada viene marcado; el botón fijo al
 pie dice exactamente lo que va a pasar ("Apuntar 5 Club Colombia") y está apagado hasta tener ambos. La ficha por persona no cambia.
 Los productos van en el orden del catálogo. Los `:hover` de chips viven bajo `@media(hover:hover)`: en táctil el
 hover se queda pegado y un chip sin marcar parecía marcado.
 Arriba, si ya hubo una en esa primada, **"Otra igual"** (`.ronda-otra`: `.btn.ghost` con los nombres debajo) marca lo mismo sin apuntarlo.
 
-**Lo último** (`open-ultimo` → `ultimoSheet`, a la derecha del mismo renglón): cada consumo con quién, qué, hora y "Vos"/"Otra persona", y **Deshacer** en su
+**Lo último** (`open-ultimo` → `ultimoSheet`, a la derecha del mismo renglón): cada consumo en dos renglones (quién · qué y hora, con "Vos" si lo apuntaste vos; el admin ve quién fue) y **Deshacer** en su
 fila. La lista queda fija mientras se ve: lo deshecho se tacha y ofrece "Rehacer"; lo que llega de otro celular se ofrece arriba ("Ver 2 nuevos").
 
 ### 2.11.3 · La próxima y Tus ganancias (✅ CANÓNICO · dic 2026)

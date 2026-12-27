@@ -231,7 +231,7 @@
     r.espera.forEach(q => { if (!hayA.has(q)) r.espera.delete(q); });
     return r;
   }
-  // Quién es quién en "Lo último": solo el admin recibe correos de otros (los demás ven "Otra persona").
+  // Quién es quién en "Lo último": solo el admin recibe correos de otros (los demás solo ven "Vos" en lo suyo).
   function cargarApuntadores() {
     if (!root.Api || !root.Api.fetchApuntadores || ui._apuntadoresCargados) return;
     ui._apuntadoresCargados = sesionActiva;   // sin sesión no llega nada: tras entrar se vuelve a pedir
@@ -239,10 +239,13 @@
   }
 
   // Con el Balance abierto, el orden de la gente queda FIJO (ver View.ordenBalance); al cerrarlo o salir se suelta.
-  function fijarOrdenBalance() {
+  function fijarOrdenBalance(remoto) {
     const p = ui.view === 'detalle' ? Store.select.activePrimada() : null;
     if (!p || !View.balanceAbierto(p, ui)) { ui.balOrden = null; return; }
-    ui.balOrden = { id: p.id, pids: View.ordenBalance(p, ui.balOrden && ui.balOrden.id === p.id ? ui.balOrden.pids : null) };
+    const previo = ui.balOrden && ui.balOrden.id === p.id ? ui.balOrden : null, i = Store.select.informePrincipal(p);
+    const cobrando = !!(previo && previo.cobrando) || p.estado !== 'cerrada' || i.incompleta || i.saldoPendiente > 0;   // ver View.terminada
+    if (remoto && previo && cobrando && !previo.cobrando) bloqueoPagoHasta = Math.max(bloqueoPagoHasta, Date.now() + 700);   // otro celular la reabrió: todo se corre
+    ui.balOrden = { id: p.id, pids: View.ordenBalance(p, previo ? previo.pids : null), cobrando };
   }
   // Lo mismo con la hoja "Por cobrar": fija mientras esté abierta (o debajo de la cuenta de alguien o del login).
   function fijarCobrar() {
@@ -365,7 +368,7 @@
     if (ui.overlay !== 'login' && !sesionActiva) { ui.intentoSel = null; ui.loginMotivo = null; }
     anotarPagadas();
     if (ui.overlay !== 'yo') { ui.recapTras = null; ui.yoDesde = false; }
-    fijarOrdenBalance(); fijarCobrar();
+    fijarOrdenBalance(!!(opts && opts.remoto)); fijarCobrar();
     const antes = opts && opts.remoto ? circulosALaVista() : [];
     View.render(Store.select.state(), ui, opts);
     sostenerCirculos(antes);
@@ -608,7 +611,7 @@
   // El panel de Balance del detalle arranca con su DEFAULT por estado (null → la Vista deriva: cerrada =
   // abierto, abierta = colapsado). Se resetea al entrar a una primada y al cerrar/reabrir, para que el
   // cambio de estado re-derive el default (p. ej. al cerrar, el Balance se despliega solo).
-  function resetBalancePanel() { ui.balanceOpen = null; ui.asisOpen = null; ui.gananciaOpen = null; ui.recibos = new Set(); ui.pagoReciente = false; }   // ambos acordeones: default por estado
+  function resetBalancePanel() { ui.balanceOpen = null; ui.asisOpen = null; ui.gananciaOpen = null; ui.pagosOpen = false; ui.balOrden = null; ui.recibos = new Set(); ui.pagoReciente = false; }   // ambos acordeones: default por estado
 
   /* ---------- Clicks (delegados en document) ---------- */
   function onClick(ev) {
@@ -741,6 +744,8 @@
         ui.gananciaOpen = !View.gananciaAbierta(p, ui, Store.select.informePrincipal(p));
         rerender(); return;
       }
+      case 'toggle-pagos': ui.pagosOpen = !ui.pagosOpen; rerender(); return;
+      case 'toggle-rifa-reglas': ui.rifaReglas = !ui.rifaReglas; rerender(); return;
       case 'toggle-balance-panel': ui.balanceOpen = !View.balanceAbierto(Store.select.activePrimada(), ui); rerender(); return;
       case 'open-primadas':        ui.view = 'primadas'; ui.desdePrimadas = false; rerender(); cargarEliminadas(); return;
       case 'open-stats':           ui.statsAnio = b.dataset.anio; ui.overlay = 'stats'; rerender(); return;
@@ -1162,7 +1167,7 @@
       case 'toggle-letra':  ui.letra = ui.letra === 'grande' ? 'normal' : 'grande'; try { localStorage.setItem(LETRA_KEY, ui.letra); } catch (_) {} root.__letra(ui.letra === 'grande'); rerender(); refoco(act); return;
       case 'open-recap':    pedirRecap(id); return;
       case 'recap-general': { const an = ui.recapTras; ui.overlay = null; abrirRecap(an, null); return; }
-      case 'open-rifa': ui.overlay = 'rifa'; ui.rifaMes = null; rerender(); return;
+      case 'open-rifa': ui.overlay = 'rifa'; ui.rifaMes = null; ui.rifaReglas = false; rerender(); return;
       case 'open-ganancias': ui.overlay = 'ganancias'; rerender(); return;
       case 'open-yo':       if (backendOn() && !sesionActiva) { pedirLogin(b, act); return; } ui.yoDesde = ui.overlay === 'ajustes'; ui.overlay = 'yo'; rerender(); return;
       case 'set-yo':        { const an = ui.recapTras; if (an) { ui.overlay = null; abrirRecap(an, pid); } else elegirYo(pid, b); return; }   // el recap se mira sin cuenta: ahí no se une nada

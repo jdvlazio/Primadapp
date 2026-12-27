@@ -340,8 +340,8 @@ click(`[data-act="item-plus"][data-pid="${beto.id}"][data-prod="cerveza"]`);   /
   if (pr().consumos.some(c => c.id === 'cnsremoto')) {
     check('Lo que llega de otro celular se ofrece arriba sin correr las filas', filas().length === n && /Ver 1 nuevo/.test(q('.ult-sub').textContent));
     click('.ult-sub [data-act="open-ultimo"]'); check('Al tocarlo entra', filas().length === n + 1);
-    check('Quién: "Otra persona", sin correo', /Otra persona/.test(q('.ult-fila').textContent));
-    ui.apuntadores = { otro1: 'b@x.co' }; window.View.render(Store.select.state(), ui); check('El admin sí ve el correo', /b@x\.co/.test(q('.ult-fila').textContent)); ui.apuntadores = {};
+    check('De otra persona no se dice nada, y menos el correo', !/Otra persona|@|·\s*·/.test(q('.ult-fila').textContent) && !q('.ult-fila small'));
+    ui.apuntadores = { otro1: 'b@x.co' }; window.View.render(Store.select.state(), ui); check('El admin sí ve el correo', /b@x\.co/.test(q('.ult-fila').textContent)); ui.apuntadores = { otro1: beto.id }; window.View.render(Store.select.state(), ui); check('…y si ya eligió quién es, el nombre', q('.ult-fila .ult-id span').textContent.endsWith('· ' + beto.nombre)); ui.apuntadores = {};
     click('[data-act="quitar-consumo"][data-id="cnsremoto"]');
   } else check('el consumo remoto entró', false);
   click('[data-act="close-overlay"]');
@@ -855,10 +855,15 @@ check('Cerrada: el pie del Balance ofrece "Reabrir la cuenta"',
   irHome(); entrarDetalle(pid0);
   abrirBalance();
 }
-check('Cerrada y cobrada: "Ganancia y reparto" se abre sola y dice que se entrega al Tesorero',
-  q('.bal-gan').getAttribute('aria-expanded') === 'true' && /se entrega al Tesorero/.test(q('.bal-gan-det').textContent));
-check('Cerrada saldada: cobro "✓ Todo cobrado", sin "Por cobrar"/"Falta cobrar"',
-  /Todo cobrado/.test(q('#screen').innerHTML) && !/Por cobrar/.test(q('#screen').innerHTML) && !/Falta cobrar/.test(q('#screen').innerHTML));
+check('Terminada: la ganancia manda; pagos y reparto en dos líneas plegadas',
+  q('.bal-amount').textContent === window.Util.peso(Store.select.ganancia(prm())) && !q('.bal-lista') && !q('.bal-gan-det') && qa('.bal-gan').length === 2);
+click('[data-act="toggle-ganancia"]'); check('El reparto se abre con un toque', /se entrega al Tesorero/.test(q('.bal-gan-det').textContent)); click('[data-act="toggle-ganancia"]');
+click('[data-act="toggle-pagos"]'); check('Los pagos también, con sus círculos', !!q(`.bal-lista .bal-pay.on[data-pid="${beto.id}"]`));
+Store.actions.setPagado(prm().id, beto.id, false); check('Si alguien vuelve a deber, manda Por cobrar', !!q('.bal-amount.por-cobrar') && !q('[data-act="toggle-pagos"]'));
+Store.actions.setPagado(prm().id, beto.id, true); check('…y mientras siga abierto la lista no se esconde bajo el dedo', !!q('.bal-lista') && /Todo cobrado/.test(q('#screen').textContent));
+irHome(); entrarDetalle(prm().id); abrirBalance(); check('Al volver a entrar, otra vez el resultado', !!q('[data-act="toggle-pagos"]') && !q('.bal-lista'));
+check('Terminada: sin "Por cobrar"/"Falta cobrar"',
+  /Todos pagaron/.test(q('#screen').innerHTML) && !/Por cobrar/.test(q('#screen').innerHTML) && !/Falta cobrar/.test(q('#screen').innerHTML));
 // ACTA DE CIERRE con deuda (INV#4: cerrada sigue aceptando pagos → también puede "des-pagarse"): el héroe deja
 // de mentir por omisión — bajo "Ganancia · al Tesorero" va la nota ámbar "$X aún por cobrar" (Balance e informe),
 // y el informe lleva la fecha exacta en la cabecera.
@@ -1662,7 +1667,7 @@ section('Te deben: lo ve de una quien organizó');
   check('Sin llave: lo principal es pedirla', q('[data-act="pedir-llave"]').className === 'btn' && q('[data-act="cuenta-pagado"]').classList.contains('ghost'));
   click('[data-act="cuenta-pagado"]'); check('"Ya pagué" propio deja el día', asis(d1).pagado && asis(d1).aviso === window.Util.diaDeFiesta());
   if (!q('#overlay').hidden) click('[data-act="close-overlay"]');
-  entrarDetalle(pr); check('El Balance dice que avisó', /Avisó que pagó/.test(q('.bal-aviso, .bal-lista .bal-aviso') ? q('#screen').textContent : ''));
+  entrarDetalle(pr); if (q('[data-act="toggle-pagos"]')) click('[data-act="toggle-pagos"]'); check('El Balance dice que avisó', /Avisó que pagó/.test(q('.bal-aviso, .bal-lista .bal-aviso') ? q('#screen').textContent : ''));
   irHome(); ui.yo = '-'; A.borrarPrimada(pr); if (act0) A.seleccionarPrimada(act0);
 }
 
@@ -1706,7 +1711,7 @@ section('La rifa: ficha, tarjeta grande y hoja');
   pon('r0', { fecha: mas(9) }); check('Antes: mi número en la ficha', !!f() && f().querySelector('.ficha-v').textContent === '47' && !/rifa/i.test(mom()));
   click(f()); check('Hoja: el mío primero y nombres escapados', qa('.rifa-n').length === 2 && qa('.rifa-n')[0].textContent === '47Vos' && !q('.rifa-n span b')); click('[data-act="close-overlay"]');
   pon('r2', { fecha: mas(9) }); check('Invitado: la fecha y ver los números', !!f() && /Ver los números/.test(f().textContent));
-  pon('r0', { fecha: mas(9), numeros: {} }); check('Anunciada: dice cuándo salen', !!f() && /Números el 1 de enero/.test(f().textContent)); click(f()); check('Hoja sin números', !q('.rifa-g') && /salen el 1 de enero/.test(q('.sheet').textContent)); click('[data-act="close-overlay"]');
+  pon('r0', { fecha: mas(9), numeros: {} }); check('Anunciada: dice cuándo salen', !!f() && /Números el 1 de enero/.test(f().textContent)); click(f()); check('Hoja sin números', !q('.rifa-g') && /Tu número sale el 1 de enero/.test(q('.sheet').textContent) && !!q('.rifa-dia') && /Fecha por confirmar/.test(q('.rifa-top').textContent)); check('Las reglas, plegadas', !/se acumula/.test(q('.sheet').textContent)); click('[data-act="toggle-rifa-reglas"]'); check('…y con un toque', /se acumula/.test(q('.sheet').textContent)); click('[data-act="close-overlay"]');
   pon('r0', { fecha: hoy }); check('Ese día: tarjeta grande y sin ficha repetida', /Hoy juega la rifa ?47/.test(mom()) && !f());
   pon('r2', { fecha: hoy }); check('Ese día, invitado: no ocupa la tarjeta', !/juega la rifa/.test(mom()) && !!f());
   pon('r0', { fecha: mas(-1) }); check('Sin resultado: esperando', /Esperando el resultado/.test(mom()));

@@ -652,7 +652,7 @@
 
   // LO ÚLTIMO APUNTADO (dic 2026): con varios celulares y relojes a la vez, la misma cerveza se puede apuntar dos veces.
   // La lista queda FIJA mientras se ve (`ui.ultFijo`): lo que llega de otro celular se ofrece arriba y lo deshecho se queda
-  // en su sitio, para que ningún "Deshacer" cambie de dueño bajo el dedo. Los correos son privados: "Vos" u "Otra persona".
+  // en su sitio, para que ningún "Deshacer" cambie de dueño bajo el dedo. Dos renglones por consumo; dice "Vos" en lo tuyo.
   function ultimoSheet(state, ui) {
     const p = S().activePrimada(), cerrada = !p || p.estado === 'cerrada';
     const head = `<div class="sheet-head"><div class="sheet-title">Lo último</div>
@@ -665,10 +665,10 @@
     const fila = f => {
       const esta = vivos.has(nuevo[f.id] || f.id);
       const prod = p.productos.find(x => x.id === f.productoId), va = p.asistencias.some(x => x.personaId === f.personaId);
-      const quien = f.mio || (f.apuntadoPor && f.apuntadoPor === mio) ? 'Vos' : f.apuntadoPor ? map[f.apuntadoPor] || 'Otra persona' : '';
+      const de = map[f.apuntadoPor], quien = f.mio || (f.apuntadoPor && f.apuntadoPor === mio) ? 'Vos' : !de ? '' : S().persona(de) ? nombrePersona(de) : de;   // el admin ve quién; los demás, solo lo suyo
+      const hora = f.createdAt ? Util.horaCorta(f.createdAt).replace(/^0/, '').replace(/\s/g, '\u00a0') : '';
       const btn = cerrada || (!esta && !(prod && va)) ? '' : `<button class="add-link" data-act="${esta ? 'quitar-consumo' : 'rehacer-consumo'}" data-id="${e(f.id)}">${esta ? 'Deshacer' : 'Rehacer'}</button>`;
-      return `<div class="ult-fila${esta ? '' : ' no'}"><div class="ult-id"><b>${e(nombrePersona(f.personaId))}</b><span>${prod ? (conEmoji(prod) ? e(prod.emoji) + ' ' : '') + e(prod.nombre) : '—'}</span>
-          <small>${va ? e([f.createdAt ? Util.horaCorta(f.createdAt) : '', quien].filter(Boolean).join(' · ')) : 'Ya no está en la primada'}</small></div>${btn}</div>`;
+      return `<div class="ult-fila${esta ? '' : ' no'}"><div class="ult-id"><b>${e(nombrePersona(f.personaId))}</b><span>${prod && conEmoji(prod) ? e(prod.emoji) + ' ' : ''}${e([prod ? prod.nombre : '—'].concat(va ? [hora, quien] : ['ya no está en la primada']).filter(Boolean).join(' · '))}</span></div>${btn}</div>`;
     };
     const sub = faltan ? `<button class="add-link" data-act="open-ultimo">Ver ${faltan} ${faltan === 1 ? 'nuevo' : 'nuevos'}</button>` : `<span>${cerrada ? 'La cuenta está cerrada.' : 'Por si algo se apuntó dos veces.'}</span>`;
     return `<div class="sheet full">${head}<div class="sheet-body"><div class="ult-sub">${sub}</div>${filas.length ? filas.map(fila).join('') : '<div class="empty-soft">Nada apuntado todavía.</div>'}</div></div>`;
@@ -1179,11 +1179,14 @@
         <button class="gear" data-act="close-overlay" aria-label="Cerrar">${icon('x')}</button></div>`;
     if (!r) return cab('La rifa') + '<p class="cfg-hint">Todavía no hay una rifa.</p></div>';
     const l = Object.keys(r.numeros).map(id => ({ id, n: r.numeros[id] })).sort((a, b) => (b.id === pid) - (a.id === pid) || (a.n < b.n ? -1 : 1));
-    const top = r.sorteo ? `${rifaSalio(r)}<span class="hero-mes">${rifaGano(r)}${rifaTenias(r)}</span>`
-      : `${r.numero ? `<span class="mom-rot">Tu número</span><span class="rifa-mi">${r.numero}</span>` : ''}<span class="hero-mes">${r.esHoy ? 'Juega hoy, 11\u00a0p.\u00a0m.' : r.paso ? 'Esperando el resultado' : `Juega el ${rifaDiaLargo(r.fecha)}, 11\u00a0p.\u00a0m.`}</span>`;
+    const fija = r.segura ? '' : ' Fecha por confirmar.', solo = !r.sorteo && !r.numero && !r.esHoy && !r.paso;   // sin número propio, lo grande es la fecha
+    const top = solo ? `<span class="rifa-mi rifa-dia">${+r.fecha.slice(8)} ${enFecha(r.fecha, { month: 'short' }).replace('.', '')}</span><span class="hero-mes">${enFecha(r.fecha, { weekday: 'long' })}, 11\u00a0p.\u00a0m.${fija}</span>` : r.sorteo ? `${rifaSalio(r)}<span class="hero-mes">${rifaGano(r)}${rifaTenias(r)}</span>`
+      : `${r.numero ? `<span class="mom-rot">Tu número</span><span class="rifa-mi">${r.numero}</span>` : ''}<span class="hero-mes">${r.esHoy ? 'Juega hoy, 11\u00a0p.\u00a0m.' : r.paso ? 'Esperando el resultado' : `Juega el ${rifaDiaLargo(r.fecha)}, 11\u00a0p.\u00a0m.${fija}`}</span>`;
     const nums = l.length ? `<div class="home-sub">Los números</div><div class="rifa-g">${l.map(x => `<div class="rifa-n${x.id === r.ganador ? ' gano' : x.id === pid ? ' yo' : ''}"><b>${x.n}</b><span>${x.id === pid ? 'Vos' : e(nombrePersona(x.id))}</span></div>`).join('')}</div>` : '';
-    const nota = `${r.sorteo && r.sorteo.sorteo ? `Sorteo ${r.sorteo.sorteo} de la Lotería de Medellín, ${rifaDia(r.sorteo.fecha)}. ` : ''}${l.length ? '' : `Los números salen el 1 de ${mesMin(r.mes)}. `}Gana quien tenga las dos últimas cifras de la Lotería de Medellín; si nadie las tiene, se acumula. Cada mes hay números nuevos${l.length ? '' : ' para los ahorradores'}.${r.segura || r.sorteo ? '' : ' La fecha se confirma con el calendario de la lotería.'}${r.proxima ? ` La próxima es el ${rifaDiaLargo(r.proxima)}.` : ''}`;
-    return cab('Rifa de ' + mesMin(r.mes)) + `<div class="rifa-top">${top}</div>${nums}<p class="cfg-hint">${nota}</p></div>`;
+    const ahorra = pid && (S().persona(pid) || {}).estado === 'ahorrador', ab = !!(ui && ui.rifaReglas);
+    const dato = !l.length && !r.sorteo ? `<p class="hero-mes rifa-dato">${ahorra ? 'Tu número sale' : 'Los números salen'} el 1 de ${mesMin(r.mes)}.</p>` : r.proxima ? `<p class="hero-mes rifa-dato">La próxima es el ${rifaDiaLargo(r.proxima)}.</p>` : '';
+    const reglas = `Gana quien tenga las dos últimas cifras de la Lotería de Medellín. Si nadie las tiene, se acumula. Cada mes hay números nuevos para los ahorradores.${r.sorteo && r.sorteo.sorteo ? ` Este fue el sorteo ${r.sorteo.sorteo}, ${rifaDia(r.sorteo.fecha)}.` : ''}`;
+    return cab('Rifa de ' + mesMin(r.mes)) + `<div class="rifa-top">${top}</div>${nums}${dato}<button class="cfg-fila rifa-como" data-act="toggle-rifa-reglas" aria-expanded="${ab ? 'true' : 'false'}"><span>Cómo se gana</span>${icon(ab ? 'chevron-down' : 'chevron-right', 'sm')}</button>${ab ? `<p class="cfg-hint">${reglas}</p>` : ''}</div>`;
   }
   // LAS FICHAS: un dato y a dónde lleva. Lo que ya dice la tarjeta grande no se repite.
   function fichas(m, ui) {
@@ -1503,10 +1506,19 @@
   }
   // EL ÚLTIMO PASO: la ganancia pasa al Tesorero. Ocupa el alto que ya reservaba el titular, así que al cobrar al último
   // la lista no se mueve. Si la cuenta cambia después de entregar, vuelve a quedar pendiente y dice cuánto se había dado.
-  function entregaFila(ent, inf) {
-    const sub = ent.hecha ? (ent.fecha ? Util.diaMes(ent.fecha) : '') : ent.antes ? `Ya diste ${$peso(ent.antes)}` : inf.recuperaPrincipal > 0 ? 'Ya sin el reembolso' : '';
-    return `<div class="bal-linea bal-entrega"><div class="bal-row${ent.hecha ? ' saldada' : ''}"><span>${ent.hecha ? 'Entregado al Tesorero' : 'Entregar al Tesorero'}${sub ? `<span class="bal-aviso">${e(sub)}</span>` : ''}</span><b>${$peso(ent.monto)}</b></div>
+  function entregaFila(ent, inf, solo) {   // solo: la cifra ya está arriba, en grande
+    const sub = ent.hecha ? (ent.fecha ? Util.diaMes(ent.fecha) : '') : ent.antes ? `Ya diste ${$peso(ent.antes)}` : inf.recuperaPrincipal > 0 && !solo ? 'Ya sin el reembolso' : '';
+    return `<div class="bal-linea bal-entrega"><div class="bal-row${ent.hecha ? ' saldada' : ''}"><span>${ent.hecha ? 'Entregado al Tesorero' : 'Entregar al Tesorero'}${sub ? `<span class="bal-aviso">${e(sub)}</span>` : ''}</span>${solo ? '' : `<b>${$peso(ent.monto)}</b>`}</div>
       <button class="asis-pay entrega-pay${ent.hecha ? ' on' : ''}" data-act="toggle-entrega" data-estado="${ent.hecha ? 'ya' : 'debe'}" aria-pressed="${ent.hecha ? 'true' : 'false'}" aria-label="${ent.hecha ? 'Entregado al Tesorero, tocar para deshacer' : 'Marcar como entregado al Tesorero'}"><span class="circ">${ent.hecha ? icon('check', 'sm') : ''}</span></button></div>`;
+  }
+  // PRIMADA TERMINADA (dic 2026): cerrada y cobrada, lo que se viene a ver es el RESULTADO; los pagos y el reparto quedan en
+  // dos líneas. Si el Balance se abrió cobrando, la lista NO se cambia por esto hasta volver a entrar: se movería bajo el dedo.
+  function terminada(p, ui, inf) {
+    return !!p && p.estado === 'cerrada' && !inf.incompleta && !(inf.saldoPendiente > 0) && !(ui && (ui.pagoReciente || (ui.balOrden && ui.balOrden.id === p.id && ui.balOrden.cobrando)))
+      && p.asistencias.some(a => !S().esPrincipal(p, a) && S().totalAsistencia(p, a) > 0);
+  }
+  function lineaPlegada(act, abierto, t, sub) {
+    return `<button class="bal-gan" data-act="${act}" aria-expanded="${abierto ? 'true' : 'false'}"><span class="bal-gan-id"><span class="bal-gan-t">${t}</span><span class="bal-gan-sub">${sub}</span></span>${icon(abierto ? 'chevron-down' : 'chevron-right')}</button>`;
   }
   function balancePrimada(p, ui, enviar) {
     const sel = S();
@@ -1558,7 +1570,12 @@
           ${abierto ? desgloseHTML(p, a, 'bal-row', 'bal-desglose') : ''}
         </div>`;
       }).join('');
-      cobro = `${head}${enviar || ''}${breBLine}
+      if (terminada(p, ui, inf)) {
+        const ah = sel.asistenciasAhorradoras(p).length, ab = !!(ui && ui.pagosOpen);
+        cobro = `<div class="bal-hero solo"><div class="bal-label">Ganancia</div><div class="bal-amount entregado">${$peso(sel.ganancia(p))}</div>
+            <div class="bal-note">${ah ? `${ah} ${ah === 1 ? 'ahorrador' : 'ahorradores'} · ${$peso(sel.parteIgual(p))} cada uno` : 'Sin ahorradores'}</div>${ent ? entregaFila(ent, inf, true) : ''}</div>
+          ${enviar || ''}${lineaPlegada('toggle-pagos', ab, 'Pagos', 'Todos pagaron')}${ab ? `<div class="bal-lista">${lista}</div>` : ''}`;
+      } else cobro = `${head}${enviar || ''}${breBLine}
         <div class="bal-lista">${lista}</div>`;
     }
     return `<div class="bal-cuerpo">${cobro}${gananciaReparto(p, ui, inf)}</div>`;
@@ -1568,7 +1585,7 @@
   // está cerrada y cobrada (ahí el cobro terminó y lo que queda es entregar).
   function gananciaAbierta(p, ui, inf) {
     if (ui && ui.gananciaOpen != null) return !!ui.gananciaOpen;
-    return p.estado === 'cerrada' && !inf.incompleta && !(inf.saldoPendiente > 0);
+    return p.estado === 'cerrada' && !inf.incompleta && !(inf.saldoPendiente > 0) && !terminada(p, ui, inf);
   }
   function gananciaReparto(p, ui, inf) {
     const sel = S();
@@ -1597,6 +1614,7 @@
           ${nombres ? `<div class="bal-label">Reciben</div><div class="bal-rep-list">${nombres}</div>` : ''}
         </div>`;
     }
+    if (terminada(p, ui, inf)) return lineaPlegada('toggle-ganancia', abierto, 'Reparto', 'Cover, margen, reembolso y quiénes reciben') + det;
     return `<button class="bal-gan" data-act="toggle-ganancia" aria-expanded="${abierto ? 'true' : 'false'}">
         <span class="bal-gan-id"><span class="bal-gan-t">Ganancia y reparto</span><span class="bal-gan-sub">${sub}</span></span>
         <b class="bal-gan-v">${$peso(sel.ganancia(p))}</b><span class="acc-caret${abierto ? ' open' : ''}">${icon('chevron-down')}</span></button>${det}`;
@@ -2138,14 +2156,12 @@
     const err = (ui && ui.loginError) ? `<p class="login-err" role="alert">${e(ui.loginError)}</p>` : '';   // queda a la vista, no se va solo
     const cuerpo = enviado
       ? `<div class="login-sent">
-           <div class="login-emoji">📧</div>
-           <p>Código enviado a<br><b class="login-a">${e(email || 'tu correo')}</b></p>
+           <p>Lo mandamos a <b class="login-a">${e(email || 'tu correo')}</b></p>
            <input class="ti login-code" id="login-codigo" inputmode="numeric" autocomplete="one-time-code"
                   pattern="[0-9]*" maxlength="10" placeholder="Código" aria-label="Código del correo" value="${e((ui && ui.loginCodigo) || '')}">
            ${err}
            <button class="btn" data-act="login-verificar">Verificar</button>
-           <button class="btn ghost" data-act="login-reenviar">Pedir otro código</button>
-           <button class="add-link" data-act="login-reset">Otro correo</button>
+           <div class="login-mas"><button class="add-link" data-act="login-reenviar">Pedir otro código</button><button class="add-link" data-act="login-reset">Otro correo</button></div>
          </div>`
       : `<div class="login-form">
            <p class="muted small">${(ui && ui.loginMotivo)
@@ -2161,9 +2177,9 @@
             ? 'Escribí el código'
             : ((ui && ui.loginMotivo) ? 'Entrá para ' + e(ui.loginMotivo) : 'Entrar')}</div>
           <button class="gear" data-act="close-overlay" aria-label="Cerrar">${icon('x')}</button></div>
-        <div class="sheet-body">${cuerpo}
+        <div class="sheet-body">${cuerpo}${enviado ? '' : `
           <p class="login-legal muted small">Al entrar aceptás nuestra
-            <a href="privacy.html" target="_blank" rel="noopener">Política de Privacidad</a>.</p>
+            <a href="privacy.html" target="_blank" rel="noopener">Política de Privacidad</a>.</p>`}
         </div>
       </div>`;
   }

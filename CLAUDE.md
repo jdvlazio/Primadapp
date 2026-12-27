@@ -157,7 +157,7 @@ trigger. Vive en la misma base: no reemplaza una copia por fuera.
 (`data-id="${e(p.id)}"`). `tests/codigo-ajeno.js` lo comprueba en todas las pantallas: una hoja nueva se suma ahí.
 
 **Los correos son privados (23 dic 2026, `supabase/correos_privados.sql`, ya aplicado).** Cada quien lee solo su fila de `profiles`; el admin, todas. Antes
-cualquiera con sesión leía los de todos. "Quién apuntó" dice "Vos" / "Otra persona" (el admin ve el correo). Con la entrada abierta, "autenticado" NO es "de la familia".
+cualquiera con sesión leía los de todos. "Quién apuntó" dice "Vos" o nada (el admin ve el nombre, o el correo si no eligió quién es). Con la entrada abierta, "autenticado" NO es "de la familia".
 
 **Esquema — Opción C (híbrido relacional + JSONB).**
 - `personas` **relacional** (directorio mutable, referenciado por muchas primadas; sede de la INVARIANTE #1).
@@ -307,6 +307,8 @@ El JS vive en módulos separados. **Respetar la separación es la regla #1.**
     lista viva, que solo INFORMA (pagar es otro momento que consumir). Tocar el **nombre** abre el recibo
     (`toggle-recibo`, `ui.recibos`), nunca marca. El anfitrión está auto-saldado: sin check, con la columna vacía reservada
     (`.asis-pay-sp`). Pago reversible de un toque, avisa con la cifra.
+    **Primada terminada** (cerrada y cobrada, 27 dic 2026; `View.terminada`): primero la ganancia y cuánto recibe cada ahorrador; Pagos y Reparto, en dos líneas plegadas. Nunca cambia
+    a esa vista mientras el Balance siga abierto desde que alguien debía.
     ⚠️ **ORDEN ESTABLE:** UNA lista por **total DESCENDENTE**, que no depende de si pagó. Agrupar por estado de pago hacía
     que tres toques en el mismo punto marcaran a TRES PERSONAS DISTINTAS. **Nunca volver a agrupar por pago.** Y mientras el Balance está ABIERTO el orden queda
     CONGELADO (`ui.balOrden`, `View.ordenBalance`): un consumo de otro celular cambia la cifra, no el sitio; al cerrarlo se reordena. Además
