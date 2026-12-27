@@ -75,7 +75,7 @@
                authEstado: 'placeholder', editPersonaId: null, nuevaPersona: false,
                configSub: null, configPid: null, configProd: new Set(), pagarPid: null,
                ultFijo: null, ultNuevo: {}, apuntadores: {}, miUid: null, presentes: [],
-               primadaMenuId: null, ajustesSec: new Set(), pagadoCon: {}, recap: null, recapTras: null, loginEstado: 'form', loginEmail: '', statsAnio: null,
+               ajustesSec: new Set(), pagadoCon: {}, recap: null, recapTras: null, loginEstado: 'form', loginEmail: '', statsAnio: null,
                desdePrimadas: false, cuentaDesde: null, recapVisto: null };   // desdePrimadas: el detalle se abrió desde "Primadas" → vuelve ahí
   let sesionActiva = false;   // hay sesión Supabase (gate INVERTIDO: lectura sin sesión, escritura requiere login)
   let miEmail = null;         // email de la sesión (para presence "quién está apuntando")
@@ -148,7 +148,7 @@
   const coverListo = t => { t.value = t.defaultValue = coverDe(t); return t.value; };
   // Tras redibujar, el foco vuelve al mismo control (teclado y lectores de pantalla).
   function refoco(act) { const n = document.querySelector(`#overlay [data-act="${act}"]`); if (n) n.focus({ preventScroll: true }); }
-  function enfocar(id) { setTimeout(() => { const n = document.getElementById(id); if (n) n.focus(); }, 50); }
+  function enfocar(id) { setTimeout(() => { const n = document.getElementById(id); if (n) n.focus(); }, Math.max(50, View.subiendo() + 20)); }   // el teclado espera a que la hoja termine de subir
   // Marca o desmarca un pago. El último cierra la cuenta (lo decide el Store): devuelve la frase que lo dice en el aviso.
   // Deshacerlo acá mismo la reabre: un toque equivocado no puede dejar la cuenta cerrada.
   function pagar(id, pid, valor) {
@@ -495,7 +495,46 @@
       else if (ui.overlay) cerrarHoja();
       else subir();
     }
-    rerender();
+    rerender({ quieto: !!(ev && ev.hasUAVisualTransition) });   // el teléfono ya hizo su propia animación al deslizar el borde
+  }
+
+  // Bajar una hoja con el dedo = tocar su X (mismo camino: guarda lo pendiente y empareja "atrás"). Solo desde el título o con la
+  // hoja arriba del todo; si hay algo sin guardar, se resiste y vuelve.
+  function hojaConPendiente() {
+    const o = document.getElementById('overlay'), w = ui.wizard;
+    if (w && (w.paso !== 1 || w.principalId)) return true;
+    if (ui.overlay === 'ronda' && ui.ronda && ui.ronda.sel.size) return true;
+    return Array.from(o.querySelectorAll('input:not([data-ch]), textarea:not([data-ch])')).some(i => i.value !== i.defaultValue);
+  }
+  function onTouchStart(ev) {
+    const nodo = ev.target, o = document.getElementById('overlay');
+    if (ev.touches.length !== 1 || !nodo.closest || !o.contains(nodo)) return;
+    const hoja = nodo.closest('.sheet'), t0 = ev.touches[0];
+    if (!hoja || View.subiendo() || nodo.closest('input, select, textarea') || !o.querySelector('.sheet-head .gear')) return;
+    const enTitulo = !!nodo.closest('.sheet-head'), arriba = enTitulo || (View.rueda().scrollTop <= 0 && hoja.scrollTop <= 0);
+    let va = null, y = 0, antes = { y: t0.clientY, t: ev.timeStamp }, vel = 0;
+    const mover = e2 => {
+      const t = e2.touches[0], dy = t.clientY - t0.clientY, dx = Math.abs(t.clientX - t0.clientX);
+      if (e2.touches.length !== 1) { va = false; View.devolverHoja(); return; }
+      if (va === null) {
+        if (Math.abs(dy) < 7 && dx < 7) return;
+        va = arriba && dy > dx && e2.cancelable && !root.getSelection().toString();
+      }
+      if (!va) return;
+      e2.preventDefault();
+      y = Math.max(0, dy - 7) * (hojaConPendiente() ? .18 : 1);
+      const dt = e2.timeStamp - antes.t; if (dt > 0) vel = .5 * vel + .5 * (t.clientY - antes.y) / dt;
+      antes = { y: t.clientY, t: e2.timeStamp };
+      View.arrastrar(y);
+    };
+    const fin = e2 => {
+      nodo.removeEventListener('touchmove', mover); nodo.removeEventListener('touchend', fin); nodo.removeEventListener('touchcancel', fin);
+      if (!va) return;
+      const quieto = e2.timeStamp - antes.t > 90, x = o.querySelector('.sheet-head .gear');
+      if (e2.type === 'touchend' && x && !hojaConPendiente() && (y > 110 || (y > 30 && !quieto && vel > .5))) x.click(); else View.devolverHoja();
+    };
+    // En el nodo tocado, no en la hoja: si otro celular la redibuja a mitad del gesto, los eventos le siguen llegando a él.
+    nodo.addEventListener('touchmove', mover, { passive: false }); nodo.addEventListener('touchend', fin); nodo.addEventListener('touchcancel', fin);
   }
 
   // PRESENCE (Fase C): publica mi presencia en la primada ACTIVA y mantiene ui.presentes (los OTROS).
@@ -763,10 +802,12 @@
         if (i >= 0) w.invitar.splice(i, 1); else w.invitar.push(pid);
         rerender(); return;
       }
-      case 'wz-toggle-coorg': {
+      // El primero que se toca recibe los pagos; al quitarlo, pasa a recibirlos el siguiente.
+      case 'wz-org': {
         const w = ui.wizard; if (!w) return;
-        const i = w.coorg.indexOf(pid);
-        if (i >= 0) w.coorg.splice(i, 1); else w.coorg.push(pid);
+        const org = [w.principalId].concat(w.coorg).filter(Boolean), i = org.indexOf(pid);
+        if (i >= 0) org.splice(i, 1); else org.push(pid);
+        w.principalId = org.shift() || ''; w.coorg = org;
         rerender(); return;
       }
       // wzSync ANTES de mutar la lista: si no, el re-render reconstruye desde el modelo viejo y se
@@ -835,16 +876,16 @@
           ? '¿Cerrar la cuenta? Quedan ' + Util.peso(pend) + ' por cobrar — los pagos se siguen registrando.'
           : '¿Cerrar la cuenta?';
         if (!root.confirm || root.confirm(msg)) {
-          ui.autoCerrada = null; A.cerrarPrimada(id); resetBalancePanel(); ui.overlay = null; ui.primadaMenuId = null; View.toast('Cuenta cerrada'); rerender();
+          ui.autoCerrada = null; A.cerrarPrimada(id); resetBalancePanel(); ui.overlay = null; View.toast('Cuenta cerrada'); rerender();
         }
         return;
       }
-      case 'reabrir-primada':  ui.autoCerrada = null; A.reabrirPrimada(id); resetBalancePanel(); ui.overlay = null; ui.primadaMenuId = null; View.toast('Cuenta reabierta'); rerender(); return;
+      case 'reabrir-primada':  ui.autoCerrada = null; A.reabrirPrimada(id); resetBalancePanel(); ui.overlay = null; View.toast('Cuenta reabierta'); rerender(); return;
       case 'borrar-primada':
         const pB = (Store.select.state().primadas || []).find(x => x.id === id);
         const nB = pB ? String(pB.nombre || '').replace(/^primada\s+/i, '').trim() : '';
         if (!root.confirm || root.confirm((nB ? '¿Eliminar «' + nB + '»?' : '¿Eliminar esta primada?') + (backendOn() ? ' Se puede recuperar durante 30 días, al final de Primadas.' : ' Se pierden sus consumos y pagos. No se puede deshacer.'))) {
-          A.borrarPrimada(id); if (!Store.select.state().primadas.length) subir(); ui.overlay = null; ui.primadaMenuId = null; View.toast('Primada eliminada'); rerender(); cargarEliminadas(); return;
+          A.borrarPrimada(id); subir(); if (!Store.select.state().primadas.length) ui.view = 'home'; ui.overlay = null; ui.configSub = null; View.toast('Primada eliminada'); rerender(); cargarEliminadas(); return;
         }
         break;
       case 'recuperar-primada': {
@@ -856,8 +897,6 @@
         }).catch(() => { b.disabled = false; View.toast('No se pudo recuperar. Probá de nuevo', 'err'); });
         return;
       }
-      // "···" de una primada en el home → hoja con Cerrar/Reabrir/Eliminar (administrativas, sin swipe).
-      case 'primada-menu': ui.primadaMenuId = id; ui.overlay = 'primada-menu'; rerender(); return;
 
       // ----- asistencias -----
       // "+ Agregar" abre la hoja simple del directorio (overlay 'add-asis').
@@ -1213,10 +1252,6 @@
       ui.wizard.coorg = ui.wizard.coorg.filter(id => id !== ev.target.value);
       rerender(); return;
     }
-    if (ui.wizard && ev.target && ev.target.id === 'wz-coorg-add') {
-      if (ev.target.value && ui.wizard.coorg.indexOf(ev.target.value) < 0) ui.wizard.coorg.push(ev.target.value);
-      rerender(); return;
-    }
     const t = ev.target.closest('[data-ch]'); if (!t) return;
     // Todo data-ch es EDICIÓN (escritura): sin sesión, abre el login en vez de aplicar (gate invertido).
     if (backendOn() && !sesionActiva) { pedirLogin(null, null); return; }
@@ -1338,6 +1373,8 @@
 
   function init() {
     document.addEventListener('click', onClick);
+    document.getElementById('overlay').addEventListener('touchstart', onTouchStart, { passive: true });
+    document.getElementById('overlay').addEventListener('touchmove', () => {}, { passive: false });   // sin esto el navegador se queda con el gesto y no deja bajar la hoja
     // Tocar un precio lo selecciona: escribir lo REEMPLAZA (sobre un "3500" ya puesto, "4000" quedaba "35004000").
     document.addEventListener('focusin', (ev) => {
       const t = ev.target;

@@ -410,7 +410,8 @@
           <input class="ti" type="time" data-ch="hora-primada" data-id="${e(p.id)}" value="${e(p.hora || '')}" aria-label="Hora de la primada"></label>
       <label class="fld cfg-dir"><span>Dirección</span>
         <textarea class="ti" rows="2" data-ch="dir-primada" data-id="${e(p.id)}" maxlength="200"${ui && ui.authEstado === 'out' ? ' readonly data-act="poner-cita"' : ''} autocomplete="off" autocapitalize="words" placeholder="${p.conLugar && ui && ui.authEstado === 'out' ? 'Entrá para verla' : 'Calle, número y apartamento'}" aria-label="Dirección">${e(S().direccionDe(p))}</textarea></label>
-      <div class="cfg-hint">La dirección la ven quienes entraron con su correo y quienes reciban el mensaje del grupo. Se borra al día siguiente.</div>` : ''}`;
+      <div class="cfg-hint">La dirección la ven quienes entraron con su correo y quienes reciban el mensaje del grupo. Se borra al día siguiente.</div>` : ''}
+      ${ui && ui.admin ? `<button class="menu-item danger cfg-quitar" data-act="borrar-primada" data-id="${e(p.id)}">${icon('trash-2')}Eliminar esta primada</button>` : ''}`;
   }
   // Cualquier asistente puede ser anfitrión, también un invitado: recibe los pagos, pero no entra al reparto.
   function configAnfitrion(p) {
@@ -727,8 +728,8 @@
         ${prodIdInput('', '', 'id="pn-emoji"', 'id="pn-nombre"', false)}
         ${nombreProp('')}
         <div class="prod-new-bot">
-          <label class="prodrow-f"><span>costo</span><input class="ti num" id="pn-costo" type="number" min="0" step="500" inputmode="numeric" enterkeyhint="next" aria-label="Costo neto"></label>
-          <label class="prodrow-f"><span>venta</span><input class="ti num" id="pn-venta" type="number" min="0" step="500" inputmode="numeric" enterkeyhint="done" aria-label="Precio de venta"></label>
+          <label class="prodrow-f"><span>Costo</span><input class="ti num" id="pn-costo" type="number" min="0" step="500" inputmode="numeric" enterkeyhint="next" aria-label="Costo neto"></label>
+          <label class="prodrow-f"><span>Venta</span><input class="ti num" id="pn-venta" type="number" min="0" step="500" inputmode="numeric" enterkeyhint="done" aria-label="Precio de venta"></label>
         </div>
         ${margenNota('', '')}${precioPrevio('')}
         <button class="btn" data-act="add-producto" data-pid="${e(pid || '')}">${icon('plus-circle')}${nom ? `Agregar y apuntar 1 a ${e(nom)}` : 'Agregar'}</button>
@@ -959,8 +960,8 @@
       ${prodIdInput('', '', 'id="pn-emoji"', 'id="pn-nombre"', false)}
       ${nombreProp('')}
       <div class="prod-new-bot">
-        <label class="prodrow-f"><span>costo</span><input class="ti num" id="pn-costo" type="number" min="0" step="500" inputmode="numeric" enterkeyhint="next" aria-label="Costo neto"></label>
-        <label class="prodrow-f"><span>venta</span><input class="ti num" id="pn-venta" type="number" min="0" step="500" inputmode="numeric" enterkeyhint="done" aria-label="Precio de venta"></label>
+        <label class="prodrow-f"><span>Costo</span><input class="ti num" id="pn-costo" type="number" min="0" step="500" inputmode="numeric" enterkeyhint="next" aria-label="Costo neto"></label>
+        <label class="prodrow-f"><span>Venta</span><input class="ti num" id="pn-venta" type="number" min="0" step="500" inputmode="numeric" enterkeyhint="done" aria-label="Precio de venta"></label>
         <button class="mini" data-act="add-producto">${icon('plus-circle')}Agregar</button>
       </div>
       ${margenNota('', '')}${precioPrevio('')}
@@ -1022,8 +1023,10 @@
     const p = S().activePrimada();
     if (!p) return topbarHome(state, ui);
     const inc = S().primadaIncompleta(p) ? ' ' + badge('sin anfitrión', 'warn') : '';
+    // El día va debajo, una sola vez: en la que viene lo dice la tarjeta "Viernes 23 de enero".
+    const dia = p.fecha ? (S().preguntaVas(p) ? '' : rifaDiaLargo(p.fecha) + (String(p.fecha).slice(0, 4) !== Util.diaDeFiesta().slice(0, 4) ? ' de ' + String(p.fecha).slice(0, 4) : '')) : `${Util.monthName(p.mesContable)}, sin día`;
     return `<button class="topbar-back" data-act="volver-home" aria-label="Volver a ${ui.desdePrimadas ? 'primadas' : 'inicio'}">${icon('chevron-left')}<span>${ui.desdePrimadas ? 'Primadas' : 'Inicio'}</span></button>
-      <button class="topbar-name topbar-name-btn" data-act="open-config-primada" aria-label="Configurar ${e(nombreClaro(p))}${inc ? ', sin anfitrión' : ''}"><span class="topbar-name-row"><span class="topbar-name-txt">${e(nombreClaro(p))}</span>${icon('chevron-right', 'sm')}</span>${inc}</button>`;
+      <button class="topbar-name topbar-name-btn" data-act="open-config-primada" aria-label="Configurar ${e(enLista(p))}${inc ? ', sin anfitrión' : ''}"><span class="topbar-name-row"><span class="topbar-name-txt">${e(enLista(p))}</span>${icon('chevron-right', 'sm')}</span>${dia ? `<span class="topbar-dia">${e(dia)}</span>` : ''}${inc}</button>`;
   }
 
   /* ============================================================
@@ -1392,11 +1395,6 @@
     </div>`;
   }
 
-  // Botón "···" de opciones administrativas de una primada (Reabrir / Eliminar). Abre primadaMenuSheet.
-  function rowMenuBtn(p) {
-    return `<button class="row-menu" data-act="primada-menu" data-id="${e(p.id)}" aria-label="Opciones de ${e(primadaDe(p))}">${icon('more-vertical')}</button>`;
-  }
-
   // Fila de una primada en "Primadas": nombre / día y gente, y a la derecha la ganancia y lo que falte por entrar.
   function historialFila(p, ui) {
     const falta = S().enCobro(p) ? faltanDe(p) : 0, n = p.asistencias.length, haber = S().porHacer(p);
@@ -1404,26 +1402,8 @@
     return `<div class="hist-row">
       <button class="hist-fila" data-act="entrar-primada" data-id="${e(p.id)}" aria-label="Abrir ${e(primadaDe(p))}">
         <span class="hist-id"><span class="hist-name">${e(enLista(p))}</span><span class="hist-sub"><span class="hist-mes">${e(cuandoDe(p))}</span>${haber && !p.fecha ? '' : ` · ${haber ? (n === 1 ? 'va 1' : 'van ' + n) : n + (n === 1 ? ' persona' : ' personas')}`}</span></span>
-        <span class="hist-gan${haber && voy !== null ? ' ya' : ''}">${!haber ? $peso(S().ganancia(p)) : !p.fecha ? 'Sin día' : voy === 'va' ? 'Vas' : voy === 'no' ? 'No vas' : voy === null ? '¿Vas?' : 'Por venir'}${falta > 0 ? `<span class="faltan">faltan ${$peso(falta)}</span>` : ''}</span>
+        <span class="hist-gan${!haber ? '' : voy === null ? ' vas' : ' ya'}">${!haber ? $peso(S().ganancia(p)) : !p.fecha ? 'Sin día' : voy === 'va' ? 'Vas' : voy === 'no' ? 'No vas' : voy === null ? '¿Vas?' : 'Por venir'}${falta > 0 ? `<span class="faltan">faltan ${$peso(falta)}</span>` : ''}</span>
       </button>
-      ${rowMenuBtn(p)}
-    </div>`;
-  }
-
-  // Hoja "···" de una primada (desde el home): Reabrir (si cerrada) / Eliminar (con confirmación). Sin swipe.
-  function primadaMenuSheet(state, ui) {
-    const p = state.primadas.find(x => x.id === ui.primadaMenuId);
-    if (!p) return '';
-    const esActiva = p.id === state.activePrimadaId;
-    return `<div class="sheet">
-      <div class="sheet-head"><div class="sheet-title">${e(primadaDe(p))}</div>
-        <button class="gear" data-act="close-overlay" aria-label="Cerrar">${icon('x')}</button></div>
-      <div class="sheet-body menu-list">
-        ${p.estado === 'cerrada'
-          ? `<button class="menu-item" data-act="reabrir-primada" data-id="${e(p.id)}">${icon('rotate-ccw')}Reabrir</button>`
-          : `<button class="menu-item" data-act="cerrar-primada" data-id="${e(p.id)}">${icon('check')}Cerrar la cuenta</button>`}
-        ${ui.admin ? `<button class="menu-item danger" data-act="borrar-primada" data-id="${e(p.id)}" ${esActiva ? 'data-activa="1"' : ''}>${icon('trash-2')}Eliminar</button>` : ''}
-      </div>
     </div>`;
   }
 
@@ -1699,21 +1679,10 @@
      ui.wizard = { paso, principalId, coorg:[ids], productos:[...], fecha, mesContable }
      1) organizadores (principal ahorrador + co-organizadores) · 2) productos del evento · 3) fecha + mes
      ============================================================ */
+  // Todos los nombres a la vista. El PRIMERO que se toca es el anfitrión (recibe los pagos); los demás organizan con él.
   function wizardPaso1(state, w) {
-    const ahorradores = S().ahorradores().concat(S().state().personas.filter(x => x.estado !== 'ahorrador')).filter(x => !x.oculta);
-    const opcionPrincipal = ahorradores.length
-      ? `<select class="sel" id="wz-principal">
-           <option value="">—</option>
-           ${ahorradores.map(p => `<option value="${e(p.id)}" ${w.principalId === p.id ? 'selected' : ''}>${e(p.nombre)}</option>`).join('')}
-         </select>`
-      : `<div class="muted small">Sin ahorradores. <button class="link-inline" data-act="open-personas">Agregar en Personas</button></div>`;
-    // Co-organizadores: cualquier persona distinta del principal.
-    const coCands = S().personasVigentes().filter(p => p.id !== w.principalId);
-    // A la vista solo los ELEGIDOS; el resto en una lista. Con 26 personas en chips, "Siguiente" quedaba fuera de la pantalla.
-    const dentro = p => w.coorg.indexOf(p.id) >= 0;
-    const chips = coCands.filter(dentro).map(p => `<button class="chip on" data-act="wz-toggle-coorg" data-pid="${e(p.id)}" aria-label="Quitar a ${e(p.nombre)}">${e(p.nombre)}${icon('x', 'sm')}</button>`).join('');
-    const mas = `<select class="sel" id="wz-coorg-add"><option value="">Agregar a alguien</option>
-      ${coCands.filter(p => !dentro(p)).map(p => `<option value="${e(p.id)}">${e(p.nombre)}</option>`).join('')}</select>`;
+    const gente = S().personasVigentes(), org = [w.principalId].concat(w.coorg).filter(Boolean), anf = S().persona(w.principalId);
+    const chips = gente.map(p => { const on = org.includes(p.id); return `<button class="chip${on ? ' on' : ''}" data-act="wz-org" data-pid="${e(p.id)}" aria-pressed="${on}">${e(p.nombre)}</button>`; }).join('');
     // ATAJO "Como {la anterior}": casi toda primada repite la gente y los productos de la última.
     const ant = S().primadaAnterior();
     const como = ant && (ant.productos || []).length ? `<div class="wz-como">
@@ -1724,9 +1693,9 @@
       <div class="muted small wz-o">o empezá de cero</div>` : '';
     return `<div class="wz-step">
       ${como}
-      <label class="fld"><span>Anfitrión</span>${opcionPrincipal}</label>
-      <label class="fld"><span>¿Con quién organiza?</span>${mas}</label>
-      ${chips ? `<div class="chips wz-chips">${chips}</div>` : ''}
+      <div class="wz-title">¿Quién organiza?</div>
+      <div class="muted small wz-hint" aria-live="polite">${anf ? `${e(anf.nombre)} recibe los pagos` : 'Tocá primero a quien recibe los pagos'}</div>
+      ${chips ? `<div class="chips wz-chips wz-gente">${chips}</div>` : '<div class="muted small">Todavía no hay personas. <button class="link-inline" data-act="open-personas">Agregar en Personas</button></div>'}
     </div>`;
   }
 
@@ -1737,8 +1706,8 @@
       ${prodIdInput(prod.emoji, prod.nombre, `data-wz="emoji" data-i="${i}"`, `data-wz="nombre" data-i="${i}"`, !!prod.emojiManual)}
       ${nombreProp(prod.nombre)}
       <div class="wz-prodrow-bot">
-        <label class="prodrow-f"><span>costo</span><input class="ti num" type="number" min="0" step="500" inputmode="numeric" value="${prod.costoNeto}" data-wz="costoNeto" data-i="${i}"></label>
-        <label class="prodrow-f"><span>venta</span><input class="ti num" type="number" min="0" step="500" inputmode="numeric" value="${prod.precioVenta}" data-wz="precioVenta" data-i="${i}"></label>
+        <label class="prodrow-f"><span>Costo</span><input class="ti num" type="number" min="0" step="500" inputmode="numeric" value="${prod.costoNeto}" data-wz="costoNeto" data-i="${i}"></label>
+        <label class="prodrow-f"><span>Venta</span><input class="ti num" type="number" min="0" step="500" inputmode="numeric" value="${prod.precioVenta}" data-wz="precioVenta" data-i="${i}"></label>
         ${margenCorta(prod.costoNeto, prod.precioVenta)}
         <button class="xmini" data-act="wz-prod-remove" data-i="${i}" aria-label="quitar">${icon('trash-2', 'sm')}</button>
       </div>
@@ -1800,28 +1769,26 @@
     const w = ui.wizard;
     if (w.paso === 'rev') {
       return `<div class="sheet full wz">
-        <div class="sheet-head"><div class="wz-steps"></div>
+        <div class="sheet-head"><div class="sheet-title">Revisá y creá</div>
           <button class="gear" data-act="wz-cancelar" aria-label="Cerrar">${icon('x')}</button></div>
-        <div class="wz-title">Revisá y creá</div>
         <div class="sheet-body">${wizardRevisar(state, w)}</div>
         <div class="wz-nav"><button class="mini ghost" data-act="wz-atras">Atrás</button>
           <button class="btn" data-act="wz-crear">${icon('plus-circle')}Crear</button></div>
       </div>`;
     }
-    const titulos = ['Organizadores', 'Productos', 'Fecha'];
+    const titulos = ['¿Quién organiza?', '¿Qué se vende?', '¿Cuándo es?'];
     const cuerpo = w.paso === 1 ? wizardPaso1(state, w) : (w.paso === 2 ? wizardPaso2(state, w) : wizardPaso3(state, w));
-    const stepper = [1, 2, 3].map(n => `<span class="wz-dot ${n === w.paso ? 'on' : ''} ${n < w.paso ? 'done' : ''}">${n}</span>`).join('<span class="wz-line"></span>');
     const atras = w.paso > 1 ? `<button class="mini ghost" data-act="wz-atras">Atrás</button>` : `<button class="mini ghost" data-act="wz-cancelar">Cancelar</button>`;
     const adelante = w.paso < 3
       ? `<button class="btn" data-act="wz-siguiente">Siguiente</button>`
       : `<button class="btn" data-act="wz-crear">${icon('plus-circle')}Crear</button>`;
     return `<div class="sheet full wz${w.paso === 2 ? ' alto' : ''}">
       <div class="sheet-head">
-        <div class="wz-steps">${stepper}</div>
+        <div class="sheet-title">Nueva primada</div>
         <button class="gear" data-act="wz-cancelar" aria-label="Cerrar">${icon('x')}</button>
       </div>
-      <div class="wz-title">${e(titulos[w.paso - 1])}</div>
-      <div class="sheet-body">${cuerpo}</div>
+      <div class="wz-barra" role="img" aria-label="Paso ${w.paso} de 3">${[1, 2, 3].map(n => `<i${n <= w.paso ? ' class="on"' : ''}></i>`).join('')}</div>
+      <div class="sheet-body">${w.paso === 1 ? '' : `<div class="wz-title">${titulos[w.paso - 1]}</div>`}${cuerpo}</div>
       <div class="wz-nav">${atras}${adelante}</div>
     </div>`;
   }
@@ -1863,7 +1830,7 @@
       <div class="pf-pie"><a href="privacy.html" target="_blank" rel="noopener">Privacidad</a>${ui.sesion ? '<button data-act="borrar-mi-cuenta">Borrar mi cuenta</button>' : ''}<span class="pf-ver">Versión ${e(build)}</span></div>`);
   }
   // (LEGADO ELIMINADO) `primadaAdminFila` (Reabrir/Eliminar en la lista del gear › Calendario) se quitó:
-  // esas acciones viven ahora en el "···" por primada del HOME (`rowMenuBtn` → `primadaMenuSheet`).
+  // Cerrar y Reabrir viven al pie del Balance; Eliminar, en Configurar › Nombre y fecha (solo admins).
 
   /* ============================================================
      RENDER raíz: (state, ui) → DOM
@@ -1882,6 +1849,59 @@
     if (f && els.overlay.contains(f) && /^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName)) return true;
     return Array.from(els.overlay.querySelectorAll('input, textarea')).some(i => i.value !== i.defaultValue);
   }
+  /* ---------- MOVIMIENTO (dic 2026) ----------
+     Una primada entra desde la derecha y se va por ahí; las hojas suben y bajan. Todo con element.animate: no deja clases ni
+     `transform` puestos (romperían la fila pegada). Lo que sale es una COPIA sin ids ni acciones: la pantalla nueva ya está
+     lista debajo. Mientras algo se mueve no recibe toques (`pointerEvents` va en el cuadro y se quita solo). */
+  const CURVA = 'cubic-bezier(.32,.72,0,1)', ENTRA = 300, SUBE = 280, BAJA = 220, FONDO = a => `rgba(0,0,0,${a})`;
+  const seMueve = () => !!(els.screen.animate && !(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches) && document.visibilityState !== 'hidden');
+  const ahora = () => (root.performance ? performance.now() : Date.now());
+  let subeDesde = -1e9;
+  const subiendo = () => Math.max(0, SUBE - (ahora() - subeDesde));   // ms que le faltan a la hoja que está subiendo
+  function copia(nodo) {
+    const c = nodo.cloneNode(true);
+    [c].concat(Array.from(c.querySelectorAll('*'))).forEach(n => { ['id', 'data-act', 'data-ch', 'href', 'aria-modal', 'role'].forEach(a => n.removeAttribute(a)); });
+    c.setAttribute('aria-hidden', 'true'); c.inert = true; c.classList.add('copia');
+    return c;
+  }
+  const capaDe = o => { const c = copia(o); c.className = 'capa copia'; return c; };
+  const bajada = sh => { const m = /matrix\(([^)]+)\)/.exec(getComputedStyle(sh).transform); return m ? parseFloat(m[1].split(',')[5]) || 0 : 0; };
+  function deslizar(sc, vieja, y, atras) {
+    const r = sc.getBoundingClientRect();
+    Object.assign(vieja.style, { position: 'fixed', top: r.top + 'px', left: r.left + 'px', width: r.width + 'px', height: r.height + 'px', background: 'var(--paper)', zIndex: atras ? 3 : 1 });
+    sc.parentNode.appendChild(vieja); vieja.scrollTop = y;
+    const o = { duration: ENTRA, easing: CURVA }, der = 'translateX(100%)', izq = 'translateX(-24%)', q = 'none';
+    sc.animate([{ transform: atras ? izq : der, pointerEvents: q, position: 'relative', zIndex: 2, background: 'var(--paper)' }, { transform: 'none', pointerEvents: q, position: 'relative', zIndex: 2, background: 'var(--paper)' }], o);
+    const a = vieja.animate([{ transform: 'none' }, { transform: atras ? der : izq }], Object.assign({ fill: 'forwards' }, o));
+    a.onfinish = a.oncancel = () => vieja.remove(); setTimeout(() => vieja.remove(), ENTRA + 200);
+  }
+  function subirHoja() {
+    const sh = els.overlay.querySelector('.sheet'), falta = subiendo(); if (!sh || falta <= 0) return;
+    const o = { duration: SUBE, easing: CURVA };
+    [sh.animate([{ transform: 'translateY(100%)', pointerEvents: 'none' }, { transform: 'none', pointerEvents: 'none' }], o),
+      els.overlay.animate([{ backgroundColor: FONDO(0) }, { backgroundColor: FONDO(.55) }], o)].forEach(a => { a.currentTime = SUBE - falta; });
+  }
+  // `capa` = copia de la hoja que se va; `y` = cuánto la habían bajado ya con el dedo.
+  function bajarHoja(capa, y, scroll) {
+    const sh = capa.querySelector('.sheet'); document.body.appendChild(capa); sh.style.transform = ''; sh.scrollTop = scroll;
+    const o = { duration: BAJA, easing: 'cubic-bezier(.4,0,.8,.6)', fill: 'forwards' };
+    const a = sh.animate([{ transform: `translateY(${y}px)` }, { transform: 'translateY(105%)' }], o);
+    capa.animate([{ backgroundColor: FONDO(.55 * Math.max(.2, 1 - y / 600)) }, { backgroundColor: FONDO(0) }], o);
+    a.onfinish = a.oncancel = () => capa.remove(); setTimeout(() => capa.remove(), BAJA + 200);
+  }
+  // Con el dedo: la hoja lo sigue y el fondo se aclara. Soltar sin llegar la devuelve.
+  function arrastrar(y) {
+    const sh = els.overlay.querySelector('.sheet'); if (!sh) return;
+    sh.style.transform = y > 0 ? `translateY(${y}px)` : ''; els.overlay.style.backgroundColor = y > 0 ? FONDO(.55 * Math.max(.2, 1 - y / 600)) : '';
+  }
+  function devolverHoja() {
+    const sh = els.overlay.querySelector('.sheet'), y = sh ? bajada(sh) : 0; arrastrar(0);
+    if (sh && y && seMueve()) sh.animate([{ transform: `translateY(${y}px)` }, { transform: 'none' }], { duration: 200, easing: CURVA });
+  }
+
+  const NIVEL = { home: 0, primadas: 1, detalle: 2 };
+  // En el asistente se desliza el cuerpo (los botones quedan fijos abajo); en las demás, la hoja entera.
+  const rueda = () => els.overlay.querySelector('.sheet.wz .sheet-body') || els.overlay.querySelector('.sheet');
   let lastVista = null; const scrollDe = {};
   // opts.remoto: el cambio vino de otro celular → si la hoja está en uso no se redibuja (borraba lo que escribías).
   function render(state, ui, opts) {
@@ -1894,6 +1914,10 @@
 
     // 1) Topbar dinámica.
     const enPrimadas = ui.view === 'primadas' && !!state && state.primadas.length > 0;
+    const sc = document.querySelector('.app-scroll'), vista = enDetalle ? 'detalle' : enPrimadas ? 'primadas' : 'home', cambia = vista !== lastVista;
+    // Con una hoja que se cierra a la vez (crear, eliminar) solo se mueve la hoja.
+    const mueve = !!(sc && state && cambia && lastVista && !lastOverlayKey && !ui.recap && !(opts && opts.quieto) && seMueve());
+    const vieja = mueve ? copia(sc) : null, viejaY = mueve ? sc.scrollTop : 0;
     if (els.topbar) els.topbar.classList.toggle('det', !!(state && (enDetalle || enPrimadas)));   // detalle: el nombre va como título
     if (els.topbar) els.topbar.innerHTML = !state ? '' : (enDetalle ? topbarDetalle(state, ui) : enPrimadas ? topbarPrimadas() : topbarHome(state, ui));
 
@@ -1904,22 +1928,28 @@
     else if (enPrimadas) html = primadasBody(state, ui);
     else               html = homeBody(state, ui);
     // Cada pantalla conserva su sitio: al volver de una primada, "Primadas" sigue donde la dejaste.
-    const sc = document.querySelector('.app-scroll'), vista = enDetalle ? 'detalle' : enPrimadas ? 'primadas' : 'home', cambia = vista !== lastVista;
     if (sc && cambia && lastVista) scrollDe[lastVista] = sc.scrollTop;
     els.screen.innerHTML = html;
     if (sc && cambia && lastVista) sc.scrollTop = vista === 'detalle' || (vista === 'primadas' && lastVista === 'home') ? 0 : (scrollDe[vista] || 0);
+    if (mueve) deslizar(sc, vieja, viejaY, NIVEL[vista] < NIVEL[lastVista]);
     lastVista = vista;
 
     // 3) overlay: wizard (prioridad) · pantalla del engranaje (Personas / Primadas / Ajustes) · etc.
     // El re-render reescribe els.overlay.innerHTML → recrea el .sheet (el scroll vive ahí, overflow:auto) y
     // saltaría al TOPE en cada toggle interno (p.ej. desplegar una persona). PRESERVAMOS el scrollTop del
     // .sheet cuando seguimos en el MISMO overlay (mismo overlayKey); al cambiar de overlay/tab, arranca arriba.
-    const overlayKey = ui.wizard ? 'wizard' : (ui.overlay ? ui.overlay + (ui.overlay === 'config-primada' ? ':' + (ui.configSub || '') : ui.overlay === 'ajustes' ? ':' + (ui.perfilSec || '') + ':' + (ui.editPersonaId || '') : '') : null);
-    const prevSheet = els.overlay.querySelector('.sheet');
+    const overlayKey = ui.wizard ? 'wizard:' + ui.wizard.paso : (ui.overlay ? ui.overlay + (ui.overlay === 'config-primada' ? ':' + (ui.configSub || '') : ui.overlay === 'ajustes' ? ':' + (ui.perfilSec || '') + ':' + (ui.editPersonaId || '') : '') : null);
+    const prevSheet = rueda(), hojaAntes = els.overlay.querySelector('.sheet');
     const keepScroll = (prevSheet && overlayKey && overlayKey === lastOverlayKey) ? prevSheet.scrollTop : overlayKey === LISTA_PER && String(lastOverlayKey).startsWith(LISTA_PER) ? scrollPer : 0;
     if (prevSheet && lastOverlayKey === LISTA_PER) scrollPer = prevSheet.scrollTop;   // al volver de una persona, la lista sigue donde estaba
 
     if (opts && opts.remoto && overlayKey && overlayKey === lastOverlayKey && hojaEnUso()) return;
+    // La que se va: al cerrarla, o si la bajaron con el dedo y debajo quedaba otra.
+    const y0 = hojaAntes && !els.overlay.hidden && overlayKey !== lastOverlayKey && seMueve() ? bajada(hojaAntes) : 0;
+    const seVa = hojaAntes && !els.overlay.hidden && lastOverlayKey && (!overlayKey || (overlayKey !== lastOverlayKey && y0 > 20)) && !ui.recap && !(opts && opts.quieto) && seMueve() ? { capa: capaDe(els.overlay), y: y0, scroll: hojaAntes.scrollTop } : null;
+    const sigueY = hojaAntes && overlayKey === lastOverlayKey ? hojaAntes.style.transform : '';
+    if (overlayKey !== lastOverlayKey) els.overlay.style.backgroundColor = '';
+    if (overlayKey && !lastOverlayKey && !(opts && opts.quieto) && seMueve()) subeDesde = ahora(); else if (!overlayKey) subeDesde = -1e9;
 
     if (ui.wizard)                                              els.overlay.innerHTML = wizardSheet(state, ui);
     else if (ui.overlay === 'login')                           els.overlay.innerHTML = loginSheet(state, ui);
@@ -1934,7 +1964,6 @@
     else if (ui.overlay === 'stats')                           els.overlay.innerHTML = estadisticasSheet(state, ui);
     else if (ui.overlay === 'cuenta')                          els.overlay.innerHTML = cuentaSheet(state, ui);
     else if (ui.overlay === 'config-primada')                  els.overlay.innerHTML = configPrimadaSheet(state, ui);
-    else if (ui.overlay === 'primada-menu')                    els.overlay.innerHTML = primadaMenuSheet(state, ui);
     else if (ui.overlay === 'add-asis')                        els.overlay.innerHTML = addAsisSheet(state, ui);
     else if (ui.overlay === 'add-prod')                        els.overlay.innerHTML = addProdSheet(state, ui);
     else if (ui.overlay === 'llave')                           els.overlay.innerHTML = llaveSheet(state, ui);
@@ -1942,9 +1971,12 @@
     else if (ui.overlay === 'ajustes' || ui.overlay === 'personas') els.overlay.innerHTML = ajustesSheet(state, ui);
     else                                                        els.overlay.innerHTML = '';
 
-    if (keepScroll) { const ns = els.overlay.querySelector('.sheet'); if (ns) ns.scrollTop = keepScroll; }
+    if (keepScroll) { const ns = rueda(); if (ns) ns.scrollTop = keepScroll; }
+    if (sigueY) els.overlay.querySelector('.sheet').style.transform = sigueY;   // se redibujó con el dedo puesto
     lastOverlayKey = overlayKey;
     els.overlay.hidden = !(ui.wizard || ui.overlay);
+    if (seVa) bajarHoja(seVa.capa, seVa.y, seVa.scroll);
+    if (overlayKey) subirHoja();
     if (els.toast.classList.contains('show')) els.toast.classList.toggle('over-sheet', !els.overlay.hidden);   // un aviso que sigue a la vista no tapa el botón de la hoja recién abierta
     const titulo = els.overlay.querySelector('.sheet-title, .wz-title');   // el lector de pantalla anuncia qué hoja se abrió
     els.overlay.setAttribute('aria-label', titulo ? titulo.textContent.trim() : '');
@@ -2256,6 +2288,6 @@
     return Math.round(n.getBoundingClientRect().top - topAntes);
   }
 
-  root.View = { margenNota, margenCorta, primadaDe, textoAviso, ordenBalance, cobrarFilas, esMia, enVivoDe, gananciaAbierta, anclarNodo, cache, render, showAppChrome, renderSync, onSyncLento, balanceAbierto, asisAbierto, toast, shareInforme, informeTemplateHTML, acomodarInforme, flashConsumo, anclarFila, subirFicha, mostrarFicha, llaveDe };
+  root.View = { arrastrar, devolverHoja, subiendo, rueda, margenNota, margenCorta, primadaDe, textoAviso, ordenBalance, cobrarFilas, esMia, enVivoDe, gananciaAbierta, anclarNodo, cache, render, showAppChrome, renderSync, onSyncLento, balanceAbierto, asisAbierto, toast, shareInforme, informeTemplateHTML, acomodarInforme, flashConsumo, anclarFila, subirFicha, mostrarFicha, llaveDe };
   if (typeof module !== 'undefined' && module.exports) module.exports = { View: root.View };
 })(typeof window !== 'undefined' ? window : globalThis);

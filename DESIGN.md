@@ -72,7 +72,7 @@ Valores resueltos, extraídos de `:root` en `index.html`. **Son la única fuente
 | `--red-deep` | `#14b8a6` | Teal de énfasis (hover, monto de ganancia) |
 | `--pos` (alias `--green`) | `#4DD9A0` | **Pagó / éxito puntual** — texto (check de pago, toast saldado) |
 | `--pos-bg` | `#103028` | Pagó / positivo — fondo |
-| `--amber` | `#e0b341` | **Pendiente / en proceso** — por cobrar, los que deben, abierta sin actividad (`.dot.idle`), incompleta, "Próximamente" |
+| `--amber` | `#e0b341` | **Pendiente / en proceso** — por cobrar, los que deben, abierta sin actividad, incompleta, "Próximamente" |
 | `--alert` | `#F08C8C` | **Destructivo / error** — botón borrar, error de sync. **NO** para deuda (eso es ámbar) |
 | `--alert-bg` | `#3a1818` | Destructivo / error — fondo |
 
@@ -86,7 +86,7 @@ salmón). El **copy** debe coincidir con el registro del color (ver "Voz y tono"
 |---|---|---|---|---|
 | **Resuelto / definitivo** | `--accent` (teal) | cerrado, primario, valor logrado | Ganancia, "Entregado", activo, principal, acción primaria, el **✓** de quien pagó | afirmativo, en pasado/presente |
 | **Éxito puntual** | `--pos` (verde) | confirmación de una acción que acaba de salir bien | check de pago, toast "✓ saldado" | celebratorio, breve |
-| **Pendiente / en proceso** | `--amber` (ámbar) | algo abierto que **falta resolver** — **normal y esperado**, NI error NI urgencia | **Por cobrar** (héroe), **abierta sin actividad** (`.dot.idle`), **incompleta / "Próximamente"** (`.badge.warn`) | **neutral y prospectivo** ("Por cobrar", "Falta principal") — **nunca** alarmista |
+| **Pendiente / en proceso** | `--amber` (ámbar) | algo abierto que **falta resolver** — **normal y esperado**, NI error NI urgencia | **Por cobrar** (héroe), **abierta sin actividad**, **incompleta / "Próximamente"** (`.badge.warn`) | **neutral y prospectivo** ("Por cobrar", "Falta principal") — **nunca** alarmista |
 | **Destructivo / error** | `--alert` (salmón) | acción irreversible o fallo real — **STOP** | Borrar (`.mini.danger`, `.danger-sub`), (el aviso de señal NO: es ámbar, `.sync-linea`) | de advertencia, confirmación explícita |
 
 **Por qué la deuda es ÁMBAR y no salmón** (decisión ratificada): cobrar es un **proceso normal en curso**, no un
@@ -257,7 +257,7 @@ Título de sección + acción en la misma línea, separada del resto por **espac
 | Clase | Propiedades canónicas |
 |---|---|
 | `.sec-head` | `display:flex; align-items:center; justify-content:space-between; gap:var(--space-3); margin-bottom:var(--space-3)` |
-| `.h2` (título) | **terciario**: `font-size:13px; font-weight:700; text-transform:uppercase; letter-spacing:.1em; color:var(--ink-soft)`. Patrón de texto: sustantivo + conteo — `Asistentes (3)` |
+| `.h2` (título) | **título pequeño, uno solo en toda la app** (27 dic 2026): `font-size:14px; font-weight:600; letter-spacing:0; color:var(--ink-soft)`, sin mayúsculas. Lo comparten `.home-sub`, `.grp-titulo`, `.pf-s`, `.sub`, `.fld` y `.prodrow-f`: una sola regla al final del CSS |
 | `.add-link` (acción texto) | `color:var(--accent); font-weight:700; font-size:14px; background:transparent; border:none; min-height:var(--tap-sec)` + ícono `plus-circle` |
 | `.icon-btn` (acción ícono) | `width/height:var(--tap-sec); background:transparent; border:none; color:var(--ink-soft)`; hover → `--accent` |
 | Separación entre secciones | **`--space-5`** (margin). **Nunca** `border-bottom` ni `dashed` |
@@ -278,7 +278,7 @@ El input **sí** lleva borde: es la affordance del control, no una caja decorati
 | `.ti[type=date]` / `.ti[type=month]` | **`appearance:none; text-align:left`** — en iOS el control nativo rendea más alto que el `min-height` y centrado (parece un botón grande); esto lo ciñe al alto del `.ti` y lo alinea como campo. El picker nativo sigue abriéndose al tocar |
 | `.sel` (select) | igual al `.ti` (`border:1px`) + chevron-down de Lucide (`appearance:none` + background data-URI), una sola flecha como el caret de fila |
 | `input` de número y de mes | sin flechitas ni ícono de calendario del navegador (dic 2026); el mes usa el mismo chevron de `.sel` |
-| `.fld` (etiqueta de campo) | `font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--ink-soft)` + gap al control. **Secciones de un sheet separadas por aire (`.cfg-sec`), no por divisores** |
+| `.fld` (etiqueta de campo) | el título pequeño de §2.2 + gap al control. **Secciones de una hoja separadas por aire, no por divisores** |
 | `.stepper` / `.step` (±) · `.mini` (botón chico) | borde **`1px solid var(--line)`** (afinado de 2px → 1px en la pasada de liviandad) |
 | **Quitar inline** (`.xmini` + `trash-2`) | **ícono discreto sin caja**, `color:var(--alert)` (destructivo), toque mínimo 36×36 al crear una primada. **No** un botón con borde/caja roja |
 
@@ -303,6 +303,13 @@ Pantallas secundarias (Personas, Perfil, wizard) entran como sheet desde abajo.
 | `.sheet.full` | `min-height:0` — **se AJUSTA AL CONTENIDO** (bottom-sheet que abraza su alto). **No** se fuerza a llenar la pantalla; si el contenido supera `max-height:92vh`, scrollea adentro. Una hoja corta (p. ej. el selector con pocas primadas) queda pegada abajo, ocupando solo lo necesario |
 | `.sheet-head` | título (`.sheet-title`, 800/22px) + cerrar (`x`); `margin-bottom:var(--space-5)` |
 
+### 2.5.1 · Movimiento (✅ CANÓNICO · 27 dic 2026)
+Una sola curva, `cubic-bezier(.32,.72,0,1)`. Pantallas de lado en 300 ms (la de abajo se corre 24 %); hojas de abajo hacia arriba en 280 y de vuelta en 220. Bajan con el dedo desde el título o con la hoja arriba del todo:
+cierran a los 110px o con un gesto rápido, y con algo sin guardar se resisten. Nada se mueve al apuntar ni al redibujar. Con "reducir movimiento", sin animación.
+
+**Encabezado del detalle:** los nombres y debajo el día ("Sábado 19 de diciembre", 14px `--ink-soft`), nunca repetido con la tarjeta del día.
+**Cifras grandes:** números proporcionales; las columnas de montos siguen con `tabular-nums`.
+
 ### 2.6 · Estado vacío (✅ CANÓNICO)
 
 | Clase | Propiedades canónicas |
@@ -314,7 +321,7 @@ reemplazar por `.empty-soft`.
 
 ### 2.7 · Estado (abierta / cerrada) (✅ CANÓNICO)
 
-Estado de una primada = **punto de color** (`.dot` / `.dot.closed`) + texto (`.estado-tag`).
+Estado de una primada = **punto de color** (`.dot`) + texto (`.estado-tag`).
 **No** un badge con borde. Abierta → `--pos`; cerrada → `--ink-soft`. Mismo patrón en el
 detalle (`.prm-meta`) y en el historial (`.estado-tag`).
 
@@ -361,7 +368,7 @@ solo **dónde** se editan (rol → creación; exoneración → Agregar; identida
 del tipo "Activados · Apagar".** Subtítulo "La Primada" (`.pf-s`) con Personas y Cover, solo para quien puede editarlos. "Cerrar sesión" en teal; al pie, a 13px y atenuado, Privacidad y Borrar
 mi cuenta. Lo que tiene detalle (Llave, Personas, Cover) ocupa la hoja con "‹ Perfil" arriba. Sin líneas divisorias. Las iniciales del botón van a 15px en teal; sin nombre elegido, una silueta.
 
-**Reabrir / Eliminar una primada** ya no viven en un calendario: están en el **"···" por primada del HOME**
+**Reabrir / Eliminar una primada** ya no viven en un calendario: Reabrir está al pie del Balance y Eliminar en Configurar › Nombre, fecha y lugar
 (`rowMenuBtn` → `primadaMenuSheet`, §2.11) — Reabrir (si cerrada) / Eliminar (confirmación).
 
 ### 2.9 · Directorio Personas — LISTA COMPACTA + editar ENFOCADO (✅ CANÓNICO)
@@ -436,7 +443,7 @@ año (la misma cifra de Estadísticas: solo cerradas, y dice cuál falta cerrar)
 
 **Cada correo es una persona:** "¿Quién sos?" se pregunta una sola vez, al entrar, y se confirma con el nombre. No hay "Cambiar" en ninguna parte.
 
-**"···" por primada** (`primada-menu` → `primadaMenuSheet`): **Reabrir** (si cerrada) / **Eliminar** (confirmación, sin swipe).
+La fila de Primadas no lleva "···" (27 dic 2026): todas las cifras terminan en el mismo borde. Ganancia en `--ink`; el color queda para "¿Vas?" (acento) y "faltan" (ámbar).
 
 **Estado vacío** (0 primadas): "Tu primera primada" + texto que orienta al **"+"** de la topbar.
 
@@ -587,8 +594,8 @@ sostienen el peso/tamaño/aire, no las cajas.
 | Rol | Color | Peso | Tamaño | Dónde |
 |---|---|---|---|---|
 | **Primario** | `--ink` (#e2eeec) | 700 | 15px fila · 22px título primada · 14px monto | nombre de persona, monto/total, nombre de primada |
-| **Secundario** | `--ink-soft` (#8aa3a0) | 400 | **13px** (piso; 12px solo en etiquetas en MAYÚSCULA, 11px en las del formulario de producto) | rol (Ahorrador/Invitado), meta (fecha, mes), cover, unidad del monto |
-| **Terciario** (sección) | `--ink-soft` | 700 | 13px + `uppercase` + `letter-spacing:.1em` | títulos `.h2` (ASISTENTES, PRODUCTOS) |
+| **Secundario** | `--ink-soft` (#8aa3a0) | 400 | **13px** (piso) | rol (Ahorrador/Invitado), meta (fecha, mes), cover, unidad del monto |
+| **Terciario** (sección) | `--ink-soft` | 600 | 14px, sin mayúsculas ni espaciado | título pequeño (Asistentes, Productos) |
 | **Display** | `--ink` | 800 | 22–40px | wordmark, `.sheet-title`, `.wz-title` |
 
 Roles **semánticos** (sobreescriben el color, no el peso/tamaño):
@@ -609,7 +616,6 @@ La capitalización se decide por **ROL del texto**, no por capricho. Cuatro cate
 
 | Categoría | Regla | Cuándo | Ejemplos |
 |---|---|---|---|
-| **MAYÚSCULA** (vía CSS `text-transform`) | TODO MAYÚSCULAS | títulos de sección (`.h2`, `.fld`), etiquetas de campo | ASISTENTES · PRODUCTOS · AHORRADOR (campo) |
 | **Title Case** | Cada Palabra | nombres propios y términos del glosario, tabs, nombres de persona/primada | Balance · Primadas · Fondo · Principal · Cover · Tesorero · Primada Juan |
 | **Sentence case** | Solo la primera | acciones/botones, estados vacíos, toasts, confirmaciones, hints | Crear primada · Agregar · Sin asistentes · Primada creada · ¿Borrar la primada? |
 | **minúscula** | todo minúscula | fragmentos que se concatenan en una oración | · del principal · sin principal |
@@ -617,8 +623,7 @@ La capitalización se decide por **ROL del texto**, no por capricho. Cuatro cate
 Reglas de borde:
 - **Etiqueta de rol del asistente** (Ahorrador / Invitado / Principal) → **Title Case**, una
   palabra. Render como **etiqueta tenue en texto** (§2.1), la string conserva su capitalización.
-- **Títulos de sección** se guardan en Sentence/Title en la string; el **`uppercase` lo aplica
-  el CSS** (`.h2`). No escribir la string en mayúsculas a mano.
+- **Títulos de sección** van en Sentence case, en la string y en pantalla.
 - **Glosario** (§7) → siempre el mismo término, en Title Case cuando es nombre propio del dominio.
 - **Nombres de PRODUCTO → Title Case obligatorio (regla enforced en datos).** El usuario teclea como sea;
   `Util.titleCase` normaliza al guardar ("club colombia" → **"Club Colombia"**, "postre vainilla" → **"Postre

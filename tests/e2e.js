@@ -984,22 +984,22 @@ const primadasAntes = st().primadas.length;
 irHome();
 check('Home: "+" Nueva primada en la topbar', !!q('#topbar [data-act="new-primada"]'));
 click('[data-act="new-primada"]');                          // abre el wizard
-check('Wizard abierto (paso 1, overlay visible)', !q('#overlay').hidden && /wz-title">Organizadores/.test(q('#overlay').innerHTML));
+check('Wizard abierto (paso 1, overlay visible)', !q('#overlay').hidden && /¿Quién organiza\?/.test(q('#overlay').innerHTML));
 check('Aún no se creó la primada (solo abrió el wizard)', st().primadas.length === primadasAntes);
 // intentar avanzar sin principal → bloquea
 click('[data-act="wz-siguiente"]');
-check('Paso 1 sin principal NO avanza', /wz-title">Organizadores/.test(q('#overlay').innerHTML));
+check('Paso 1 sin principal NO avanza', /¿Quién organiza\?/.test(q('#overlay').innerHTML));
 // elegir principal (Ana, ahorradora) + un co-organizador (Beto)
-setVal('#wz-principal', ana.id);
-check('Beto está en la lista de con quién organiza; Ana (la anfitriona) no', !!q(`#wz-coorg-add option[value="${beto.id}"]`) && !q(`#wz-coorg-add option[value="${ana.id}"]`));
-check('Nadie elegido → sin botones de personas', !q('[data-act="wz-toggle-coorg"]'));
-setVal('#wz-coorg-add', beto.id);
-check('Elegido: queda a la vista y sale de la lista', !!q(`[data-act="wz-toggle-coorg"][data-pid="${beto.id}"]`) && !q(`#wz-coorg-add option[value="${beto.id}"]`));
-click(`[data-act="wz-toggle-coorg"][data-pid="${beto.id}"]`);
-check('Tocarlo lo quita y vuelve a la lista', !q('[data-act="wz-toggle-coorg"]') && !!q(`#wz-coorg-add option[value="${beto.id}"]`));
-setVal('#wz-coorg-add', beto.id);
+const toca = id => click(`[data-act="wz-org"][data-pid="${id}"]`), wz = () => window.Controller._ui.wizard;
+check('Paso 1: todos los nombres a la vista, sin listas desplegables', q('#overlay').querySelectorAll('[data-act="wz-org"]').length === Store.select.personasVigentes().length && !q('#overlay select'));
+check('Dice que el primero recibe los pagos', /Tocá primero a quien recibe los pagos/.test(q('#overlay').textContent));
+toca(beto.id); check('El primero que se toca es el anfitrión', wz().principalId === beto.id && new RegExp(beto.nombre + ' recibe los pagos').test(q('#overlay').textContent));
+toca(ana.id); check('El segundo organiza con él', wz().principalId === beto.id && wz().coorg.join() === ana.id);
+toca(beto.id); check('Quitar al anfitrión: pasa a serlo el siguiente', wz().principalId === ana.id && !wz().coorg.length);
+toca(ana.id); check('Sin nadie: vuelve a pedirlo', !wz().principalId && !q('[data-act="wz-org"].on')); toca(ana.id);
+toca(beto.id);
 click('[data-act="wz-siguiente"]');                         // → paso 2
-check('Avanzó al paso 2 (productos)', /wz-title">Productos/.test(q('#overlay').innerHTML));
+check('Avanzó al paso 2 (productos)', /¿Qué se vende\?/.test(q('#overlay').innerHTML));
 // quitar todos los productos y agregar uno desde cero
 let nProd = qa('[data-act="wz-prod-remove"]').length;
 for (let i = 0; i < nProd; i++) click('[data-act="wz-prod-remove"]');
@@ -1049,7 +1049,7 @@ setVal('[data-wz="emoji"][data-i="0"]', '🍹');
 setVal('[data-wz="costoNeto"][data-i="0"]', '4000');
 setVal('[data-wz="precioVenta"][data-i="0"]', '12000');
 click('[data-act="wz-siguiente"]');                         // → paso 3
-check('Avanzó al paso 3 (Fecha: mes + día opcional)', /wz-title">Fecha/.test(q('#overlay').innerHTML) && !!q('#wz-mes') && !!q('#wz-dia'));
+check('Avanzó al paso 3 (Fecha: mes + día opcional)', /¿Cuándo es\?/.test(q('#overlay').innerHTML) && !!q('#wz-mes') && !!q('#wz-dia'));
 setVal('#wz-mes', '2026-06');
 setVal('#wz-dia', '15');
 click('[data-act="wz-crear"]');                             // crear
@@ -1124,30 +1124,17 @@ section('Home "···": Reabrir (si cerrada) / Eliminar (con confirmación), sin
 const idMenu = Store.actions.createPrimada({ principalId: ana.id, organizadores: [ana.id], mesContable: '2026-08', fecha: '2026-08-03' });
 Store.actions.cerrarPrimada(idMenu);
 irPrimadas();
-check('Primadas: la fila tiene "···" de opciones', !!q(`[data-act="primada-menu"][data-id="${idMenu}"]`));
-click(`[data-act="primada-menu"][data-id="${idMenu}"]`);
-check('Menú "···" abierto (hoja con la primada)', !q('#overlay').hidden && /menu-list/.test(q('#overlay').innerHTML));
-check('Cerrada → ofrece Reabrir', !!q(`[data-act="reabrir-primada"][data-id="${idMenu}"]`));
-check('Ofrece Eliminar', !!q(`[data-act="borrar-primada"][data-id="${idMenu}"]`));
+check('Primadas: la fila ya no lleva "···"', !q('.row-menu') && !q('[data-act="primada-menu"]'));
+const aConfig = () => { entrarDetalle(idMenu); click('[data-act="open-config-primada"]'); check('Nada que borre en la primera pantalla de Configurar', !q('#overlay [data-act="borrar-primada"]')); click('[data-act="config-sub"][data-sub="nombre"]'); };
+entrarDetalle(idMenu);
+check('Cerrada → se reabre desde adentro', !!q(`[data-act="reabrir-primada"][data-id="${idMenu}"]`));
 click(`[data-act="reabrir-primada"][data-id="${idMenu}"]`);
-eq('Reabrir desde el "···" → abierta', st().primadas.find(p => p.id === idMenu).estado, 'abierta');
-check('Menú se cerró tras reabrir', q('#overlay').hidden);
-// Abierta → el "···" ya NO ofrece Reabrir (solo Eliminar).
-click(`[data-act="primada-menu"][data-id="${idMenu}"]`);
-check('Abierta → "···" sin Reabrir', !q(`[data-act="reabrir-primada"][data-id="${idMenu}"]`));
-// INVARIANTE #4: cerrar CONGELA la cuenta pero sigue aceptando pagos → cerrar con deuda pendiente es VÁLIDO.
-// Por eso el "···" ofrece "Cerrar primada" siempre que esté abierta (el banner "Todos pagaron" es solo el atajo).
-check('Abierta → "···" ofrece Cerrar primada', !!q(`[data-act="cerrar-primada"][data-id="${idMenu}"]`));
-click(`[data-act="cerrar-primada"][data-id="${idMenu}"]`);   // confirm() stubbeado a true
-eq('Cerrar desde el "···" → cerrada', st().primadas.find(p => p.id === idMenu).estado, 'cerrada');
-check('Menú se cerró tras cerrar', q('#overlay').hidden);
-// Reabrir para dejar el estado como lo esperaba el resto de la sección.
-click(`[data-act="primada-menu"][data-id="${idMenu}"]`);
-click(`[data-act="reabrir-primada"][data-id="${idMenu}"]`);
-click(`[data-act="primada-menu"][data-id="${idMenu}"]`);
+eq('Reabrir → abierta', st().primadas.find(p => p.id === idMenu).estado, 'abierta');
+irHome(); aConfig();
+check('Eliminar vive en Nombre y fecha', !!q(`#overlay [data-act="borrar-primada"][data-id="${idMenu}"]`));
 {
   const ui = window.Controller._ui, pinta = () => window.View.render(st(), ui); ui.admin = false; pinta();
-  check('Quien no administra no ve Eliminar', !q('[data-act="borrar-primada"]') && !!q('[data-act="cerrar-primada"]'));
+  check('Quien no administra no ve Eliminar', !q('[data-act="borrar-primada"]') && !!q('#overlay [data-ch="mes-primada"]'));
   const ov = ui.overlay; ui.overlay = null; ui.eliminadas = [{ id: 7, nombre: 'Ana', fecha: '2026-08-03', mesContable: '2026-08', cuando: new Date().toISOString(), asistencias: [] }]; pinta();
   check('…ni lo eliminado', !q('.prims-elim')); ui.admin = true; pinta();
   check('Quien administra sí, con Recuperar', /3 ago · eliminada hoy/.test(q('.prims-elim').textContent) && !!q('[data-act="recuperar-primada"][data-id="7"]'));
@@ -1413,7 +1400,7 @@ section('Detalle: el nombre de la primada configura; el engranaje es solo de Aju
 {
   const pa = Store.select.activePrimada(); entrarDetalle(pa.id);
   const nb = q('#topbar .topbar-name-btn[data-act="open-config-primada"]');
-  check('El nombre es el botón de configurar', !!nb && nb.textContent.includes(pa.nombre.replace(/^primada\s+/i, '')));
+  check('El nombre es el botón de configurar', !!nb && nb.textContent.includes(window.View.primadaDe(pa, true)));
   check('Sin engranaje en la topbar del detalle', !q('#topbar .gear'));
   click(nb); check('Abre la hoja de la primada', !!q('#overlay .sheet'));
   click('[data-act="close-overlay"]'); irHome();

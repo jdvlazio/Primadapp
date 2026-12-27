@@ -331,6 +331,7 @@ test.describe('Ajustes: productos en Configurar + tabbar fija', () => {
     const estados = () => page.evaluate(() => window.Store.select.activePrimada().asistencias.map(a => a.estadoEnEseMomento).join());
     const antes = await estados();
     await abrirConfig(page);
+    await page.waitForTimeout(400);                                // que termine de subir la hoja
     const n = await page.locator('.overlay [data-act="config-persona"]').count();
     let probadas = 0;
     for (let i = 0; i < n; i++) {
@@ -457,12 +458,8 @@ test.describe('Home lista→detalle + nombre automático', () => {
     await sembrarPersonas(page, [{ nombre: 'Ana López', estado: 'ahorrador' }, { nombre: 'Beto', estado: 'invitado' }]);
     await page.click('#topbar [data-act="new-primada"]');
     await page.waitForSelector('.wz');
-    await page.evaluate((n) => {
-      const sel = document.getElementById('wz-principal');
-      const opt = [...sel.options].find(o => o.textContent.includes(n));
-      sel.value = opt.value; sel.dispatchEvent(new Event('change', { bubbles: true }));
-    }, 'Ana');
-    await page.selectOption('#wz-coorg-add', { label: 'Beto' });
+    await page.locator('[data-act="wz-org"]', { hasText: 'Ana' }).click();
+    await page.locator('[data-act="wz-org"]', { hasText: 'Beto' }).click();
     await page.waitForTimeout(360);
     await page.click('[data-act="wz-siguiente"]');   // 1→2
     await page.waitForTimeout(360);
@@ -527,27 +524,26 @@ test.describe('Pagar (binario) + llave Bre-B', () => {
 // ─────────────────────────────────────────────────────────────────────────────
 // 7 · HOME "···": Reabrir / Eliminar una primada (Fase 4)
 // ─────────────────────────────────────────────────────────────────────────────
-test.describe('Home "···": Reabrir / Eliminar', () => {
-  test('H1 — el "···" del home ofrece Reabrir (cerrada) y Eliminar; ambos cierran el menú', async ({ page }) => {
-    page.on('dialog', d => d.accept());   // confirmar el "¿Borrar la primada?"
+test.describe('Reabrir y eliminar, desde adentro de la primada', () => {
+  test('H1 — sin "···" en la lista: Reabrir en el Balance, Eliminar en Configurar › Nombre y fecha', async ({ page }) => {
+    page.on('dialog', d => d.accept());
     await abrirApp(page);
     await sembrarPersonas(page, [{ nombre: 'Ana', estado: 'ahorrador' }]);
     await crearPrimada(page, 'Ana');
     const id = await page.evaluate(() => window.Store.select.state().activePrimadaId);
     await page.evaluate((x) => window.Store.actions.cerrarPrimada(x), id);
     await irPrimadas(page);
-    // La fila (cerrada) lleva "···".
-    await page.click(`[data-act="primada-menu"][data-id="${id}"]`);
-    await expect(page.locator('.overlay .menu-list')).toBeVisible();
-    await expect(page.locator(`.overlay [data-act="reabrir-primada"][data-id="${id}"]`)).toBeVisible();
-    await page.click(`.overlay [data-act="reabrir-primada"][data-id="${id}"]`);
-    await expect(page.locator('.overlay')).toBeHidden();
+    await expect(page.locator('.row-menu')).toHaveCount(0);
+    await page.click(`.hist-fila[data-id="${id}"]`);
+    await page.click(`[data-act="reabrir-primada"][data-id="${id}"]`);
     expect(await page.evaluate((x) => window.Store.select.state().primadas.find(p => p.id === x).estado, id)).toBe('abierta');
-    // Abierta → "···" sin Reabrir; Eliminar borra y cierra.
-    await page.click(`[data-act="primada-menu"][data-id="${id}"]`);
-    await expect(page.locator(`.overlay [data-act="reabrir-primada"]`)).toHaveCount(0);
-    await page.click(`.overlay [data-act="borrar-primada"][data-id="${id}"]`);
-    await expect(page.locator('.overlay')).toBeHidden();
-    expect(await page.evaluate(() => window.Store.select.state().primadas.length)).toBe(0);
+    await page.waitForTimeout(360);
+    await page.click('[data-act="open-config-primada"]');
+    await expect(page.locator('#overlay [data-act="borrar-primada"]')).toHaveCount(0);
+    await page.click('#overlay [data-sub="nombre"]');
+    await page.waitForTimeout(360);
+    await page.click(`#overlay [data-act="borrar-primada"][data-id="${id}"]`);
+    await expect(page.locator('#overlay')).toBeHidden();
+    expect(await page.evaluate(() => [window.Store.select.state().primadas.length, window.Controller._ui.view])).toEqual([0, 'home']);
   });
 });

@@ -281,10 +281,13 @@ El JS vive en módulos separados. **Respetar la separación es la regla #1.**
     la entrega al Tesorero · la próxima · la última. Sale de las FECHAS (`enVivo`, `proxima`, `ultima`, `porHacer`), no de cuál se abrió última.
   - **Primada en curso + elegiste quién sos** → la tarjeta abre tu ficha (`mostrarFicha`). El anfitrión ve la lista.
   - **Fichas:** Primadas (la próxima y, con un toque, todas) → pantalla **Primadas** · La rifa → su hoja · Tus ganancias → su hoja · Por cobrar → hoja con los círculos.
-- **PRIMADAS (`ui.view='primadas'`)**: todas, por año, con estadísticas y recap de cada año y el **"···"** (Reabrir / Eliminar). Una primada abierta desde ahí vuelve ahí
+- **PRIMADAS (`ui.view='primadas'`)**: todas, por año, con estadísticas y recap de cada año. Una primada abierta desde ahí vuelve ahí
   (`ui.desdePrimadas`; "atrás" también: `nivelUi`). Cada pantalla conserva su scroll.
   - **Topbar del home:** **"+" Nueva primada** (ÚNICO punto de creación → wizard) · **tus iniciales = Perfil** (sin entrar, lleva a entrar). Nada más arriba.
-  - **"···" por primada** (en Primadas) → hoja con **Reabrir** (si cerrada) / **Eliminar** (con confirmación, sin swipe).
+  - **Sin "···" en las filas (Juan, 27 dic 2026):** Reabrir vive al pie del Balance; **Eliminar**, en Configurar › Nombre, fecha y lugar (solo admins, con confirmación). ⚠️ Nada que borre en la lista ni en la primera pantalla.
+  - **MOVIMIENTO (27 dic 2026; `deslizar`, `subirHoja`, `bajarHoja` en la Vista, `onTouchStart` en el controller):** las pantallas entran y salen de lado (300 ms), las hojas suben (280) y bajan (220), también con el dedo. El estado cambia
+    ENSEGUIDA; lo que se mueve no recibe toques y lo que se va es una copia sin acciones. Con algo sin guardar la hoja se resiste. Web Animations: no deja `transform` puesto (rompería el nombre pegado). Quien pidió menos movimiento no ve nada. `tests/movimiento.spec.js`.
+  - **Asistente:** se tocan nombres (`wz-org`): el primero recibe los pagos, los demás organizan con él. Título, barra y botones fijos; solo se deslizan los nombres.
 - **DETALLE = espacio operativo de la primada activa.**
   - **Topbar del detalle:** **← Inicio** (`volver-home`) · **el NOMBRE "Ana + Caro ›" ES el botón de configurar**
     (`open-config-primada` → hoja `configPrimadaSheet`: una LISTA de filas, ver "Configurar sin riesgo"). *(Oct 2026: antes era un engranaje

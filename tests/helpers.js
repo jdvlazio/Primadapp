@@ -22,7 +22,7 @@ const SEL = {
   volverHome: '[data-act="volver-home"]',      // ← Inicio en la topbar del DETALLE
   configPrimada: '[data-act="open-config-primada"]',   // el NOMBRE de la primada en la topbar del DETALLE
   wizard: '.wz',
-  wzPrincipal: '#wz-principal',
+  wzPrincipal: '[data-act="wz-org"]',
   wzSiguiente: '[data-act="wz-siguiente"]',
   wzCrear: '[data-act="wz-crear"]',
   wzCancelar: '[data-act="wz-cancelar"]',
@@ -79,16 +79,9 @@ async function crearPrimada(page, principalNombre = 'Ana') {
   await irHome(page);
   await page.click(SEL.nuevaPrimada);
   await page.waitForSelector(SEL.wizard, { timeout: 5000 });
-  // Paso 1: elegir principal (select de ahorradores).
+  // Paso 1: el primer nombre que se toca es el anfitrión.
   await page.waitForSelector(SEL.wzPrincipal, { timeout: 5000 });
-  await page.selectOption(SEL.wzPrincipal, { label: new RegExp(principalNombre) }).catch(async () => {
-    // fallback: elegir por value = id de la persona cuyo nombre coincide
-    await page.evaluate((nombre) => {
-      const sel = document.getElementById('wz-principal');
-      const opt = [...sel.options].find(o => o.textContent.includes(nombre));
-      if (opt) { sel.value = opt.value; sel.dispatchEvent(new Event('change', { bubbles: true })); }
-    }, principalNombre);
-  });
+  await page.locator(SEL.wzPrincipal, { hasText: principalNombre }).first().click();
   await page.waitForTimeout(360);   // ritmo humano: el guardián de doble toque descarta otro control en el mismo punto
   await page.click(SEL.wzSiguiente);   // paso 1 → 2 (productos)
   await page.waitForTimeout(360);   // ritmo humano: el guardián de doble toque descarta otro control en el mismo punto

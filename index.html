@@ -34,7 +34,7 @@
 <meta name="apple-mobile-web-app-title" content="Primadapp">
 <!-- build de ESTE HTML (sellado por scripts/stamp-sw.js). Verdad de tierra de qué versión corre:
      el check de versión compara version.json contra ESTO (no contra localStorage, que podía mentir). -->
-<meta name="build" content="20261226-224018-6e0373a">
+<meta name="build" content="20261227-105800-f13f52d">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -82,7 +82,7 @@
   }
   /* Raíz: alto = 100vh (pantalla completa en standalone, fiable en cold-start; NO 100dvh ni
      innerHeight, que daban corto). Columna flex con .app-scroll como único hijo (IA list→detalle, sin tab bar). */
-  .app{height:100vh;display:flex;flex-direction:column;background:var(--paper)}
+  .app{height:100vh;overflow:hidden;display:flex;flex-direction:column;background:var(--paper)}
   .app::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:var(--paper);z-index:6;pointer-events:none}   /* lo que se desliza no pasa por debajo del reloj */
   .app-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-bottom:var(--space-4)}
   .wrap{max-width:var(--content-max);margin:0 auto;padding:var(--space-3) var(--space-4)}   /* EL margen: todo arranca acá */
@@ -182,10 +182,9 @@
   .breb-val{color:var(--accent);font-weight:700}
 
   /* Jerarquía por tipografía (no por cajas): título de sección más definido por peso/tamaño. */
-  .h2{font-family:"Instrument Sans",sans-serif;font-weight:700;font-size:13px;text-transform:uppercase;letter-spacing:.1em;color:var(--ink-soft);margin:0}
+  .h2{margin:0}
   .h2 .muted{margin-left:var(--space-1)}
   /* cabecera de sección: título + acción de texto en la misma línea, con aire arriba */
-  .sec-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);margin-bottom:var(--space-3)}
   /* Asistentes = acordeón SIMÉTRICO al Balance: TÍTULO a la izquierda, flecha a la derecha.
      MISMO patrón que .balance-toggle (sistema de diseño). Solo el chulo ✓ teal cuando todos pagaron. */
   .asis-toggle{display:flex;align-items:center;gap:var(--space-2);width:100%;min-height:var(--tap-row);background:transparent;border:none;cursor:pointer;color:var(--ink);font-family:inherit;font-weight:700;font-size:18px;letter-spacing:-.01em;text-align:left;padding:var(--space-3) 0}
@@ -206,7 +205,6 @@
   .cobrar-name{font-size:14px;font-weight:700}
   .cobrar-quien{font-size:13px;color:var(--ink-soft)}
   .cobrar-monto{flex:none;min-width:84px;text-align:right;font-weight:500;font-size:14px;color:var(--ink);font-variant-numeric:tabular-nums}   /* el ámbar es del total */
-  .cobrar-sub{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft);margin-top:var(--space-3)}
   /* Cuenta de una persona (home › Por persona, y el link ?cuenta=) */
   .cuenta-tot{display:flex;flex-direction:column;gap:2px;margin-bottom:var(--space-4)}
   .cuenta-tot .home-sub{margin:0}
@@ -228,16 +226,12 @@
   .wz-prods{line-height:1.6}
   .wz-chips .chip .icon{width:14px;height:14px}
   .wz-step>.fld+.fld{margin-top:var(--space-5)}
-  .wz-step>.fld+.wz-chips{margin-top:var(--space-3)}
   .add-link{display:inline-flex;align-items:center;gap:var(--space-1);min-height:var(--tap-input);background:transparent;border:none;cursor:pointer;color:var(--accent);font-family:inherit;font-weight:700;font-size:14px;padding:var(--space-1) var(--space-2)}
   .asis-ronda .add-link,.asis-add .add-link,.add-prod{padding-left:0}
   .add-link:active{opacity:.6}
   /* punto de estado discreto (sin badge con borde) */
   .dot{display:inline-block;width:var(--space-2);height:var(--space-2);border-radius:50%;background:var(--pos);margin-right:var(--space-1);vertical-align:middle}
-  .dot.closed{background:var(--ink-soft)}
   .dot.prin{background:var(--accent)}                 /* punto del principal (teal) */
-  .dot.neutral{background:var(--ink-soft)}            /* bullet neutro (no-principal en la lista compacta) */
-  .dot.idle{background:var(--amber)}                  /* pendiente (§1): abierta SIN consumos, o CERRADA a la que todavía le deben */
   /* etiqueta de rol / estado en texto tenue (reemplaza los badges con borde en la identidad) */
   .rol-tag{color:var(--ink-soft);font-weight:400;font-size:13px}
   /* estado vacío SIN caja: solo texto centrado con aire */
@@ -250,7 +244,6 @@
   .badge{display:inline-block;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;padding:var(--space-1) var(--space-2);border-radius:var(--radius-sm);vertical-align:middle}
   .badge.warn{background:rgba(224,179,65,.16);color:var(--amber);border:1px solid rgba(224,179,65,.42)}
 
-  .note{margin-top:var(--space-4);font-size:13px;color:var(--ink-soft);text-align:center;line-height:1.5}
 
   /* ---------- Barra de tabs (navegación inferior) ----------
      Hijo FLEX al fondo de .app (cuyo alto = window.innerHeight vía --app-height). Al estar el
@@ -269,12 +262,14 @@
   .topbar-name-btn:active{opacity:.7}
   .topbar-name-row{display:flex;align-items:center;gap:var(--space-1);min-width:0;max-width:100%}
   .topbar-name-txt{min-width:0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:28px;letter-spacing:-.02em}
+  .topbar-dia{font-size:14px;font-weight:400;letter-spacing:0;color:var(--ink-soft)}
+  .topbar-dia::first-letter{text-transform:uppercase}
   .topbar-name-btn .icon{flex:none;color:var(--ink-soft)}
   .topbar-name-btn .badge{flex:none;white-space:nowrap;font-size:10px;padding:1px 6px}
 
   /* EL INICIO — saludo, UNA tarjeta grande que cambia con el momento y fichas fijas de un solo dato (DESIGN.md §2.11). */
   .home{display:flex;flex-direction:column;gap:var(--space-3)}
-  .home-sub{margin:var(--space-4) 0 var(--space-1);font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-soft)}
+  .home-sub{margin:var(--space-4) 0 var(--space-1)}
   .mom{position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:var(--space-4);min-height:236px;background:var(--paper-2);border:2px solid var(--line);border-radius:var(--radius-xl);padding:var(--space-4)}
   .hero-card{display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-2);width:100%;padding:0;background:transparent;border:none;cursor:pointer;text-align:left;color:inherit;font-family:inherit}
   .hero-card::after{content:"";position:absolute;inset:0;border-radius:var(--radius-xl)}   /* toda la tarjeta se toca */
@@ -312,8 +307,6 @@
   .ficha-v{margin-top:auto;padding-top:var(--space-2);max-width:100%;font-size:min(25px,calc((50vw - 54px)/(var(--n,9)*.55)));   /* un monto largo se achica: nunca se sale */
     font-weight:700;letter-spacing:-.03em;line-height:1.2;font-variant-numeric:tabular-nums}
   .ficha-n{padding-top:var(--space-1);font-size:clamp(16px,4.87vw,19px);line-height:1.12;letter-spacing:-.02em;overflow-wrap:anywhere}   /* de quién es: un solo tamaño para todos los nombres, nunca se corta */
-  .ficha-cu{display:block}
-  .ficha-cu::first-letter{text-transform:uppercase}
   .ficha-v::first-letter{text-transform:uppercase}
   .ficha-s b{color:var(--accent);font-weight:700}
   /* LA RIFA — el número propio y las dos cifras que cuentan son lo único en acento. */
@@ -348,7 +341,7 @@
   .hist-name{font-weight:700}
   .hist-mes{color:var(--ink-soft);font-size:13px;display:inline-block}
   .hist-mes::first-letter{text-transform:uppercase}
-  .hist-gan{flex:none;min-width:84px;text-align:right;font-size:14px;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
+  .hist-gan{flex:none;min-width:84px;text-align:right;font-size:14px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
   .cobrar-fila>.icon{flex:none;color:var(--ink-soft)}
   .cobrar-tot.ya{color:var(--accent)}
   .cobrar-entrega{padding:8px 0;color:var(--accent);font-weight:700;font-size:14px}
@@ -377,6 +370,7 @@
   .por-venir{margin-top:var(--space-5)}
   .por-venir .grp-head{margin-bottom:var(--space-2)}
   .hist-gan.ya{color:var(--ink-soft)}
+  .hist-gan.vas{color:var(--accent)}
   .cuenta-tot.gan-tot b{color:var(--accent)}
   .yo-linea .yo-hola{font-size:22px;letter-spacing:-.02em;min-width:0;overflow-wrap:anywhere}
   .yo-debe{display:inline-flex;align-items:center;min-height:var(--tap-input);padding:0;background:transparent;border:none;cursor:pointer;color:var(--amber);font-family:inherit;font-weight:700;font-size:14px;font-variant-numeric:tabular-nums}
@@ -434,12 +428,9 @@
   .ronda-pie{position:sticky;bottom:0;display:flex;padding:var(--space-3) 0 calc(var(--space-5) + max(env(safe-area-inset-bottom), 20px));margin-top:var(--space-4);background:var(--paper)}
   .ronda-pie .btn:disabled{background:var(--paper-3);color:var(--ink-soft);cursor:default}
   /* "···" de opciones (Reabrir/Eliminar): al final de cada fila de Primadas. */
-  .row-menu{flex:none;display:flex;align-items:center;justify-content:center;width:var(--tap-input);height:var(--tap-input);background:transparent;border:none;cursor:pointer;color:var(--ink-soft);border-radius:var(--radius-md)}
-  .row-menu:active{opacity:.6}
   .hist-row{display:flex;align-items:center}
   .hist-row .hist-fila{flex:1;min-width:0}
   /* Menú "···" (hoja): lista de acciones a ancho completo. */
-  .menu-list{display:flex;flex-direction:column;gap:var(--space-1)}
   .menu-item{display:flex;align-items:center;gap:var(--space-2);width:100%;min-height:var(--tap-row);background:transparent;border:none;cursor:pointer;color:var(--ink);font-family:inherit;font-weight:700;font-size:15px;text-align:left;padding:var(--space-3);border-radius:var(--radius-md)}
   .menu-item:active{background:var(--paper-2)}
   .menu-item.danger{color:var(--alert)}
@@ -476,7 +467,6 @@
   /* Enlace legal (Política de Privacidad) al pie de la hoja de login — requisito de tienda. */
   .login-legal{text-align:center;margin-top:var(--space-4)}
   .login-legal a{color:var(--accent);text-decoration:none}
-  .link-legal{color:var(--accent);text-decoration:none}
 
   /* ============================================================
      PASO 2 — componentes del tab Primadas + overlays
@@ -491,7 +481,6 @@
   .kv.saldada span{color:var(--ink-soft);display:flex;align-items:center;gap:var(--space-1)}
   .asis-check{color:var(--accent);display:inline-flex;align-items:center;vertical-align:middle}
   /* nota explicativa: texto auxiliar que acompaña al control de arriba (espaciado por token) */
-  .hint{color:var(--ink-soft);font-size:13px;line-height:1.5;margin:var(--space-1) 0 var(--space-3)}
   /* utilitario de separación superior por token */
   .mt-3{margin-top:var(--space-3)}
   /* enlace inline en texto (ej. "Agregar en Personas") */
@@ -527,11 +516,11 @@
   .sel{font-family:inherit;font-size:16px;min-height:var(--tap-input);padding:var(--space-2) calc(var(--space-3) + 22px) var(--space-2) var(--space-3);border:1px solid var(--line);border-radius:var(--radius-md);color:var(--ink);appearance:none;-webkit-appearance:none;background:var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%238aa3a0' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") no-repeat right var(--space-3) center;background-size:16px;border:1px solid var(--line)}
   .sel:focus{outline:none;border-color:var(--accent)}
   .sel:disabled{opacity:.6}
-  .fld{display:flex;flex-direction:column;gap:var(--space-1);font-size:12px;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.05em}
+  .fld{display:flex;flex-direction:column;gap:var(--space-1)}
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-3);margin:var(--space-2) 0}
   .grid2 > *{min-width:0}   /* deja que las columnas se encojan: inputs date/month no desbordan el sheet */
   .row{display:flex;align-items:center}
-  .row.gap{gap:var(--space-2)}.row.end{justify-content:flex-end;flex-wrap:wrap;margin-top:var(--space-3)}
+  .row.end{justify-content:flex-end;flex-wrap:wrap;margin-top:var(--space-3)}
 
   /* botones chicos */
   .mini{display:inline-flex;align-items:center;justify-content:center;min-height:var(--tap-sec);font-family:inherit;font-weight:700;font-size:13px;cursor:pointer;border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:var(--radius-md);padding:var(--space-2) var(--space-3);white-space:nowrap}
@@ -547,7 +536,6 @@
   .card.dark{background:var(--paper-3);color:var(--ink)}
   .card.dark .kv span{color:var(--ink-soft)}
   .card.dark .sub{color:var(--ink-soft)}
-  .card-title{font-family:"Instrument Sans",sans-serif;font-weight:700;font-size:16px;margin-bottom:var(--space-2)}
   /* Balance — bloque HÉROE: el número protagonista (Ganancia) arriba de la card. Reusa tokens
      existentes (sin tokens nuevos); 48px/700, la cifra más grande de la app. */
   /* Alto mínimo fijo: al cobrar al último, "Por cobrar $X" pasa a "Todo cobrado" y la lista no debe subir. */
@@ -691,12 +679,8 @@
   .informe-prev-acc{display:flex;gap:8px}.informe-prev-acc .btn{flex:1;min-height:var(--tap-input)}
   /* Balance consolidado: divisor entre lo ACCIONABLE (Cobro) y las CUENTAS de referencia; y fila "dim"
      (atenuada) para el Reembolso = costo, NO ingreso (puede ser > ganancia y confundir si va a peso full). */
-  .bal-sep{height:var(--space-3)}   /* separación por AIRE (sin línea): composición | cobro */
   .kv.dim span,.kv.dim b{color:var(--ink-soft)}
-  .sub{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--ink-soft);margin:var(--space-4) 0 var(--space-1)}
-  .kv.subkv{border-top:none;padding:var(--space-1) 0;font-size:13px;color:var(--ink-soft)}
-  .kv.subkv span{padding-left:var(--space-3)}
-  .kv.subkv b{font-weight:400}
+  .sub{margin:var(--space-4) 0 var(--space-1)}
   .kv span i{font-style:normal;font-size:13px;color:var(--ink-soft)}
 
   /* asistencias */
@@ -725,9 +709,6 @@
   .acc-amt i{font-style:normal;font-weight:400;font-size:13px}
   .acc-body{padding:0 var(--space-3) var(--space-3);animation:accIn .18s ease}
   @keyframes accIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
-  .acc-h2{display:flex;align-items:center;gap:var(--space-2);min-height:var(--tap-row);background:transparent;border:none;cursor:pointer;color:var(--ink-soft);font-family:inherit;width:100%;text-align:left}
-  .asis-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);margin-bottom:var(--space-2)}
-  .asis-id{font-size:15px;display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap}
   .cover{font-size:13px;color:var(--ink-soft);display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap;margin-bottom:var(--space-2)}
   .cover b{color:var(--ink)}
   /* MODELO 3 — Lista viva (tab Consumos). Fila SIEMPRE visible, SIN caret; tap = activar (reveal inline). */
@@ -816,7 +797,7 @@
   @media(hover:hover){.chip:hover{border-color:var(--accent)}}   /* en táctil el hover se queda pegado y parecía elegido */
   .chip i{color:var(--ink-soft);font-style:normal;font-weight:400;font-size:13px}
   /* Campo costo/venta (etiqueta apilada) — usado por el wizard (.wz-prodrow) y el alta de producto. */
-  .prodrow-f{display:flex;flex-direction:column;gap:var(--space-1);font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-soft)}
+  .prodrow-f{display:flex;flex-direction:column;gap:var(--space-1)}
   .ti.num{width:84px;min-height:var(--tap-sec);padding:var(--space-2);font-size:16px}   /* 16px: sin auto-zoom iOS (ancho +10 para que entren los dígitos) */
   .ti.emoji{width:var(--tap-input);text-align:center;padding:var(--space-2)}
   /* (Eliminadas .prodmgmt/.prodrow/.prodrow-name/.prodnew: los productos de Configurar ahora son
@@ -875,23 +856,30 @@
 
   .ph-title{font-family:"Instrument Sans",sans-serif;font-weight:800;font-size:24px;color:var(--ink);margin-bottom:var(--space-1)}
 
+  /* UN SOLO TÍTULO PEQUEÑO en toda la app (antes había siete: 11, 12 y 13px, en mayúsculas y con distinto espaciado). */
+  .h2,.home-sub,.grp-titulo,.pf-s,.sub,.fld,.prodrow-f{font-size:14px;font-weight:600;letter-spacing:0;color:var(--ink-soft)}
+  /* CIFRAS GRANDES: números proporcionales (el 1 no queda con aire a los lados). Las columnas de montos siguen tabulares. */
+  .rifa-mi,.rifa-salio,.ficha-v,.hero-tot,.yo-monto,.cobrar-tot,.cuenta-tot b{font-variant-numeric:proportional-nums;letter-spacing:-.01em}
+  .copia,.copia *{pointer-events:none!important}.capa.copia{pointer-events:auto!important}   /* lo que se va: tapa los toques, no los recibe */
+
   /* overlay (sheet detrás del engranaje) */
   /* z-index 1100 → POR ENCIMA de la tabbar (z-index:1000). Un sheet abierto (Configurar/Personas/
      wizard) cubre toda la pantalla incl. la tabbar; sin esto la tabbar fija interceptaba los clics
      de los botones del pie del sheet (p. ej. "Siguiente"/"Crear" del wizard). */
-  .overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:1100;display:flex;justify-content:center;align-items:flex-end;padding:var(--space-3) var(--space-3) 0}
+  .overlay,.capa{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:1100;display:flex;justify-content:center;align-items:flex-end;padding:var(--space-3) var(--space-3) 0}
   .sheet{background:var(--paper);width:100%;max-width:var(--content-max);max-height:92vh;overflow:auto;border-radius:var(--radius-xl);border:2px solid var(--line);padding:var(--space-4) var(--space-4) calc(var(--space-5) + max(env(safe-area-inset-bottom), 20px));box-shadow:0 -16px 40px -18px rgba(0,0,0,.5)}
   .sheet-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);margin-bottom:var(--space-4)}
   .sheet-title{font-family:"Instrument Sans",sans-serif;font-weight:800;font-size:22px}
   /* Las hojas se AJUSTAN AL CONTENIDO (bottom-sheet): sin min-height forzado. El alto sale del
      contenido, con tope max-height:92vh (.sheet) + scroll interno si es largo. .full ya no estira. */
   .sheet.full{min-height:0}
-  .sheet.wz.alto{min-height:92vh;display:flex;flex-direction:column}.sheet.wz.alto>*{flex-shrink:0}.sheet.wz.alto .wz-step{animation:none}.sheet.wz.alto .wz-nav{margin-top:auto}   /* productos: alto fijo, sumar uno no corre los botones */
+  /* Asistente: título, barra y botones quietos; solo se desliza el medio (con 23 nombres los botones se salían de la pantalla). */
+  .sheet.wz{display:flex;flex-direction:column;overflow:hidden}.sheet.wz>*{flex:none}
+  .sheet.wz>.sheet-body{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:0 calc(-1*var(--space-4));padding:0 var(--space-4)}
+  .sheet.wz.alto{height:92vh}.sheet.wz.alto>.sheet-body{flex:1 1 auto}   /* productos: alto fijo, sumar uno no corre los botones */
   .sheet-body{display:block}
   /* Overlay Configurar: secciones agrupadas por AIRE (sin divisores). Cada sección abre con su
      etiqueta .sub; entre secciones, --space-5. */
-  .cfg-sec + .cfg-sec{margin-top:var(--space-4)}
-  .cfg-sec .sub{margin-top:0}
 
   /* PANEL de Balance del DETALLE (IA list→detalle): subordinado a la Lista viva, mismo scroll. Un chip lo
      despliega/colapsa; el panel aparece debajo. Default por estado (abierta colapsado, cerrada desplegado). */
@@ -920,7 +908,6 @@
 
   /* AJUSTES GLOBALES = pantalla plana (sin tabs). LIVIANDAD (DESIGN.md): organiza el ESPACIO + los labels de
      sección, NO las líneas. Sin divisores entre acordeones ni entre secciones — solo aire. */
-  .ajustes-sec + .ajustes-sec{margin-top:var(--space-6)}
   /* Acordeón de Ajustes (Ahorradores/Invitados/Cover/Legal/Versión): fila tappable con (v); colapsado por defecto. */
   .aj-acc-head{display:flex;align-items:center;gap:var(--space-2);width:100%;min-height:var(--tap-row);background:transparent;border:none;cursor:pointer;color:var(--ink);font-family:inherit;text-align:left;padding:var(--space-1) 0}
   .aj-acc-head:active{opacity:.6}
@@ -942,31 +929,26 @@
   [aria-checked="true"]>.pf-sw{background:var(--accent)}
   [aria-checked="true"]>.pf-sw::after{transform:translateX(20px);background:var(--paper)}
   .pf-f .mini,.prow-new .mini{min-height:var(--tap-input)}
-  .pf-s{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft);margin:var(--space-4) 0 0}
+  .pf-s{margin:var(--space-4) 0 0}
   .pf-salir{color:var(--accent);margin-top:var(--space-2)}
   .pf-pie{display:flex;flex-wrap:wrap;align-items:center;column-gap:var(--space-4);font-size:13px;color:var(--ink-soft)}
   .pf-pie a,.pf-pie button{display:flex;align-items:center;min-height:var(--tap-input);padding:0;background:none;border:0;font:inherit;color:inherit;text-decoration:none;cursor:pointer}
   .pf-ver{width:100%;font-size:12px;opacity:.7}
-  .cuenta-sec{margin-top:var(--space-6);display:flex;flex-direction:column;gap:var(--space-3);align-items:flex-start}
-  .cuenta-sec .sub{margin:0}
-  .cuenta-nota{margin:0}
 
   /* (LEGADO ELIMINADO) CSS del selector-overlay de primada (.selrow/.prm-selector/.sel-*): la lista de
      primadas es ahora el HOME (.hero-card/.hist-*). Ver IA list→detalle. */
   /* "Zona peligrosa" en el sheet de config */
-  .danger-sub{color:var(--alert)}
 
   /* Wizard "Nueva primada" (3 pasos) */
-  .wz .wz-steps{display:flex;align-items:center;gap:0;flex:1}
-  .wz-dot{display:flex;align-items:center;justify-content:center;width:var(--space-5);height:var(--space-5);border-radius:50%;border:2px solid var(--line);color:var(--ink-soft);font-size:14px;font-weight:700;flex:none;background:var(--paper)}
-  .wz-dot.on{border-color:var(--accent);color:var(--accent)}
-  .wz-dot.done{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-  .wz-line{flex:1;height:2px;background:var(--line);margin:0 var(--space-2)}
-  .wz-title{font-family:"Instrument Sans",sans-serif;font-weight:800;font-size:20px;margin:var(--space-2) 0 var(--space-4)}
-  .wz-step{display:block;animation:pop .22s ease}
+  .wz-barra{display:flex;gap:6px;margin-bottom:var(--space-4)}
+  .wz-barra i{flex:1;height:3px;border-radius:2px;background:var(--line)}
+  .wz-barra i.on{background:var(--accent)}
+  .wz-title{font-weight:700;font-size:17px;margin:var(--space-1) 0 var(--space-2)}
+  .wz-gente{margin-top:var(--space-3)}
+  .wz-gente .chip.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)!important}
   @keyframes pop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
   .wz-chips{display:flex;flex-wrap:wrap;gap:var(--space-2)}
-  .wz-chips .chip i{color:var(--ink-soft);font-style:normal;font-size:12px;text-transform:uppercase}
+  .wz-chips .chip i{color:var(--ink-soft);font-style:normal;font-size:13px}
   .wz-chips .chip.on{border-color:var(--accent);color:var(--accent)}
   .wz-chips .chip{min-height:var(--tap-input)}   /* medían 36px y van pegados: era fácil marcar al vecino */
   /* Lista de productos del wizard: separación por AIRE (sin divisores, DESIGN.md §2.8 permite "sólo
@@ -981,7 +963,7 @@
   .wz-prods+.mar0{margin-top:var(--space-2)}
   /* Separación de la nav por AIRE (DESIGN.md §2.8: "sin divisores"); el border-top inset se "cortaba"
      antes de los bordes redondeados de la hoja en mobile → se quitó. */
-  .wz-nav{display:flex;gap:var(--space-2);margin-top:var(--space-5)}
+  .wz-nav{display:flex;gap:var(--space-2);margin-top:var(--space-4)}
   .wz-nav .mini,.wz-nav .btn{flex:1}
 
   /* seg-nav (segmented control) — Personas|Ajustes y estado ahorrador|invitado */
@@ -1084,14 +1066,11 @@
   .sheet-body.prod-new{display:flex;flex-direction:column;gap:var(--space-3)}
   .addrow:last-child{border-bottom:none}
   .addrow .acc-id{flex:1;min-width:0}
-  .addrow-acc{flex:none;display:flex;align-items:center;gap:var(--space-2)}
-  .addrow-acc .cortesia{color:var(--ink-soft);font-weight:600}
 
   /* Configurar primada › tab ASISTENTES — lista COMPACTA agrupada. Encabezado de grupo = título + cover
      UNA vez ("muestra la excepción, no la regla"). Filas livianas: dot + nombre + excepción + acciones. */
   .grp-head{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-2);margin:var(--space-4) 0 var(--space-1)}
   .grp-head:first-child{margin-top:0}
-  .grp-titulo{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--ink-soft);font-weight:700}
   .grp-cover{font-size:13px;color:var(--ink-soft)}
   .sin-cover{font-size:13px;color:var(--ink-soft);background:var(--paper-3);border-radius:var(--radius-sm);padding:1px var(--space-2)}
 
@@ -1163,17 +1142,17 @@
   <!-- ?v=__BUILD__ lo estampa scripts/stamp-sw.js (hook pre-commit), sincronizado con CACHE_VERSION.
        En iOS WKWebView el HTML recarga fresco pero el .js puede servirse del HTTP cache si la URL no
        cambia; el ?v= fuerza una URL distinta por build → cada deploy trae el código nuevo. -->
-  <script src="js/config.js?v=20261226-224018-6e0373a"></script>
-  <script src="js/util.js?v=20261226-224018-6e0373a"></script>
-  <script src="js/emojis.js?v=20261226-224018-6e0373a"></script>
-  <script src="js/api.js?v=20261226-224018-6e0373a"></script>
-  <script src="js/auth.js?v=20261226-224018-6e0373a"></script>
-  <script src="js/store.js?v=20261226-224018-6e0373a"></script>
-  <script src="js/avisos.js?v=20261226-224018-6e0373a"></script>
-  <script src="js/recap.js?v=20261226-224018-6e0373a"></script>
-  <script src="js/reloj-puente.js?v=20261226-224018-6e0373a"></script>
-  <script src="js/view.js?v=20261226-224018-6e0373a"></script>
-  <script src="js/controller.js?v=20261226-224018-6e0373a"></script>
+  <script src="js/config.js?v=20261227-105800-f13f52d"></script>
+  <script src="js/util.js?v=20261227-105800-f13f52d"></script>
+  <script src="js/emojis.js?v=20261227-105800-f13f52d"></script>
+  <script src="js/api.js?v=20261227-105800-f13f52d"></script>
+  <script src="js/auth.js?v=20261227-105800-f13f52d"></script>
+  <script src="js/store.js?v=20261227-105800-f13f52d"></script>
+  <script src="js/avisos.js?v=20261227-105800-f13f52d"></script>
+  <script src="js/recap.js?v=20261227-105800-f13f52d"></script>
+  <script src="js/reloj-puente.js?v=20261227-105800-f13f52d"></script>
+  <script src="js/view.js?v=20261227-105800-f13f52d"></script>
+  <script src="js/controller.js?v=20261227-105800-f13f52d"></script>
 
   <!-- PWA + propagación de versión (modelo de Otrofestiv) — fuerza la versión nueva en iOS SIN
        depender solo del SW (WKWebView lo termina entre sesiones, su controllerchange es flaky).
