@@ -100,3 +100,17 @@ test('S7 — splash: wordmark visible (regla estática, fix iOS) + tagline + aut
   // Y debajo quedó la app (topbar del home con el "+").
   await expect(page.locator('#topbar [data-act="new-primada"]')).toBeVisible();
 });
+
+test('S8 — la segunda vez que se abre en el celular se puede tocar apenas llegan los datos', async ({ page }) => {
+  await page.route(/supabase/i, route => route.abort());
+  const abre = async () => { await page.goto('/'); await page.waitForFunction(() => window.__appReady === true, null, { timeout: 12000 }); return page.evaluate(() => new Promise(r => { const t = performance.now(), v = () => { const s = document.getElementById('splash'); if (!s || getComputedStyle(s).pointerEvents === 'none') r({ tras: performance.now() - t, total: Date.now() - window.__splashStart, corto: window.__splashCorto }); else setTimeout(v, 10); }; v(); })); };
+  const una = await abre(); expect(una.corto).toBe(false); expect(una.total).toBeGreaterThan(3200);
+  const dos = await abre(); expect(dos.corto).toBe(true); expect(dos.tras).toBeLessThan(700); await expect(page.locator('#splash')).toHaveCount(0);
+});
+
+test('S9 — apuntar y marcar un pago dan un toquecito; mirar, no', async ({ page }) => {
+  await page.addInitScript(() => { window.__v = 0; window.webkit = { messageHandlers: { toque: { postMessage: () => { window.__v++; } } } }; });
+  await abrirApp(page); await sembrarPersonas(page, [{ nombre: 'Ana', estado: 'ahorrador' }]); await crearPrimada(page, 'Ana'); const v = () => page.evaluate(() => window.__v);
+  expect(await v()).toBe(0); await page.evaluate(() => { const p = window.Store.select.activePrimada(); window.Controller._ui.activaPid = p.asistencias[0].personaId; window.Controller._ui.asisOpen = true; window.View.render(window.Store.select.state(), window.Controller._ui); });
+  await page.locator('[data-act="item-plus"]').first().click(); expect(await v()).toBe(1);
+});

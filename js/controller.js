@@ -151,7 +151,18 @@
   function enfocar(id) { setTimeout(() => { const n = document.getElementById(id); if (n) n.focus(); }, Math.max(50, View.subiendo() + 20)); }   // el teclado espera a que la hoja termine de subir
   // Marca o desmarca un pago. El último cierra la cuenta (lo decide el Store): devuelve la frase que lo dice en el aviso.
   // Deshacerlo acá mismo la reabre: un toque equivocado no puede dejar la cuenta cerrada.
+  // UN TOQUECITO al apuntar o marcar un pago: confirma sin mirar. En el iPhone y en la app de Android lo da la app instalada
+  // (canal `toque`); en Chrome de Android, el navegador. Safari no deja: ahí no pasa nada.
+  function vibrar() {
+    try {
+      const h = root.webkit && root.webkit.messageHandlers && root.webkit.messageHandlers.toque; if (h) { h.postMessage(1); return; }
+      const C = root.Capacitor, p = C && C.isNativePlatform && C.isNativePlatform() ? C.Plugins && C.Plugins.Toque : null;
+      if (p) { const r = p.dar(); if (r && r.catch) r.catch(() => {}); }
+      else if (root.navigator && root.navigator.vibrate) root.navigator.vibrate(12);
+    } catch (_) { /* sin vibración: todo sigue igual */ }
+  }
   function pagar(id, pid, valor) {
+    vibrar();
     const paso = Store.actions.setPagado(id, pid, valor, { aviso: esPropio(pid), reabrir: ui.autoCerrada === id + '|' + pid });
     if (paso) ui.autoCerrada = paso === 'cerrada' ? id + '|' + pid : null;
     return paso === 'cerrada' ? '. Todos pagaron: la cuenta quedó cerrada' : paso === 'reabierta' ? '. La cuenta se reabrió' : '';
@@ -454,15 +465,15 @@
     const base = ui.view === 'primadas' ? 1 : ui.view === 'detalle' && Store.select.activePrimada() ? (ui.desdePrimadas ? 2 : 1) : 0;
     if (ui.recap) return base + 1;                     // "atrás" lo cierra
     if (ui.wizard) return base + (ui.wizard.paso === 'rev' ? 2 : ui.wizard.paso);   // el asistente: un paso por nivel
-    return base + (ui.overlay ? 1 : 0) + (ui.overlay === 'config-primada' && ui.configSub ? 1 : 0) + (ui.cuentaDesde && (ui.overlay === 'cuenta' || (ui.overlay === 'login' && ui.overlayPrevio === 'cuenta')) ? 1 : 0) + (tras() ? 1 : 0) + (ui.overlay === 'yo' && ui.yoDesde ? 1 : 0) + (tieneAtras() ? 1 : 0) + (ui.overlay === 'ajustes' ? (ui.perfilSec ? 1 : 0) + (ui.editPersonaId ? 1 : 0) : 0);
+    return base + (ui.overlay ? 1 : 0) + (ui.overlay === 'config-primada' && ui.configSub ? (ui.configSub === 'persona' ? 2 : 1) : 0) + (ui.cuentaDesde && (ui.overlay === 'cuenta' || (ui.overlay === 'login' && ui.overlayPrevio === 'cuenta')) ? 1 : 0) + (tras() ? 1 : 0) + (ui.overlay === 'yo' && ui.yoDesde ? 1 : 0) + (tieneAtras() ? 2 : 0) + (ui.overlay === 'ajustes' ? (ui.perfilSec ? 1 : 0) + (ui.editPersonaId ? 1 : 0) : 0);
   }
   // La hoja que quedó debajo: cerrar el login o la llave abiertos desde "Por cobrar" (o desde una cuenta) vuelve ahí.
   const tras = () => (ui.overlay === 'login' || (ui.overlay === 'llave' && ui.llaveId)) && ['cobrar', 'cuenta', 'ultimo'].includes(ui.overlayPrevio) ? ui.overlayPrevio : null;
   // La cuenta de alguien abierta desde "Por cobrar" vuelve a la lista, no al inicio.
-  // Agregar asistente y Exonerar cover, abiertas desde Configurar, vuelven ahí.
+  // Agregar asistente y Exonerar cover, abiertas desde Configurar › Asistentes, vuelven ahí (dos niveles).
   const tieneAtras = () => !!ui.desdeConfig && (ui.overlay === 'exonerar' || ui.overlay === 'add-asis');
   function cerrarHoja() {
-    if (tieneAtras()) { ui.desdeConfig = false; ui.overlay = 'config-primada'; ui.configSub = null; return; }
+    if (tieneAtras()) { ui.desdeConfig = false; ui.overlay = 'config-primada'; ui.configSub = 'asistentes'; return; }
     if (ui.overlay === 'avisos') { if (Avisos && !Avisos.pref()) Avisos.apagar(); ui.overlay = ui.avisosTras || null; ui.avisosTras = null; return; }
     if (ui.overlay === 'yo' && ui.yoDesde) { ui.overlay = 'ajustes'; return; }   // se abrió desde el Perfil
     const t = tras(); ui.overlayPrevio = null;
@@ -489,7 +500,7 @@
     while (nivelUi() > nivelNav) {
       if (ui.recap) { ui.recap = null; root.Recap.cerrar(); }
       else if (ui.wizard) { if (ui.wizard.paso === 1) ui.wizard = null; else wzAtras(); }
-      else if (ui.overlay === 'config-primada' && ui.configSub) ui.configSub = null;
+      else if (ui.overlay === 'config-primada' && ui.configSub) ui.configSub = ui.configSub === 'persona' ? 'asistentes' : null;
       else if (ui.overlay === 'ajustes' && ui.editPersonaId) ui.editPersonaId = null;
       else if (ui.overlay === 'ajustes' && ui.perfilSec) ui.perfilSec = null;
       else if (ui.overlay) cerrarHoja();
@@ -958,14 +969,14 @@
         const apQ = Store.select.activePrimada();
         const tieneCons = !!(apQ && (apQ.consumos || []).some(x => x.personaId === pid));
         const aQ = apQ && apQ.asistencias.find(x => x.personaId === pid), pagoQ = aQ && aQ.pagado && aQ.rol !== 'principal' ? Store.select.totalAsistencia(apQ, aQ) : 0;
-        if (!root.confirm || root.confirm('¿Quitar a ' + nomDe(pid, 'esta persona') + ' de esta primada?' + (pagoQ ? ' Ya pagó ' + Util.peso(pagoQ) + ': ese pago también se borra.' : '') + (tieneCons ? ' Se borran sus consumos.' : ''))) { ui.configSub = null; A.removeAsistencia(prm, pid); if (ui.activaPid === pid) ui.activaPid = null; }
+        if (!root.confirm || root.confirm('¿Quitar a ' + nomDe(pid, 'esta persona') + ' de esta primada?' + (pagoQ ? ' Ya pagó ' + Util.peso(pagoQ) + ': ese pago también se borra.' : '') + (tieneCons ? ' Se borran sus consumos.' : ''))) { ui.configSub = 'asistentes'; A.removeAsistencia(prm, pid); if (ui.activaPid === pid) ui.activaPid = null; }
         break;
       // MODELO 3 — Lista viva: el chip (consumido o disponible) usa item-plus/minus directo (changeItem).
       // El disponible 0→1 también es item-plus (ya no hay "add-item" ni picker aparte).
       // El destello va DESPUÉS de la acción: changeItem commitea y el commit ya re-renderizó, así que los
       // nodos están frescos. Confirma lo que acaba de pasar (antes apuntar no avisaba nada).
-      case 'item-plus':         A.changeItem(prm, pid, b.dataset.prod, +1); marcarApuntando(); View.flashConsumo(pid, b.dataset.prod); break;
-      case 'item-minus':        A.changeItem(prm, pid, b.dataset.prod, -1); marcarApuntando(); View.flashConsumo(pid, b.dataset.prod); break;
+      case 'item-plus':         A.changeItem(prm, pid, b.dataset.prod, +1); vibrar(); marcarApuntando(); View.flashConsumo(pid, b.dataset.prod); break;
+      case 'item-minus':        A.changeItem(prm, pid, b.dataset.prod, -1); vibrar(); marcarApuntando(); View.flashConsumo(pid, b.dataset.prod); break;
 
       // ----- Una ronda: varios productos, cada uno para quienes lo pidieron. `sel` = 'persona|producto'; `espera` = gente
       // marcada antes de elegir qué. Volver a tocar el ÚNICO producto suelta a los suyos (era otro); si hay más, solo lo desactiva. -----
@@ -1006,6 +1017,7 @@
         const n = ped.reduce((t, x) => t + A.apuntarRonda(prm, x.pr.id, x.pids), 0);
         ui.rondaUlt = { prm, sel: new Set(r.sel) };
         marcarApuntando();
+        if (n) vibrar();
         if (n) View.toast('Apuntado: ' + ped.map(({ pr, pids }) => (pr.emoji && pr.emoji !== '•' ? pr.emoji + ' ' : '') + (ped.length === 1 || !pr.emoji || pr.emoji === '•' ? pr.nombre + ' ' : '') + '×' + pids.length).join(', ') + (yaPagaron.length ? '. Ya había pagado: ' + yaPagaron.map(x => nomDe(x, '')).join(', ') : ''), 'ok');
         else View.toast('No se apuntó nada', 'err');
         rerender(); return;
@@ -1064,7 +1076,7 @@
             ui.overlay = null; ui.addProdPid = null;
             A.changeItem(prm, pid, nuevoId, +1);
             rerender();
-            View.flashConsumo(pid, nuevoId);
+            vibrar(); View.flashConsumo(pid, nuevoId);
             View.toast(nuevo.emoji + ' ' + nuevo.nombre + ' agregado · 1 a ' + ((Store.select.persona(pid) || {}).nombre || ''), 'ok');
             return;
           }
@@ -1422,7 +1434,8 @@
     // Dejar respirar la ENTRADA del splash en un main-thread limpio antes de la carga pesada (load + render
     // del home). Si no, el bootstrap janquea los primeros frames de la animación → el "glitch" en el celular.
     // El splash cubre la pantalla, así que este respiro no se ve (y el min-display lo absorbe).
-    await new Promise(function (r) { setTimeout(r, 650); });
+    // Solo en la bienvenida completa (la primera vez en el celular): en la corta no hay nada que esperar.
+    if (!root.__splashCorto) await new Promise(function (r) { setTimeout(r, 650); });
     await Store.load();                        // hidrata el AppState desde Api (async)
     if (!yaCargo) { resetBalancePanel(); yaCargo = true; }   // default por estado; al volver del login NO se pliega lo que estabas usando
     // Link personal (?cuenta=<id>): abre la cuenta de esa persona encima del home.

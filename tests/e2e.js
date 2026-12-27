@@ -106,10 +106,10 @@ function entrarDetalle(id) {
 function abrirConfig(sub) {
   if (!enDetalle()) entrarDetalle();
   if (!q('#overlay') || q('#overlay').hidden) click('[data-act="open-config-primada"]');
-  const atras = q('.back-link[data-act="config-sub"]'); if (atras) click(atras);   // siempre desde la lista
+  for (let a; (a = q('.back-link[data-act="config-sub"]'));) click(a);   // siempre desde la lista
   if (sub) click(`[data-act="config-sub"][data-sub="${sub}"]`);
 }
-function abrirConfigPersona(pid) { abrirConfig(); click(`[data-act="config-persona"][data-pid="${pid}"]`); }
+function abrirConfigPersona(pid) { abrirConfig('asistentes'); click(`[data-act="config-persona"][data-pid="${pid}"]`); }
 // Panel de Balance del detalle (IA list→detalle): debajo de la Lista viva, mismo scroll. Un chip lo
 // despliega/colapsa. balanceVisible() = el panel (con Ganancia/Recaudo) está renderizado.
 function balanceVisible() { return /class="balance-panel"/.test(q('#screen').innerHTML); }
@@ -215,7 +215,7 @@ section('Asignar principal — fix mínimo en Configurar › Asistentes (primada
 // (lista compacta agrupada). La config vive en el gear › tab Primada (Asistentes por defecto).
 abrirConfig();
 check('Configurar: lista de filas (nombre y fecha, anfitrión, productos) + personas agrupadas',
-  ['nombre', 'anfitrion', 'productos'].every(k => q(`[data-act="config-sub"][data-sub="${k}"]`)) && /Ahorradores/.test(q('#overlay').innerHTML));
+  ['nombre', 'anfitrion', 'productos', 'asistentes'].every(k => q(`[data-act="config-sub"][data-sub="${k}"]`)) && !q('#overlay [data-act="config-persona"]') && /ahorrador/.test(q('[data-sub="asistentes"]').textContent));
 check('Configurar: nada destructivo ni "Hacer anfitrión" a la vista en la lista',
   !q('#overlay [data-act="remove-asistencia"]') && !q('#overlay [data-act="hacer-principal"]'));
 check('Config-primada = SOLO config del evento (sin Calendario ni "Nueva primada")',
@@ -397,7 +397,7 @@ cerrarBalance();   // volver a operar
 
 // CORTESÍA: NO hay toggle por fila (eso metía "Sin cover" en todas). Se exonera desde "+ Exonerar cover" al
 // pie de Configurar › Asistentes → hoja con los que PAGAN cover; tap = exonerar/cobrar (toggle, check teal).
-abrirConfig();
+abrirConfig('asistentes');
 check('Configurar › Asistentes: filas SIN toggle "Sin cover" por persona', !q('[data-act="toggle-exonerado"]'));
 check('Pie ofrece "+ Exonerar cover" (hay quien paga cover)', !!q('[data-act="open-exonerar"]'));
 click('[data-act="open-exonerar"]');   // abre la hoja de cortesía
@@ -411,7 +411,7 @@ eq('Cover de Beto ahora 0', Store.select.coverDe(prm(), betoAsis()), 0);
 eq('Ganancia baja al margen puro (2.000)', Store.select.ganancia(prm()), 2000);
 click('[data-act="close-overlay"]');   // cierra la hoja → vuelve al detalle
 // "Muestra la excepción": en Configurar SOLO el exonerado lleva un tag tenue "sin cover".
-abrirConfig();
+abrirConfig('asistentes');
 check('Configurar: solo el exonerado muestra "sin cover" (tag tenue)', /class="sin-cover"/.test(q('#overlay').innerHTML));
 click('[data-act="close-overlay"]');
 
@@ -1135,10 +1135,10 @@ check('Eliminar vive en Nombre y fecha', !!q(`#overlay [data-act="borrar-primada
 {
   const ui = window.Controller._ui, pinta = () => window.View.render(st(), ui); ui.admin = false; pinta();
   check('Quien no administra no ve Eliminar', !q('[data-act="borrar-primada"]') && !!q('#overlay [data-ch="mes-primada"]'));
-  const ov = ui.overlay; ui.overlay = null; ui.eliminadas = [{ id: 7, nombre: 'Ana', fecha: '2026-08-03', mesContable: '2026-08', cuando: new Date().toISOString(), asistencias: [] }]; pinta();
+  const ov = ui.overlay, vi = ui.view; ui.view = 'primadas'; ui.overlay = null; ui.eliminadas = [{ id: 7, nombre: 'Ana', fecha: '2026-08-03', mesContable: '2026-08', cuando: new Date().toISOString(), asistencias: [] }]; pinta();
   check('…ni lo eliminado', !q('.prims-elim')); ui.admin = true; pinta();
   check('Quien administra sí, con Recuperar', /3 ago · eliminada hoy/.test(q('.prims-elim').textContent) && !!q('[data-act="recuperar-primada"][data-id="7"]'));
-  ui.eliminadas = null; ui.overlay = ov; pinta();
+  ui.eliminadas = null; ui.overlay = ov; ui.view = vi; pinta();
 }
 const antesBorrar = st().primadas.length;
 click(`[data-act="borrar-primada"][data-id="${idMenu}"]`);   // confirm() stubbeado a true
@@ -1334,7 +1334,7 @@ eq('input (vivo): coverPropio queda fijado aunque el change nunca dispare', prmP
 check('input (vivo): el mismo nodo input sobrevive', q(selInv) === inpInvVivo);
 setVal(selInv, '7000');
 eq('coverDe de Marta usa el cover PROPIO (7.000), no el vigente (10.000)', Store.select.coverDe(prmPast(), martaAsis()), 7000);
-abrirConfig();
+abrirConfig('asistentes');
 check('Al volver, el grupo Invitados dice "Cover $7.000"', /Invitados[^]*Cover \$7\.000/.test(q('#overlay').innerHTML));
 click('[data-act="close-overlay"]');
 const fut = Store.actions.createPrimada({ principalId: hAna, organizadores: [hAna], mesContable: '2099-01' });

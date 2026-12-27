@@ -334,12 +334,13 @@ Se abre tocando el **nombre** de la primada en la topbar del detalle (`open-conf
 
 **Regla: la primera pantalla INFORMA; se cambia un toque adentro.** Nada destructivo en la lista.
 - `configLista`: filas `.cfg-fila` (`config-sub`): **Nombre y fecha · Anfitrión · Productos** · **Cover de ese mes** (solo mes
-  pasado), cada una con su valor actual. Debajo, **Ahorradores** e **Invitados** con `Cover $X` una vez por grupo y una
-  fila por persona (`config-persona`); solo la excepción lleva marca (`Anfitrión`, `sin cover`).
+  pasado) · **Asistentes** ('6 ahorradores · 6 invitados'), cada una con su valor actual. Cinco líneas: los nombres NO van acá (27 dic 2026).
+- `configAsistentes`: **Ahorradores** e **Invitados** con `Cover $X` una vez por grupo y una fila por persona (`config-persona`);
+  solo la excepción lleva marca (`Anfitrión`, `sin cover`). "Atrás" desde una persona, Agregar o Exonerar vuelve a esta lista.
 - Adentro, back `.back-link` y UNA tarea: `configNombre` (nombre, mes, día) · `configAnfitrion` (elegir; vuelve sola a la
   lista) · Productos · `configCover` · `configPersona` (estado en esta primada + quitar). El **anfitrión no se quita**:
   primero se elige otro, y la pantalla lo dice.
-- Al pie: `+ Agregar asistente` · `+ Exonerar cover`. **Cerrada**: anfitrión y personas son filas sin toque.
+- Al pie de Asistentes: `+ Agregar asistente` · `+ Exonerar cover`. **Cerrada**: anfitrión y personas son filas sin toque.
 
 **PRODUCTOS — CLON del componente de Personas (§2.9), SIN cambios.** Las filas de producto usan EXACTAMENTE
 las mismas clases que la fila de Personas — mismo componente acordeón.
@@ -438,8 +439,8 @@ Lo grande va (`.ficha-n`, 19px; 16 en 320; un solo tamaño para todos, nunca se 
 cuenta y al cerrarla se vuelve a la lista. Con deuda en varias primadas, un renglón por primada (`.cobrar-parte`). Quien pagó se atenúa con ✓ hasta cerrar la hoja.
 A quien organizó: "Te deben" arriba, "De otras primadas" debajo, `.falta-llave` y `.cobrar-entrega` (debajo de la lista, para no correrla).
 
-**Primadas** (`ui.view='primadas'`, `primadasBody`): "‹ Inicio", título, y un bloque por año (el más nuevo arriba): "Estadísticas ›" de ese año (hoja), ganancia del
-año (la misma cifra de Estadísticas: solo cerradas, y dice cuál falta cerrar), el recap en ámbar (queda ahí para siempre) y las filas: nombre / día · personas, y a la derecha la ganancia y "faltan $X". El "···" vive acá.
+**Primadas** (`ui.view='primadas'`, `primadasBody`): "‹ Inicio", título, y un bloque por año (el más nuevo arriba): "Recap ›" (cuando ya se puede ver; queda ahí para siempre) y "Estadísticas ›" de ese año, ganancia del
+año (la misma cifra de Estadísticas: solo cerradas, y dice cuál falta cerrar), y las filas: nombre / día · personas, y a la derecha la ganancia y "faltan $X".
 
 **Cada correo es una persona:** "¿Quién sos?" se pregunta una sola vez, al entrar, y se confirma con el nombre. No hay "Cambiar" en ninguna parte.
 
@@ -742,6 +743,12 @@ Organizador · Co-organizador · Cover · Consumo · Ganancia · Fondo · Debe �
 Persona · Producto · **Tesorero** (único término para quien recibe la ganancia).
 
 ---
+
+## 7.0 · Abrir la app, el link y el toquecito (27 dic 2026)
+- **Bienvenida:** la entrada completa (3,3 s) se ve UNA vez por celular (`laPrimada_bienvenida`). Después, `#splash.corto`: el logo está mientras
+  llegan los datos (mínimo 0,5 s) y se va en 0,22 s. No alargarla: hacía esperar con todo listo.
+- **Tarjeta del link:** `icons/tarjeta.png` (1200×630) y las etiquetas `og:` del `<head>`. Una sola para todos los links, sin nombres ni cifras.
+- **Vibración** (`vibrar` en el controller): solo al apuntar, quitar un consumo o cambiar un pago. En nada más, o deja de significar algo.
 
 ## 7.1 · El recap del año (`.rc`, `js/recap.js`)
 

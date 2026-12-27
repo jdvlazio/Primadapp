@@ -15,7 +15,7 @@ async function sembrar(page, extra = {}) {
 const ev = (page, f, a) => page.evaluate(f, a);
 const prim = (page) => ev(page, () => window.Store.select.state().primadas[0]);
 async function configurar(page) { await entrarDetalle(page, (await prim(page)).id); await page.waitForTimeout(400); await page.click(SEL.configPrimada); await page.waitForTimeout(400); }
-const abrirPersona = (page, pid) => page.locator(`[data-act="config-persona"][data-pid="${pid}"]`).click();
+const abrirPersona = async (page, pid) => { if (await page.locator('[data-sub="asistentes"]').count()) await seccion(page, 'Asistentes'); await page.locator(`[data-act="config-persona"][data-pid="${pid}"]`).click(); };
 // Atajo a una sección de Configurar: el botón que la abre.
 async function seccion(page, texto) { await page.locator('[data-act="config-sub"]', { hasText: texto }).click(); await page.waitForTimeout(400); }
 
@@ -24,7 +24,7 @@ test('N1 — cambiar de anfitrión dice qué pasa con el anterior, y "Ya no orga
   await configurar(page); await seccion(page, 'Anfitrión'); await page.click(`[data-act="hacer-principal"][data-pid="${ids[1]}"]`); await page.waitForTimeout(400);
   expect(dichos.join()).toContain('Ana sigue organizando');
   await ev(page, ([p, a]) => window.Store.actions.setRol(p, a, 'principal'), [p, ids[0]]);   // fue un error: vuelve Ana
-  await page.goBack(); await page.waitForTimeout(400); if (!await page.locator('[data-act="config-persona"]').count()) await configurar(page);
+  await page.goBack(); await page.waitForTimeout(400); if (!await page.locator('[data-sub="asistentes"]').count()) await configurar(page);
   await abrirPersona(page, ids[1]); await page.waitForTimeout(400);
   await page.click('[data-act="ya-no-organiza"]');
   expect((await prim(page)).asistencias.find(a => a.personaId === ids[1]).rol).toBe('asistente');
@@ -94,8 +94,10 @@ test('N6 — link de la cuenta de alguien que ya no está: lo dice', async ({ pa
 });
 
 test('N7 — "Atrás" vuelve de a un paso', async ({ page }) => {
-  await abrirApp(page); await sembrar(page); await configurar(page);
+  await abrirApp(page); await sembrar(page); await configurar(page); await seccion(page, 'Asistentes');
   await page.click('[data-act="open-exonerar"]'); await page.waitForTimeout(400); await page.goBack(); await page.waitForTimeout(400);
+  await expect(page.locator('.sheet-title')).toHaveText('Asistentes'); await page.locator('[data-act="config-persona"]').first().click(); await page.waitForTimeout(400);
+  await page.goBack(); await page.waitForTimeout(400); await expect(page.locator('.sheet-title')).toHaveText('Asistentes'); await page.goBack(); await page.waitForTimeout(400);
   await expect(page.locator('.sheet')).toContainText('Nombre y fecha'); await expect(page.locator('#overlay')).toBeVisible();
 });
 
@@ -107,7 +109,7 @@ for (const w of [320, 390]) test('N8 — nada se sale de la pantalla ni queda ch
   for (const s of ['Nombre y fecha', 'Anfitrión', 'Cover de ese mes', 'Productos']) { await seccion(page, s); expect(await sale(), s).toEqual([]);
     if (s === 'Productos') { await expect(page.locator('.prod-new-bot')).toBeVisible(); expect(await sale(), 'Producto nuevo').toEqual([]); }
     await page.goBack(); await page.waitForTimeout(400); }
-  await page.click('[data-act="open-exonerar"]'); await page.waitForTimeout(400); expect(await sale(), 'Exonerar').toEqual([]);
+  await seccion(page, 'Asistentes'); expect(await sale(), 'Asistentes').toEqual([]); await page.click('[data-act="open-exonerar"]'); await page.waitForTimeout(400); expect(await sale(), 'Exonerar').toEqual([]); await page.goBack(); await page.waitForTimeout(400);
   await page.goBack(); await page.waitForTimeout(400); await page.goBack(); await page.waitForTimeout(400);
   if (!await page.locator('.balance-panel').count()) await page.click(SEL.balanceToggle); expect(await sale(), 'Balance').toEqual([]); await irHome(page); await page.waitForTimeout(400);
   await page.click(SEL.nuevaPrimada); await page.waitForTimeout(400); if (await page.locator(SEL.wzPrincipal).count()) await page.locator(SEL.wzPrincipal).first().click();

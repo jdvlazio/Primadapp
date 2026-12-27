@@ -288,6 +288,8 @@ El JS vive en módulos separados. **Respetar la separación es la regla #1.**
   - **MOVIMIENTO (27 dic 2026; `deslizar`, `subirHoja`, `bajarHoja` en la Vista, `onTouchStart` en el controller):** las pantallas entran y salen de lado (300 ms), las hojas suben (280) y bajan (220), también con el dedo. El estado cambia
     ENSEGUIDA; lo que se mueve no recibe toques y lo que se va es una copia sin acciones. Con algo sin guardar la hoja se resiste. Web Animations: no deja `transform` puesto (rompería el nombre pegado). Quien pidió menos movimiento no ve nada. `tests/movimiento.spec.js`.
   - **Asistente:** se tocan nombres (`wz-org`): el primero recibe los pagos, los demás organizan con él. Título, barra y botones fijos; solo se deslizan los nombres.
+- **ABRIR SIN ESPERA (27 dic 2026):** la bienvenida completa sale una vez por celular; después el logo se va apenas llegan los datos (`__splashCorto`, DESIGN.md §7.0).
+- **VIBRACIÓN (`vibrar`):** al apuntar, quitar o cambiar un pago. La dan las apps instaladas (canal `toque` en iOS, plugin `Toque` en Android; desde iOS 10 y Android 8) y Chrome de Android; Safari no deja.
 - **DETALLE = espacio operativo de la primada activa.**
   - **Topbar del detalle:** **← Inicio** (`volver-home`) · **el NOMBRE "Ana + Caro ›" ES el botón de configurar**
     (`open-config-primada` → hoja `configPrimadaSheet`: una LISTA de filas, ver "Configurar sin riesgo"). *(Oct 2026: antes era un engranaje
@@ -679,7 +681,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   **"Ya no organiza"** en su pantalla de Configurar lo vuelve asistente y paga cover (Juan, 23 dic 2026).
 - **Reembolso al anfitrión = todo el costo de los productos** (`costoNetoTotal`), igual en el Balance y en el informe.
 - **`coverExonerado`** existe como override manual (cortesía/niños), además del cover-free por rol. **La cortesía se
-  edita desde "+ Exonerar cover"** al pie de Configurar (junto a "+ Agregar asistente"): abre una hoja
+  edita desde "+ Exonerar cover"** al pie de Configurar › Asistentes (junto a "+ Agregar asistente"): abre una hoja
   (`exonerarSheet`) con los asistentes que PAGAN cover; tap = exonerar/cobrar (toggle, `toggle-exonerado`, check teal).
   **Ya NO se decide al agregar** (el doble botón "Agregar / Sin cover" era confuso) **ni hay toggle por fila** (metía
   "Sin cover" en cada asistente). En la lista de Configurar, **solo el exonerado** lleva un tag tenue `sin cover`
@@ -799,7 +801,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
     pagaron lo dice SOLO el Balance; un solo nombre, "Cerrar la cuenta", y un solo botón a la vez (al pie del
     Balance; arriba solo si está plegado y todos pagaron, así marcar el último pago no mueve la lista); la cuenta de una sola deuda no repite el monto. **Mi consumo en vivo** (`View.enVivoDe`/`miConsumo`) sale en la tarjeta de
     la primada en curso y por eso el inicio se suscribe a los consumos (`sincronizarVivo`) mientras se muestra.
-  - **Configurar sin riesgo:** lista de filas; nada destructivo en la primera pantalla (`config-sub`, `config-persona`).
+  - **Configurar sin riesgo:** lista de filas; nada destructivo en la primera pantalla (`config-sub`, `config-persona`). Los nombres viven en su fila **Asistentes** (27 dic 2026), con Agregar y Exonerar.
   - **GUARDIÁN DE DOBLE TOQUE (`toqueCaidoEnOtro`, controller):** descarta un toque en el MISMO punto (<24px, <350 ms) si el
     control ya es OTRO (hoja que se cerró o cambió bajo el dedo). Medido sin él: el segundo toque de "Apuntar" cambiaba el pago
     de otra persona (24 de 45) y en Configurar pasaba a alguien de ahorrador a invitado. Repetir sobre el mismo (+1 +1) pasa.

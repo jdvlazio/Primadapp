@@ -22,6 +22,18 @@
 </script>
 <title>Primadapp</title>
 
+<!-- La tarjeta que se ve al mandar un link por WhatsApp: una sola para todos, sin nombres ni cifras (el link es público). -->
+<meta name="description" content="La cuenta de las primadas">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Primadapp">
+<meta property="og:title" content="Primadapp">
+<meta property="og:description" content="La cuenta de las primadas">
+<meta property="og:image" content="https://jdvlazio.github.io/Primadapp/icons/tarjeta.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+
 <!-- PWA: instalable, standalone, dark teal -->
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0d1716">
@@ -34,7 +46,7 @@
 <meta name="apple-mobile-web-app-title" content="Primadapp">
 <!-- build de ESTE HTML (sellado por scripts/stamp-sw.js). Verdad de tierra de qué versión corre:
      el check de versión compara version.json contra ESTO (no contra localStorage, que podía mentir). -->
-<meta name="build" content="20261227-105800-f13f52d">
+<meta name="build" content="20261227-111218-3201e35">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -119,6 +131,11 @@
     background-size:200% 100%;-webkit-background-clip:text;background-clip:text;
     animation:splashShine 1200ms ease 1350ms 1 both}
   @keyframes splashShine{from{background-position:200% 0}to{background-position:-100% 0}}
+  /* BIENVENIDA CORTA (todas las veces menos la primera en el celular): el logo está mientras llegan los datos y se va. */
+  #splash.corto{transition:opacity .22s ease, visibility .22s}
+  #splash.corto.hide{filter:none}
+  #splash.corto.reveal .splash-mark,#splash.corto.reveal .splash-tag{animation:splashFade 260ms ease both}
+  #splash.corto .splash-mark .accent::after{content:none;animation:none}
   @media (prefers-reduced-motion:reduce){
     #splash.reveal .splash-mark,#splash.reveal .splash-tag{animation:none}
     #splash.reveal .splash-mark .accent::after{content:none;animation:none}
@@ -327,7 +344,7 @@
   .prims-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);min-height:var(--tap-input)}
   .prims-head h2{margin:0;font-size:22px;font-weight:700;letter-spacing:-.02em}
   .prims-stats{display:inline-flex;align-items:center;gap:2px;min-height:var(--tap-input);padding:0;background:transparent;border:none;cursor:pointer;color:var(--accent);font-family:inherit;font-size:14px;font-weight:700}
-  .prims-recap{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);width:100%;min-height:var(--tap-row);margin:var(--space-3) 0 var(--space-2);padding:var(--space-3);border:none;border-radius:var(--radius-lg);background:var(--amber);color:var(--paper);font-family:inherit;font-size:16px;font-weight:700;text-align:left;cursor:pointer}
+  .prims-ir{display:flex;gap:var(--space-4)}
   .prims .hist-fila{min-height:60px}
   .prims .hist-name{font-size:16px;overflow-wrap:anywhere}
   .faltan{color:var(--amber);font-weight:600}
@@ -1092,6 +1109,11 @@
   (function(){
     var sp = document.getElementById('splash'); if (!sp) return;
     window.__splashStart = Date.now();
+    // La entrada completa se ve UNA vez por celular; después la app se puede tocar apenas están los datos (dic 2026: hacía
+    // esperar 3,5 s con todo listo desde 1,2 s).
+    var corto = false; try { corto = localStorage.getItem('laPrimada_bienvenida') === '1'; } catch (e) {}
+    if (corto) sp.classList.add('corto');
+    window.__splashCorto = corto;
     // Revelar: doble rAF para que el PRIMER paint sea el fondo (opacity:0), y la animación corra desde 0.
     requestAnimationFrame(function(){ requestAnimationFrame(function(){ sp.classList.add('reveal'); }); });
     // HARD-FLOOR: tras el fin de TODA la animación (tagline 750+900=1650 + shimmer 1350+1200=2550), quitarla
@@ -1105,10 +1127,11 @@
     window.__hideSplash = function(){
       if (sp.__hidden) return; sp.__hidden = true;
       // MIN-DISPLAY: tras el fin del shimmer (~2550ms) deja una PAUSA para leerlo completo antes del fade-out.
-      var MIN = 3300, waited = Date.now() - (window.__splashStart || 0);
+      try { localStorage.setItem('laPrimada_bienvenida', '1'); } catch (e) {}
+      var MIN = corto ? 500 : 3300, waited = Date.now() - (window.__splashStart || 0);
       setTimeout(function(){
         sp.classList.add('hide');
-        setTimeout(function(){ if (sp && sp.parentNode) sp.parentNode.removeChild(sp); }, 700);
+        setTimeout(function(){ if (sp && sp.parentNode) sp.parentNode.removeChild(sp); }, corto ? 240 : 700);
       }, Math.max(0, MIN - waited));
     };
     // FALLBACK: si en 6s nadie cerró (bootstrap colgado), cerrar igual — nunca dejar el splash pegado.
@@ -1142,17 +1165,17 @@
   <!-- ?v=__BUILD__ lo estampa scripts/stamp-sw.js (hook pre-commit), sincronizado con CACHE_VERSION.
        En iOS WKWebView el HTML recarga fresco pero el .js puede servirse del HTTP cache si la URL no
        cambia; el ?v= fuerza una URL distinta por build → cada deploy trae el código nuevo. -->
-  <script src="js/config.js?v=20261227-105800-f13f52d"></script>
-  <script src="js/util.js?v=20261227-105800-f13f52d"></script>
-  <script src="js/emojis.js?v=20261227-105800-f13f52d"></script>
-  <script src="js/api.js?v=20261227-105800-f13f52d"></script>
-  <script src="js/auth.js?v=20261227-105800-f13f52d"></script>
-  <script src="js/store.js?v=20261227-105800-f13f52d"></script>
-  <script src="js/avisos.js?v=20261227-105800-f13f52d"></script>
-  <script src="js/recap.js?v=20261227-105800-f13f52d"></script>
-  <script src="js/reloj-puente.js?v=20261227-105800-f13f52d"></script>
-  <script src="js/view.js?v=20261227-105800-f13f52d"></script>
-  <script src="js/controller.js?v=20261227-105800-f13f52d"></script>
+  <script src="js/config.js?v=20261227-111218-3201e35"></script>
+  <script src="js/util.js?v=20261227-111218-3201e35"></script>
+  <script src="js/emojis.js?v=20261227-111218-3201e35"></script>
+  <script src="js/api.js?v=20261227-111218-3201e35"></script>
+  <script src="js/auth.js?v=20261227-111218-3201e35"></script>
+  <script src="js/store.js?v=20261227-111218-3201e35"></script>
+  <script src="js/avisos.js?v=20261227-111218-3201e35"></script>
+  <script src="js/recap.js?v=20261227-111218-3201e35"></script>
+  <script src="js/reloj-puente.js?v=20261227-111218-3201e35"></script>
+  <script src="js/view.js?v=20261227-111218-3201e35"></script>
+  <script src="js/controller.js?v=20261227-111218-3201e35"></script>
 
   <!-- PWA + propagación de versión (modelo de Otrofestiv) — fuerza la versión nueva en iOS SIN
        depender solo del SW (WKWebView lo termina entre sesiones, su controllerchange es flaky).

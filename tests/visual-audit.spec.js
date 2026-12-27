@@ -244,10 +244,12 @@ test.describe('Ajustes: productos en Configurar + tabbar fija', () => {
     await sembrarPersonas(page, [{ nombre: 'Ana', estado: 'ahorrador' }]);
     await crearPrimada(page, 'Ana');
     await abrirConfig(page);
+    await page.click('.overlay [data-sub="asistentes"]'); await page.waitForTimeout(400);
     // Una lista de filas: la persona se abre un toque adentro; nada destructivo a la vista.
     expect(await page.locator('.overlay [data-act="config-persona"]').count()).toBeGreaterThan(0);
     expect(await page.locator('.overlay [data-act="remove-asistencia"]').count()).toBe(0);
     expect(await page.locator('.overlay [data-act="toggle-cfg-asis"]').count()).toBe(0);
+    await page.click('.overlay .back-link'); await page.waitForTimeout(400);
     // Tab PRODUCTOS: filas .prow + .acc-head (clon de Personas).
     await page.click('.overlay [data-act="config-sub"][data-sub="productos"]');
     expect(await page.locator('.overlay .prow .acc-head').count()).toBeGreaterThan(0);
@@ -313,7 +315,8 @@ test.describe('Ajustes: productos en Configurar + tabbar fija', () => {
       const S = window.Store, st = S.select.state(), p = st.primadas[0];
       st.personas.forEach(per => { if (per.id !== p.organizadorPrincipalId) S.actions.addAsistencia(p.id, per.id); });
     });
-    await abrirConfig(page);       // tab Asistentes (default)
+    await abrirConfig(page);
+    await page.click('.overlay [data-sub="asistentes"]'); await page.waitForTimeout(400);
     const rows = page.locator('.overlay [data-act="config-persona"]');
     const before = await rows.count();
     expect(before).toBeGreaterThan(1);
@@ -332,6 +335,7 @@ test.describe('Ajustes: productos en Configurar + tabbar fija', () => {
     const antes = await estados();
     await abrirConfig(page);
     await page.waitForTimeout(400);                                // que termine de subir la hoja
+    await page.click('.overlay [data-sub="asistentes"]'); await page.waitForTimeout(400);
     const n = await page.locator('.overlay [data-act="config-persona"]').count();
     let probadas = 0;
     for (let i = 0; i < n; i++) {
@@ -340,7 +344,7 @@ test.describe('Ajustes: productos en Configurar + tabbar fija', () => {
       await page.mouse.click(c.x + 60, c.y + 20); await page.waitForTimeout(80); await page.mouse.click(c.x + 60, c.y + 20);
       probadas++;
       await page.waitForTimeout(360);
-      const atras = page.locator('.overlay .back-link'); if (await atras.count()) await atras.click();
+      const atras = page.locator('.overlay .back-link[data-sub="asistentes"]'); if (await atras.count()) await atras.click();
       await page.waitForTimeout(360);
     }
     expect(probadas).toBeGreaterThan(3);

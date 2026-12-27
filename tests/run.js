@@ -1275,7 +1275,7 @@ section('La rifa avisa, el último pago cierra y lo que ya pagaste');
 
 section('Sin nada apuntado, antes de enviar la cuenta');
 {
-  const A = Store.actions, S = Store.select; A.replaceState(null);
+  const A = Store.actions, S = Store.select, { Util: U } = require(JS('util.js')); A.replaceState(null);
   const [an, be, ca] = ['Ana', 'Beto', 'Caro'].map(nombre => A.addPersona({ nombre, estado: 'ahorrador' })), h = U.diaDeFiesta();
   const mk = f => A.createPrimada({ principalId: an, mesContable: f.slice(0, 7), fecha: f, asistentes: [be, ca], productos: [{ nombre: 'Poker', emoji: '🍺', costoNeto: 2000, precioVenta: 3500 }] });
   const id = mk('2021-03-06'), P = i => S.state().primadas.find(p => p.id === i), v = i => { const r = S.sinApuntar(P(i)); return r.todos.join() + '|' + r.faltan.join(); };

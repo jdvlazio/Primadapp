@@ -341,7 +341,7 @@
   //   null = lista · 'nombre' · 'anfitrion' · 'productos' · 'cover' (primada pasada) · 'persona' (+ ui.configPid)
   function configSubDe(p, ui) {
     const sub = (ui && ui.configSub) || null, cerrada = p.estado === 'cerrada';
-    if (sub === 'persona' && (cerrada || !asisDe(p, ui.configPid))) return null;
+    if (sub === 'persona' && (cerrada || !asisDe(p, ui.configPid))) return 'asistentes';
     if ((sub === 'anfitrion' && cerrada) || (sub === 'cover' && !coverDeEntonces(p))) return null;
     return sub;
   }
@@ -353,15 +353,16 @@
   }
   function configTitulo(p, ui) {
     const sub = configSubDe(p, ui);
-    return { nombre: tituloNombre(p), anfitrion: 'Anfitrión', productos: 'Productos', cover: 'Cover de ese mes' }[sub]
+    return { nombre: tituloNombre(p), anfitrion: 'Anfitrión', productos: 'Productos', cover: 'Cover de ese mes', asistentes: 'Asistentes' }[sub]
       || (sub === 'persona' ? nombrePersona(ui.configPid) : primadaDe(p));
   }
   function configPrimadaBody(p, ui) {
     const sub = configSubDe(p, ui);
     if (!sub) return configLista(p);
     const cuerpo = sub === 'nombre' ? configNombre(p, ui) : sub === 'anfitrion' ? configAnfitrion(p)
-      : sub === 'productos' ? productosConfig(p, ui) : sub === 'cover' ? configCover(p) : configPersona(p, asisDe(p, ui.configPid));
-    return `<button class="back-link" data-act="config-sub" data-sub="">${icon('chevron-left')}Configurar</button>${cuerpo}`;
+      : sub === 'productos' ? productosConfig(p, ui) : sub === 'cover' ? configCover(p) : sub === 'asistentes' ? configAsistentes(p) : configPersona(p, asisDe(p, ui.configPid));
+    const deUna = sub === 'persona';   // una persona vuelve a la lista de asistentes
+    return `<button class="back-link" data-act="config-sub" data-sub="${deUna ? 'asistentes' : ''}">${icon('chevron-left')}${deUna ? 'Asistentes' : 'Configurar'}</button>${cuerpo}`;
   }
   const tituloNombre = p => S().sirveLugar(p) ? 'Nombre, fecha y lugar' : 'Nombre y fecha';
   function configLista(p) {
@@ -373,6 +374,19 @@
         : `<button class="cfg-fila" data-act="config-sub" data-sub="${sub}">${cont}${icon('chevron-right', 'sm')}</button>`;
     };
     const anf = incompleta ? badge('falta anfitrión', 'warn') : `<span class="cfg-v ac">${e(nombrePersona(p.organizadorPrincipalId))}</span>`;
+    const n = est => p.asistencias.filter(a => a.estadoEnEseMomento === est).length, nA = n('ahorrador'), nI = n('invitado');
+    const quienes = [nA ? nA + (nA === 1 ? ' ahorrador' : ' ahorradores') : '', nI ? nI + (nI === 1 ? ' invitado' : ' invitados') : ''].filter(Boolean).join(' · ') || 'Nadie todavía';
+    return `<div class="cfg-lista">
+        ${fila('nombre', tituloNombre(p), `<span class="cfg-cuando">${e(cuando)}${p.hora && S().sirveLugar(p) ? ', ' + Util.hora12(p.hora) : ''}</span>`)}
+        ${fila('anfitrion', 'Anfitrión', 'Recibe los pagos', anf, cerrada)}
+        ${fila('productos', 'Productos', '', `<span class="cfg-v">${p.productos.length}</span>`)}
+        ${coverDeEntonces(p) ? fila('cover', 'Cover de ese mes', 'Solo para esta primada', `<span class="cfg-v">${$peso(S().coverDe(p, { estadoEnEseMomento: 'ahorrador', rol: 'asistente' }))} · ${$peso(S().coverDe(p, { estadoEnEseMomento: 'invitado', rol: 'asistente' }))}</span>`) : ''}
+        ${fila('asistentes', 'Asistentes', quienes, `<span class="cfg-v">${p.asistencias.length}</span>`)}
+      </div>`;
+  }
+  // Quiénes son: agrupados por su estado de entonces, con el cover una vez por grupo. Agregar y exonerar viven acá.
+  function configAsistentes(p) {
+    const cerrada = p.estado === 'cerrada';
     const grupo = (estado, titulo) => {
       const g = p.asistencias.filter(a => a.estadoEnEseMomento === estado).sort(porNombre);
       if (!g.length) return '';
@@ -388,12 +402,7 @@
     };
     const personas = p.asistencias.length ? grupo('ahorrador', 'Ahorradores') + grupo('invitado', 'Invitados')
       : '<div class="empty-soft">Nadie todavía. Agregá a quien llegue.</div>';
-    return `<div class="cfg-lista">
-        ${fila('nombre', tituloNombre(p), `<span class="cfg-cuando">${e(cuando)}${p.hora && S().sirveLugar(p) ? ', ' + Util.hora12(p.hora) : ''}</span>`)}
-        ${fila('anfitrion', 'Anfitrión', 'Recibe los pagos', anf, cerrada)}
-        ${fila('productos', 'Productos', '', `<span class="cfg-v">${p.productos.length}</span>`)}
-        ${coverDeEntonces(p) ? fila('cover', 'Cover de ese mes', 'Solo para esta primada', `<span class="cfg-v">${$peso(S().coverDe(p, { estadoEnEseMomento: 'ahorrador', rol: 'asistente' }))} · ${$peso(S().coverDe(p, { estadoEnEseMomento: 'invitado', rol: 'asistente' }))}</span>`) : ''}
-      </div>${personas}${addAsisFoot(p)}`;
+    return `${personas}${addAsisFoot(p)}`;
   }
   function configNombre(p, ui) {
     // Día OPCIONAL: seguido se programa el mes sin saber el día. Texto en vivo (commitQuiet) → no pierde el foco.
@@ -1209,13 +1218,12 @@
     return `<button class="topbar-back" data-act="volver-home" aria-label="Volver a inicio">${icon('chevron-left')}<span>Inicio</span></button><h1 class="topbar-name-txt prims-tit">Primadas</h1>`;
   }
   function primadasBody(state, ui) {
-    const sel = S(), conStats = sel.aniosEstadisticas(), pid = yoId(ui);
+    const sel = S(), conStats = sel.aniosEstadisticas();
     // La cifra del año es la MISMA de Estadísticas (solo cerradas) y dice cuál falta: eran dos ganancias distintas para un mismo año.
     return `<div class="prims">${sel.primadasPorAnio().map(g => {
-      const suma = g.primadas.filter(p => p.estado === 'cerrada').reduce((t, p) => t + sel.ganancia(p), 0), sin = sel.sinCerrar(g.anio), rec = sel.recapGuardado(g.anio) ? sel.recap(g.anio, pid) : null;
-      return `<section class="prims-anio"><div class="prims-head"><h2>${e(g.anio)}</h2>${conStats.includes(g.anio) ? `<button class="prims-stats" data-act="open-stats" data-anio="${e(g.anio)}">Estadísticas${icon('chevron-right', 'sm')}</button>` : ''}</div>
+      const suma = g.primadas.filter(p => p.estado === 'cerrada').reduce((t, p) => t + sel.ganancia(p), 0), sin = sel.sinCerrar(g.anio), rec = sel.recapGuardado(g.anio);
+      return `<section class="prims-anio"><div class="prims-head"><h2>${e(g.anio)}</h2><div class="prims-ir">${rec ? `<button class="prims-stats prims-recap" data-act="open-recap" data-id="${e(g.anio)}" aria-label="Recap de ${e(g.anio)}">Recap${icon('chevron-right', 'sm')}</button>` : ''}${conStats.includes(g.anio) ? `<button class="prims-stats" data-act="open-stats" data-anio="${e(g.anio)}">Estadísticas${icon('chevron-right', 'sm')}</button>` : ''}</div></div>
         ${suma > 0 || sin.length ? `<div class="hist-sub">${[suma > 0 ? $peso(suma) + ' de ganancia' : '', sin.length ? (suma > 0 ? 'falta' : 'Falta') + ' cerrar ' + (sin.length === 1 ? 'la ' + (sin[0].fecha ? 'del ' : 'de ') + e(cuandoDe(sin[0])) : sin.length) : ''].filter(Boolean).join(' · ')}</div>` : ''}
-        ${rec ? `<button class="prims-recap" data-act="open-recap" data-id="${e(g.anio)}"><span>${rec.yo ? 'Tu' : 'Nuestro'} ${e(g.anio)} en primadas</span><span>Ver</span></button>` : ''}
         <div class="hist-list">${g.primadas.map(p => historialFila(p, ui)).join('')}</div></section>`;
     }).join('')}${eliminadasLista(ui)}</div>`;
   }
