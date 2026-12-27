@@ -46,7 +46,7 @@
 <meta name="apple-mobile-web-app-title" content="Primadapp">
 <!-- build de ESTE HTML (sellado por scripts/stamp-sw.js). Verdad de tierra de qué versión corre:
      el check de versión compara version.json contra ESTO (no contra localStorage, que podía mentir). -->
-<meta name="build" content="20261227-151755-8996d8f">
+<meta name="build" content="20261227-154548-a2c60c0">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -448,11 +448,12 @@
   .grp-n{font-weight:400}
   /* Una ronda: el botón queda siempre a la vista aunque la lista de gente sea larga. */
   .sheet.ronda{padding-bottom:0}   /* el aire de abajo lo pone el pie: si lo pone la hoja, asoman chips debajo del botón */
-  .ronda .chip.on{background:var(--pos-bg)}
+  .ronda .wz-chips .chip{border:0;border-radius:var(--radius-md);background:var(--paper-2);padding:var(--space-1) var(--space-3)}   /* como .ya-chip y .wz-gente */
+  .ronda .wz-chips .chip.on{background:var(--accent);color:var(--accent-ink)}.ronda .wz-chips .chip.on>i{color:inherit}
   .ronda .chip{position:relative}.ronda .chip:disabled{opacity:.4}
   .ronda-de{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ronda-q .add-link{flex:none}
   .ronda .wz-chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-3) var(--space-2)}.ronda .wz-chips .chip{text-align:left;flex-wrap:wrap;gap:0 var(--space-2);overflow-wrap:break-word}.ronda .wz-chips .chip i{flex:none;margin-left:auto}
-  .ronda-m{position:absolute;top:-10px;right:-6px;min-width:22px;padding:0 5px;box-sizing:border-box;border-radius:var(--radius-xl);background:var(--accent);color:var(--paper);font-size:12px;font-style:normal;font-weight:700;line-height:20px;text-align:center;white-space:nowrap}
+  .ronda-m{box-shadow:0 0 0 2px var(--paper);position:absolute;top:-10px;right:-6px;min-width:22px;padding:0 5px;box-sizing:border-box;border-radius:var(--radius-xl);background:var(--accent);color:var(--paper);font-size:12px;font-style:normal;font-weight:700;line-height:20px;text-align:center;white-space:nowrap}
   .ronda-pie{position:sticky;bottom:0;display:flex;padding:var(--space-3) 0 calc(var(--space-5) + max(env(safe-area-inset-bottom), 20px));margin-top:var(--space-4);background:var(--paper)}
   .ronda-pie .btn:disabled{background:var(--paper-3);color:var(--ink-soft);cursor:default}
   /* "···" de opciones (Reabrir/Eliminar): al final de cada fila de Primadas. */
@@ -1177,23 +1178,23 @@
 
   <!-- SDK de Supabase (UMD → window.supabase): copia fija DENTRO del repo. Por CDN, si no cargaba, el celular quedaba
        sin nube y sin avisar (27 dic 2026). -->
-  <script src="js/supabase-2.121.0.js?v=20261227-151755-8996d8f"></script>
+  <script src="js/supabase-2.121.0.js?v=20261227-154548-a2c60c0"></script>
 
   <!-- Orden de carga: config → util → api → auth → store → recap → view → controller -->
   <!-- ?v=__BUILD__ lo estampa scripts/stamp-sw.js (hook pre-commit), sincronizado con CACHE_VERSION.
        En iOS WKWebView el HTML recarga fresco pero el .js puede servirse del HTTP cache si la URL no
        cambia; el ?v= fuerza una URL distinta por build → cada deploy trae el código nuevo. -->
-  <script src="js/config.js?v=20261227-151755-8996d8f"></script>
-  <script src="js/util.js?v=20261227-151755-8996d8f"></script>
-  <script src="js/emojis.js?v=20261227-151755-8996d8f"></script>
-  <script src="js/api.js?v=20261227-151755-8996d8f"></script>
-  <script src="js/auth.js?v=20261227-151755-8996d8f"></script>
-  <script src="js/store.js?v=20261227-151755-8996d8f"></script>
-  <script src="js/avisos.js?v=20261227-151755-8996d8f"></script>
-  <script src="js/recap.js?v=20261227-151755-8996d8f"></script>
-  <script src="js/reloj-puente.js?v=20261227-151755-8996d8f"></script>
-  <script src="js/view.js?v=20261227-151755-8996d8f"></script>
-  <script src="js/controller.js?v=20261227-151755-8996d8f"></script>
+  <script src="js/config.js?v=20261227-154548-a2c60c0"></script>
+  <script src="js/util.js?v=20261227-154548-a2c60c0"></script>
+  <script src="js/emojis.js?v=20261227-154548-a2c60c0"></script>
+  <script src="js/api.js?v=20261227-154548-a2c60c0"></script>
+  <script src="js/auth.js?v=20261227-154548-a2c60c0"></script>
+  <script src="js/store.js?v=20261227-154548-a2c60c0"></script>
+  <script src="js/avisos.js?v=20261227-154548-a2c60c0"></script>
+  <script src="js/recap.js?v=20261227-154548-a2c60c0"></script>
+  <script src="js/reloj-puente.js?v=20261227-154548-a2c60c0"></script>
+  <script src="js/view.js?v=20261227-154548-a2c60c0"></script>
+  <script src="js/controller.js?v=20261227-154548-a2c60c0"></script>
 
   <!-- PWA + propagación de versión (modelo de Otrofestiv) — fuerza la versión nueva en iOS SIN
        depender solo del SW (WKWebView lo termina entre sesiones, su controllerchange es flaky).

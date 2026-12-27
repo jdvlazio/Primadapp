@@ -1412,6 +1412,7 @@ section('Recap: quiénes se juntaron');
   id = A.createPrimada({ principalId: ana, mesContable: '2019-05', fecha: '2019-05-04', asistentes: [beto], productos: [{ nombre: 'Ron', costoNeto: 9000, precioVenta: 5000 }] }); A.changeItem(id, beto, P(id).productos[0].id, 1); A.cerrarPrimada(id);
   eq('Una pérdida se resta en Tus ganancias', S.gananciasDe(beto).total, -2000);
   eq('El signo va antes del $', Util.peso(-47000), '−$47.000');
+  eq('Campo de plata: puntos y $ mientras se escribe, y se lee igual', ['2', '20000', '$20.0001', '', '$', '007', '$2.00'].map(Util.plata).join('|') + '|' + Util.precio(Util.plata('1250000')), '$2|$20.000|$200.001|||$7|$200|1250000');
   eq('Precios con punto de miles', ['5.000', '5000', '1,250,000', '12.500', '', '3500.4', 0].map(Util.precio).join(), '5000,5000,1250000,12500,0,3500,0');
   // YA NO PARTICIPA (v10): sale de las listas para elegir gente; lo vivido queda igual.
   [ana, beto, caro] = limpio(); const inv = A.addPersona({ nombre: 'Ex', estado: 'invitado' });

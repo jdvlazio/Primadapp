@@ -570,7 +570,8 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
 - **Nombre bien escrito** (`Emojis.bienEscrito`): "pocker" → "¿Quisiste decir Poker?". Se PROPONE mientras se escribe (`.nom-prop`), nunca se
   cambia solo; solo opina sobre palabras del catálogo.
 - Acciones nuevas van en `Store.actions`; selectores/derivados en `Store.select`. Nada de lógica en la Vista.
-- **Precios tecleados:** siempre `Util.precio` ("5.000" son cinco mil), nunca `Number`. **Mes de hoy** para decidir si una primada está en curso o en
+- **Precios tecleados:** siempre `Util.precio` ("5.000" son cinco mil), nunca `Number`. **Todo campo de plata** es `type="text" data-plata inputmode="numeric"` y muestra $ y puntos mientras se escribe
+  (`ponerPuntos`, `Util.plata`; 27 dic 2026): se llena con `Util.peso`, nunca con el número pelado. ⚠️ Al escribir por código el navegador ya no manda `change`: lo manda el `blur` (`_sinAvisar`). **Mes de hoy** para decidir si una primada está en curso o en
   cobro: `Util.mesDeFiesta` (el mes también cambia a las 6 a. m.). **Un día que no existe** no se guarda ni borra el que había (`Util.fechaDe`).
 - **Un solo término en toda la app para quien recibe la ganancia: "Tesorero".**
 - **El organizador principal se LLAMA "Anfitrión" en la UI** (etiquetas, badges, tooltips, wizard, toasts). El término

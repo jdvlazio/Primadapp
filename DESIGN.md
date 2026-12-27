@@ -602,6 +602,8 @@ Cuatro señales, todas **presentación pura** (los cálculos no cambian; `saldoD
   `'0'` = **puesto a mano** (en el wizard, `prod.emojiManual`). Borrar el campo lo devuelve a sugerido. El Store completa lo que llegue vacío.
 - **Nombre bien escrito (dic 2026):** `.nom-prop`, link de 44px bajo el nombre; aparece al escribir, no al salir del campo (movería lo que se va a tocar).
 - **Ya los vendimos (dic 2026):** `.ya-chip`, dos columnas parejas, 44px, fondo `--paper-2` sin borde; encendido en `--accent`. Van ARRIBA del formulario (6; 8 en el asistente) y no se corren al tocarlos (en Configurar y en la ficha, el primer toque abre los campos). El rótulo solo va en Configurar: en las otras dos el título ya pregunta.
+- **Elegir entre nombres o productos es siempre el mismo botón (27 dic 2026):** sin borde, `--paper-2`, `--radius-md`, y lleno de acento al elegirlo: Nueva primada, Anfitrión (`.wz-gente`),
+  Ya los vendimos (`.ya-chip`) y Apuntar una ronda. Las ayudas de una hoja caben en un renglón. En la primada que viene, "Ahorrador" no se dice: solo Anfitrión e Invitado.
 - **Crear primada (27 dic 2026):** gente en columnas parejas (`.wz-gente`, mínimo 96px, sin borde, como `.ya-chip`); "Igual que {anterior}" es una fila de 56px con flecha;
   cada producto, una línea (`.wz-prod`: nombre 16·500, "Cada uno deja" 14, venta a la derecha), con un solo producto abierto a la vez. **Calendario** (`.cal`): días de 44px, el elegido
   en círculo `--accent`, hoy en letra `--accent`, el día en palabras bajo el título.

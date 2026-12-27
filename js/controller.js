@@ -134,7 +134,19 @@
     else copiar();
   }
   // Un cover a medio escribir (vacío) o negativo no vale: queda el que había. $0 se escribe con un 0.
-  const coverDe = t => { const v = String(t.value).trim(); return v === '' || Number(v) < 0 ? t.defaultValue : v; };
+  const coverDe = t => { const v = String(t.value).trim(); return v === '' || /^\D*-/.test(v) ? t.defaultValue : v; };
+  // Campo de plata: los puntos se ponen solos mientras se escribe y el cursor queda detrás de la misma cifra.
+  function ponerPuntos(t, ev) {
+    const antes = t.value; if (/^\s*-/.test(antes)) return;
+    const pos = t.selectionStart == null ? antes.length : t.selectionStart;
+    let der = antes.slice(pos).replace(/\D/g, '').length;
+    // Pegado con centavos ("3.500,00"): los centavos no cuentan.
+    const v = Util.plata(ev && ev.inputType === 'insertFromPaste' ? antes.replace(/[.,]\d{1,2}\s*$/, () => { der = 0; return ''; }) : antes);
+    if (v === antes) return;
+    t.value = v; t._sinAvisar = true;   // tras escribir por código, el navegador ya no manda su `change` al salir: lo manda el `blur`
+    let i = v.length; while (i > 0 && der > 0) { i--; if (/\d/.test(v[i])) der--; }
+    if (document.activeElement === t && t.setSelectionRange) t.setSelectionRange(i, i);
+  }
   const coverListo = t => { t.value = t.defaultValue = coverDe(t); return t.value; };
   // Tras redibujar, el foco vuelve al mismo control (teclado y lectores de pantalla).
   function refoco(act) { const n = document.querySelector(`#overlay [data-act="${act}"]`); if (n) n.focus({ preventScroll: true }); }
@@ -263,7 +275,7 @@
     const costo = caja.querySelector('#pn-costo, [data-wz="costoNeto"]'), venta = caja.querySelector('#pn-venta, [data-wz="precioVenta"]'), ant0 = est.precioDe;
     const ant = Store.select.precioAnterior(t.value);
     if (!ant && !ant0) return;                      // nada propuesto antes: no se toca lo que haya
-    costo.value = ant ? ant.costoNeto : (w ? 0 : ''); venta.value = ant ? ant.precioVenta : (w ? 0 : '');
+    costo.value = ant ? Util.peso(ant.costoNeto) : (w ? '$0' : ''); venta.value = ant ? Util.peso(ant.precioVenta) : (w ? '$0' : '');
     est.precioDe = deCuando(ant);
     notaPrecio(caja, w);
   }
@@ -296,7 +308,7 @@
     const venta = caja.querySelector('#pn-venta, [data-wz="precioVenta"]'), costo = Util.precio(caja.querySelector('#pn-costo, [data-wz="costoNeto"]').value) || 0;
     const ant = Store.select.precioAnterior(caja.querySelector('#pn-nombre, [data-wz="nombre"]').value);
     est.ventaProp = costo >= 100;                    // con una o dos cifras todavía está escribiendo
-    venta.value = !est.ventaProp ? (w ? 0 : '') : ant ? ant.precioVenta : costo + CONFIG.margenSugerido;
+    venta.value = !est.ventaProp ? (w ? '$0' : '') : Util.peso(ant ? ant.precioVenta : costo + CONFIG.margenSugerido);
     if (w) w.precioVenta = Util.precio(venta.value) || 0;
   }
   function precioAMano(t) {
@@ -959,7 +971,7 @@
       case 'hacer-principal':
         { // Reemplazar a un anfitrión mueve la llave y el reembolso: se confirma con los dos nombres.
           const ph = Store.select.activePrimada(), antes = ph && ph.organizadorPrincipalId;
-          if (antes && root.confirm && !root.confirm('¿Cambiar el anfitrión de ' + nomDe(antes, 'esta persona') + ' a ' + nomDe(pid, 'esta persona') + '? Va a recibir los pagos. ' + nomDe(antes, 'Quien estaba') + ' sigue organizando, sin pagar cover.')) return;
+          if (antes && root.confirm && !root.confirm('¿Cambiar el anfitrión de ' + nomDe(antes, 'esta persona') + ' a ' + nomDe(pid, 'esta persona') + '? ' + nomDe(pid, 'Esta persona') + ' va a recibir los pagos y el reembolso de lo que puso ' + nomDe(antes, 'quien estaba') + '. ' + nomDe(antes, 'Quien estaba') + ' sigue organizando, sin pagar cover.')) return;
         }
         ui.configSub = null;   // antes de mutar: el commit ya re-renderiza
         tryAction(() => { A.setRol(prm, pid, 'principal'); View.toast(nomDe(pid, 'Esa persona') + ' recibe los pagos', 'ok'); }); break;
@@ -1274,6 +1286,7 @@
       rerender(); return;
     }
     const t = ev.target.closest('[data-ch]'); if (!t) return;
+    t._sinAvisar = false;
     // Todo data-ch es EDICIÓN (escritura): sin sesión, abre el login en vez de aplicar (gate invertido).
     if (backendOn() && !sesionActiva) { pedirLogin(null, null); return; }
     const ch = t.dataset.ch;
@@ -1335,6 +1348,7 @@
   // igual de seguro que commitQuiet. wzSync/add-producto leen ese value del DOM al confirmar.
   function onInput(ev) {
     const t = ev.target; if (!t || !t.dataset) return;
+    if ('plata' in t.dataset) ponerPuntos(t, ev);
     // Cover PROPIO en vivo (Configurar › "Cover de ese mes"): commitea el modelo EN CADA TECLA (evento `input`, no
     // espera al `change`/blur que en Android se PERDÍA), sin re-render → no pierde foco. La lista de Configurar lo
     // muestra al volver. Gate de escritura igual que onChange.
@@ -1392,7 +1406,7 @@
     // Tocar un precio lo selecciona: escribir lo REEMPLAZA (sobre un "3500" ya puesto, "4000" quedaba "35004000").
     document.addEventListener('focusin', (ev) => {
       const t = ev.target;
-      if (t && t.matches && t.matches('#pn-costo, #pn-venta, [data-wz="costoNeto"], [data-wz="precioVenta"]')) setTimeout(() => { if (document.activeElement === t) t.select(); }, 0);
+      if (t && t.matches && t.matches('[data-plata]')) setTimeout(() => { if (document.activeElement === t) t.select(); }, 0);
     });
     // ENTER del teclado = el botón principal de la hoja (antes no hacía nada: había que cerrar el teclado para
     // llegar al botón). Solo en los campos de alta, donde la acción es inequívoca.
@@ -1417,6 +1431,7 @@
     document.addEventListener('input', onInput);
     // Al salir de un input de texto en vivo (commitQuiet debounced), forzar el envío pendiente.
     document.addEventListener('blur', (ev) => {
+      if (ev.target && ev.target._sinAvisar) { ev.target._sinAvisar = false; if (ev.target.matches('[data-ch]')) ev.target.dispatchEvent(new Event('change', { bubbles: true })); }
       if (ev.target && ev.target.matches && ev.target.matches('[data-ch]') && Store.flushQuiet) Store.flushQuiet();
     }, true);
     // Back stack (IA list→detalle): el back del sistema en el detalle vuelve al home, no sale de la PWA.

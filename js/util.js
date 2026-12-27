@@ -11,7 +11,9 @@
     uid: (prefix = 'p') => prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
     peso: n => (Number(n) < 0 ? '−$' : '$') + Math.abs(Number(n || 0)).toLocaleString(CONFIG.locale),
     // Precio tecleado. En pesos no hay centavos: "5.000" o "5,000" son cinco mil, no cinco.
-    precio(v) { const s = String(v == null ? '' : v).trim(); return Math.round(Number(/^\d{1,3}([.,]\d{3})+$/.test(s) ? s.replace(/[.,]/g, '') : s)) || 0; },
+    precio(v) { const s = String(v == null ? '' : v).trim().replace(/^\$\s*/, ''); return Math.round(Number(/^\d{1,3}([.,]\d{3})+$/.test(s) ? s.replace(/[.,]/g, '') : s)) || 0; },
+    // Lo que se va tecleando en un campo de plata: solo cifras, con $ y puntos ("20000" → "$20.000"). Vacío sigue vacío.
+    plata(v) { const d = String(v == null ? '' : v).replace(/\D/g, '').slice(0, 9); return d ? Util.peso(Number(d)) : ''; },
     esc: s => String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])),
 
     // Title Case para NOMBRES (regla de producto): cada palabra con inicial mayúscula EXCEPTO conectores

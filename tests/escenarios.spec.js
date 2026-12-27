@@ -80,7 +80,7 @@ test('N4 — doble toque en "Siguiente" no se salta los productos; "7.777" son s
   await abrirApp(page); await ev(page, () => window.Store.actions.addPersona({ nombre: 'Ana', estado: 'ahorrador' }));
   await page.click(SEL.nuevaPrimada); await page.locator(SEL.wzPrincipal).first().click(); await page.waitForTimeout(400);
   await page.click(SEL.wzSiguiente); await page.click(SEL.wzSiguiente); await expect(page.locator('.wz')).toContainText('¿Qué se vende?'); await expect(page.locator(SEL.wzCrear)).toHaveCount(0);
-  await page.waitForTimeout(400); await page.locator('.wz-prod').first().click(); const costo = page.locator('.wz-prodrow input[type=number]').first(); await costo.fill('7.777'); await page.waitForTimeout(400);
+  await page.waitForTimeout(400); await page.locator('.wz-prod').first().click(); const costo = page.locator('.wz-prodrow [data-plata]').first(); await costo.fill('7.777'); await page.waitForTimeout(400);
   await page.click(SEL.wzSiguiente); await page.waitForTimeout(400); await page.click(SEL.wzCrear); await page.waitForTimeout(300);
   expect((await prim(page)).productos.some(x => x.costoNeto === 7777 || x.precioVenta === 7777)).toBe(true);
 });
@@ -290,8 +290,8 @@ for (const alto of [640, 900]) test('N22 — ' + alto + ': un producto ya vendid
   await page.waitForTimeout(400);   // que termine de subir la hoja
   await expect(c('Smirnoff')).toBeVisible(); expect(await page.locator('.ya-chip').evaluateAll(l => l.every(b => b.getBoundingClientRect().height >= 44 && b.getBoundingClientRect().right <= 320))).toBe(true);
   await expect(page.locator('#pn-nombre')).toHaveCount(0); await page.waitForTimeout(500); await page.click('[data-act="otro-producto"]'); await page.waitForTimeout(500); await expect(page.locator('.prod-mar')).toBeHidden(); const y = (await c('Agua').boundingBox()).y; await page.fill('#pn-costo', '999');
-  await c('Smirnoff').click(); await expect(page.locator('#pn-nombre')).toHaveValue('Smirnoff'); await expect(page.locator('#pn-venta')).toHaveValue('14500'); await expect(page.locator('#pn-costo')).toHaveValue('13000'); await expect(c('Smirnoff')).toHaveClass(/on/); expect(Math.abs((await c('Agua').boundingBox()).y - y)).toBeLessThan(2);
-  await page.waitForTimeout(400); await c('Agua').click(); await expect(page.locator('#pn-venta')).toHaveValue('3500'); await expect(page.locator('#pn-emoji')).toHaveValue('💧'); await expect(page.locator('.ya-chip.on')).toHaveCount(1);
+  await c('Smirnoff').click(); await expect(page.locator('#pn-nombre')).toHaveValue('Smirnoff'); await expect(page.locator('#pn-venta')).toHaveValue('$14.500'); await expect(page.locator('#pn-costo')).toHaveValue('$13.000'); await expect(c('Smirnoff')).toHaveClass(/on/); expect(Math.abs((await c('Agua').boundingBox()).y - y)).toBeLessThan(2);
+  await page.waitForTimeout(400); await c('Agua').click(); await expect(page.locator('#pn-venta')).toHaveValue('$3.500'); await expect(page.locator('#pn-emoji')).toHaveValue('💧'); await expect(page.locator('.ya-chip.on')).toHaveCount(1);
   await page.fill('#pn-nombre', 'smirnof'); await expect(c('Agua')).not.toHaveClass(/on/);
   await page.waitForTimeout(400); await c('Agua').click(); await page.click('#overlay [data-act="add-producto"]');
   expect((await de())[1]).toBe('Agua,💧,2000,3500'); expect(await ev(page, h => window.Store.select.state().primadas.find(p => p.id === h).consumos.length, hoy)).toBe(1);
@@ -311,4 +311,24 @@ for (const alto of [640, 900]) test('N23 — ' + alto + ': al crear una primada,
   await page.waitForTimeout(400); await c.click(); await expect(filas).toHaveCount(n); await expect(c).not.toHaveClass(/on/);
   await page.locator('[data-act="wz-prod-add"]').click(); await page.locator('[data-wz="nombre"]').last().fill('Smirnoff'); await expect(c).toHaveClass(/on/);
   expect(await ev(page, () => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
+test('N30 — la plata se escribe con puntos: teclado real, borrar en el medio, y se guarda aunque se cierre sin salir del campo', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await abrirApp(page); const { p, pr } = await sembrar(page); await configurar(page); await seccion(page, 'Productos');
+  await page.locator('#overlay [data-act]', { hasText: 'Poker' }).first().click(); await page.waitForTimeout(400);
+  const costo = page.locator('[data-ch="costo-producto"]'), venta = page.locator('[data-ch="venta-producto"]'), de = async () => { const x = (await prim(page)).productos[0]; return [x.costoNeto, x.precioVenta].join(); };
+  await expect(venta).toHaveValue('$3.500'); expect(await venta.getAttribute('inputmode')).toBe('numeric');
+  await venta.click(); await page.waitForTimeout(50); await page.keyboard.type('140000', { delay: 15 });   // al tocarlo queda elegido: se reemplaza
+  await expect(venta).toHaveValue('$140.000'); expect(await venta.evaluate(i => i.scrollWidth <= i.clientWidth)).toBe(true);
+  await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Backspace'); await expect(venta).toHaveValue('$14.000'); await page.keyboard.type('5'); await expect(venta).toHaveValue('$145.000');   // el cursor sigue en su cifra
+  await costo.click(); await page.waitForTimeout(50); expect(await de()).toBe('2500,145000');   // salir del campo lo guardó
+  await page.keyboard.type('4000'); await page.locator('#overlay [data-act="close-overlay"]').click(); expect(await de()).toBe('4000,145000');
+  // Cover de ese mes: se guarda por tecla; vacío no vale y un 0 sí.
+  await page.waitForTimeout(400); await configurar(page).catch(() => {}); await seccion(page, 'Cover de ese mes');
+  const cov = page.locator('[data-ch="cover-primada-ahorrador"]'), cv = async () => (await prim(page)).cover.ahorrador;
+  await cov.click(); await page.waitForTimeout(50); await page.keyboard.type('20000'); await expect(cov).toHaveValue('$20.000'); expect(await cv()).toBe(20000);
+  await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.press('Backspace'); await cov.blur(); await expect(cov).toHaveValue(/^\$\d/); const q = await cv(); expect(q).toBeGreaterThan(0);
+  await cov.click(); await page.waitForTimeout(50); await page.keyboard.type('0'); expect(await cv()).toBe(0); await expect(cov).toHaveValue('$0');
 });

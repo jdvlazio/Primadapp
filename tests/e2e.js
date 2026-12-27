@@ -1028,23 +1028,23 @@ teclear('[data-wz="nombre"][data-i="1"]', 'Cerveza artesanal');
 check('Wizard: la segunda cerveza recibe otro emoji', (e => e && e !== '🍺')(q('[data-wz="emoji"][data-i="1"]').value));
 {
   const c1 = '[data-wz="costoNeto"][data-i="1"]', v1 = '[data-wz="precioVenta"][data-i="1"]', M = window.CONFIG.margenSugerido;
-  teclear(c1, '5'); check('Wizard: con una cifra no propone venta', Number(q(v1).value) === 0);
-  teclear(c1, '5000'); eq('Wizard: el costo propone la venta', Number(q(v1).value), 5000 + M);
-  teclear(c1, '6000'); eq('Wizard: la propuesta sigue al costo', Number(q(v1).value), 6000 + M);
-  teclear(v1, '9000'); teclear(c1, '7000'); eq('Wizard: una venta puesta a mano no se toca', q(v1).value, '9000');
-  teclear(v1, '0'); teclear(c1, '8000'); eq('Wizard: un 0 a mano es cortesía y se respeta', q(v1).value, '0');
+  teclear(c1, '5'); check('Wizard: con una cifra no propone venta', window.Util.precio(q(v1).value) === 0);
+  teclear(c1, '5000'); eq('Wizard: el costo propone la venta', window.Util.precio(q(v1).value), 5000 + M);
+  teclear(c1, '6000'); eq('Wizard: la propuesta sigue al costo', window.Util.precio(q(v1).value), 6000 + M);
+  teclear(v1, '9000'); teclear(c1, '7000'); eq('Wizard: una venta puesta a mano no se toca', q(v1).value, '$9.000');
+  teclear(v1, '0'); teclear(c1, '8000'); eq('Wizard: un 0 a mano es cortesía y se respeta', q(v1).value, '$0');
   const n1 = '[data-wz="nombre"][data-i="1"]', ant = window.Store.select.precioAnterior('Costeñita').precioVenta;
-  teclear(v1, ''); teclear(c1, '8000'); teclear(n1, 'costenita'); eq('Wizard: costo antes que nombre → la venta de la última vez', Number(q(v1).value), ant);
-  teclear(n1, 'Cerveza artesanal'); eq('Wizard: y si deja de ser ese, costo más lo de siempre', Number(q(v1).value), 8000 + M);
-  teclear(v1, ''); teclear(c1, '0'); check('Wizard: sin costo no inventa venta', Number(q(v1).value) === 0);
+  teclear(v1, ''); teclear(c1, '8000'); teclear(n1, 'costenita'); eq('Wizard: costo antes que nombre → la venta de la última vez', window.Util.precio(q(v1).value), ant);
+  teclear(n1, 'Cerveza artesanal'); eq('Wizard: y si deja de ser ese, costo más lo de siempre', window.Util.precio(q(v1).value), 8000 + M);
+  teclear(v1, ''); teclear(c1, '0'); check('Wizard: sin costo no inventa venta', window.Util.precio(q(v1).value) === 0);
 }
 click('[data-act="wz-prod-remove"][data-i="1"]');
 click('[data-act="wz-prod-abrir"][data-i="0"]');
 const pv0 = () => q('[data-wz="precioVenta"][data-i="0"]').value, nota0 = () => q('.wz-step .prod-prev');
 teclear('[data-wz="nombre"][data-i="0"]', 'costenita');
-check('Wizard: propone el precio de la última vez y dice de cuándo es', Number(pv0()) === window.Store.select.precioAnterior('Costeñita').precioVenta && !nota0().hidden && /última vez/.test(nota0().textContent));
+check('Wizard: propone el precio de la última vez y dice de cuándo es', window.Util.precio(pv0()) === window.Store.select.precioAnterior('Costeñita').precioVenta && !nota0().hidden && /última vez/.test(nota0().textContent));
 teclear('[data-wz="nombre"][data-i="0"]', 'costenita limon');
-check('Wizard: si deja de ser ese producto, el precio propuesto se va', Number(pv0()) === 0 && nota0().hidden);
+check('Wizard: si deja de ser ese producto, el precio propuesto se va', window.Util.precio(pv0()) === 0 && nota0().hidden);
 teclear('[data-wz="nombre"][data-i="0"]', 'pocker');
 check('Wizard: mal escrito → propone el nombre bien', !q('.nom-prop').hidden && /Poker/.test(q('.nom-prop').textContent));
 click('[data-act="usar-nombre"]');
@@ -1059,7 +1059,7 @@ check('Wizard: tocarlo lo corrige y la propuesta se va', q('[data-wz="nombre"][d
 }
 teclear('[data-wz="precioVenta"][data-i="0"]', '7777');
 teclear('[data-wz="nombre"][data-i="0"]', 'costenita');
-check('Wizard: un precio puesto a mano no se pisa', pv0() === '7777' && nota0().hidden);
+check('Wizard: un precio puesto a mano no se pisa', pv0() === '$7.777' && nota0().hidden);
 setVal('[data-wz="nombre"][data-i="0"]', 'Cóctel');
 setVal('[data-wz="emoji"][data-i="0"]', '🍹');
 setVal('[data-wz="costoNeto"][data-i="0"]', '4000');

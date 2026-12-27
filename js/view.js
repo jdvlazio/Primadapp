@@ -425,23 +425,23 @@
   // Cualquier asistente puede ser anfitrión, también un invitado: recibe los pagos, pero no entra al reparto.
   function configAnfitrion(p) {
     if (!p.asistencias.length) return `<div class="empty-soft">Primero agregá a los asistentes.</div>`;
-    return `<div class="cfg-hint">Recibe los pagos y no paga cover. Al cambiar, lo que había puesto el anterior pasa al nuevo.</div>
-      <div class="cfg-lista">${p.asistencias.slice().sort(porNombre).map(a => {
+    return `<div class="cfg-hint">Recibe los pagos y no paga cover.</div>
+      <div class="wz-chips wz-gente">${p.asistencias.slice().sort(porNombre).map(a => {
         const es = S().esPrincipal(p, a);
-        return `<button class="cfg-fila" ${es ? 'data-act="config-sub" data-sub=""' : `data-act="hacer-principal" data-pid="${e(a.personaId)}"`} aria-pressed="${es ? 'true' : 'false'}"><span class="cfg-id"><span class="cfg-t">${e(nombrePersona(a.personaId))}</span></span>${es ? `<span class="cfg-ok">${icon('check')}</span>` : ''}</button>`;
+        return `<button class="chip${es ? ' on' : ''}" ${es ? 'data-act="config-sub" data-sub=""' : `data-act="hacer-principal" data-pid="${e(a.personaId)}"`} aria-pressed="${es ? 'true' : 'false'}">${e(nombrePersona(a.personaId))}</button>`;
       }).join('')}</div>`;
   }
   function configCover(p) {
     const inp = (est, lbl) => `<label class="fld"><span>${lbl}</span>
-        <input class="ti" type="number" min="0" step="500" inputmode="numeric" value="${S().coverDe(p, { estadoEnEseMomento: est, rol: 'asistente', coverExonerado: false })}" data-ch="cover-primada-${est}" data-id="${e(p.id)}" aria-label="Cover ${est} de esta primada"></label>`;
-    return `<div class="cfg-hint">Es una primada de un mes pasado: poné el cover que se cobró entonces. No cambia el cover actual.</div>
+        <input class="ti" type="text" data-plata autocomplete="off" inputmode="numeric" value="${$peso(S().coverDe(p, { estadoEnEseMomento: est, rol: 'asistente', coverExonerado: false }))}" data-ch="cover-primada-${est}" data-id="${e(p.id)}" aria-label="Cover ${est} de esta primada"></label>`;
+    return `<div class="cfg-hint">El que se cobró ese mes. No cambia el actual.</div>
       <div class="grid2">${inp('ahorrador', 'Ahorrador')}${inp('invitado', 'Invitado')}</div>`;
   }
   function configPersona(p, a) {
     const pid = a.personaId, nom = e(nombrePersona(pid)), esPrin = S().esPrincipal(p, a);
     const seg = est => `<button class="seg ${a.estadoEnEseMomento === est ? 'on' : ''}" data-act="set-estado-momento" data-pid="${e(pid)}" data-estado="${est}">${cap(est)}</button>`;
     return `<div class="fld"><span>En esta primada fue</span><div class="seg-nav sm">${seg('ahorrador')}${seg('invitado')}</div></div>
-      <div class="cfg-hint">Define su cover y si recibe del reparto. Solo cambia esta primada, no el directorio.</div>
+      <div class="cfg-hint">Cambia su cover y si entra al reparto.</div>
       ${a.rol === 'organizador' ? `<div class="cfg-hint cfg-quitar">${nom} organiza: no paga cover.</div><button class="menu-item cfg-noorg" data-act="ya-no-organiza" data-pid="${e(pid)}">${icon('user')}Ya no organiza</button>` : ''}
       ${esPrin
         ? `<div class="cfg-hint cfg-quitar">Es quien recibe los pagos. Para quitar a ${nom}, primero elegí otro anfitrión.</div>`
@@ -744,8 +744,8 @@
         ${prodIdInput('', '', 'id="pn-emoji"', 'id="pn-nombre"', false)}
         ${nombreProp('')}
         <div class="prod-new-bot">
-          <label class="prodrow-f"><span>Costo</span><input class="ti num" id="pn-costo" type="number" min="0" step="500" inputmode="numeric" enterkeyhint="next" aria-label="Costo neto"></label>
-          <label class="prodrow-f"><span>Venta</span><input class="ti num" id="pn-venta" type="number" min="0" step="500" inputmode="numeric" enterkeyhint="done" aria-label="Precio de venta"></label>
+          <label class="prodrow-f"><span>Costo</span><input class="ti num" id="pn-costo" type="text" data-plata autocomplete="off" inputmode="numeric" enterkeyhint="next" aria-label="Costo neto"></label>
+          <label class="prodrow-f"><span>Venta</span><input class="ti num" id="pn-venta" type="text" data-plata autocomplete="off" inputmode="numeric" enterkeyhint="done" aria-label="Precio de venta"></label>
         </div>
         ${margenNota('', '')}${precioPrevio('')}
         <button class="btn" data-act="add-producto" data-pid="${e(pid || '')}">${icon('plus-circle')}${nom ? `Agregar y apuntar 1 a ${e(nom)}` : 'Agregar'}</button>
@@ -852,9 +852,11 @@
     return `<div class="yo-card"><div class="yo-hola">${e(nombrePersona(pid))}, ¿vas?</div><div class="vas-acc">${bot(true, 'btn')}${bot(false, 'mini')}</div></div>`;
   }
   // Antes del día la fila no se abre: no hay nada que apuntar ni que pagar (un "+" sin querer la volvía una fiesta en curso).
+  // Lo normal (ahorrador) no se dice: solo quién es el anfitrión y quién va de invitado.
   function asistenteQuieto(a) {
+    const sub = (a.estadoEnEseMomento === 'invitado' ? rolTag('invitado') : '') + (a.rol === 'principal' ? '<span class="dot prin"></span><span class="rol-tag">Anfitrión</span>' : '');
     return `<div class="asis"><div class="asis-fila"><span class="asis-fila-stack"><span class="asis-fila-id"><b>${e(nombrePersona(a.personaId))}</b></span>
-      <span class="asis-sub">${rolTag(a.estadoEnEseMomento)}${a.rol === 'principal' ? '<span class="dot prin"></span><span class="rol-tag">Anfitrión</span>' : ''}</span></span></div></div>`;
+      ${sub ? `<span class="asis-sub">${sub}</span>` : ''}</span></div></div>`;
   }
   // La llave se pide ANTES de la fiesta, solo a quien va a recibir los pagos y solo si no la tiene (Juan, 26 dic 2026).
   const faltaMiLlave = (p, ui) => p.estado === 'abierta' && !!yoId(ui) && p.organizadorPrincipalId === yoId(ui) && !llaveDe(p);
@@ -978,8 +980,8 @@
       ${prodIdInput('', '', 'id="pn-emoji"', 'id="pn-nombre"', false)}
       ${nombreProp('')}
       <div class="prod-new-bot">
-        <label class="prodrow-f"><span>Costo</span><input class="ti num" id="pn-costo" type="number" min="0" step="500" inputmode="numeric" enterkeyhint="next" aria-label="Costo neto"></label>
-        <label class="prodrow-f"><span>Venta</span><input class="ti num" id="pn-venta" type="number" min="0" step="500" inputmode="numeric" enterkeyhint="done" aria-label="Precio de venta"></label>
+        <label class="prodrow-f"><span>Costo</span><input class="ti num" id="pn-costo" type="text" data-plata autocomplete="off" inputmode="numeric" enterkeyhint="next" aria-label="Costo neto"></label>
+        <label class="prodrow-f"><span>Venta</span><input class="ti num" id="pn-venta" type="text" data-plata autocomplete="off" inputmode="numeric" enterkeyhint="done" aria-label="Precio de venta"></label>
         <button class="mini" data-act="add-producto">${icon('plus-circle')}Agregar</button>
       </div>
       ${margenNota('', '')}${precioPrevio('')}
@@ -1006,9 +1008,9 @@
         ${cerrada ? '' : prodIdInput(prod.emoji, prod.nombre, `data-ch="emoji-producto" data-id="${e(prod.id)}"`, `data-ch="nombre-producto" data-id="${e(prod.id)}"`, true)}
         <div class="grid2">
           <label class="fld"><span>Costo</span>
-            <input class="ti" type="number" min="0" step="500" inputmode="numeric" value="${prod.costoNeto}" data-ch="costo-producto" data-id="${e(prod.id)}" ${ro}></label>
+            <input class="ti" type="text" data-plata autocomplete="off" inputmode="numeric" value="${$peso(prod.costoNeto)}" data-ch="costo-producto" data-id="${e(prod.id)}" ${ro}></label>
           <label class="fld"><span>Venta</span>
-            <input class="ti" type="number" min="0" step="500" inputmode="numeric" value="${prod.precioVenta}" data-ch="venta-producto" data-id="${e(prod.id)}" ${ro}></label>
+            <input class="ti" type="text" data-plata autocomplete="off" inputmode="numeric" value="${$peso(prod.precioVenta)}" data-ch="venta-producto" data-id="${e(prod.id)}" ${ro}></label>
         </div>
         <button class="mini danger" data-act="remove-producto" data-id="${e(prod.id)}" ${ro}>${icon('trash-2', 'sm')}Quitar</button>
       </div>
@@ -1745,8 +1747,8 @@
       ${prodIdInput(prod.emoji, prod.nombre, `data-wz="emoji" data-i="${i}"`, `data-wz="nombre" data-i="${i}"`, !!prod.emojiManual)}
       ${nombreProp(prod.nombre)}
       <div class="wz-prodrow-bot">
-        <label class="prodrow-f"><span>Costo</span><input class="ti num" type="number" min="0" step="500" inputmode="numeric" value="${e(prod.costoNeto)}" data-wz="costoNeto" data-i="${i}"></label>
-        <label class="prodrow-f"><span>Venta</span><input class="ti num" type="number" min="0" step="500" inputmode="numeric" value="${e(prod.precioVenta)}" data-wz="precioVenta" data-i="${i}"></label>
+        <label class="prodrow-f"><span>Costo</span><input class="ti num" type="text" data-plata autocomplete="off" inputmode="numeric" value="${$peso(prod.costoNeto)}" data-wz="costoNeto" data-i="${i}"></label>
+        <label class="prodrow-f"><span>Venta</span><input class="ti num" type="text" data-plata autocomplete="off" inputmode="numeric" value="${$peso(prod.precioVenta)}" data-wz="precioVenta" data-i="${i}"></label>
         ${margenCorta(prod.costoNeto, prod.precioVenta)}
         <button class="xmini" data-act="wz-prod-remove" data-i="${i}" aria-label="Quitar">${icon('trash-2', 'sm')}</button>
       </div>
@@ -1845,9 +1847,9 @@
     if (sec === 'personas' && ui.editor) return hoja('Personas', personasBody(state, ui), volver);
     if (sec === 'cover' && ui.editor) return hoja('Cover', `<div class="grid2">
         <label class="fld"><span>Ahorrador</span>
-          <input class="ti" type="number" inputmode="numeric" min="0" step="500" data-ch="cover-ahorrador" value="${e(c.ahorrador)}"></label>
+          <input class="ti" type="text" data-plata autocomplete="off" inputmode="numeric" data-ch="cover-ahorrador" value="${$peso(c.ahorrador)}"></label>
         <label class="fld"><span>Invitado</span>
-          <input class="ti" type="number" inputmode="numeric" min="0" step="500" data-ch="cover-invitado" value="${e(c.invitado)}"></label>
+          <input class="ti" type="text" data-plata autocomplete="off" inputmode="numeric" data-ch="cover-invitado" value="${$peso(c.invitado)}"></label>
       </div>`, volver);
     if (sec === 'llave' && per) return hoja('Tu llave Bre-B', `<label class="fld"><span>Para recibir los pagos cuando organizás</span>
           <input class="ti breb" data-ch="breb-persona" data-pid="${e(per.id)}" value="${e(per.breB || '')}" placeholder="@tullave" aria-label="Tu llave Bre-B" autocapitalize="none" autocomplete="off" spellcheck="false"></label>`, volver);
