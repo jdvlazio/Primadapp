@@ -356,13 +356,13 @@
     return { nombre: tituloNombre(p), anfitrion: 'Anfitrión', productos: 'Productos', cover: 'Cover de ese mes', asistentes: 'Asistentes' }[sub]
       || (sub === 'persona' ? nombrePersona(ui.configPid) : primadaDe(p));
   }
+  // VOLVER va en el título (27 dic 2026): la flecha sola, al lado; el destino lo dice la etiqueta para lectores de pantalla.
+  function volverBtn(attrs, a) { return `<button class="back-link" ${attrs} aria-label="Volver a ${a}">${icon('chevron-left')}</button>`; }
   function configPrimadaBody(p, ui) {
     const sub = configSubDe(p, ui);
     if (!sub) return configLista(p);
-    const cuerpo = sub === 'nombre' ? configNombre(p, ui) : sub === 'anfitrion' ? configAnfitrion(p)
+    return sub === 'nombre' ? configNombre(p, ui) : sub === 'anfitrion' ? configAnfitrion(p)
       : sub === 'productos' ? productosConfig(p, ui) : sub === 'cover' ? configCover(p) : sub === 'asistentes' ? configAsistentes(p) : configPersona(p, asisDe(p, ui.configPid));
-    const deUna = sub === 'persona';   // una persona vuelve a la lista de asistentes
-    return `<button class="back-link" data-act="config-sub" data-sub="${deUna ? 'asistentes' : ''}">${icon('chevron-left')}${deUna ? 'Asistentes' : 'Configurar'}</button>${cuerpo}`;
   }
   const tituloNombre = p => S().sirveLugar(p) ? 'Nombre, fecha y lugar' : 'Nombre y fecha';
   function configLista(p) {
@@ -625,13 +625,13 @@
            <button class="mini ghost" data-act="copiar-llave" data-llave="${e(llave)}">${icon('copy')}Copiar</button>
          </div>`
       : sinLlaveHTML(p, ui);
-    const desg = desgloseHTML(p, a, 'bal-row', 'pagar-desglose');   // qué está pagando, justo cuando va a transferir
+    const desg = desgloseHTML(p, a, 'bal-row', 'pagar-desglose');   // qué está pagando: debajo de lo que hay que hacer, como en "Tu cuenta"
     const cuerpo = `
       <div class="monto-fila"><div class="pagar-amount">${$peso(total)}</div>${copiarMonto(total)}</div>
-      ${desg}
-      ${llave ? '<div class="pagar-to">Llave Bre-B</div>' : ''}
+      ${llave ? '<div class="pagar-to">Por Bre-B</div>' : ''}
       ${llaveBlock}
-      <button class="btn${llave ? '' : ' ghost'}" data-act="marcar-pagado" data-pid="${e(a.personaId)}">${icon('check')}Ya pagué</button>`;
+      <button class="btn${llave ? '' : ' ghost'}" data-act="marcar-pagado" data-pid="${e(a.personaId)}">${icon('check')}Ya pagué</button>
+      ${desg}`;
     return `<div class="sheet">${head('Pagar a ' + e(nombrePrin))}<div class="sheet-body pagar">${cuerpo}</div></div>`;
   }
 
@@ -964,8 +964,10 @@
   function productosConfig(p, ui) {
     const cerrada = p.estado === 'cerrada';
     const filas = p.productos.map(prod => productoConfigRow(p, prod, ui)).join('');
-    const alta = cerrada ? '' : `<div class="prod-new">
-      ${vendidosChips(S().vendidos(p.productos.map(x => x.nombre)), [])}
+    const ya = vendidosChips(S().vendidos(p.productos.map(x => x.nombre)), []);
+    // Los campos salen al tocar "Otro producto" o uno de los ya vendidos (27 dic 2026). Sin nada que elegir, están a la vista.
+    const alta = cerrada ? '' : !(ui && ui.prodNuevo) && (ya || p.productos.length) ? `<div class="prod-new">${ya}<button class="add-link al-ras" data-act="otro-producto">${icon('plus-circle')}Otro producto</button></div>` : `<div class="prod-new">
+      ${ya}
       ${prodIdInput('', '', 'id="pn-emoji"', 'id="pn-nombre"', false)}
       ${nombreProp('')}
       <div class="prod-new-bot">
@@ -984,11 +986,11 @@
     const abierto = ui && ui.configProd && ui.configProd.has(prod.id);
     const margen = (Util.precio(prod.precioVenta) || 0) - (Util.precio(prod.costoNeto) || 0);
     const cabecera = `<button class="acc-head" data-act="toggle-cfg-prod" data-id="${e(prod.id)}" aria-expanded="${abierto ? 'true' : 'false'}">
-        <span class="acc-caret ${abierto ? 'open' : ''}">${icon('chevron-down')}</span>
         <span class="acc-id-stack">
           <span class="acc-id"><b>${e(prod.emoji)} ${e(prod.nombre)}</b></span>
           <span class="acc-sub">Venta ${$peso(prod.precioVenta)} · ${margen > 0 ? 'deja ' + $peso(margen) : margen === 0 ? '<b class="mar0">no deja ganancia</b>' : `<b class="mar0">pierde ${$peso(-margen)}</b>`}</span>
         </span>
+        <span class="acc-caret ${abierto ? 'open' : ''}">${icon('chevron-down')}</span>
       </button>`;
     if (!abierto) return `<div class="prow">${cabecera}</div>`;
     return `<div class="prow open">
@@ -1288,8 +1290,11 @@
     const total = S().deudaTotal(), mias = filasCobrar(ui, true), otras = filasCobrar(ui, false);
     const ps = [...new Set(mias.flatMap(f => f.ids))].map(id => state.primadas.find(p => p.id === id)), sin = ps.find(p => !llaveDe(p));   // aunque ya hayan pagado todos: quitar la fila correría la lista bajo el dedo
     const ent = ps.map(p => S().entregaDe(p)).reduce((t, x) => t + (x && !x.hecha ? x.monto : 0), 0);
-    const pagar = `<div class="cobrar-card">${sin ? `<button class="cobrar-fila falta-llave" data-act="open-mi-llave" data-id="${e(sin.id)}"><span class="cobrar-id"><span class="cobrar-name">Falta tu llave Bre-B</span><span class="cobrar-quien">Sin ella no saben a dónde pagarte</span></span><span class="falta-llave-ir">Ponerla</span></button>` : ''}
-      ${mias.length && otras.length ? `<div class="home-sub">Te deben</div>${deudoresLista(ui, true, ps.length === 1)}` : deudoresLista(ui)}
+    // Si todos deben de la misma primada, la fecha se dice UNA vez, bajo el total. El renglón está siempre: marcar un pago no corre la lista.
+    const filas = [...mias, ...otras], unica = new Set(filas.flatMap(f => f.ids)).size === 1 && state.primadas.find(p => p.id === filas[0].ids[0]);
+    const deben = S().deudoresPorPersona().length, nota = [deben ? deben + (deben === 1 ? ' persona' : ' personas') : '', unica ? cuandoDe(unica) : ''].filter(Boolean).join(' · ');
+    const pagar = `<div class="cobrar-nota">${nota || '&nbsp;'}</div><div class="cobrar-card">${sin ? `<button class="cobrar-fila falta-llave" data-act="open-mi-llave" data-id="${e(sin.id)}"><span class="cobrar-id"><span class="cobrar-name">Falta tu llave Bre-B</span><span class="cobrar-quien">Sin ella no saben a dónde pagarte</span></span><span class="falta-llave-ir">Ponerla</span></button>` : ''}
+      ${mias.length && otras.length ? `<div class="home-sub">Te deben</div>${deudoresLista(ui, true, ps.length === 1)}` : deudoresLista(ui, null, !!unica)}
       ${ent ? `<div class="cobrar-entrega">Falta entregar ${$peso(ent)} al Tesorero</div>` : ''}
       ${mias.length && otras.length ? `<div class="home-sub">De otras primadas</div>${deudoresLista(ui, false)}` : ''}</div>`;
     return `<div class="sheet"><div class="sheet-head"><div class="sheet-title">${mias.length && !otras.length ? 'Te deben' : 'Por cobrar'}</div>
@@ -1480,8 +1485,8 @@
 
   // Hoja "···" de configuración de la primada activa (re-wrap de configPrimadaBody: Asistentes | Productos).
   function configPrimadaSheet(state, ui) {
-    const p = S().activePrimada();
-    const head = `<div class="sheet-head"><div class="sheet-title">${p ? e(configTitulo(p, ui)) : 'Configurar'}</div>
+    const p = S().activePrimada(), sub = p && configSubDe(p, ui), deUna = sub === 'persona';   // una persona vuelve a la lista de asistentes
+    const head = `<div class="sheet-head">${sub ? volverBtn(`data-act="config-sub" data-sub="${deUna ? 'asistentes' : ''}"`, deUna ? 'Asistentes' : 'Configurar') : ''}<div class="sheet-title">${p ? e(configTitulo(p, ui)) : 'Configurar'}</div>
       <button class="gear" data-act="close-overlay" aria-label="Cerrar">${icon('x')}</button></div>`;
     if (!p) return `<div class="sheet full">${head}<div class="empty-soft">Sin primada activa.</div></div>`;
     return `<div class="sheet full">${head}<div class="sheet-body">${configPrimadaBody(p, ui)}</div></div>`;
@@ -1602,9 +1607,9 @@
       const nombres = ahorr.slice().sort((a, b) =>
         (sel.esPrincipal(p, b) ? 1 : 0) - (sel.esPrincipal(p, a) ? 1 : 0)
         || nombrePersona(a.personaId).localeCompare(nombrePersona(b.personaId)))
-        .map(a => `<div class="bal-rep">${e(nombrePersona(a.personaId))}${sel.esPrincipal(p, a) ? ' <span class="bal-rep-anf">Anfitrión</span>' : ''}</div>`).join('');
-      det = `<div class="bal-gan-det">
-          <div class="bal-note">${cerrada ? 'La ganancia se entrega al Tesorero.' : 'Cuenta en curso: cambia mientras se apunta.'}</div>
+        .map((a, i, t) => `<span>${e(nombrePersona(a.personaId))}${i < t.length - 1 ? ',' : ''}</span>`).join(' ');   // seguidos; un nombre nunca se parte
+      det = `<div class="bal-gan-det${terminada(p, ui, inf) ? ' al-ras' : ''}">
+          ${cerrada ? '' : '<div class="bal-note">Cuenta en curso: cambia mientras se apunta.</div>'}
           <div class="bal-group">
             <div class="bal-row"><span>Cover</span><b>${$peso(sel.coverCobrado(p))}</b></div>
             <div class="bal-row"><span>Margen</span><b>${$peso(sel.margenTotal(p))}</b></div>
@@ -1684,8 +1689,7 @@
   function personaEditView(per, ui) {
     const ap = S().aparicionesDe(per.id);
     const seg = est => `<button class="seg ${per.estado === est ? 'on' : ''}" data-act="set-estado-persona" data-pid="${e(per.id)}" data-estado="${est}">${cap(est)}</button>`;
-    return `<button class="back-link" data-act="cerrar-persona-edit">${icon('chevron-left')}Personas</button>
-      <div class="persona-edit">
+    return `<div class="persona-edit">
         <label class="fld"><span>Nombre</span>
           <input class="ti" data-ch="rename-persona" data-pid="${e(per.id)}" value="${e(per.nombre)}" maxlength="40" autocapitalize="words" aria-label="Nombre"></label>
         <div class="fld"><span>Estado</span>
@@ -1827,20 +1831,20 @@
   // "La Primada" (personas, cover) solo para quien puede editarlo. Una cosa por pantalla: `ui.perfilSec` 'personas' | 'cover' | 'llave'.
   function ajustesSheet(state, ui) {
     ui = ui || {};
-    const hoja = (t, cuerpo) => `<div class="sheet full"><div class="sheet-head"><div class="sheet-title">${t}</div>
+    const hoja = (t, cuerpo, atras) => `<div class="sheet full"><div class="sheet-head">${atras || ''}<div class="sheet-title">${t}</div>
         <button class="gear" data-act="close-overlay" aria-label="Cerrar">${icon('x')}</button></div><div class="sheet-body">${cuerpo}</div></div>`;
-    const volver = `<button class="back-link" data-act="perfil-sec" data-sec="">${icon('chevron-left')}Perfil</button>`;
+    const volver = volverBtn('data-act="perfil-sec" data-sec=""', 'Perfil');
     const c = state.settings.cover, per = yoId(ui) && S().persona(yoId(ui)), sec = ui.perfilSec;
-    if (ui.editor && ui.editPersonaId && S().persona(ui.editPersonaId)) return hoja('Persona', personaEditView(S().persona(ui.editPersonaId), ui));
-    if (sec === 'personas' && ui.editor) return hoja('Personas', volver + personasBody(state, ui));
-    if (sec === 'cover' && ui.editor) return hoja('Cover', `${volver}<div class="grid2">
+    if (ui.editor && ui.editPersonaId && S().persona(ui.editPersonaId)) return hoja('Persona', personaEditView(S().persona(ui.editPersonaId), ui), volverBtn('data-act="cerrar-persona-edit"', 'Personas'));
+    if (sec === 'personas' && ui.editor) return hoja('Personas', personasBody(state, ui), volver);
+    if (sec === 'cover' && ui.editor) return hoja('Cover', `<div class="grid2">
         <label class="fld"><span>Ahorrador</span>
           <input class="ti" type="number" inputmode="numeric" min="0" step="500" data-ch="cover-ahorrador" value="${e(c.ahorrador)}"></label>
         <label class="fld"><span>Invitado</span>
           <input class="ti" type="number" inputmode="numeric" min="0" step="500" data-ch="cover-invitado" value="${e(c.invitado)}"></label>
-      </div>`);
-    if (sec === 'llave' && per) return hoja('Tu llave Bre-B', `${volver}<label class="fld"><span>Para recibir los pagos cuando organizás</span>
-          <input class="ti breb" data-ch="breb-persona" data-pid="${e(per.id)}" value="${e(per.breB || '')}" placeholder="@tullave" aria-label="Tu llave Bre-B" autocapitalize="none" autocomplete="off" spellcheck="false"></label>`);
+      </div>`, volver);
+    if (sec === 'llave' && per) return hoja('Tu llave Bre-B', `<label class="fld"><span>Para recibir los pagos cuando organizás</span>
+          <input class="ti breb" data-ch="breb-persona" data-pid="${e(per.id)}" value="${e(per.breB || '')}" placeholder="@tullave" aria-label="Tu llave Bre-B" autocapitalize="none" autocomplete="off" spellcheck="false"></label>`, volver);
     const fila = (s2, t, v) => `<button class="pf-f" data-act="perfil-sec" data-sec="${s2}"><span>${t}</span><span class="pf-v">${v}${icon('chevron-right', 'sm')}</span></button>`;
     const sw = (act, t, on) => `<button class="pf-f" role="switch" data-act="${act}" aria-checked="${on ? 'true' : 'false'}"><span>${t}</span><span class="pf-sw" aria-hidden="true"></span></button>`;
     const build = (typeof document !== 'undefined' && (document.querySelector('meta[name="build"]') || {}).content) || '—';

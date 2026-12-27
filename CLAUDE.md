@@ -558,7 +558,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
 - **Precio de la última vez** (`precioAnterior`): al escribir un producto se proponen su costo y venta más recientes. Solo si es el MISMO
   producto (`Emojis.mismoProducto`: Sprite y Coca-Cola comparten emoji, no precio) y nunca sobre lo puesto a mano.
 - **Ya los vendimos** (`select.vendidos`, `vendidosChips`, Juan, 26 dic 2026): al agregar un producto (ficha, Configurar y asistente) salen a un toque los que ya se vendieron, los
-  más pedidos primero, sin repetir ("Club" y "Club Colombia" son uno, con el nombre más reciente). En el alta llena los campos; en el asistente prende y apaga. ⚠️ No se mueven al tocarlos. Con ellos a la vista el teclado no se abre solo.
+  más pedidos primero, sin repetir ("Club" y "Club Colombia" son uno, con el nombre más reciente). En el alta llena los campos; en el asistente prende y apaga. ⚠️ No se mueven al tocarlos (en Configurar, el primer toque abre los campos, que están guardados). Con ellos a la vista el teclado no se abre solo.
 - **La venta se propone** (`proponerVenta`, Juan, 26 dic 2026): al escribir el costo de un producto nuevo, la venta sale con $1.500 más
   (`CONFIG.margenSugerido`; puede subir a $2.000 en 2027). Nunca sobre una venta puesta a mano ni sobre el precio de la última vez.
 - **Cuánto deja cada producto** (`View.margenNota`, 23 dic 2026): al escribir los precios dice "Cada uno deja $X" y avisa en ámbar si no deja ganancia o

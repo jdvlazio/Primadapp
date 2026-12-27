@@ -107,7 +107,7 @@ for (const w of [320, 390]) test('N8 — nada se sale de la pantalla ni queda ch
     return [...q.querySelectorAll('*')].filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.right > W + 1 || r.left < -1); }).map(e => e.className + ':' + Math.round(e.getBoundingClientRect().right)).slice(0, 5); });
   expect(await sale()).toEqual([]); await configurar(page); expect(await sale()).toEqual([]);
   for (const s of ['Nombre y fecha', 'Anfitrión', 'Cover de ese mes', 'Productos']) { await seccion(page, s); expect(await sale(), s).toEqual([]);
-    if (s === 'Productos') { await expect(page.locator('.prod-new-bot')).toBeVisible(); expect(await sale(), 'Producto nuevo').toEqual([]); }
+    if (s === 'Productos') { await page.click('[data-act="otro-producto"]'); await page.waitForTimeout(400); await expect(page.locator('.prod-new-bot')).toBeVisible(); expect(await sale(), 'Producto nuevo').toEqual([]); }
     await page.goBack(); await page.waitForTimeout(400); }
   await seccion(page, 'Asistentes'); expect(await sale(), 'Asistentes').toEqual([]); await page.click('[data-act="open-exonerar"]'); await page.waitForTimeout(400); expect(await sale(), 'Exonerar').toEqual([]); await page.goBack(); await page.waitForTimeout(400);
   await page.goBack(); await page.waitForTimeout(400); await page.goBack(); await page.waitForTimeout(400);
@@ -290,7 +290,9 @@ for (const alto of [640, 900]) test('N22 — ' + alto + ': un producto ya vendid
   await page.waitForTimeout(400); await c('Agua').click(); await page.click('#overlay [data-act="add-producto"]');
   expect((await de())[1]).toBe('Agua,💧,2000,3500'); expect(await ev(page, h => window.Store.select.state().primadas.find(p => p.id === h).consumos.length, hoy)).toBe(1);
   await ev(page, () => { Object.assign(window.Controller._ui, { overlay: 'config-primada', configSub: 'productos' }); window.View.render(window.Store.select.state(), window.Controller._ui); });
-  await expect(c('Agua')).toHaveCount(0); await page.waitForTimeout(500); const y2 = (await c('Smirnoff').boundingBox()).y; await c('Smirnoff').click(); expect(Math.abs((await c('Smirnoff').boundingBox()).y - y2)).toBeLessThan(2); await page.waitForTimeout(400); await page.click('#overlay [data-act="add-producto"]'); expect((await de())[2]).toBe('Smirnoff,🧊,13000,14500');
+  await expect(c('Agua')).toHaveCount(0); await page.waitForTimeout(500); // Configurar: los campos están guardados; el primer toque los abre llenos y un doble toque no elige otro
+  await expect(page.locator('#pn-nombre')).toHaveCount(0); const bx = await c('Smirnoff').boundingBox(), px = bx.x + bx.width / 2, py = bx.y + bx.height / 2; await page.mouse.click(px, py); await page.mouse.click(px, py); await expect(page.locator('#pn-nombre')).toHaveValue('Smirnoff');
+  await expect(c('Smirnoff')).toHaveClass(/on/); await page.waitForTimeout(500); const y2 = (await c('Smirnoff').boundingBox()).y; await c('Smirnoff').click(); expect(Math.abs((await c('Smirnoff').boundingBox()).y - y2)).toBeLessThan(2); await page.waitForTimeout(400); await page.click('#overlay [data-act="add-producto"]'); expect((await de())[2]).toBe('Smirnoff,🧊,13000,14500');
 });
 
 for (const alto of [640, 900]) test('N23 — ' + alto + ': al crear una primada, los ya vendidos se prenden y se apagan sin correrse', async ({ page }) => {

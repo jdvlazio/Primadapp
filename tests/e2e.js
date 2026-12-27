@@ -439,7 +439,7 @@ check('Tocarlo de nuevo lo cierra', !q('.bal-desglose'));
 // REPARTO: a QUIÉNES. El Anfitrión (Ana) aparece marcado; el monto se dice una vez, no por fila.
 check('Ganancia y reparto: resumen "1 ahorrador · $X c/u" y Ana marcada Anfitrión',
   q('.bal-gan-sub').textContent === '1 ahorrador · ' + window.Util.peso(Store.select.parteIgual(prm())) + ' c/u'
-  && new RegExp('bal-rep">' + ana.nombre + ' <span class="bal-rep-anf">Anfitrión').test(cuerpo));
+  && q('.bal-rep-list').textContent.split(',')[0] === ana.nombre && q('.bal-rep-list').children.length === 1);
 check('Composición: Cover · Margen · Reembolso a Ana $5.000 atenuado (.bal-row.dim)',
   /<span>Cover<\/span>/.test(cuerpo) && /<span>Margen<\/span>/.test(cuerpo)
   && /class="bal-row dim"><span>Reembolso a Ana <span class="bal-rep-anf">Anfitrión<\/span><\/span><b>\$5\.000/.test(cuerpo));
@@ -835,7 +835,7 @@ check('Cerrada: el pie del Balance ofrece "Reabrir la cuenta"',
   click('.ficha[data-act="open-cobrar"]');
   check('Hoja: el total y UNA lista de deudas, por persona',
     q('#overlay .cobrar-tot').textContent === window.Util.peso(Store.select.deudaTotal()) && qa('.cobrar-list').length === 1 && !!q(`.cobrar-fila[data-act="open-cuenta"][data-pid="${beto.id}"]`));
-  check('Hoja: la fila de la persona dice de cuándo es la deuda, sin repetir "Primada de"', (t => t.length > 0 && !/Primada de/.test(t))(q(`.cobrar-fila[data-pid="${beto.id}"] .cobrar-quien`).textContent));
+  check('Hoja: una sola primada debe → la fecha se dice una vez, bajo el total', /^1 persona · ./.test(q('.cobrar-nota').textContent) && !q(`.cobrar-fila[data-pid="${beto.id}"] .cobrar-quien`));
   click(`.cobrar-fila[data-pid="${beto.id}"]`);
   check('Tocar el nombre abre su cuenta', /Beto/.test(q('#overlay .sheet-title').textContent) && !q('.cobrar-list'));
   click('[data-act="close-overlay"]');
@@ -857,7 +857,7 @@ check('Cerrada: el pie del Balance ofrece "Reabrir la cuenta"',
 }
 check('Terminada: la ganancia manda; pagos y reparto en dos líneas plegadas',
   q('.bal-amount').textContent === window.Util.peso(Store.select.ganancia(prm())) && !q('.bal-lista') && !q('.bal-gan-det') && qa('.bal-gan').length === 2);
-click('[data-act="toggle-ganancia"]'); check('El reparto se abre con un toque', /se entrega al Tesorero/.test(q('.bal-gan-det').textContent)); click('[data-act="toggle-ganancia"]');
+click('[data-act="toggle-ganancia"]'); check('El reparto se abre con un toque', /Reciben/.test(q('.bal-gan-det').textContent)); click('[data-act="toggle-ganancia"]');
 click('[data-act="toggle-pagos"]'); check('Los pagos también, con sus círculos', !!q(`.bal-lista .bal-pay.on[data-pid="${beto.id}"]`));
 Store.actions.setPagado(prm().id, beto.id, false); check('Si alguien vuelve a deber, manda Por cobrar', !!q('.bal-amount.por-cobrar') && !q('[data-act="toggle-pagos"]'));
 Store.actions.setPagado(prm().id, beto.id, true); check('…y mientras siga abierto la lista no se esconde bajo el dedo', !!q('.bal-lista') && /Todo cobrado/.test(q('#screen').textContent));

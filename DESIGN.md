@@ -337,7 +337,10 @@ Se abre tocando el **nombre** de la primada en la topbar del detalle (`open-conf
   pasado) · **Asistentes** ('6 ahorradores · 6 invitados'), cada una con su valor actual. Cinco líneas: los nombres NO van acá (27 dic 2026).
 - `configAsistentes`: **Ahorradores** e **Invitados** con `Cover $X` una vez por grupo y una fila por persona (`config-persona`);
   solo la excepción lleva marca (`Anfitrión`, `sin cover`). "Atrás" desde una persona, Agregar o Exonerar vuelve a esta lista.
-- Adentro, back `.back-link` y UNA tarea: `configNombre` (nombre, mes, día) · `configAnfitrion` (elegir; vuelve sola a la
+- **Volver va en el título** (27 dic 2026): `.back-link` es solo la flecha, 44px, a la izquierda del título de la hoja (`volverBtn`); nunca un renglón propio. Igual en Perfil.
+- **Productos:** la flecha a la derecha, como toda lista. Los campos de uno nuevo salen con "Otro producto" o al tocar uno ya vendido (`ui.prodNuevo`).
+- **Pagar** sigue el orden de "Tu cuenta": monto, llave, "Ya pagué" y debajo el detalle. **Reparto:** quienes reciben van seguidos, separados por comas. **Por cobrar:** si todos deben de la misma primada, la fecha va una vez bajo el total (`.cobrar-nota`).
+- Adentro, UNA tarea: `configNombre` (nombre, mes, día) · `configAnfitrion` (elegir; vuelve sola a la
   lista) · Productos · `configCover` · `configPersona` (estado en esta primada + quitar). El **anfitrión no se quita**:
   primero se elige otro, y la pantalla lo dice.
 - Al pie de Asistentes: `+ Agregar asistente` · `+ Exonerar cover`. **Cerrada**: anfitrión y personas son filas sin toque.
@@ -580,7 +583,7 @@ Cuatro señales, todas **presentación pura** (los cálculos no cambian; `saldoD
   marca → un relevo si está ocupado (cervezas: 🟡 🟠 🟤 🔵…). Tolera errores ("kosteñita"). `data-auto`: `'1'` = se sigue sugiriendo;
   `'0'` = **puesto a mano** (en el wizard, `prod.emojiManual`). Borrar el campo lo devuelve a sugerido. El Store completa lo que llegue vacío.
 - **Nombre bien escrito (dic 2026):** `.nom-prop`, link de 44px bajo el nombre; aparece al escribir, no al salir del campo (movería lo que se va a tocar).
-- **Ya los vendimos (dic 2026):** `.ya-chip`, 44px, fondo `--paper-2` sin borde; encendido en `--accent`. Van ARRIBA del formulario (6; 8 en el asistente) y no se corren al tocarlos.
+- **Ya los vendimos (dic 2026):** `.ya-chip`, dos columnas parejas, 44px, fondo `--paper-2` sin borde; encendido en `--accent`. Van ARRIBA del formulario (6; 8 en el asistente) y no se corren al tocarlos (en Configurar, el primer toque abre los campos).
 - **Precio de la última vez (dic 2026):** junto con el emoji se llenan costo y venta (`Store.select.precioAnterior`) y sale `.prod-prev`:
   en el alta "Precio de la última vez · 19 nov"; en el wizard una sola línea al pie, "Precios de la última vez". Nunca pisa un precio puesto a mano (`precioManual`). Tocar un precio lo selecciona.
 - **Sin re-render:** la autosugerencia escribe **directo** el `value` del emoji hermano (listener `input` del

@@ -99,7 +99,7 @@
   function toqueCaidoEnOtro(ev, b) {
     if (!ev.detail) return false;                       // teclado o programático: no hay dedo
     const u = ultimoToque, d = b.dataset, t = Date.now();
-    const k = [d.act, d.pid, d.id, d.prod, d.sub, d.sec, d.estado, d.i].join('|');
+    const k = [d.act, d.pid, d.id, d.prod, d.sub, d.sec, d.estado, d.i, d.nom].join('|');
     const cae = t - u.t < 350 && Math.abs(ev.clientX - u.x) < 24 && Math.abs(ev.clientY - u.y) < 24 && k !== u.k;
     ultimoToque = { t, x: ev.clientX, y: ev.clientY, k: cae ? u.k : k };
     return cae;
@@ -723,7 +723,12 @@
           rerender(); return;
         }
         // En el alta llena los campos por el mismo camino que escribir el nombre, y manda sobre lo que hubiera.
-        const caja = b.closest('.prod-new'), inp = caja.querySelector('#pn-nombre');
+        let caja = b.closest('.prod-new');
+        if (!caja.querySelector('#pn-nombre')) {   // Configurar › Productos: los campos estaban guardados
+          ui.prodNuevo = true; rerender(); caja = document.querySelector('#overlay .prod-new');
+          const bot = caja.querySelector('.prod-prev'); if (bot && bot.scrollIntoView) bot.scrollIntoView({ block: 'nearest' });
+        }
+        const inp = caja.querySelector('#pn-nombre');
         caja.precioManual = caja.ventaMano = caja.ventaProp = false; caja.querySelector('#pn-emoji').dataset.auto = '1';
         inp.value = nom; inp.dispatchEvent(new Event('input', { bubbles: true }));
         return;
@@ -731,7 +736,7 @@
       case 'volver-home':     volverHome(); return;          // ← Inicio en la topbar del detalle
       case 'poner-cita': ui.overlay = 'config-primada'; ui.configSub = 'nombre'; rerender(); return;
       case 'ver-lugar': if (!sesionActiva) pedirLogin(b, act); return;
-      case 'open-config-primada': ui.overlay = 'config-primada'; ui.configSub = null; rerender(); return;  // nombre de la primada en la topbar del detalle
+      case 'open-config-primada': ui.overlay = 'config-primada'; ui.configSub = null; ui.prodNuevo = false; rerender(); return;  // nombre de la primada en la topbar del detalle
 
       // ----- panel de Balance del detalle (debajo de la Lista viva, mismo scroll): NO escritura -----
       // Recibo de una persona en el cobro (varios pueden quedar abiertos: cerrar el anterior movería la lista bajo el dedo).
@@ -874,7 +879,8 @@
         return;
       }
       // Configurar: entrar a una fila / volver a la lista.
-      case 'config-sub':       ui.configSub = b.dataset.sub || null; rerender(); return;
+      case 'otro-producto':    ui.prodNuevo = true; rerender(); enfocar('pn-nombre'); return;
+      case 'config-sub':       ui.configSub = b.dataset.sub || null; ui.prodNuevo = false; rerender(); return;
       case 'config-persona':   ui.configSub = 'persona'; ui.configPid = pid; rerender(); return;
       // Acciones destructivas: con confirmación (la cuenta cerrada congela consumos).
       // cerrar/reabrir cambian el ESTADO → la cara por defecto cambia. La acción commitea y dispara un

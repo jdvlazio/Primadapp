@@ -46,7 +46,7 @@
 <meta name="apple-mobile-web-app-title" content="Primadapp">
 <!-- build de ESTE HTML (sellado por scripts/stamp-sw.js). Verdad de tierra de qué versión corre:
      el check de versión compara version.json contra ESTO (no contra localStorage, que podía mentir). -->
-<meta name="build" content="20261227-113701-47d37be">
+<meta name="build" content="20261227-114741-6ff7f28">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -215,6 +215,7 @@
   .cobrar-card{margin-top:var(--space-3)}
   .cobrar-card>.home-sub:first-child{margin-top:0}
   .cobrar-tot{color:var(--amber);font-weight:700;font-size:40px;line-height:1.1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+  .cobrar-nota{margin-top:var(--space-1);font-size:14px;line-height:20px;color:var(--ink-soft)}
   .cobrar-list{display:flex;flex-direction:column}
   .cobrar-fila{display:flex;align-items:center;gap:var(--space-3);width:100%;min-height:var(--tap-row);padding:var(--space-2) 0;background:transparent;border:none;cursor:pointer;color:var(--ink);font-family:inherit;text-align:left}
   .cobrar-fila:active{opacity:.7}
@@ -585,8 +586,9 @@
   .bal-gan-v{flex:none;min-width:84px;text-align:right;font-size:14px;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
   .bal-gan .acc-caret{flex:none;width:auto;margin-left:calc(var(--tap-row) - 18px);display:inline-flex}
   .bal-gan-det{padding-right:calc(var(--tap-row) + var(--space-2))}
-  .bal-rep-list{padding:var(--space-2) 0 var(--space-3);display:flex;flex-direction:column;gap:var(--space-2)}
-  .bal-rep{font-size:13px;font-weight:700;color:var(--ink)}
+  .bal-gan-det.al-ras{padding-right:0}
+  .bal-rep-list{padding:var(--space-2) 0 var(--space-3);font-size:16px;line-height:1.6;color:var(--ink)}
+  .bal-rep-list span{display:inline-block;max-width:100%}
   .bal-rep-anf{font-size:13px;font-weight:400;color:var(--ink-soft)}
   /* Grupo de filas SIN línea por fila: el espacio agrupa (DESIGN.md §0 "el espacio organiza, no las cajas") */
   .bal-group{padding:var(--space-3) 0 var(--space-4);display:flex;flex-direction:column;gap:var(--space-2)}
@@ -867,7 +869,7 @@
   .pagar-desglose .bal-row{font-size:13px}
   .pagar-desglose .bal-row b{font-weight:500;color:var(--ink-soft)}
   .pagar-desglose .q{opacity:.65}
-  .pagar-to{font-size:14px;color:var(--ink-soft)}
+  .pagar-to{font-size:14px;color:var(--ink-soft);text-align:left}
   .pagar-to b{color:var(--ink);font-weight:700}
   .pagar-llave{display:flex;align-items:center;gap:var(--space-2);justify-content:space-between;background:var(--paper-2);border:1px solid var(--line);border-radius:var(--radius-md);padding:var(--space-2) var(--space-3);margin-top:var(--space-1)}
   .pagar-llave-val{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:16px;font-weight:700;word-break:break-all;text-align:left}
@@ -1032,7 +1034,8 @@
   .persona-fila-meta{font-size:13px;color:var(--ink-soft)}
   .persona-fila-caret{flex:none;color:var(--ink-soft);display:inline-flex}
   /* Back del detalle ("‹ Personas") + cuerpo de edición enfocada. */
-  .back-link{display:inline-flex;align-items:center;gap:var(--space-1);min-height:var(--tap-input);margin-left:-6px;background:transparent;border:none;cursor:pointer;color:var(--accent);font-family:inherit;font-weight:700;font-size:14px;padding:var(--space-1) 0;margin-bottom:var(--space-3)}
+  .back-link{display:inline-flex;align-items:center;flex:none;width:var(--tap-input);min-height:var(--tap-input);margin:0 calc(var(--space-3) * -1) 0 -6px;background:transparent;border:none;cursor:pointer;color:var(--accent);padding:0}
+  .back-link .icon{width:24px;height:24px}.back-link+.sheet-title{flex:1;min-width:0}
   .back-link:active{opacity:.6}
   .persona-edit{display:flex;flex-direction:column;gap:var(--space-3)}
 
@@ -1043,11 +1046,12 @@
   .prod-id .ti.prod-name{flex:1;min-width:0}
   /* Alta de producto (Configurar): misma estructura que la fila del wizard — identidad arriba,
      costo/venta/Agregar abajo. Sin cajas anidadas. */
-  .prod-new{display:flex;flex-direction:column;gap:var(--space-2)}
+  .prod-new{display:flex;flex-direction:column;gap:var(--space-2);width:100%}.prod-new>.add-link{align-self:flex-start}
+  .prow .acc-head{padding-left:0;padding-right:0}.prow .acc-id-stack{flex:1;min-width:0}
   .ya{margin-bottom:var(--space-3)}
   .ya .home-sub{margin:0 0 var(--space-2)}
-  .ya-chips{display:flex;flex-wrap:wrap;gap:var(--space-2)}
-  .ya-chip{min-height:var(--tap-input);max-width:100%;padding:0 var(--space-3);border:none;border-radius:var(--radius-md);background:var(--paper-2);color:var(--ink);font-family:inherit;font-size:15px;font-weight:500;cursor:pointer}
+  .ya-chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-2)}
+  .ya-chip{min-height:var(--tap-input);text-align:left;overflow-wrap:break-word;padding:var(--space-1) var(--space-3);border:none;border-radius:var(--radius-md);background:var(--paper-2);color:var(--ink);font-family:inherit;font-size:15px;font-weight:500;cursor:pointer}
   .ya-chip.on{background:var(--accent);color:var(--accent-ink,#0d1716)}
   .prod-new-bot{display:flex;flex-wrap:wrap;gap:var(--space-3);align-items:flex-end}
   .prod-new-bot .prodrow-f{flex:0 0 auto}
@@ -1168,17 +1172,17 @@
   <!-- ?v=__BUILD__ lo estampa scripts/stamp-sw.js (hook pre-commit), sincronizado con CACHE_VERSION.
        En iOS WKWebView el HTML recarga fresco pero el .js puede servirse del HTTP cache si la URL no
        cambia; el ?v= fuerza una URL distinta por build → cada deploy trae el código nuevo. -->
-  <script src="js/config.js?v=20261227-113701-47d37be"></script>
-  <script src="js/util.js?v=20261227-113701-47d37be"></script>
-  <script src="js/emojis.js?v=20261227-113701-47d37be"></script>
-  <script src="js/api.js?v=20261227-113701-47d37be"></script>
-  <script src="js/auth.js?v=20261227-113701-47d37be"></script>
-  <script src="js/store.js?v=20261227-113701-47d37be"></script>
-  <script src="js/avisos.js?v=20261227-113701-47d37be"></script>
-  <script src="js/recap.js?v=20261227-113701-47d37be"></script>
-  <script src="js/reloj-puente.js?v=20261227-113701-47d37be"></script>
-  <script src="js/view.js?v=20261227-113701-47d37be"></script>
-  <script src="js/controller.js?v=20261227-113701-47d37be"></script>
+  <script src="js/config.js?v=20261227-114741-6ff7f28"></script>
+  <script src="js/util.js?v=20261227-114741-6ff7f28"></script>
+  <script src="js/emojis.js?v=20261227-114741-6ff7f28"></script>
+  <script src="js/api.js?v=20261227-114741-6ff7f28"></script>
+  <script src="js/auth.js?v=20261227-114741-6ff7f28"></script>
+  <script src="js/store.js?v=20261227-114741-6ff7f28"></script>
+  <script src="js/avisos.js?v=20261227-114741-6ff7f28"></script>
+  <script src="js/recap.js?v=20261227-114741-6ff7f28"></script>
+  <script src="js/reloj-puente.js?v=20261227-114741-6ff7f28"></script>
+  <script src="js/view.js?v=20261227-114741-6ff7f28"></script>
+  <script src="js/controller.js?v=20261227-114741-6ff7f28"></script>
 
   <!-- PWA + propagación de versión (modelo de Otrofestiv) — fuerza la versión nueva en iOS SIN
        depender solo del SW (WKWebView lo termina entre sesiones, su controllerchange es flaky).
