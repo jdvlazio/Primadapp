@@ -245,6 +245,25 @@ test('N21 — "Al día" abre lo que ya pagaste, con su detalle, y "atrás" lo ci
   await page.goBack(); await expect(page.locator('#overlay')).toBeHidden();
 });
 
+test('N24 — se ve quién quedó sin nada, marcar un pago no corre la lista y el monto se copia pelado', async ({ page, context }) => {
+  await page.setViewportSize({ width: 320, height: 640 }); await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await abrirApp(page); const { ids } = await sembrar(page);
+  const r = await ev(page, i => { const A = window.Store.actions, S = window.Store.select, x = A.addPersona({ nombre: 'Maximiliana Montenegro', estado: 'invitado' }), y = A.addPersona({ nombre: 'Rosa', estado: 'invitado' });
+    const mk = f => { const id = A.createPrimada({ principalId: i[0], mesContable: f.slice(0, 7), fecha: f, asistentes: [i[1], x, y], productos: [{ nombre: 'Poker', emoji: '🍺', costoNeto: 2000, precioVenta: 3500 }] }); A.changeItem(id, i[1], S.state().primadas.find(p => p.id === id).productos[0].id, 1); return id; };
+    mk('2021-02-06'); const id = mk('2021-03-06'); A.seleccionarPrimada(id); return { id, x, y }; }, ids);
+  await ev(page, r => { Object.assign(window.Controller._ui, { view: 'detalle', overlay: null, balanceOpen: true }); window.View.render(window.Store.select.state(), window.Controller._ui); }, r);
+  const l = page.locator('.sin-ap > span:not([aria-hidden])'); await expect(l).toHaveText('Sin nada apuntado: Maximiliana Montenegro y Rosa');
+  const f = page.locator('[data-act="toggle-pagado"]').first(), alto = async () => (await page.locator('.sin-ap').boundingBox()).height, h = await alto();
+  await ev(page, r => window.Store.actions.setPagado(r.id, r.x, true), r); await expect(l).toHaveText('Sin nada apuntado: Rosa'); expect(await alto()).toBe(h);
+  await ev(page, r => window.Store.actions.setPagado(r.id, r.y, true), r); await expect(l).toHaveCount(0); expect(await alto()).toBe(h); await expect(f).toBeVisible();
+  expect(await ev(page, () => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await ev(page, i => { Object.assign(window.Controller._ui, { view: 'home', overlay: 'cuenta', yo: i, cuentaPid: i }); window.View.render(window.Store.select.state(), window.Controller._ui); }, ids[1]);
+  const c = page.locator('[data-act="copiar-monto"]'); expect(await c.count()).toBeGreaterThan(1);
+  for (const b of await c.all()) { const q = await b.boundingBox(); expect(q.height).toBeGreaterThanOrEqual(36); expect(q.x + q.width).toBeLessThanOrEqual(320); }
+  const m = await c.first().getAttribute('data-monto'); expect(m).toMatch(/^\d+$/); await c.first().click(); await expect(page.locator('.toast')).toContainText('Monto copiado');
+  expect(await ev(page, () => navigator.clipboard.readText())).toBe(m);
+});
+
 // Una primada vieja con cosas vendidas (una con nombre larguísimo) y la de hoy, que solo tiene Poker.
 const conVendidos = (page, ids) => ev(page, i => { const A = window.Store.actions, S = window.Store.select, h = window.Util.diaDeFiesta();
   const v = A.createPrimada({ principalId: i[0], mesContable: '2021-03', fecha: '2021-03-06', productos: [['Smirnoff', '🧊', 13000, 14500], ['Agua', '💧', 2000, 3500], ['Aguardiente Antioqueño Sin Azúcar Grande', '🥃', 4000, 6000]].map(([nombre, emoji, costoNeto, precioVenta]) => ({ nombre, emoji, costoNeto, precioVenta })) });

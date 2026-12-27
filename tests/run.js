@@ -1236,9 +1236,11 @@ section('Avisos: qué se le avisa a cada quien');
   const P = () => S.state().primadas.find(p => p.id === id), t = (pid, d) => S.avisosDe(pid, d).map(a => a.tipo).join();
   check('Sin responder: solo pregunta', t(be) === 'vas' && new Date(S.avisosDe(be)[0].cuando).getDate() === 15);
   check('Ya pasaron los 5 días antes: no pregunta tarde', t(be, new Date(y, 2, 16)) === '');
-  check('Al anfitrión no se le avisa', t(an) === '');
+  check('Al anfitrión no se le avisa si nadie le debe', t(an) === '');
   A.responderAsistencia(id, be, false); check('Dijo que no: nada', t(be) === '');
   A.responderAsistencia(id, be, true); check('Dijo que va: hoy, pago y el segundo de pago a los 7 días', t(be) === 'hoy,pago,pago2' && new Date(S.avisosDe(be)[2].cuando).getDate() === 27);
+  check('Al anfitrión le avisa UNA vez, al día siguiente, si le deben', t(an) === 'cobro' && new Date(S.avisosDe(an)[0].cuando).getDate() === 21 && t(an, new Date(y, 2, 22)) === '');
+  A.setPagado(id, be, true); check('Todos pagaron: al anfitrión no le avisa', t(an) === ''); A.setPagado(id, be, false);
   check('Pasado el primero, queda el segundo; después, ninguno', t(be, new Date(y, 2, 22)) === 'pago2' && t(be, new Date(y, 2, 28)) === '');
   A.setPagado(id, be, true); check('Ya pagó: sin recordatorio de pago', t(be) === 'hoy');
   A.setPagado(id, be, false); A.toggleCoverExonerado(id, be); check('Sin cover ni consumos: no se le pregunta si pagó', t(be) === 'hoy'); A.toggleCoverExonerado(id, be);
@@ -1269,6 +1271,19 @@ section('La rifa avisa, el último pago cierra y lo que ya pagaste');
   A.setPagado(hoy, be, true); check('En plena fiesta no se cierra sola', P(hoy).estado === 'abierta');
   check('Lo que pagó, de la más nueva a la más vieja', S.pagadasDe(be).map(x => x.primada.id).join() === [hoy, id].join());
   check('Ni lo que debe ni lo que organizó', S.pagadasDe(ca).length === 0 && S.pagadasDe(an).length === 0);
+}
+
+section('Sin nada apuntado, antes de enviar la cuenta');
+{
+  const A = Store.actions, S = Store.select; A.replaceState(null);
+  const [an, be, ca] = ['Ana', 'Beto', 'Caro'].map(nombre => A.addPersona({ nombre, estado: 'ahorrador' })), h = U.diaDeFiesta();
+  const mk = f => A.createPrimada({ principalId: an, mesContable: f.slice(0, 7), fecha: f, asistentes: [be, ca], productos: [{ nombre: 'Poker', emoji: '🍺', costoNeto: 2000, precioVenta: 3500 }] });
+  const id = mk('2021-03-06'), P = i => S.state().primadas.find(p => p.id === i), v = i => { const r = S.sinApuntar(P(i)); return r.todos.join() + '|' + r.faltan.join(); };
+  check('Sin ningún consumo no dice nada', v(id) === '|');
+  A.changeItem(id, be, P(id).productos[0].id, 1); check('Dice quién quedó sin nada, sin el anfitrión', v(id) === ca + '|' + ca);
+  A.setPagado(id, ca, true); check('Quien ya pagó no falta, pero conserva su sitio', v(id) === ca + '|');
+  A.setPagado(id, ca, false); A.cerrarPrimada(id); check('Cerrada: no dice nada', v(id) === '|');
+  const hoy = mk(h); A.changeItem(hoy, be, P(hoy).productos[0].id, 1); check('En plena fiesta: no dice nada', v(hoy) === '|');
 }
 
 section('v9: aviso de pago y entrega al Tesorero');

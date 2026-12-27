@@ -598,6 +598,7 @@
   // Hoja "Pagar": muestra la llave Bre-B del PRINCIPAL de esta primada (snapshot pago.breB, fallback
   // a la llave vigente del principal) + el monto que debe la persona + "Copiar" + "Ya pagué" (el que
   // paga se autosirve y marca su propio pago). Sin comprobante en la app (se comparte por fuera).
+  const copiarMonto = n => `<button class="mini ghost" data-act="copiar-monto" data-monto="${e(String(Math.round(n)))}" aria-label="Copiar el monto">${icon('copy')}Copiar</button>`;   // solo el número: así lo recibe el banco
   function pagarSheet(state, ui) {
     const p = S().activePrimada();
     const a = p && (p.asistencias || []).find(x => x.personaId === (ui && ui.pagarPid));
@@ -616,7 +617,7 @@
       : sinLlaveHTML(p, ui);
     const desg = desgloseHTML(p, a, 'bal-row', 'pagar-desglose');   // qué está pagando, justo cuando va a transferir
     const cuerpo = `
-      <div class="pagar-amount">${$peso(total)}</div>
+      <div class="monto-fila"><div class="pagar-amount">${$peso(total)}</div>${copiarMonto(total)}</div>
       ${desg}
       ${llave ? '<div class="pagar-to">Llave Bre-B</div>' : ''}
       ${llaveBlock}
@@ -864,6 +865,7 @@
     if (a.rifa) return { titulo: 'La rifa', cuerpo: a.tipo === 'rifaNumeros' ? `Ya salieron los números de ${Util.monthName(a.rifa.id).toLowerCase()}. Mirá el tuyo.` : `Hoy juega. ${a.numero ? 'Tu número es el ' + a.numero : 'Mirá tu número'}.` };
     const cuerpo = a.tipo === 'vas' ? `Es el ${Util.diaMes(a.primada.fecha)}. ¿Vas?`
       : a.tipo === 'hoy' ? (a.primada.hora ? `Es hoy ${Util.aLas(a.primada.hora)}` : 'Es hoy.')
+      : a.tipo === 'cobro' ? '¿Ya enviaste la cuenta de cobro? Tocá para enviarla.'
       : a.tipo === 'pago2' ? '¿Todavía te falta pagarla? Tocá para ver tu cuenta.' : '¿Ya pagaste tu cuenta?';
     return { titulo: primadaDe(a.primada), cuerpo };
   }
@@ -1371,7 +1373,7 @@
       const prin = nombrePersona(p.organizadorPrincipalId);
       const cuando = p.fecha ? Util.diaMes(p.fecha) : Util.monthName(p.mesContable);
       return `<div class="cuenta-prm">
-        <div class="bal-row cuenta-prm-head"><span><b>${e(filas.length > 1 ? enLista(p) : primadaDe(p))}</b> <span class="hist-mes">${e(cuando)}</span></span>${filas.length > 1 ? `<b class="debe">${$peso(saldo)}</b>` : ''}</div>
+        <div class="bal-row cuenta-prm-head"><span><b>${e(filas.length > 1 ? enLista(p) : primadaDe(p))}</b> <span class="hist-mes">${e(cuando)}</span></span>${filas.length > 1 ? `<b class="debe">${$peso(saldo)}</b>${paga ? copiarMonto(saldo) : ''}` : ''}</div>
         ${paga ? '' : desgloseHTML(p, a, 'bal-row', 'pagar-desglose')}
         ${llave ? `<div class="pagar-to">${paga ? 'Pagale a' : 'Bre-B de'} <b>${e(prin)}</b>${paga ? ' por Bre-B' : ''}</div><div class="pagar-llave"><span class="pagar-llave-val breb-val">${e(llave)}</span>
             <button class="mini ghost" data-act="copiar-llave" data-llave="${e(llave)}">${icon('copy')}Copiar</button></div>`
@@ -1382,7 +1384,7 @@
     };
     return `<div class="sheet full">${head(yoId(ui) === pid ? 'Tu cuenta' : (paga ? 'Hola, ' : '') + e(per.nombre))}
       <div class="sheet-body">
-        <div class="cuenta-tot"><span class="home-sub">${paga ? 'Debés' : 'Debe'}</span><b>${$peso(total)}</b>
+        <div class="cuenta-tot"><span class="home-sub">${paga ? 'Debés' : 'Debe'}</span>${paga && filas.length === 1 ? `<div class="monto-fila"><b>${$peso(total)}</b>${copiarMonto(total)}</div>` : `<b>${$peso(total)}</b>`}
           <span class="muted small">${filas.length === 1 ? '' : 'en ' + filas.length + ' primadas'}</span></div>
         ${filas.map(bloque).join('')}
         ${paga ? '' : `<button class="btn cobro-cta" data-act="enviar-cuenta" data-pid="${e(pid)}">${icon('share-2')}Enviar cuenta de cobro</button>`}
@@ -1470,7 +1472,10 @@
       const lbl = debe ? 'Enviar cuenta de cobro'
         : activa.estado === 'cerrada' ? 'Compartir acta'
         : 'Compartir cuenta';
-      enviar = `<button class="cobro-cta" data-act="compartir-informe">${icon('share-2')}${lbl}</button>`;
+      const sa = debe ? S().sinApuntar(activa) : { todos: [], faltan: [] }, nom = l => l.map(id => `<b>${e(nombrePersona(id))}</b>`).join(', ').replace(/, (?=[^,]*$)/, ' y ');
+      const falta = sa.faltan.length ? `<div class="sin-ap"><span aria-hidden="true">Sin nada apuntado: ${nom(sa.todos)}</span><span>Sin nada apuntado: ${nom(sa.faltan)}</span></div>`
+        : sa.todos.length ? `<div class="sin-ap"><span aria-hidden="true">Sin nada apuntado: ${nom(sa.todos)}</span></div>` : '';
+      enviar = `${falta}<button class="cobro-cta" data-act="compartir-informe">${icon('share-2')}${lbl}</button>`;
     }
     // CERRAR (o REABRIR) la cuenta, al pie del Balance, SOLO y explicado: es otra cosa que enviar la cuenta.
     // Cerrar congela los consumos pero SIGUE aceptando pagos (INV#4), así que no hace falta que todos hayan

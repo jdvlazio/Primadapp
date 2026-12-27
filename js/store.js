@@ -814,7 +814,9 @@
         };
         const a = (p.asistencias || []).find(x => x.personaId === personaId), viene = select.porVenir(p);
         if (viene && select.sinResponder(p).indexOf(personaId) >= 0) poner('vas', -5);
-        if (!a || a.rol === 'principal') return;            // al anfitrión no se le recuerda su propia primada
+        if (!a) return;
+        // Al anfitrión no se le recuerda su propia primada; al día siguiente, si alguien le debe, que envíe la cuenta. Uno solo.
+        if (a.rol === 'principal') { if (select.informePrincipal(p).saldoPendiente > 0) poner('cobro', 1); return; }
         if (p.estado === 'abierta') poner('hoy', 0);
         if (!select.primadaIncompleta(p) && select.saldoDe(p, a) > 0) { poner('pago', 1); poner('pago2', 7); }   // sin cover y sin consumos no hay nada que pagar
       });
@@ -827,6 +829,13 @@
         if (r.segura && !r.sorteo && (!hay || r.numeros[personaId])) poner('rifa', r.fecha);
       });
       return sale.sort((x, y) => x.cuando - y.cuando);
+    },
+    // SIN NADA APUNTADO, para verlo antes de enviar la cuenta: solo con la fiesta ya pasada y la cuenta abierta (cerrada no se puede
+    // apuntar). `todos` incluye a quienes ya pagaron: la Vista les guarda el sitio para que marcar un pago no corra la lista.
+    sinApuntar(p) {
+      if (!p || p.estado !== 'abierta' || !(p.consumos || []).length || !select.enCobro(p)) return { todos: [], faltan: [] };
+      const con = new Set(p.consumos.map(c => c.personaId)), todos = (p.asistencias || []).filter(a => a.rol !== 'principal' && !con.has(a.personaId));
+      return { todos: todos.map(a => a.personaId), faltan: todos.filter(a => !a.pagado).map(a => a.personaId) };
     },
     // A quién vale la pena esperar: los ahorradores y quienes fueron a alguna de las dos últimas primadas. No todo el
     // directorio, que trae invitados de una sola vez.

@@ -744,7 +744,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   Primadas con "Recuperar", que la trae con sus consumos (la dirección no vuelve). Una primada que reaparece en otro celular se lee entera (`refrescar`), o la cuenta saldría de menos.
 - **AVISOS DEL CELULAR (dic 2026).** Los programa el MISMO teléfono con el plugin LocalNotifications de la app instalada (`js/avisos.js`), sin
   servidor ni Firebase: en la web no existen. `select.avisosDe` dice cuáles: "¿Vas?" (5 días antes, si no respondió), "Es hoy." (si va) y
-  "¿Ya pagaste tu cuenta?" (al día siguiente; a los 7 días, uno más y último: "¿Todavía te falta pagarla?"), a las 11 a. m., solo con día puesto y nunca al anfitrión. El teléfono solo sabe lo que vio la última vez que
+  "¿Ya pagaste tu cuenta?" (al día siguiente; a los 7 días, uno más y último: "¿Todavía te falta pagarla?"), a las 11 a. m., solo con día puesto. Al anfitrión, uno solo (Juan, 26 dic 2026): al día siguiente, si alguien le debe, "¿Ya enviaste la cuenta de cobro?" (`cobro`, abre la primada). El teléfono solo sabe lo que vio la última vez que
   se abrió la app: por eso el de pago PREGUNTA y no dice cifra. Al salir de la app se programan ya, sin espera. Antes del permiso del teléfono sale UNA vez la hoja
   "¿Te avisamos de las primadas?" (`avisosSheet`): al elegir el nombre, al responder, tras "Ya pagué" o al abrir la app si ya tenía nombre (nunca en plena fiesta). "Ahora no" no insiste; se
   prenden y apagan en el Perfil. **En cascada** (Juan, 22 dic 2026; `siguientePregunta`): mirar no pide nada; al escribir pide correo → se cumple lo que tocó → quién sos → avisos.
@@ -803,6 +803,8 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
     En Playwright, dos controles distintos en el mismo punto necesitan 360 ms entre clics.
   - Cambiar de anfitrión **confirma** con los dos nombres; cambiar el estado de alguien en la primada avisa con toast; la
     ronda a quien ya pagó lo NOMBRA en el aviso (no lo vuelve a poner en deuda: eso lo decide el anfitrión).
+- **ANTES DE ENVIAR LA CUENTA (Juan, 26 dic 2026; `select.sinApuntar`):** con la fiesta pasada y la cuenta abierta, encima del botón dice "Sin nada apuntado: Pilar y Rosa" (sin el anfitrión ni quien ya pagó). Solo informa. ⚠️ Conserva su alto al marcar pagos (`.sin-ap`).
+- **COPIAR EL MONTO** (`copiar-monto`): quien paga copia la llave y el número pelado (31500), uno por primada si debe en varias.
 - **LO QUE YA PAGASTE (Juan, 26 dic 2026; `select.pagadasDe`):** "Al día" en el saludo es un botón que abre tu cuenta con lo pagado en cada primada; tocar una muestra el detalle. No suma nada al inicio.
 - **LA CUENTA DE CADA PERSONA (oct 2026).** "Por cobrar" del home es la lista **por persona**
   (`deudoresPorPersona`) → hoja `cuenta` (`cuentaDe`): lo que debe en cada primada, la llave Bre-B del anfitrión de

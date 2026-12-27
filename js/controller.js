@@ -1150,10 +1150,11 @@
         compartirLink(nomDe(pid, '') + ', tu cuenta de La Primada: ' + Util.peso(total) + '. Tocá el link para ver el detalle y pagar.', '?cuenta=' + encodeURIComponent(pid));
         return;
       }
+      case 'copiar-monto':
       case 'copiar-llave': {
-        const llave = b.dataset.llave || '';
-        const ok = () => View.toast('Llave copiada: ya podés pegarla en tu banco', 'ok');
-        const fallo = () => View.toast('No se pudo copiar. Tu llave: ' + llave);
+        const monto = b.dataset.monto, llave = monto || b.dataset.llave || '';
+        const ok = () => View.toast(monto ? 'Monto copiado: ' + Util.peso(+monto) : 'Llave copiada: ya podés pegarla en tu banco', 'ok');
+        const fallo = () => View.toast(monto ? 'No se pudo copiar. El monto: ' + Util.peso(+monto) : 'No se pudo copiar. Tu llave: ' + llave);
         try {
           if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(llave).then(ok).catch(fallo);
           else fallo();
