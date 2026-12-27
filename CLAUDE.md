@@ -79,7 +79,7 @@ saldoPendiente     = recaudadoTeorico − recaudadoReal         // = Σ saldos d
 - **SOLO mobile (390px de referencia).** Sin estilos ni adaptaciones desktop. **Sin breakpoints.** El ancho máximo
   es `--content-max` (480px). La app vive en una única columna mobile (ver `DESIGN.md` › Espaciado y layout).
 - **Persistencia: migración CONFIRMADA de localStorage → Supabase** (backend en la nube). Ver
-  **"Arquitectura de backend — Supabase (CONFIRMADA)"**. El SDK de Supabase entra **por CDN**
+  **"Arquitectura de backend — Supabase (CONFIRMADA)"**. El SDK de Supabase va **copiado en el repo** (`js/supabase-<versión>.js`; antes por CDN: si no cargaba, el celular quedaba con lo viejo y sin avisar)
   (no npm en producción), igual que las fuentes. *(Implementación en sesión dedicada; hoy aún corre sobre localStorage.)*
 - Moneda y formato: pesos colombianos, locale `es-CO`.
 
@@ -104,7 +104,7 @@ en Supabase — NO se migra localStorage** (los datos de prueba no tienen valor 
 > como **Developer**: no puede cambiar ajustes del proyecto (Auth, plantillas, pausar). El secreto del keep-alive es un
 > token de la cuenta dueña, limitado a esa organización.
 
-**Stack.** **Supabase** (PostgreSQL + Auth + RLS), tier gratis. **SDK por CDN** (no npm en producción), igual que las fuentes.
+**Stack.** **Supabase** (PostgreSQL + Auth + RLS), tier gratis. **SDK copiado en `js/supabase-<versión>.js`** (el oficial de npm, sin tocar). Para actualizarlo: archivo nuevo con su versión y cambiar el nombre en `index.html`, `sw.js` y `pedirSdk`. ⚠️ No volver al CDN.
 **GitHub Pages sigue sirviendo el frontend sin cambios.** Free tier durmiente es **aceptable**: La Primada se usa intensamente
 alrededor de cada primada mensual, no a diario.
 
@@ -216,7 +216,7 @@ cualquiera con sesión leía los de todos. "Quién apuntó" dice "Vos" o nada (e
   cambió, la sesión se mira antes de CADA envío y si una lectura falla se avisa una vez y se reintenta cada 10 s (`siFalloLeer`).
 - **Respuesta perdida:** antes de decir que un consumo "no quedó" se mira si su id ya está en la nube (`llegaTarde` → `ya`); decirlo mal hacía apuntarlo dos veces.
 - **El aviso de señal es una línea propia** (`renderSync`, `.sync-linea`), nunca encima de un valor; "Guardando…" solo si demora más de 2 s.
-- **La cola no bota nada por falta de sesión o de señal:** reintenta cada 10 s, espera a que alguien entre y, si el SDK del CDN no bajó,
+- **La cola no bota nada por falta de sesión o de señal:** reintenta cada 10 s, espera a que alguien entre y, si el SDK no cargó (o llegó dañado), avisa,
   encola y lo vuelve a pedir. Los consumos se leen por páginas (Supabase corta callado en 1.000).
 - **Un cambio de OTRO celular no redibuja la hoja donde se está escribiendo** (`notify(true)` → `render(…, {remoto})` → `hojaEnUso`).
 - **View pura intacta** (sin cambios). **Controller** solo cambia el **bootstrap** (auth gate + carga async).
@@ -509,7 +509,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   que se movió: apuntar rápido varias veces seguidas no se ve afectado.
 - **PRODUCTOS A LA VISTA (`View.subirFicha`, dic 2026):** al abrir a alguien de abajo en la lista, después del ancla la lista sube lo
   justo para mostrar sus productos, sin perder de vista la fila tocada; mientras se mueve no se aceptan consumos (`bloqueoConsumoHasta`).
-- **UN SOLO LUGAR PARA LOS NOMBRES (Juan, 27 dic 2026):** el directorio (`personas`). Ninguna pantalla guarda copia, salvo el título de la primada, que es texto: `renombrarPersona`
+- **UN SOLO LUGAR PARA LOS NOMBRES (Juan, 27 dic 2026):** el directorio (`personas`), que se lee en UN solo llamado (`Api.load`). Ninguna pantalla guarda copia, salvo el título de la primada, que es texto: `renombrarPersona`
   cambia también los títulos que la nombran, incluso en las cerradas (los inventados no). ⚠️ Un nombre se cambia en Perfil › Personas, no por SQL: por SQL los títulos no se enteran.
 - **NOMBRES QUE NO SE CONFUNDEN (`select.nombreDistinto`, dic 2026):** primer nombre, salvo que otra persona del directorio lo comparta
   ("Juan Pablo"). Lo usan `nombreSugerido` y `View.nombreClaro`, que completa al MOSTRAR las primadas viejas sin tocar lo guardado.

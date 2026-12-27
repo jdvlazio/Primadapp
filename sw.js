@@ -10,7 +10,7 @@
    ============================================================ */
 'use strict';
 
-const CACHE_VERSION = '20261227-134220-573691e';
+const CACHE_VERSION = '20261227-142111-d671965';
 const CACHE_NAME = 'primadapp-' + CACHE_VERSION;
 
 // Núcleo a precachear (todo servido por GitHub Pages, rutas relativas al scope).
@@ -18,6 +18,7 @@ const CORE = [
   './',
   './index.html',
   './manifest.json',
+  './js/supabase-2.121.0.js',
   './js/config.js',
   './js/util.js',
   './js/emojis.js',
@@ -72,6 +73,13 @@ self.addEventListener('fetch', (event) => {
   // version.json → SIEMPRE desde red (no-store), nunca cacheado: es el chequeo de versión.
   if (url.pathname.endsWith('/version.json')) {
     event.respondWith(fetch(new Request(req, { cache: 'no-store' })).catch(() => caches.match(req)));
+    return;
+  }
+
+  // La conexión con la nube es una copia fija (cambia de nombre al cambiar de versión): primero la guardada, así está aun sin señal.
+  // Con `?r=` la app la está pidiendo de nuevo porque no le sirvió: esa va a la red.
+  if (/\/js\/supabase-[\d.]+\.js$/.test(url.pathname) && !url.searchParams.has('r')) {
+    event.respondWith(caches.match(req, { ignoreSearch: true }).then((hit) => hit || fetch(new Request(req, { cache: 'no-store' }))));
     return;
   }
 

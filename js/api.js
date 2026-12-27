@@ -168,7 +168,11 @@
     if (mode === 'supabase' && client) {
       const desde = abrirLectura();
       try {
-        const [pe, pr, se, co, ri, lu] = await Promise.all([
+        // Al abrir, con algo guardado en el celular, no se espera a la nube más de ABRIR_MS (nada, si no hay señal): se muestra lo
+        // guardado y quien llamó vuelve a leer.
+        const hayCopia = !opts.sinCache && !!cacheRead();
+        if (hayCopia && sinRed()) throw new Error('Api.load: sin señal');
+        const leer = Promise.all([
           run(client.from('personas').select('*'), 'load.personas'),
           run(client.from('primadas').select('*'), 'load.primadas'),
           run(client.from('settings').select('*'), 'load.settings'),
@@ -176,6 +180,7 @@
           leerRifas(),
           leerLugares(),
         ]);
+        const [pe, pr, se, co, ri, lu] = await (hayCopia ? aTiempo(leer, ABRIR_MS) : leer);
         leidoDeNube = true;
         if (opts.antes) opts.antes();
         const filas = reaplicar({ personas: pe.data || [], primadas: pr.data || [], settings: se.data || [], consumos: co, lugares: lu }, desde);
@@ -190,7 +195,7 @@
         // Resiliencia de LECTURA: si la red/Supabase falla, cae al espejo local (caché solo-lectura,
         // CLAUDE.md). No deja la app en blanco por un parpadeo de red. La escritura sigue siendo nube.
         const cache = opts.sinCache ? null : cacheRead();
-        if (cache && cache.lugares && client.auth && client.auth.getSession && !(await sesionViva())) cache.lugares = {};
+        if (cache && cache.lugares && client.auth && client.auth.getSession && !(sesionGuardada() || (!client.auth.storageKey && await sesionViva()))) cache.lugares = {};
         if (cache) return cache;
         throw e;
       } finally { cerrarLectura(); }
@@ -204,6 +209,18 @@
       const r = await run(client.from('rifas').select('*').order('id', { ascending: false }).limit(3), 'load.rifas');
       return Array.isArray(r && r.data) ? r.data : null;
     } catch (e) { return null; }
+  }
+  const ABRIR_MS = 7000;
+  function sinRed() { return typeof navigator !== 'undefined' && navigator.onLine === false; }
+  function aTiempo(p, ms) {
+    let t; p.catch(function () {});
+    return Promise.race([p, new Promise(function (_, no) { t = setTimeout(function () { no(new Error('Api: sin respuesta')); }, ms); if (t && t.unref) t.unref(); })]).finally(function () { clearTimeout(t); });
+  }
+  // Quién había entrado en este celular, sin preguntarle a la nube: renovar el permiso con mala señal demora hasta 30 s.
+  function sesionGuardada() { try { return JSON.parse(localStorage.getItem(client.auth.storageKey)).user.id || null; } catch (e) { return null; } }
+  async function quienEntro(pedido, ms) {
+    try { const s = await aTiempo(sinRed() && sesionGuardada() ? Promise.reject(new Error('sin señal')) : Promise.resolve(pedido), ms); return (s && s.user && s.user.id) || null; }
+    catch (e) { return sesionGuardada(); }
   }
   async function sesionViva() { try { return !!(await conTope(client.auth.getSession(), 'sesion')).data.session; } catch (e) { return true; } }
   // La dirección de cada primada (supabase/lugares.sql): solo la entrega a quien entró. Sin sesión, ninguna (y sale la que hubiera en
@@ -707,7 +724,7 @@
   }
 
   const Api = {
-    init, load, commit, fetchConsumos, fetchApuntadores, perfil, soyPersona, correos, soltarPersona, eliminadas, recuperar, deleteOwnAccount, subscribeConsumos, subscribePresence,
+    init, load, commit, fetchConsumos, fetchApuntadores, perfil, quienEntro, soyPersona, correos, soltarPersona, eliminadas, recuperar, deleteOwnAccount, subscribeConsumos, subscribePresence,
     subscribeCambios, sombrear, usarNormalizador: function (fn) { normalizar = fn; }, usarSello: function (fn) { sello = fn; },
     onQueueChange, onRechazo, flush, queueState: function () { return { pendientes: cola.length, error: colaError, tipo: colaTipo }; },
     mode: function () { return mode; },

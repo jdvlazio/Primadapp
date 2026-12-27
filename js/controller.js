@@ -1520,12 +1520,15 @@
       if (abierta && !Store.select.state().primadas.some(p => p.id === abierta)) { ui.desdePrimadas = false; volverHome(); View.toast('Esa primada la eliminaron desde otro celular'); }
     }, 300);
   }
-  // Sin SDK (el CDN no bajó): se vuelve a pedir y, cuando llega, la app se conecta sola y vacía la cola.
+  // Sin SDK (no bajó, o bajó dañado): se avisa, se vuelve a pedir cada 10 s y, cuando llega, la app se conecta sola y vacía la cola.
   function pedirSdk(cred) {
     if (pedirSdk.en || typeof document === 'undefined') return; pedirSdk.en = true;
-    const t = document.createElement('script'); t.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
-    t.onerror = () => { t.remove(); setTimeout(() => { pedirSdk.en = false; pedirSdk(cred); }, 10000); };
-    t.onload = () => { root.Api.init(cred); appIniciada = false; gate(); };
+    const t = document.createElement('script'); t.src = 'js/supabase-2.121.0.js?r=' + Date.now();   // `r`: de la red, nunca la copia guardada
+    t.onerror = () => {
+      t.remove(); setTimeout(() => { pedirSdk.en = false; pedirSdk(cred); }, 10000);
+      if (yaCargo && !avisoCopia) { avisoCopia = true; View.toast('Sin conexión con la nube: estás viendo lo último que se guardó acá'); }
+    };
+    t.onload = () => { if (!(root.supabase && root.supabase.createClient)) { t.onerror(); return; } root.Api.init(cred); appIniciada = false; gate(); };
     document.head.appendChild(t);
   }
 
@@ -1563,8 +1566,10 @@
         const lista = iniciarApp().then(reanudarIntento);
         Promise.all([lista, perfilListo]).then(() => { if (sesionActiva) siguientePregunta(true); });
       });
-      const session = await Auth.getSession();
-      sesionActiva = !!session; ultimoUid = (session && session.user && session.user.id) || null;
+      // Con mala señal el SDK tarda hasta 30 s en renovar el permiso: a los 3 s (o ya, sin señal) vale quién había entrado acá.
+      // Si después la nube dice otra cosa, llega por onChange.
+      const uid = await root.Api.quienEntro(Auth.getSession(), 3000);
+      sesionActiva = !!uid; ultimoUid = uid;
       if (!soltarCambios) soltarCambios = root.Api.subscribeCambios(() => ponerAlDia({ sinConsumos: true }));
       cargarPerfil(); cargarMiEmail();
     }

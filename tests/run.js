@@ -1178,6 +1178,12 @@ section('deudoresPorPersona / cuentaDe / primadaAnterior / createPrimada({asiste
   A.renombrarPersona(ana, '  '); eq('Un nombre vacío no borra nada', [S.persona(ana).nombre, t(d)].join(), 'Anita,Primada Anita + Anabel');
 }
 
+{
+  const fs = require('fs'), dir = require('path').join(__dirname, '../js');
+  const lee = ['api', 'auth', 'store', 'avisos', 'recap', 'reloj-puente', 'view', 'controller'].flatMap(f => (fs.readFileSync(dir + '/' + f + '.js', 'utf8').match(/from\(['"]personas['"]\)/g) || []).map(() => f));
+  eq('La gente se lee en UN solo llamado (Api.load)', lee.join(), 'api');
+}
+
 /* ---------- Nombres que no se confunden + lo que falta cerrar ---------- */
 {
   Store.actions.replaceState(Store.migrate(null));
