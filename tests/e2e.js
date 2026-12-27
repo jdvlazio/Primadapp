@@ -325,7 +325,10 @@ click(`[data-act="item-plus"][data-pid="${beto.id}"][data-prod="cerveza"]`);   /
 
 // La fila dice qué lleva cada quien; el estado solo cuando es la excepción.
 { const sub = pid => q(`.asis-fila[data-pid="${pid}"] .asis-sub`).textContent.replace(/\s+/g, ' ');
-  check('Fila: dice lo que lleva (×2)', /×2/.test(sub(beto.id)), sub(beto.id)); }
+  check('Fila: dice lo que lleva (×2)', /×2/.test(sub(beto.id)), sub(beto.id));
+  const pr = Store.select.activePrimada();
+  for (const a of pr.asistencias.filter(a => !Store.select.consumoDe(pr, a))) { const inv = a.estadoEnEseMomento === 'invitado', t = sub(a.personaId).trim();
+    check('Fila sin consumos: dice de dónde sale su monto', a.rol === 'principal' ? /Anfitrión$/.test(t) : t === (inv ? 'Invitado · ' : '') + (s => inv ? s : s[0].toUpperCase() + s.slice(1))(a.rol !== 'asistente' ? 'organiza' : Store.select.totalAsistencia(pr, a) ? 'solo cover' : 'sin cover'), t); } }
 // Lo último apuntado: reemplaza al ⓘ por persona; quita ESA fila y la deja a la vista para rehacerla.
 { const pr = () => Store.select.state().primadas.find(x => x.id === Store.select.state().activePrimadaId), ui = window.Controller._ui;
   check('Ya no hay ⓘ por persona', !q('[data-act="toggle-auditoria"]'));
@@ -1749,7 +1752,7 @@ section('La próxima: Voy / No voy, sin Balance hasta el día');
     const poner = (c, v) => { const i = q(`[data-ch="${c}"]`); i.value = v; i.dispatchEvent(new window.Event('change', { bubbles: true })); };
     poner('hora-primada', '19:30'); poner('dir-primada', 'Calle "Rara" 1 & 2'); click('[data-act="close-overlay"]');
     check('Hora, dirección y mapa', /7:30.p\..m\./.test(q('.cita-dia').textContent) && q('.cita-dir').textContent === 'Calle "Rara" 1 & 2' && /query=Calle%20%22Rara%22%201%20%26%202$/.test(q('.cita a').getAttribute('href')) && !q('[data-act="poner-cita"]'));
-    p.fecha = window.Util.diaDeFiesta(); p.mesContable = p.fecha.slice(0, 7); window.View.render(st(), ui); check('El mismo día, una línea con el mapa', /7:30.p\..m\. · Calle/.test(q('.cita-hoy').textContent) && !q('.cita'));
+    p.fecha = window.Util.diaDeFiesta(); p.mesContable = p.fecha.slice(0, 7); window.View.render(st(), ui); check('El mismo día: la hora en el título y una línea con el mapa', /^Hoy, 7:30.p\..m\.$/.test(q('.topbar-dia').textContent) && /^Calle/.test(q('.cita-hoy').textContent) && !q('.cita'));
     p.fecha = y + '-05-09'; p.mesContable = y + '-05'; ui.yo = yo; window.View.render(st(), ui);
   }
   click('[data-act="responder"][data-estado="no"]');

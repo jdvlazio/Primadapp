@@ -103,7 +103,9 @@ gaps van **ceñidos al contenido**, sin aire de más. Todo espaciado sale de un 
 sueltos de margin/padding/gap). El **alto de los controles** lo dan los tokens `--tap-*` (ver
 "Alturas"), compactos (44/36). **Default de separación entre secciones = `--space-4` (20px).**
 `--space-5/6` (28/40) son la **excepción**: solo para **aire deliberado** (estado vacío, login hero),
-nunca como ritmo normal. Cualquier control nuevo hereda esto por los tokens — no inventar valores.
+nunca como ritmo normal. **Regla de las hojas (27 dic 2026):** del título al primer renglón, `--space-4`; si ese renglón trae alto
+de toque (44/52), se le resta con margen negativo. El link del pie arranca en el mismo borde que la lista, sin raya. Un alto reservado nunca deja hueco: se reparte
+(`.cal-dias`) o se iguala al paso vecino (productos y calendario miden lo mismo). Cualquier control nuevo hereda esto por los tokens — no inventar valores.
 | Token | Valor | Uso |
 |---|---|---|
 | `--space-1` | 4px | gap mínimo (ícono↔texto, dot↔palabra) |
@@ -535,7 +537,7 @@ fila. La lista queda fija mientras se ve: lo deshecho se tacha y ofrece "Rehacer
 
 ### 2.11.3 · La próxima y Tus ganancias (✅ CANÓNICO · dic 2026)
 **Cuándo y dónde** (`.cita`): el día y la hora a 17px/700, la dirección debajo a 15px `--ink-soft`, y "Cómo llegar" / "Agendar" como `.mini` de media columna. Va una sola vez:
-la pregunta "¿vas?" no repite el día. El mismo día es UNA línea (`.cita-hoy`) de alto fijo `--tap-input` que se recorta con "…"; el mapa recibe la dirección completa.
+la pregunta "¿vas?" no repite el día. El mismo día, "Hoy" y la hora van en el subtítulo y la dirección en UNA línea (`.cita-hoy`, `--tap-input`) que se recorta con "…"; sin dirección no hay renglón. El mapa recibe la dirección completa.
 - **Pregunta:** `.yo-card` con dos botones iguales de ancho ("Voy" primario, "No voy" secundario). Respondida, se pliega a UNA línea con la
   opción contraria a la derecha. Grupos con `.grp-head`; la gente sin responder va como texto corrido, no como filas. Sin montos.
 - **Tus ganancias:** una ficha del inicio. En la hoja la única cifra grande es el total.

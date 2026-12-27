@@ -380,7 +380,7 @@
         ${fila('nombre', tituloNombre(p), `<span class="cfg-cuando">${e(cuando)}${p.hora && S().sirveLugar(p) ? ', ' + Util.hora12(p.hora) : ''}</span>`)}
         ${fila('anfitrion', 'Anfitrión', 'Recibe los pagos', anf, cerrada)}
         ${fila('productos', 'Productos', '', `<span class="cfg-v">${p.productos.length}</span>`)}
-        ${coverDeEntonces(p) ? fila('cover', 'Cover de ese mes', 'Solo para esta primada', `<span class="cfg-v">${$peso(S().coverDe(p, { estadoEnEseMomento: 'ahorrador', rol: 'asistente' }))} · ${$peso(S().coverDe(p, { estadoEnEseMomento: 'invitado', rol: 'asistente' }))}</span>`) : ''}
+        ${coverDeEntonces(p) ? fila('cover', 'Cover de ese mes', `Ahorrador ${$peso(S().coverDe(p, { estadoEnEseMomento: 'ahorrador', rol: 'asistente' }))} · invitado ${$peso(S().coverDe(p, { estadoEnEseMomento: 'invitado', rol: 'asistente' }))}`, '') : ''}
         ${fila('asistentes', 'Asistentes', quienes, `<span class="cfg-v">${p.asistencias.length}</span>`)}
       </div>`;
   }
@@ -536,7 +536,11 @@
   // pidió. Se nombra la excepción (Invitado, Anfitrión). Siempre UN renglón, en el orden del catálogo: apuntar no cambia el alto.
   function subFila(p, a, esPrin) {
     const cons = S().resumenConsumoDe(p, a), inv = a.estadoEnEseMomento !== 'ahorrador';
-    if (!cons.length) return rolTag(a.estadoEnEseMomento) + (esPrin ? '<span class="dot prin"></span><span class="rol-tag">Anfitrión</span>' : '');
+    if (!cons.length) {   // sin consumos, dice de dónde sale su monto
+      if (esPrin) return (inv ? rolTag(a.estadoEnEseMomento) : '') + '<span class="dot prin"></span><span class="rol-tag">Anfitrión</span>';
+      const q = a.rol !== 'asistente' ? 'organiza' : S().coverDe(p, a) ? 'solo cover' : 'sin cover';
+      return `<span class="rol-tag">${inv ? 'Invitado · ' + q : cap(q)}</span>`;
+    }
     // Lo que entra en 320px sin cortar una cantidad: 4 emojis (2 si además dice Anfitrión o Invitado); un nombre ocupa por dos.
     const peso = x => conEmoji(x.prod) ? 1 : 2, tope = inv || esPrin ? 2 : 4, ver = [];
     let van = 0; for (const x of cons) { if (ver.length && van + peso(x) > (ver.length === cons.length - 1 ? tope : tope - (inv || esPrin ? 0 : 1))) break; ver.push(x); van += peso(x); }
@@ -828,15 +832,15 @@
       ${falta && a && a.rol !== 'asistente' ? `<button class="add-link al-ras" data-act="poner-cita">${icon('map-pin')}Poné ${falta}</button>` : ''}
       ${dir || agenda ? `<div class="cita-acc">${dir ? `<a class="mini" data-act="mapa" href="${e(mapaDe(dir))}" target="_blank" rel="noopener">Cómo llegar</a>` : ''}${agenda ? `<button class="mini" data-act="al-calendario" data-id="${e(p.id)}">Agendar</button>` : ''}</div>` : ''}</div>`;
   }
-  // El mismo día, SIEMPRE una línea del mismo alto, con o sin dirección: si llega o se borra desde otro celular, los productos no se corren.
+  // El mismo día: la dirección, o ponerla. "Hoy" y la hora los dice el título. Si la línea llega o se va desde otro celular, `render` compensa el scroll.
   function citaHoy(p, ui) {
     if (p.estado !== 'abierta' || p.fecha !== Util.diaDeFiesta()) return '';
-    const dir = S().direccionDe(p), hoy = e(conHora('Hoy', p)), a = p.asistencias.find(x => x.personaId === yoId(ui)), fuera = p.conLugar && ui.authEstado === 'out';
+    const dir = S().direccionDe(p), a = p.asistencias.find(x => x.personaId === yoId(ui)), fuera = p.conLugar && ui.authEstado === 'out';
     const linea = (abre, txt, cierra) => `${abre}${icon('map-pin')}<span>${txt}</span>${cierra}`;
-    if (dir) return linea(`<a class="add-link al-ras cita-hoy" data-act="mapa" href="${e(mapaDe(dir))}" target="_blank" rel="noopener">`, `${p.hora ? Util.hora12(p.hora) + ' · ' : ''}${e(dir)}`, '</a>');
-    if (fuera) return linea('<button class="add-link al-ras cita-hoy" data-act="ver-lugar">', `${p.hora ? Util.hora12(p.hora) + ' · ' : ''}Entrá para ver la dirección`, '</button>');
-    if (a && a.rol !== 'asistente') return linea('<button class="add-link al-ras cita-hoy" data-act="poner-cita">', p.hora ? `${Util.hora12(p.hora)} · Poné la dirección` : 'Poné la hora y la dirección', '</button>');
-    return `<div class="add-link al-ras cita-hoy quieta"><span>${hoy}</span></div>`;
+    if (dir) return linea(`<a class="add-link al-ras cita-hoy" data-act="mapa" href="${e(mapaDe(dir))}" target="_blank" rel="noopener">`, e(dir), '</a>');
+    if (fuera) return linea('<button class="add-link al-ras cita-hoy" data-act="ver-lugar">', 'Entrá para ver la dirección', '</button>');
+    if (a && a.rol !== 'asistente') return linea('<button class="add-link al-ras cita-hoy" data-act="poner-cita">', p.hora ? 'Poné la dirección' : 'Poné la hora y la dirección', '</button>');
+    return '';
   }
   function vasCard(p, ui) {
     const pid = yoId(ui);
@@ -1038,7 +1042,7 @@
     if (!p) return topbarHome(state, ui);
     const inc = S().primadaIncompleta(p) ? ' ' + badge('sin anfitrión', 'warn') : '';
     // El día va debajo, una sola vez: en la que viene lo dice la tarjeta "Viernes 23 de enero".
-    const dia = p.fecha ? (S().preguntaVas(p) ? '' : rifaDiaLargo(p.fecha) + (String(p.fecha).slice(0, 4) !== Util.diaDeFiesta().slice(0, 4) ? ' de ' + String(p.fecha).slice(0, 4) : '')) : `${Util.monthName(p.mesContable)}, sin día`;
+    const dia = p.fecha && p.fecha === Util.diaDeFiesta() ? (p.hora ? conHora('Hoy', p) : 'Hoy, ' + rifaDiaLargo(p.fecha)) : p.fecha ? (S().preguntaVas(p) ? '' : rifaDiaLargo(p.fecha) + (String(p.fecha).slice(0, 4) !== Util.diaDeFiesta().slice(0, 4) ? ' de ' + String(p.fecha).slice(0, 4) : '')) : `${Util.monthName(p.mesContable)}, sin día`;
     return `<button class="topbar-back" data-act="volver-home" aria-label="Volver a ${ui.desdePrimadas ? 'primadas' : 'inicio'}">${icon('chevron-left')}<span>${ui.desdePrimadas ? 'Primadas' : 'Inicio'}</span></button>
       <button class="topbar-name topbar-name-btn" data-act="open-config-primada" aria-label="Configurar ${e(enLista(p))}${inc ? ', sin anfitrión' : ''}"><span class="topbar-name-row"><span class="topbar-name-txt">${e(enLista(p))}</span>${icon('chevron-right', 'sm')}</span>${dia ? `<span class="topbar-dia">${e(dia)}</span>` : ''}${inc}</button>`;
   }
@@ -1961,7 +1965,9 @@
     else               html = homeBody(state, ui);
     // Cada pantalla conserva su sitio: al volver de una primada, "Primadas" sigue donde la dejaste.
     if (sc && cambia && lastVista) scrollDe[lastVista] = sc.scrollTop;
+    const altoDe = () => { const c = els.screen.querySelector('.cita-hoy'); return c ? c.offsetHeight : 0; }, cita0 = altoDe();
     els.screen.innerHTML = html;
+    if (!cambia && enDetalle && sc) sc.scrollTop += altoDe() - cita0;   // la dirección llegó o se fue: los productos no se corren
     if (sc && cambia && lastVista) sc.scrollTop = vista === 'detalle' || (vista === 'primadas' && lastVista === 'home') ? 0 : (scrollDe[vista] || 0);
     if (mueve) deslizar(sc, vieja, viejaY, NIVEL[vista] < NIVEL[lastVista]);
     lastVista = vista;

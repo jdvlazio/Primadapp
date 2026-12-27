@@ -288,7 +288,7 @@ El JS vive en módulos separados. **Respetar la separación es la regla #1.**
   - **MOVIMIENTO (27 dic 2026; `deslizar`, `subirHoja`, `bajarHoja` en la Vista, `onTouchStart` en el controller):** las pantallas entran y salen de lado (300 ms), las hojas suben (280) y bajan (220), también con el dedo. El estado cambia
     ENSEGUIDA; lo que se mueve no recibe toques y lo que se va es una copia sin acciones. Con algo sin guardar la hoja se resiste. Web Animations: no deja `transform` puesto (rompería el nombre pegado). Quien pidió menos movimiento no ve nada. `tests/movimiento.spec.js`.
   - **Asistente:** se tocan nombres (`wz-org`): el primero recibe los pagos, los demás organizan con él. Título, barra y botones fijos; solo se deslizan los nombres. Los productos van en UNA línea cada uno
-    (tocarla abre sus campos, de a uno: `wz-prod-abrir`) y la fecha es un calendario (`calendario`, también en "Igual que"): el mes que se ve es el de la primada, el día se toca y se quita, siempre seis renglones para que las flechas no se corran.
+    (tocarla abre sus campos, de a uno: `wz-prod-abrir`) y la fecha es un calendario (`calendario`, también en "Igual que"): el mes que se ve es el de la primada, el día se toca y se quita, siempre el mismo alto para que nada se corra: un mes de cuatro o cinco semanas reparte el aire entre ellas.
 - **ABRIR SIN ESPERA (27 dic 2026):** la bienvenida completa sale una vez por celular; después el logo se va apenas llegan los datos (`__splashCorto`, DESIGN.md §7.0).
 - **VIBRACIÓN (`vibrar`):** al apuntar, quitar o cambiar un pago. La dan las apps instaladas (canal `toque` en iOS, plugin `Toque` en Android; desde iOS 10 y Android 8) y Chrome de Android; Safari no deja.
 - **DETALLE = espacio operativo de la primada activa.**
@@ -536,7 +536,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
     (Reemplaza la escalera anterior de montos y aros ámbar por fila y nombres en teal.)
   - ⚠️ **RECHAZADO, no volver a proponer:** quitar los recuadros de los íconos de la cabecera, la tarjeta de la primada activa, o el
     marco de las hojas. "Le quitan estilo": son parte de la identidad.
-- **IDENTIDAD DE LA FILA EN DOS LÍNEAS (idea del PM, sep 2026; desde el 26 dic 2026 el subtexto dice QUÉ LLEVA cada quien, `subFila`):** **nombre** arriba (`.asis-fila-id`, lleva
+- **IDENTIDAD DE LA FILA EN DOS LÍNEAS (idea del PM, sep 2026; desde el 26 dic 2026 el subtexto dice QUÉ LLEVA cada quien, `subFila`; sin consumos, de dónde sale su monto: "Solo cover", "Sin cover" u "Organiza", nunca "Ahorrador"):** **nombre** arriba (`.asis-fila-id`, lleva
   `.saldado`), **rol / Anfitrión** como **subtexto** debajo (`.asis-sub`), ambos en `.asis-fila-stack`. Con el
   rol en la MISMA línea, un nombre de tres palabras se comía el ancho y envolvía; bajándolo, el nombre dispone
   de la fila entera. Mismo patrón que `.acc-id-stack`. *(Los tests de Playwright miran `.asis-fila-stack .dot.prin`.)*
@@ -750,7 +750,8 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
 - **HORA Y DIRECCIÓN (Juan, 26 dic 2026; `citaCard`, `citaHoy`).** Se ponen en Configurar › Nombre, fecha y lugar. La hora la ve cualquiera; **la dirección, solo quien entró**: es
   la casa de alguien y cualquiera con el link lee `primadas`, por eso vive en `lugares` y la primada solo dice `conLugar`. No va al historial ni a las copias, y desde las 6 a. m. del día
   siguiente la base ya no la entrega y se borra. Sí viaja en "Preguntar en el grupo" y en "Agendar". "Agendar" (Google Calendar) no sale en iPhone: ahí no se puede llegar al Calendario. Cambiar el día NO la borra en el acto (al corregir la fecha se pasa por días vencidos).
-  El mismo día es SIEMPRE una línea de 44px, con o sin dirección: si llega desde otro celular, los productos no se corren.
+  El mismo día, el título dice "Hoy, 7:30 p. m." (sin hora, "Hoy, sábado 19 de diciembre") y debajo solo va la dirección, o la línea para ponerla o para entrar a verla; sin nada de eso, ningún renglón.
+  Si esa línea llega o se va desde otro celular, el scroll lo compensa y por 700 ms no entra ningún consumo.
 - **ELIMINAR Y RECUPERAR: SOLO ADMINS (Juan y Paulis; 26 dic 2026, `supabase/primadas_admin.sql`).** Lo impone la base; la app solo esconde (`ui.admin`). Lo eliminado queda 30 días al final de
   Primadas con "Recuperar", que la trae con sus consumos (la dirección no vuelve). Una primada que reaparece en otro celular se lee entera (`refrescar`), o la cuenta saldría de menos.
 - **AVISOS DEL CELULAR (dic 2026).** Los programa el MISMO teléfono con el plugin LocalNotifications de la app instalada (`js/avisos.js`), sin

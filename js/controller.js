@@ -360,7 +360,9 @@
     if (ui.overlay !== 'yo') { ui.recapTras = null; ui.yoDesde = false; }
     fijarOrdenBalance(!!(opts && opts.remoto)); fijarCobrar();
     const antes = opts && opts.remoto ? circulosALaVista() : [];
+    const cita = () => !!document.querySelector('.cita-hoy'), habia = cita();
     View.render(Store.select.state(), ui, opts);
+    if (opts && opts.remoto && ui.view === 'detalle' && cita() !== habia) bloqueoConsumoHasta = Math.max(bloqueoConsumoHasta, Date.now() + 700);   // otro celular puso o quitó la dirección: lo que se corrió no recibe el toque
     sostenerCirculos(antes);
     emparejarHistory();
     sincronizarVivo(); sincronizarPresencia(); refrescarSync(); programarAvisos();
