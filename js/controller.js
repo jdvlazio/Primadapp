@@ -789,7 +789,7 @@
 
       // ----- wizard "Nueva primada" (3 pasos, estado efímero en ui.wizard) — ÚNICO punto de creación -----
       // "Nueva primada" (ÚNICO punto de creación, vive en el gear › Primadas) abre el wizard SOBRE el gear.
-      case 'new-primada':   ui.wizard = nuevoWizard(); rerender(); return;
+      case 'new-primada':   ui.wizard = nuevoWizard(); rerender(); if (backendOn()) ponerAlDia({ sinConsumos: true }); return;   // la gente, como está HOY en la nube
       // Cancelar/crear cierran el wizard Y el gear que lo lanzó → vuelven a la app (no quedan en el gear).
       case 'wz-cancelar':   ui.wizard = null; ui.overlay = null; rerender(); return;
       case 'wz-atras': {

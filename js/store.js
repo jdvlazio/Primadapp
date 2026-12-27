@@ -1060,7 +1060,18 @@
     setEstadoPersona(personaId, estado) { const per = select.persona(personaId); if (!per) return; per.estado = normEstado(estado); commit({ kind: 'persona', id: personaId }); },
     // Ya no participa: sale de las listas para elegir gente. No borra nada: sus primadas y el recap quedan igual.
     setOculta(personaId, oculta) { const per = select.persona(personaId); if (!per || !!per.oculta === !!oculta) return; per.oculta = !!oculta; commit({ kind: 'persona', id: personaId }); },
-    renombrarPersona(personaId, nombre) { const per = select.persona(personaId); if (!per) return; per.nombre = String(nombre || per.nombre).slice(0, 40); commitQuiet({ kind: 'persona', id: personaId }); },
+    // El nombre vive en UN lugar, el directorio. Lo único que lo copia es el título de cada primada ("Maritoria + Juanes"):
+    // al cambiar a la persona, sus títulos la siguen. Un título inventado ("Las Arbeláez & Los Mellos") no se toca.
+    renombrarPersona(personaId, nombre) {
+      const per = select.persona(personaId), nuevo = String(nombre || '').trim().slice(0, 40); if (!per || !nuevo || nuevo === per.nombre) return;
+      const k = x => String(x || '').trim().replace(/\s+/g, ' ').toLowerCase(), antes = new Set([k(per.nombre), k(select.nombreDistinto(personaId))]);
+      per.nombre = nuevo; commitQuiet({ kind: 'persona', id: personaId });
+      const cambiar = (t, x) => { const m = /^(primada\s+(?:de\s+)?)?([\s\S]*)$/i.exec(t); return (m[1] || '') + m[2].split(/(\s*[+&,]\s*|\s+y\s+)/).map(q => antes.has(k(q)) ? x : q).join(''); };
+      state.primadas.forEach(p => {
+        const largo = cambiar(p.nombre, select.nombreDistinto(personaId)), t = largo.length <= 40 ? largo : cambiar(p.nombre, nuevo.split(/\s+/)[0]);
+        if (t !== p.nombre && t.length <= 40) { p.nombre = t; commitQuiet({ kind: 'primada', id: p.id }); }
+      });
+    },
     // La llave se persiste por su PROPIO canal ({kind:'llave'} → RPC set_llave_persona), no con el upsert de la
     // persona: el directorio es UPDATE solo-admin (RLS), y la llave la puede cargar cualquiera con sesión.
     setBreBPersona(personaId, breB) { const per = select.persona(personaId); if (!per) return; per.breB = (breB != null && String(breB).trim() !== '') ? String(breB).trim() : null; commitQuiet({ kind: 'llave', id: personaId }); },

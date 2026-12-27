@@ -509,6 +509,8 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   que se movió: apuntar rápido varias veces seguidas no se ve afectado.
 - **PRODUCTOS A LA VISTA (`View.subirFicha`, dic 2026):** al abrir a alguien de abajo en la lista, después del ancla la lista sube lo
   justo para mostrar sus productos, sin perder de vista la fila tocada; mientras se mueve no se aceptan consumos (`bloqueoConsumoHasta`).
+- **UN SOLO LUGAR PARA LOS NOMBRES (Juan, 27 dic 2026):** el directorio (`personas`). Ninguna pantalla guarda copia, salvo el título de la primada, que es texto: `renombrarPersona`
+  cambia también los títulos que la nombran, incluso en las cerradas (los inventados no). ⚠️ Un nombre se cambia en Perfil › Personas, no por SQL: por SQL los títulos no se enteran.
 - **NOMBRES QUE NO SE CONFUNDEN (`select.nombreDistinto`, dic 2026):** primer nombre, salvo que otra persona del directorio lo comparta
   ("Juan Pablo"). Lo usan `nombreSugerido` y `View.nombreClaro`, que completa al MOSTRAR las primadas viejas sin tocar lo guardado.
 - **EL NOMBRE SIEMPRE A LA VISTA (26 dic 2026):** con la ficha abierta, la fila queda pegada arriba (`.asis.on>.asis-fila`, sticky) mientras se baja por los productos.

@@ -63,6 +63,8 @@ async function cierre(n, x) { await x.m.correr(30000); const p = x.nube(); if (p
   check('queda uno solo y la llave es la suya', x.nube().asistencias.filter(q => q.rol === 'principal').length === 1 && x.nube().pago.breB === (EST.personas.find(q => q.id === x.nube().organizadorPrincipalId).breB), [x.nube().organizadorPrincipalId, x.nube().pago]);
   x = await mundo(); x.a.corte(); x.b.A.setBreBPersona('beto', 'LLAVE-BETO'); await x.m.correr(6000); x.a.A.renombrarPersona('beto', 'Beto P'); await x.m.correr(2000); x.a.vuelve(); await x.m.correr(30000);
   c = x.m.T.personas.get('beto'); check('renombrar a alguien no le borra la llave que puso otro', c.breb === 'LLAVE-BETO' && c.nombre === 'Beto P', c);
+  x = await mundo(); x.a.A.renombrarPrimada(P, 'Primada ' + EST.personas.find(q => q.id === 'beto').nombre + ' + Zoe'); await x.m.correr(3000); x.a.A.renombrarPersona('beto', 'Betico'); await cierre('cambiar el nombre de alguien', x);
+  check('el otro celular ve el nombre nuevo en la persona y en el título', x.b.S.persona('beto').nombre === 'Betico' && x.b.S.state().primadas.find(q => q.id === P).nombre === 'Primada Betico + Zoe', x.b.S.state().primadas.find(q => q.id === P).nombre);
   x = await mundo(); x.b.A.setEstadoPersona('beto', 'invitado'); await x.m.correr(3000);
   check('sin permiso, el cambio del directorio se rechaza y se avisa', x.m.T.personas.get('beto').estado === 'ahorrador' && x.b.avisos.length === 1, x.b.avisos);
 

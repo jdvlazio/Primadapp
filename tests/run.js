@@ -1165,6 +1165,19 @@ section('deudoresPorPersona / cuentaDe / primadaAnterior / createPrimada({asiste
   eq('Sin productos, sigue sin productos al recargar', Store.migrate(JSON.parse(JSON.stringify(Store.select.state()))).primadas.find(p => p.id === id).productos.length, 0);
 }
 
+/* ---------- Un solo lugar para los nombres: el título de la primada sigue a la persona ---------- */
+{
+  Store.actions.replaceState(Store.migrate(null));
+  const A = Store.actions, S = Store.select, n = x => A.addPersona({ nombre: x, estado: 'ahorrador' }), mv = n('María Victoria'), ju = n('Juanes'), ana = n('Ana'), anab = n('Anabel');
+  const t = id => S.state().primadas.find(p => p.id === id).nombre, nueva = (o, nombre) => A.createPrimada({ principalId: o[0], organizadores: o, coorg: o.slice(1), mesContable: '2020-03', fecha: '2020-03-07', nombre });
+  const a = nueva([mv, ju], 'Primada María Victoria + Juanes'), b = nueva([ju, mv], 'Juanes y María'), c = nueva([ju], 'Las Marías & Los Mellos'), d = nueva([ana], 'Primada Ana + Anabel'); A.cerrarPrimada(a);
+  A.renombrarPersona(mv, 'Maritoria');
+  eq('El título sigue a la persona, también en una cerrada', t(a), 'Primada Maritoria + Juanes');
+  eq('También si decía solo el primer nombre', t(b), 'Juanes y Maritoria'); eq('Un título inventado no se toca', t(c), 'Las Marías & Los Mellos');
+  A.renombrarPersona(ana, 'Anita'); eq('Ana no se lleva a Anabel', t(d), 'Primada Anita + Anabel');
+  A.renombrarPersona(ana, '  '); eq('Un nombre vacío no borra nada', [S.persona(ana).nombre, t(d)].join(), 'Anita,Primada Anita + Anabel');
+}
+
 /* ---------- Nombres que no se confunden + lo que falta cerrar ---------- */
 {
   Store.actions.replaceState(Store.migrate(null));
