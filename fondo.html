@@ -1159,7 +1159,7 @@ button.f-fila{cursor:pointer}button.f-fila:active{opacity:.7}
 /* Undécima vuelta: letra grande sin cortes, flechas en lo que se toca */
 .f-num,.ficha-v,.mom .yo-monto:not(.f-frase){max-width:100%;white-space:nowrap}.f-v .icon,.g-hueco{display:inline-block;width:18px;height:18px;margin-left:4px;color:var(--ink-soft);vertical-align:middle}
 .g-links{flex-wrap:wrap}.g-links button{min-width:44px}.g-bajo{min-height:44px;justify-content:center;gap:0 var(--space-5)}.g-anio{margin-left:-8px;margin-right:-8px}#suyo .g-anio{margin:var(--space-5) -8px}
-</style></head><body><div class="app"><main class="app-scroll" id="app-scroll"><div class="wrap"><a href="./" style="position:relative;z-index:60;display:inline-flex;align-items:center;gap:4px;min-height:44px;margin-top:env(safe-area-inset-top);color:#2DD4BF;font-size:14px;font-weight:700;text-decoration:none">‹ Primadapp</a><div id="cuerpo"></div><div id="suyo" hidden></div><div id="marco"></div></div></main></div><div class="overlay" id="overlay" hidden></div><div class="toast" id="toast"></div><script>/* ============================================================
+</style></head><body><div class="app"><main class="app-scroll" id="app-scroll"><div class="wrap"><a href="./" style="position:relative;z-index:60;display:inline-flex;align-items:center;gap:4px;min-height:44px;margin-top:env(safe-area-inset-top);color:#2DD4BF;font-size:14px;font-weight:700;text-decoration:none">‹ Primadapp</a><div id="cuerpo"></div><div id="suyo" hidden></div><div id="marco"></div></div></main></div><div class="overlay" id="overlay" hidden></div><div class="toast" id="toast"></div><script src="js/supabase-2.121.0.js"></script><script>/* ============================================================
    CONFIG — constantes y valores por defecto (esquema v6)
    Se carga PRIMERO. Expone window.CONFIG (browser) y module.exports (Node/tests).
    ============================================================ */
@@ -1802,7 +1802,7 @@ button.f-fila{cursor:pointer}button.f-fila:active{opacity:.7}
     // inicio = { mes, fecha }: desde cuándo se anota acá; lo anterior ya está en los saldos iniciales. arranque = { hechos:[] } mientras se prepara el fondo; null = ya funciona.
     const st = { personas: o.personas, movs: (o.movs || []).slice(), inicio: o.inicio || null, arranque: o.arranque || null, reglas: (o.reglas || [Object.assign({ desde: '2000-01' }, Fondo.REGLAS, o.arranque ? { gasto: 0, cuotaRifa: 0, tasa: 0 } : { gasto: 4000, cuotaRifa: 3000 })]).slice(), alias: Object.assign({}, o.alias), hoy: o.hoy,
       numeros: Object.assign({}, o.numeros), sorteos: Object.assign({}, o.sorteos), calendario: o.calendario || [], cuadre: o.cuadre || null, bases: Object.assign({}, o.bases) };
-    const oyen = []; let memo = null, n = 0; const nuevoId = o.nuevoId || (() => 'fm' + Date.now().toString(36) + (++n));
+    const oyen = []; let memo = null, n = 0; const nuevoId = o.nuevoId || (() => 'fm' + Date.now().toString(36) + (++n) + Math.random().toString(36).slice(2, 6));
     // Todo cambio pasa por acá: se aplica, se guarda y se avisa. Si guardar falla, queda como estaba y el error sale a la vista.
     const cambio = (parche, c) => { const antes = Object.assign({}, st); Object.assign(st, parche); memo = null; try { if (o.guardar) o.guardar(c, st); } catch (e) { Object.assign(st, antes); memo = null; throw e; } oyen.forEach(f => f()); };
     const ganadores = () => { const o = {}; Object.keys(st.sorteos).forEach(m => { const g = Rifa.ganador(st.numeros[m] || {}, st.sorteos[m].numero); if (g) o[m] = g; }); return o; }, calc = (l, r) => Fondo.calcular(l, r || st.reglas, ganadores());
@@ -1974,6 +1974,7 @@ button.f-fila{cursor:pointer}button.f-fila:active{opacity:.7}
     // La rifa del mes tiene números sin que nadie los pida, y quien entra a mitad de mes recibe el suyo.
     const solo = () => { const r = rifa(mesHoy()); if (!r.sorteo && !r.pagada && r.faltan.length && st.hoy <= r.fecha) try { actions.sortear(r.mes); } catch (e) { /* sin señal: se reparten la próxima vez que se abra */ } };
     const actions = {
+      traer(x) { Object.assign(st, x); memo = null; oyen.forEach(g => g()); },   // lo que llegó de otro celular, ya junto con lo de acá: no se vuelve a guardar
       hoyEs(f) { st.hoy = f; memo = null; oyen.forEach(g => g()); solo(); },   // pasar de día no es un cambio: no se guarda
       // Los números se sacan UNA vez: volver a tocar solo le da número a quien no tenía. Nadie puede repetir el sorteo hasta que le guste.
       sortear(mes) { const r = rifa(mes); if (r.sorteo || st.hoy > r.fecha) falla('tarde'); const [y, m] = mes.split('-').map(Number), ant = m === 1 ? (y - 1) + '-12' : y + '-' + String(m - 1).padStart(2, '0');
@@ -2433,7 +2434,7 @@ const EJEMPLOS={"ejemplo-diciembre.xlsx": "UEsDBBQAAAAIAKJcl13iRKxohgEAAHoFAAAYA
   let GRUPO = [], fallo = false; try { const c = CONFIG.supabase, q = await fetch(c.url + '/rest/v1/personas?select=id,nombre,estado,oculta&order=nombre', { headers: { apikey: c.anonKey }, cache: 'no-store' }); if (!q.ok) throw 0; GRUPO = (await q.json()).filter(p => p.estado === 'ahorrador' && !p.oculta).map(p => ({ id: p.id, nombre: p.nombre })); } catch (e) { fallo = true; }
   // LO ANOTADO QUEDA EN ESTE CELULAR hasta que exista la base segura del fondo. Cada cambio se guarda entero; si no se puede, el cambio no entra y se avisa.
   const CLAVE = 'laPrimada_fondoPrueba', CAMPOS = ['personas', 'movs', 'inicio', 'arranque', 'reglas', 'alias', 'numeros', 'sorteos', 'cuadre', 'bases'];
-  const guardar = (c, st) => { const x = { v: 1, cuando: new Date().toISOString() }; CAMPOS.forEach(k => { x[k] = st[k]; }); try { localStorage.setItem(CLAVE, JSON.stringify(x)); } catch (e) { throw new Error('No se pudo guardar en este celular'); } };
+  const guardar = (c, st) => { const x = { v: 1, cuando: new Date().toISOString() }; CAMPOS.forEach(k => { x[k] = st[k]; }); try { localStorage.setItem(CLAVE, JSON.stringify(x)); } catch (e) { throw new Error('No se pudo guardar en este celular'); } setTimeout(sincronizar, 50); };
   const sano = x => { const id = s => /^[A-Za-z0-9_.-]{1,80}$/.test(s); if (!x || x.v !== 1 || !Array.isArray(x.movs) || !Array.isArray(x.personas) || !Array.isArray(x.reglas)) return false;
     const ve = (y, k) => { if (Array.isArray(y)) return y.every(z => ve(z)); if (y && typeof y === 'object') return Object.keys(y).every(q => (k === 'alias' || id(q)) && ve(y[q], q)); return !(['id', 'personaId', 'ref'].includes(k) && y != null && !id(String(y))) && !(['monto', 'interes', 'tasa', 'meses', 'gasto', 'cuotaRifa'].includes(k) && y != null && typeof y !== 'number') && !(['fecha', 'mes', 'desde', 'vence'].includes(k) && y != null && !/^[\d-]+$/.test(y)); }; return ve(x); };
   const leer = () => { try { const x = JSON.parse(localStorage.getItem(CLAVE)); return sano(x) ? x : null; } catch (e) { return null; } };
@@ -2442,7 +2443,7 @@ const EJEMPLOS={"ejemplo-diciembre.xlsx": "UEsDBBQAAAAIAKJcl13iRKxohgEAAHoFAAAYA
   const HOY = Util.currentDate();
   const $id = x => document.getElementById(x), VACIO = { personas: GRUPO, calendario: [], hoy: HOY, arranque: { hechos: [] } }; let store, desde = 'vacio', como = 'admin', dia = '23', t;
   const toast = m => { const x = $id('toast'); x.textContent = m; x.className = 'toast show ok' + ($id('overlay').hidden ? '' : ' over-sheet'); clearTimeout(t); t = setTimeout(() => { x.className = 'toast'; }, 2200); };
-  const marco = () => { $id('marco').innerHTML = `<p class="f-prueba">${desde === 'vacio' ? (fallo ? 'No se pudo leer el grupo. Revisá la señal y volvé a abrir.' : 'Lo que anotás queda guardado solo en este celular.') : 'Ejemplo con gente y plata inventadas.'}</p><div class="f-chips">${[['vacio', 'Nuestro grupo'], ['datos', 'Ver un ejemplo']].map(([k, t]) => `<button class="f-chip ${desde === k ? 'on' : ''}" data-desde="${k}">${t}</button>`).join('')}</div>${desde === 'vacio' ? `<div class="f-chips"><button class="f-chip" data-copia="enviar">Enviar copia</button><button class="f-chip" data-copia="abrir">Abrir una copia</button></div>` : `<p class="f-prueba">Verlo como:</p><div class="f-chips">${[['admin', 'Administradora'], ['d', 'Darío, ahorrador']].map(([k, n]) => `<button class="f-chip ${como === k ? 'on' : ''}" data-como="${k}">${n}</button>`).join('')}</div><p class="f-prueba">Probá la rifa como si fuera:</p><div class="f-chips">${[['23', 'Hoy'], ['26', 'El día de la rifa'], ['27', 'La mañana siguiente']].map(([k, n]) => `<button class="f-chip ${dia === k ? 'on' : ''}" data-dia="${k}">${n}</button>`).join('')}</div>`}`; };
+  const marco = () => { $id('marco').innerHTML = `<p class="f-prueba" id="donde">${desde === 'vacio' ? donde() : 'Ejemplo con gente y plata inventadas.'}</p><div class="f-chips">${[['vacio', 'Nuestro grupo'], ['datos', 'Ver un ejemplo']].map(([k, t]) => `<button class="f-chip ${desde === k ? 'on' : ''}" data-desde="${k}">${t}</button>`).join('')}</div>${desde === 'vacio' ? `<div class="f-chips"><button class="f-chip" data-copia="enviar">Enviar copia</button><button class="f-chip" data-copia="abrir">Abrir una copia</button></div>` : `<p class="f-prueba">Verlo como:</p><div class="f-chips">${[['admin', 'Administradora'], ['d', 'Darío, ahorrador']].map(([k, n]) => `<button class="f-chip ${como === k ? 'on' : ''}" data-como="${k}">${n}</button>`).join('')}</div><p class="f-prueba">Probá la rifa como si fuera:</p><div class="f-chips">${[['23', 'Hoy'], ['26', 'El día de la rifa'], ['27', 'La mañana siguiente']].map(([k, n]) => `<button class="f-chip ${dia === k ? 'on' : ''}" data-dia="${k}">${n}</button>`).join('')}</div>`}`; };
   // Simula el paso de los días. El 27 llega un resultado INVENTADO.
   const irA = k => { const M = '2026-12', A = store.actions; dia = k; A.hoyEs(M + '-' + k); if (k === '27' && !store.select.rifa(M).sorteo) A.resultado(M, { numero: '83' + store.select.rifa(M).numeros.c, fecha: M + '-26' }); ver(); arriba(); };
   const ver = () => { $id('cuerpo').hidden = como !== 'admin'; $id('suyo').hidden = como === 'admin'; $id('suyo').innerHTML = como === 'admin' ? '' : FondoView.mio(store.select.resumen(como)); FondoController.ajustar($id('suyo')); marco(); };
@@ -2466,11 +2467,45 @@ const EJEMPLOS={"ejemplo-diciembre.xlsx": "UEsDBBQAAAAIAKJcl13iRKxohgEAAHoFAAAYA
       const l = document.createElement('a'); l.href = URL.createObjectURL(a); l.download = nom; l.click(); } catch (e) { if (!/cancel|abort/i.test(e.name + e.message)) toast('No se pudo enviar la copia'); } };
   const abrirCopia = () => { const f = document.createElement('input'); f.type = 'file'; f.style.display = 'none'; document.body.append(f);
     f.onchange = async () => { let x = null; try { x = JSON.parse(await f.files[0].text()); } catch (e) {} f.remove(); if (!sano(x)) return toast('Ese archivo no es una copia del ahorro');
-      if (leer() && !confirm('Reemplaza lo anotado en este celular. ¿Seguir?')) return; const era = localStorage.getItem(CLAVE);
+      if (leer() && !confirm('Reemplaza todo lo anotado, también en el otro celular. ¿Seguir?')) return; const era = localStorage.getItem(CLAVE);
       try { localStorage.setItem(CLAVE, JSON.stringify(x)); nuevo('vacio'); arriba(); toast('✓ Copia abierta'); } catch (e) { era ? localStorage.setItem(CLAVE, era) : localStorage.removeItem(CLAVE); nuevo('vacio'); toast('No se pudo abrir la copia'); } }; f.click(); };
   $id('marco').addEventListener('click', ev => { const b = ev.target.closest('[data-copia]'); if (b) (b.dataset.copia === 'enviar' ? enviarCopia : abrirCopia)(); });
+
+  /* UN SOLO LUGAR PARA LOS DOS: lo anotado se guarda en el celular y sube enseguida. Si el otro anotó algo en medio, se juntan las dos cosas
+     (por movimiento, por persona y por valor; en lo MISMO, vale lo último) y se repite. Cada 3 s se mira si llegó algo; con una hoja abierta, espera. */
+  const BASE = CLAVE + 'Base', B0 = () => { try { return JSON.parse(localStorage.getItem(BASE)) || { rev: 0, datos: null }; } catch (e) { return { rev: 0, datos: null }; } };
+  const igual = (a, b) => { const c = x => Array.isArray(x) ? x.map(c) : x && typeof x === 'object' ? Object.keys(x).sort().filter(k => x[k] !== undefined).map(k => [k, c(x[k])]) : x; return JSON.stringify(c(a === undefined ? null : a)) === JSON.stringify(c(b === undefined ? null : b)); };
+  const mapa = (b, m, o) => { b = b || {}; m = m || {}; const r = Object.assign({}, o); new Set(Object.keys(b).concat(Object.keys(m))).forEach(k => { if (igual(b[k], m[k])) return; if (k in m) r[k] = m[k]; else delete r[k]; }); return r; };
+  const porClave = (l, k) => Object.fromEntries((l || []).map(x => [x[k], x])), lista = (b, m, o, k) => Object.values(mapa(porClave(b, k), porClave(m, k), porClave(o, k)));
+  const juntar = (b, m, o) => { b = b || {}; const r = { v: 1, cuando: m.cuando }, uno = k => igual(b[k], m[k]) ? o[k] : m[k];
+    r.movs = lista(b.movs, m.movs, o.movs, 'id'); r.personas = lista(b.personas, m.personas, o.personas, 'id'); r.reglas = lista(b.reglas, m.reglas, o.reglas, 'desde').sort((x, y) => x.desde < y.desde ? -1 : 1);
+    ['alias', 'numeros', 'sorteos', 'bases'].forEach(k => { r[k] = mapa(b[k], m[k], o[k]); }); r.inicio = uno('inicio'); r.cuadre = uno('cuadre');
+    r.arranque = m.arranque && o.arranque ? { hechos: [...new Set(o.arranque.hechos.filter(x => m.arranque.hechos.includes(x) || !((b.arranque || {}).hechos || []).includes(x)).concat(m.arranque.hechos.filter(x => !((b.arranque || {}).hechos || []).includes(x))))] } : !b.arranque && !b.movs ? (m.arranque ? o.arranque : m.arranque) : null;
+    return r; };
+  let nube = null, permiso = 'no', corre = false, otra = false, senal = true, ultimo = null;
+  const decir = () => { const x = $id('donde'); if (x) x.textContent = donde(); };
+  const donde = () => fallo ? 'No se pudo leer el grupo. Revisá la señal y volvé a abrir.' : permiso !== 'si' ? 'Se guarda solo en este celular. Para compartirlo, entrá a Primadapp con tu correo.' : !senal ? 'Sin señal: quedó en este celular y sube solo.' : 'Lo que anotás lo ven los dos.';
+  const libre = () => $id('overlay').hidden && desde === 'vacio';
+  async function sincronizar() {
+    if (!nube || permiso !== 'si') return; if (corre) { otra = true; return; } corre = true;
+    try { for (let i = 0; i < 6; i++) { otra = false;
+        const base = B0(), q = await nube.from('fondo_prueba').select('rev').eq('id', 1).single(); if (q.error) throw q.error; senal = true;
+        const mio = leer(), sucio = !!mio && !(base.datos && CAMPOS.every(k => k === 'personas' || igual(base.datos[k], mio[k])));
+        if (q.data.rev === base.rev && !sucio) break;
+        let ajeno = base; if (q.data.rev !== base.rev) { const z = await nube.from('fondo_prueba').select('rev,datos').eq('id', 1).single(); if (z.error) throw z.error; ajeno = z.data; if (ajeno.datos && !sano(ajeno.datos)) throw new Error('datos'); }
+        if (ajeno.rev !== base.rev && ajeno.datos && !libre()) break;                       // llegó algo y hay una hoja abierta: al cerrarla
+        const ahora = leer(), todo = ajeno.datos && ahora ? juntar(base.datos, ahora, ajeno.datos) : ajeno.datos || ahora; if (!todo) break;
+        if (ajeno.rev !== base.rev && ajeno.datos) { localStorage.setItem(CLAVE, JSON.stringify(todo)); localStorage.setItem(BASE, JSON.stringify(ajeno)); const g = conGente(todo), y = {}; CAMPOS.forEach(k => { y[k] = g[k] === undefined ? null : g[k]; }); store.actions.traer(y); ver(); }
+        if (ajeno.datos && CAMPOS.every(k => k === 'personas' || igual(ajeno.datos[k], todo[k]))) { if (!otra) break; continue; }
+        const s = await nube.rpc('fondo_prueba_guardar', { p_rev: ajeno.rev, p_datos: todo }); if (s.error) throw s.error;
+        if (s.data) { localStorage.setItem(BASE, JSON.stringify({ rev: s.data, datos: todo })); if (!otra) break; }
+      } } catch (e) { senal = false; if (!ultimo) { ultimo = e; console.warn('fondo', e.message || e); } } finally { corre = false; decir(); }
+  }
+  const conectar = async () => { try { nube = window.__nube || supabase.createClient(CONFIG.supabase.url, CONFIG.supabase.anonKey); const s = await nube.auth.getSession(); if (!s.data.session) return decir();
+      const a = await nube.rpc('is_admin'); permiso = a.data === true ? 'si' : 'no'; decir(); await sincronizar(); } catch (e) { senal = false; decir(); } };
+  setInterval(() => { if (!document.hidden) { if (permiso === 'si') sincronizar(); else if (!senal) conectar(); } }, 3000); document.addEventListener('visibilitychange', () => { if (!document.hidden) sincronizar(); });
   $id('suyo').addEventListener('click', ev => { const b = ev.target.closest('[data-f="abrir"]'); if (b) { $id('overlay').innerHTML = FondoView.hoja(store.select, { t: b.dataset.a, yo: como }); $id('overlay').hidden = false; } });
   document.addEventListener('click', ev => { if (ev.target.closest('[data-f="abrir"],[data-f="corregir"],[data-f="ir"]')) $id('toast').className = 'toast'; }, true);   // el aviso no tapa la hoja que se abre
-  nuevo('vacio');
+  nuevo('vacio'); conectar();
 })();
 </script></body></html>
