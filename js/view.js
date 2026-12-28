@@ -670,7 +670,9 @@
       const esta = vivos.has(nuevo[f.id] || f.id);
       const prod = p.productos.find(x => x.id === f.productoId), va = p.asistencias.some(x => x.personaId === f.personaId);
       const de = map[f.apuntadoPor], quien = f.mio || (f.apuntadoPor && f.apuntadoPor === mio) ? 'vos' : !de ? '' : S().persona(de) ? nombrePersona(de) : de;   // el admin ve quién; los demás, solo lo suyo
-      const hora = f.createdAt ? Util.horaCorta(f.createdAt).replace(/^0/, '').replace(/\s/g, '\u00a0') : '';
+      // Todo pasa la misma tarde o noche: "p. m." en cada renglón no dice nada. Solo se dice en la mañana, donde sí haría dudar.
+      const h = f.createdAt ? new Date(f.createdAt).getHours() : 0, larga = f.createdAt ? Util.horaCorta(f.createdAt).replace(/^0/, '').replace(/\s/g, '\u00a0') : '';
+      const hora = h >= 6 && h < 12 ? larga : larga.replace(/\s*[ap]\.?\s*m\.?$/i, '');
       const btn = cerrada || (!esta && !(prod && va)) ? '' : `<button class="ult-btn" data-act="${esta ? 'quitar-consumo' : 'rehacer-consumo'}" data-id="${e(f.id)}" aria-label="${esta ? 'Deshacer' : 'Rehacer'}: ${e(prod ? prod.nombre : '')} de ${e(nombrePersona(f.personaId))}">${icon(esta ? 'undo-2' : 'redo-2')}</button>`;
       return `<div class="ult-fila${esta ? '' : ' no'}"><div class="ult-id"><b>${e(nombrePersona(f.personaId))}</b> ${prod && conEmoji(prod) ? `<span role="img" aria-label="${e(prod.nombre)}">${e(prod.emoji)}</span>` : `<span>${e(prod ? prod.nombre : '—')}</span>`}${va ? quien ? ` <small${quien === 'vos' ? '' : ' class="de"'}>por ${e(quien)}</small>` : '' : ' <small>ya no está en la primada</small>'}</div>${va && hora ? `<span class="ult-h">${e(hora)}</span>` : ''}${btn}</div>`;
     };
@@ -849,11 +851,11 @@
     if (r) return `<div class="yo-linea vas-linea"><span class="yo-hola">${r === 'va' ? 'Vas' : 'No vas'}</span>${bot(r !== 'va', 'mini')}</div>`;
     return `<div class="yo-card"><div class="yo-hola">${e(nombrePersona(pid))}, ¿vas?</div><div class="vas-acc">${bot(true, 'btn')}${bot(false, 'mini')}</div></div>`;
   }
-  // Antes del día la fila no se abre: no hay nada que apuntar ni que pagar (un "+" sin querer la volvía una fiesta en curso).
+  // Antes del día los nombres van seguidos, como los de "Sin responder" (28 dic 2026): no hay nada que abrir, apuntar ni pagar.
   // Lo normal (ahorrador) no se dice: solo quién es el anfitrión y quién va de invitado.
   function asistenteQuieto(a) {
-    const sub = [a.estadoEnEseMomento === 'invitado' && 'Invitado', a.rol === 'principal' && 'Anfitrión'].filter(Boolean).join(' · ');
-    return `<div class="asis"><div class="asis-fila"><span class="asis-fila-stack"><span class="asis-fila-id"><b>${e(nombrePersona(a.personaId))}</b>${sub ? `<span class="cfg-s">${sub}</span>` : ''}</span></span></div></div>`;
+    const sub = [a.estadoEnEseMomento === 'invitado' && 'invitado', a.rol === 'principal' && 'anfitrión'].filter(Boolean).join(', ');
+    return e(nombrePersona(a.personaId)) + (sub ? `\u00a0<span>(${sub})</span>` : '');
   }
   // La llave se pide ANTES de la fiesta, solo a quien va a recibir los pagos y solo si no la tiene (Juan, 26 dic 2026).
   const faltaMiLlave = (p, ui) => p.estado === 'abierta' && !!yoId(ui) && p.organizadorPrincipalId === yoId(ui) && !llaveDe(p);
@@ -864,7 +866,7 @@
     const pregunta = S().preguntaVas(p), falta = pregunta ? S().sinResponder(p) : [], no = (p.noVan || []).map(x => x.personaId).filter(id => S().persona(id));
     const grupo = (t, n) => `<div class="grp-head"><span class="grp-titulo">${t} <span class="grp-n">${n}</span></span></div>`;
     return `${llaveCard(p, ui)}${pregunta ? citaCard(p, ui) + vasCard(p, ui) : pedirDia(p)}<div class="por-venir">${grupo(!p.fecha && p.asistencias.length && p.asistencias.every(a => a.rol !== 'asistente') ? 'Organizan' : 'Van', p.asistencias.length)}
-      <div class="asis-list">${S().asistenciasLista(p).map(asistenteQuieto).join('') || '<div class="empty-soft">Nadie todavía</div>'}</div>
+      <div class="vas-nombres van">${S().asistenciasLista(p).map(asistenteQuieto).join(', ') || 'Nadie todavía'}</div>
       <div class="asis-add">${pickerAsistentes(p, ui)}</div>
       ${falta.length ? `${grupo('Sin responder', falta.length)}<div class="vas-nombres">${nombres(falta)}</div>
       <button class="add-link" data-act="preguntar-grupo" data-id="${e(p.id)}">${icon('share-2')}Preguntar en el grupo</button>` : ''}
@@ -1333,7 +1335,7 @@
     const fila = (t, sub, v, cls) => `<div class="cfg-fila gan-fila"><span class="gan-id"><span class="cfg-t">${e(t)}</span>${sub ? ` <span class="cfg-s">${e(sub)}</span>` : ''}</span><span class="cfg-v ${cls || ''}">${v}</span></div>`;
     const st = S().estadisticas(g.anio);
     return `<div class="sheet">${head('Tus ganancias ' + e(g.anio))}<div class="sheet-body">
-      <div class="cuenta-tot gan-tot"><span class="home-sub">Llevás</span><b>${$peso(g.total)}</b><span class="hist-mes">en ${g.filas.length} ${g.filas.length === 1 ? 'primada' : 'primadas'}</span></div>
+      <div class="cobrar-hero gan-tot"><div class="cobrar-tot ya">${$peso(g.total)}</div><div class="cobrar-nota"><span>en ${g.filas.length} ${g.filas.length === 1 ? 'primada' : 'primadas'}</span></div></div>
       <div class="cfg-lista">${g.faltan.map(p => fila(enLista(p), cuandoDe(p), 'Al cerrar')).join('')}${g.filas.map(x => fila(enLista(x.primada), cuandoDe(x.primada), $peso(x.monto))).join('')}</div>
       <div class="grp-head"><span class="grp-titulo">El fondo</span></div>
       <div class="cfg-lista">${fila('Ganancia de todos', '', $peso(st.ganancia), 'ac')}</div>
@@ -1607,8 +1609,7 @@
       }).join('');
       if (terminada(p, ui, inf)) {
         const ah = sel.asistenciasAhorradoras(p).length, ab = !!(ui && ui.pagosOpen);
-        cobro = `<div class="bal-hero solo"><div class="bal-label">Ganancia</div><div class="bal-amount entregado">${$peso(sel.ganancia(p))}</div>
-            <div class="bal-note">${ah ? `${ah} ${ah === 1 ? 'ahorrador' : 'ahorradores'} · ${$peso(sel.parteIgual(p))} cada uno` : 'Sin ahorradores'}</div>${ent ? entregaFila(ent, inf, true) : ''}</div>
+        cobro = `<div class="bal-hero solo"><div class="bal-label">Ganancia<span>${ah ? `${$peso(sel.parteIgual(p))} cada uno` : 'Sin ahorradores'}</span></div><div class="bal-amount entregado">${$peso(sel.ganancia(p))}</div>${ent ? entregaFila(ent, inf, true) : ''}</div>
           ${enviar || ''}${lineaPlegada('toggle-pagos', ab, 'Pagos', 'Todos pagaron')}${ab ? `<div class="bal-lista">${lista}</div>` : ''}`;
       } else cobro = `${head}${enviar || ''}${breBLine}
         <div class="bal-lista">${lista}</div>`;
@@ -1745,12 +1746,12 @@
     </div>`;
   }
 
-  // Cada producto es UNA línea: nombre, cuánto deja y a cómo se vende. Al tocarla se abren sus campos, de a una (`abierto`).
+  // Cada producto es UNA línea: nombre y a cómo se vende (y el aviso, si no deja ganancia). Al tocarla se abren sus campos, de a una (`abierto`).
   function wizardPaso2(state, w) {
     const filas = w.productos.map((prod, i) => {
       const nom = (prod.nombre || '').trim(), venta = Util.precio(prod.precioVenta) || 0, m = venta - (Util.precio(prod.costoNeto) || 0);
       const cab = nom ? `<button class="wz-prod" data-act="wz-prod-abrir" data-i="${i}" aria-expanded="${!!prod.abierto}">
-          <span class="wz-prod-id"><span class="wz-prod-n">${e(prod.emoji)} ${e(nom)}</span>${prod.abierto ? '' : `<span class="wz-prod-m${m <= 0 ? ' mar0' : ''}">${dejaTxt(m)}</span>`}</span>
+          <span class="wz-prod-id"><span class="wz-prod-n">${e(prod.emoji)} ${e(nom)}</span>${prod.abierto ? '' : `${m <= 0 ? `<span class="wz-prod-m mar0">${dejaTxt(m)}</span>` : ''}`}</span>
           ${prod.abierto ? '' : `<span class="wz-prod-v">${$peso(venta)}</span>`}<span class="acc-caret${prod.abierto ? ' open' : ''}">${icon('chevron-down')}</span></button>` : '';
       if (!prod.abierto && nom) return `<div class="wz-prodrow">${cab}</div>`;
       return `<div class="wz-prodrow">${cab}

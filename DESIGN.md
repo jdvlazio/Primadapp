@@ -517,8 +517,8 @@ la topbar del detalle → el panel **no repite cabecera**.
 5. **Ganancia y reparto** (`.bal-gan`, `toggle-ganancia`): una línea plegada, solo con el total en teal. Al abrir:
    Cover · Margen · Reembolso · Sobrante (cifras suaves: manda la ganancia) y "Reciben $X cada uno" sobre los nombres (28 dic 2026). Se abre sola únicamente en la **cerrada sin deuda**: ahí el cobro terminó y toca repartir.
 
-**Primada terminada** (`View.terminada`: cerrada y cobrada; dic 2026): el resultado primero. Ganancia a 48px en teal (`.bal-amount.entregado`), "7 ahorradores · $X cada
-uno", "Entregar al Tesorero" sin repetir la cifra, y dos líneas plegadas de un renglón: **Pagos** (`toggle-pagos`, "Todos pagaron" a la derecha) y **Reparto**. Si el Balance se abrió con deuda, la lista se queda
+**Primada terminada** (`View.terminada`: cerrada y cobrada; dic 2026): el resultado primero. Ganancia a 48px en teal (`.bal-amount.entregado`), a la derecha de "Ganancia", "$X cada uno" (cuántos y quiénes,
+en Reparto), "Entregar al Tesorero" sin repetir la cifra, y dos líneas plegadas de un renglón: **Pagos** (`toggle-pagos`, "Todos pagaron" a la derecha) y **Reparto**. Si el Balance se abrió con deuda, la lista se queda
 como estaba hasta volver a entrar (`ui.balOrden.cobrando`): nada se esconde bajo el dedo.
 
 Se ancla el scroll al marcar un pago (`View.anclarNodo`) y, si la fila no pudo quedar quieta, los toques de pago se
@@ -533,7 +533,7 @@ Los productos van en el orden del catálogo. Los `:hover` de chips viven bajo `@
 hover se queda pegado y un chip sin marcar parecía marcado.
 Arriba, si ya hubo una en esa primada, **"Otra igual"** (`.ronda-otra`: `.btn.ghost` con los nombres debajo) marca lo mismo sin apuntarlo.
 
-**Lo último** (`open-ultimo` → `ultimoSheet`, a la derecha del mismo renglón; con la cuenta cerrada no sale: no hay nada que deshacer): cada consumo en UN renglón de 48px: nombre y emoji (único por primada; sin emoji, el nombre del producto), la hora a la derecha y "por vos" si lo apuntaste vos (el admin ve debajo quién fue), y la flecha de deshacer (`undo-2`, teal, 22px, toque de 44) en su
+**Lo último** (`open-ultimo` → `ultimoSheet`, a la derecha del mismo renglón; con la cuenta cerrada no sale: no hay nada que deshacer): cada consumo en UN renglón de 48px: nombre y emoji (único por primada; sin emoji, el nombre del producto), la hora a la derecha y "por vos" si lo apuntaste vos (el admin ve debajo quién fue), y la flecha de deshacer (`undo-2`, teal, 22px, toque de 44) en su La hora va sin "p. m." (28 dic 2026); solo en la mañana dice "a. m.".
 fila. La lista queda fija mientras se ve: lo deshecho se tacha y ofrece "Rehacer"; lo que llega de otro celular se ofrece arriba ("Ver 2 nuevos").
 
 ### 2.11.3 · La próxima y Tus ganancias (✅ CANÓNICO · dic 2026)
@@ -604,9 +604,9 @@ Cuatro señales, todas **presentación pura** (los cálculos no cambian; `saldoD
 - **Nombre bien escrito (dic 2026):** `.nom-prop`, link de 44px bajo el nombre; aparece al escribir, no al salir del campo (movería lo que se va a tocar).
 - **Ya los vendimos (dic 2026):** `.ya-chip`, dos columnas parejas, 44px, fondo `--paper-2` sin borde; encendido en `--accent`. Van ARRIBA del formulario (6; 8 en el asistente) y no se corren al tocarlos (en Configurar y en la ficha, el primer toque abre los campos). El rótulo solo va en Configurar: en las otras dos el título ya pregunta.
 - **Elegir entre nombres o productos es siempre el mismo botón (27 dic 2026):** sin borde, `--paper-2`, `--radius-md`, y lleno de acento al elegirlo: Nueva primada, Anfitrión (`.wz-gente`),
-  Ya los vendimos (`.ya-chip`) y Apuntar una ronda. Las ayudas de una hoja caben en un renglón. En la primada que viene, "Ahorrador" no se dice: solo Anfitrión e Invitado.
+  Ya los vendimos (`.ya-chip`) y Apuntar una ronda. Las ayudas de una hoja caben en un renglón. En la primada que viene, quienes van se leen seguidos (`.vas-nombres.van`, 14 en `--ink`), como los de "Sin responder"; "Ahorrador" no se dice: solo "(anfitrión)" e "(invitado)", en suave.
 - **Crear primada (27 dic 2026):** la pregunta de cada paso es el título de la hoja; gente en columnas parejas (`.wz-gente`, mínimo 96px, sin borde, como `.ya-chip`); "Igual que {anterior}" es una fila de 48px con flecha, sin subtexto; el mes se lee una vez ("Febrero 2027 sin día" / "sábado 20");
-  cada producto, una línea (`.wz-prod`: nombre 16·500, "Cada uno deja" 14, venta a la derecha), con un solo producto abierto a la vez. **Calendario** (`.cal`): días de 44px, el elegido
+  cada producto, una línea (`.wz-prod`: 48px, nombre 16·500, venta a la derecha; "Cada uno deja" solo al abrirla, el aviso de que no deja ganancia siempre a la vista), con un solo producto abierto a la vez. **Calendario** (`.cal`): días de 44px, el elegido
   en círculo `--accent`, hoy en letra `--accent`, el día en palabras bajo el título.
 - **Precio de la última vez (dic 2026):** junto con el emoji se llenan costo y venta (`Store.select.precioAnterior`) y sale `.prod-prev`:
   en el alta "Precio de la última vez · 19 nov"; en el asistente, igual, dentro del producto abierto. Nunca pisa un precio puesto a mano (`precioManual`). Tocar un precio lo selecciona.

@@ -438,3 +438,31 @@ for (const an of [320, 390]) test(`N51 — ${an}: una cifra por renglón en Prim
   await ver({ view: 'primadas', overlay: null }); await expect(page.locator('.hist-gan')).toHaveText(/^\$/);
   expect(await ev(page, () => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+for (const an of [320, 390]) test(`N52 — ${an}: ganancias y primada terminada con el dato al lado, productos del asistente en un renglón, hora corta y nombres seguidos`, async ({ page }) => {
+  await page.setViewportSize({ width: an, height: 844 }); await abrirApp(page); const { p } = await sembrar(page); const w = () => page.waitForTimeout(450);
+  const ver = ui => ev(page, ui => { Object.assign(window.Controller._ui, ui); window.View.render(window.Store.select.state(), window.Controller._ui); }, ui);
+  await ev(page, p => window.Store.actions.seleccionarPrimada(p), p);
+  // La hora: sin "p. m." de noche; en la mañana se dice.
+  await ev(page, p => { window.Store.select.state().primadas.find(q => q.id === p).consumos.forEach((c, i) => { const d = new Date(); d.setHours(i ? 21 : 9, 5, 0, 0); c.createdAt = d.toISOString(); }); }, p);
+  await ver({ view: 'detalle', overlay: 'ultimo', ultFijo: null }); await w();
+  const horas = await page.locator('.ult-h').allTextContents(); expect(horas.length).toBeGreaterThan(1);
+  expect(horas.filter(h => /^9:05$/.test(h.trim())).length).toBe(horas.length - 1); expect(horas.filter(h => /^9:05\sa\.\sm\.$/.test(h.trim())).length).toBe(1);
+  // Terminada: "cada uno" al lado de "Ganancia".
+  const yo = await ev(page, p => { const A = window.Store.actions, x = window.Store.select.state().primadas.find(q => q.id === p); A.setFecha(p, new Date(Date.now() - 40 * 864e5).toISOString().slice(0, 10)); x.asistencias.forEach(a => { a.pagado = true; }); A.cerrarPrimada(p); return x.organizadorPrincipalId; }, p);
+  await ver({ overlay: null, balanceOpen: true, balOrden: null }); await w();
+  await expect(page.locator('.bal-hero .bal-label')).toHaveText(/^Ganancia\$[\d.]+ cada uno$/); await expect(page.locator('.bal-hero .bal-note')).toHaveCount(0);
+  await ver({ view: 'home', overlay: 'ganancias', yo }); await w();
+  await expect(page.locator('.gan-tot .cobrar-nota')).toHaveText(/^en \d+ primadas?$/); expect(await page.locator('.gan-tot').evaluate(x => x.getBoundingClientRect().height)).toBeLessThan(50);
+  // Asistente: un renglón por producto; el aviso de que no deja ganancia sigue.
+  await ev(page, () => { window.Controller._ui.wizard = { paso: 2, principalId: window.Store.select.state().personas[0].id, coorg: [], productos: [{ nombre: 'Costeñita', emoji: '🍺', costoNeto: 2500, precioVenta: 3500 }, { nombre: 'Agua', emoji: '💧', costoNeto: 2000, precioVenta: 2000 }], fecha: '', mesContable: '2030-02', invitar: [], candidatos: [] }; });
+  await ver({ overlay: 'nueva', editor: true, admin: true }); await w();
+  await expect(page.locator('.wz-prod-m')).toHaveText(['No deja ganancia']);
+  for (const h of await page.locator('.wz-prod').evaluateAll(l => l.map(x => x.getBoundingClientRect().height))) { expect(h).toBeGreaterThanOrEqual(44); expect(h).toBeLessThan(56); }
+  await page.locator('.wz-prod').first().click(); await w(); await expect(page.locator('#overlay')).toContainText('deja $1.000');
+  // Quién va: seguidos, con nombres que traen código escritos tal cual.
+  await ev(page, () => { const f = new Date(Date.now() + 20 * 864e5).toISOString().slice(0, 10), A = window.Store.actions, S = window.Store.select, id = A.createPrimada({ principalId: S.state().personas.find(x => x.estado === 'ahorrador').id, fecha: f, mesContable: f.slice(0, 7) }); A.addAsistencia(id, A.addPersona({ nombre: 'Rosa <b>', estado: 'invitado' })); A.seleccionarPrimada(id); });
+  await ver({ view: 'detalle', overlay: null, wizard: null }); await w();
+  await expect(page.locator('.vas-nombres.van')).toHaveText(/\(anfitrión\).*Rosa <b>\s\(invitado\)/); await expect(page.locator('.vas-nombres.van b, .por-venir .asis')).toHaveCount(0);
+  expect(await ev(page, () => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
