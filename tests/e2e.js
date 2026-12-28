@@ -400,8 +400,8 @@ check('Con DEUDA: "Cerrar la cuenta" SÍ está, al pie del Balance',
   click('.balance-panel .cerrar-link[data-act="cerrar-primada"]');
   window.confirm = origConfirm;
   check('Cerrar con deuda: la confirmación dice cuánto queda por cobrar',
-    !!visto && visto.includes(window.Util.peso(pendAhora)) && /por cobrar/.test(visto)
-    && /se siguen marcando/.test(visto));
+    !!visto && visto.includes(window.Util.peso(pendAhora))
+    && /Solo quedan los pagos: faltan/.test(visto));
   eq('Cerrar con deuda: al cancelar, la primada sigue abierta', prm().estado, 'abierta');
 }
 check('Sobrante = 0 → NO se muestra (podado)', !/Sobrante/.test(q('#screen').innerHTML));
@@ -1295,7 +1295,7 @@ check('2026: promedios — Más vendido (el más rentable es el mismo: no se rep
   && /Cada ahorrador recibe/.test(stHTML) && /Consumo por persona/.test(stHTML) && /Promedio por primada/.test(stHTML) && !/en prom\./.test(stHTML));
 check('2026: "Fueron a todas" (Ana); nadie señalado por consumir más',
   !/Quien más consumió/.test(stHTML) && !/Cris/.test(stHTML)
-  && /Fueron a todas/.test(stHTML) && /Ana/.test(stHTML)
+  && /Fueron todo el año/.test(stHTML) && !/Todo el año</.test(stHTML) && /Ana/.test(stHTML)
   && !/Quien más asistió/.test(stHTML) && !/Mayor consumo/.test(stHTML) && !/estrella/i.test(stHTML));
 { const real = Store.select.estadisticas;
   Store.select.estadisticas = a => ({ ...real(a), masRentable: { nombre: 'Rifa', emoji: '🎟️', margen: 90000 } });
@@ -1306,7 +1306,7 @@ click('[data-act="close-overlay"]'); click('[data-act="open-stats"][data-anio="2
 stHTML = q('.stats-panel').innerHTML;
 check('2025: 1 primada; un solo producto → "Más rentable" no repite al más vendido; sin "Fueron a todas" ni grupo vacío',
   /1 primada/.test(stHTML) && /Cada ahorrador recibe/.test(stHTML) && /Consumo por persona/.test(stHTML)
-  && /Más vendido/.test(stHTML) && !/Más rentable/.test(stHTML) && !/Fueron a todas/.test(stHTML) && !/Todo el año/.test(stHTML));
+  && /Más vendido/.test(stHTML) && !/Más rentable/.test(stHTML) && !/Fueron a todas|Fueron todo el año/.test(stHTML) && !/Todo el año/.test(stHTML));
 click('[data-act="close-overlay"]');
 { // La ganancia del año es UNA: la de Primadas y la de Estadísticas dicen lo mismo aunque haya una sin cerrar.
   const A = Store.actions, antes = st().activePrimadaId;

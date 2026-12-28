@@ -318,7 +318,7 @@ El JS vive en módulos separados. **Respetar la separación es la regla #1.**
     deuda y llave (`pago.breB`, respaldo en la persona). Cerrar no detiene los pagos (INV#4). El auto-abono del principal
     sigue en el modelo (`real+pendiente=teórico`), solo no se pinta.
   - **Presencia** ("X está apuntando") y el **indicador offline** viven DENTRO del detalle (se desuscriben en el home).
-- **PERFIL (Juan, 26 dic 2026; `ajustesSheet`, `ui.perfilSec`)** = la única puerta a lo propio y a lo del grupo: el título es tu nombre (sin elegirlo, "Perfil"); correo, Llave Bre-B, Avisos y Letra más
+- **PERFIL (Juan, 26 dic 2026; `ajustesSheet`, `ui.perfilSec`)** = la única puerta a lo propio y a lo del grupo: el título es tu nombre (sin elegirlo, "Perfil"; el correo va al lado de "Cerrar sesión"); Llave Bre-B, Avisos y Letra más
   grande (interruptores), Cerrar sesión. **"La Primada" (Personas · Cover) solo la ven admins y editores.** Al pie, chico: Privacidad, Borrar mi cuenta (Apple lo exige) y la versión, dicha como fecha ("del 28 dic, 6:36 a. m.", `versionLegible`).
   ⚠️ No sumar cosas sueltas acá: una fila por cosa, y lo que tiene detalle vive un toque adentro (con su "atrás"). Reemplazó Ajustes, el engranaje y el botón de salir.
 - **Fondo** (tesorería futura) ya NO es un tab: se reubicará en una pasada futura (placeholder pendiente).
@@ -387,7 +387,7 @@ Consumo   { id, personaId, productoId, cantidad:1, apuntadoPor, createdAt }   //
   pasado** (Juan, 21 dic 2026: se paga en los días siguientes y casi nunca se cierra esa noche). El día termina a las
   **6 a. m.** (`Util.diaDeFiesta`): de madrugada la fiesta sigue. Sin día puesto: un mes pasado cuenta, uno futuro no, y el actual cuenta si lo primero apuntado fue otro día; nunca depende de cuál se abrió última),
   `aniosEstadisticas`, `estadisticas(anio)` (agregado ANUAL del HOME: **Ganancia** + promedio, asistencia promedio,
-  "Más vendido", "Más rentable" (solo si es OTRO producto) y "Fueron a todas"; en pantalla NO se señala a quien más consumió (PM, dic 2026) —
+  "Más vendido", "Más rentable" (solo si es OTRO producto) y "Fueron a todas" (sin "Más rentable" va sola, sin título: "Fueron todo el año"); en pantalla NO se señala a quien más consumió (PM, dic 2026) —
   **solo primadas CERRADAS del año**; `anio` opcional = todas;
   **sin "Recaudado"**: Σ cover+consumos incluye el reembolso → engaña, la cifra que cuenta es Ganancia), + directorio (…).
 - **`actions` (mutan + invariantes):** personas (`addPersona`, `setEstadoPersona`, `renombrarPersona`, `setBreBPersona`);
@@ -873,7 +873,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   lo soporta. Hoy el pie del **panel de Balance** lleva `.cerrar-link` → **"Cerrar la cuenta"** (o **"Reabrir la
   cuenta"** si está cerrada), justo debajo de "Por cobrar $X": se decide con la deuda a la vista. Va ahí —y no en
   la topbar ni en Configurar— porque el Balance es la superficie del final de la noche. La **confirmación NOMBRA
-  la deuda**: *"¿Cerrar la cuenta? Quedan $X por cobrar — los pagos se siguen registrando."* El banner verde se
+  la deuda**: *"¿Cerrar la cuenta? Solo quedan los pagos: faltan $X."* El banner verde se
   conserva como **atajo feliz**.
 - **EL ÚLTIMO PAGO CIERRA LA CUENTA (Juan, 26 dic 2026; `setPagado`, `pagar` en el controller).** Solo si la primada ya está en cobro (nunca en plena fiesta) y desde cualquier lugar donde se marque.
   Deshacer ese pago en el mismo celular la reabre (`ui.autoCerrada`); la cerrada a mano no se reabre sola.

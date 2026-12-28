@@ -903,7 +903,7 @@
         // debe saber con qué está cerrando. Sin deuda, la pregunta corta de siempre.
         const pC = (Store.select.state().primadas || []).find(x => x.id === id);
         const pend = pC ? Store.select.informePrincipal(pC).saldoPendiente : 0;
-        preguntar({ t: '¿Cerrar la cuenta?', txt: 'Ya no se puede apuntar nada más.' + (pend > 0 ? ' Quedan ' + Util.peso(pend) + ' por cobrar: los pagos se siguen marcando.' : ''), si: 'Cerrar la cuenta' }, () => {
+        preguntar({ t: '¿Cerrar la cuenta?', txt: pend > 0 ? 'Solo quedan los pagos: faltan ' + Util.peso(pend) + '.' : 'Ya no se puede apuntar nada más.', si: 'Cerrar la cuenta' }, () => {
           ui.autoCerrada = null; A.cerrarPrimada(id); resetBalancePanel(); ui.overlay = null; View.toast('Cuenta cerrada'); rerender();
         });
         return;

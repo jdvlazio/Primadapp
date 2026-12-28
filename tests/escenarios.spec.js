@@ -496,3 +496,20 @@ for (const an of [320, 390]) test(`N54 — ${an}: la rifa no repite mi número, 
   await ver({ view: 'home', overlay: 'rifa', rifaMes: null }); await w();
   await expect(page.locator('.rifa-mi')).toHaveText('31'); await expect(page.locator('.rifa-n')).toHaveCount(1); await expect(page.locator('.rifa-n b')).toHaveText('07');
 });
+
+for (const an of [320, 390]) test(`N55 — ${an}: el correo va con Cerrar sesión y cabe aunque sea largo; cerrar con deuda lo dice en un renglón`, async ({ page }) => {
+  await page.setViewportSize({ width: an, height: 844 }); await abrirApp(page); const { p } = await sembrar(page); const w = () => page.waitForTimeout(450);
+  const ver = ui => ev(page, ui => { Object.assign(window.Controller._ui, ui); window.View.render(window.Store.select.state(), window.Controller._ui); }, ui);
+  for (const correo of ['ana@x.co', 'un.nombre.bastante.largo.de.verdad@privaterelay.appleid.com']) {
+    await ver({ view: 'home', overlay: 'ajustes', perfilSec: null, sesion: true, miEmail: correo }); await w();
+    await expect(page.locator('.pf-salida .pf-c')).toHaveText(correo); await expect(page.locator('#overlay', { hasText: correo })).toHaveCount(1);
+    const m = await ev(page, () => { const f = document.querySelector('.pf-salida'), r = f.getBoundingClientRect(), c = f.querySelector('.pf-c').getBoundingClientRect(), b = f.querySelector('button').getBoundingClientRect(); return { cabe: c.left >= r.left - 1 && c.right <= r.right + 1, pisa: c.left < b.right && c.top < b.bottom && c.bottom > b.top, alto: b.height }; });
+    expect(m).toEqual({ cabe: true, pisa: false, alto: expect.any(Number) }); expect(m.alto).toBeGreaterThanOrEqual(44);
+  }
+  await ev(page, p => window.Store.actions.seleccionarPrimada(p), p);
+  await ver({ view: 'detalle', overlay: null, balanceOpen: true, sesion: true }); await w();
+  await page.locator('[data-act="cerrar-primada"]').last().click(); await w();
+  await expect(page.locator('#overlay')).toContainText(/Solo quedan los pagos: faltan \$/);
+  const filas = await ev(page, () => { const n = [...document.querySelectorAll('#overlay *')].find(x => !x.children.length && /Solo quedan/.test(x.textContent)), r = document.createRange(); r.selectNodeContents(n); return r.getClientRects().length; });
+  expect(filas).toBe(1);
+});

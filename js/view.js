@@ -436,7 +436,7 @@
   function configCover(p) {
     const inp = (est, lbl) => `<label class="fld"><span>${lbl}</span>
         <input class="ti" type="text" data-plata autocomplete="off" inputmode="numeric" value="${$peso(S().coverDe(p, { estadoEnEseMomento: est, rol: 'asistente', coverExonerado: false }))}" data-ch="cover-primada-${est}" data-id="${e(p.id)}" aria-label="Cover ${est} de esta primada"></label>`;
-    return `<div class="cfg-hint">El que se cobró ese mes. No cambia el actual.</div>
+    return `<div class="cfg-hint">No cambia el cover actual.</div>
       <div class="grid2">${inp('ahorrador', 'Ahorrador')}${inp('invitado', 'Invitado')}</div>`;
   }
   // Ahorrador o invitado: UNA forma de elegirlo en toda la app, con los mismos botones de los nombres.
@@ -1096,9 +1096,8 @@
         ${st.nPrimadas ? row('Cada ahorrador recibe', $peso(st.repartoPorAhorrador)) : ''}
         ${st.nPrimadas ? row('Consumo por persona', $peso(st.consumoPorPersona)) : ''}
       </div>${otro || st.nucleoFiel ? `<div class="bal-group">
-        <div class="bal-label">Todo el año</div>
-        ${otro ? prodRow('Más rentable', otro, $peso(otro.margen)) : ''}
-        ${st.nucleoFiel ? row('Fueron a todas', st.nucleoFiel.total <= 3 ? nombresLista(st.nucleoFiel.nombres) : `${st.nucleoFiel.total} personas`) : ''}
+        ${otro ? '<div class="bal-label">Todo el año</div>' + prodRow('Más rentable', otro, $peso(otro.margen)) : ''}
+        ${st.nucleoFiel ? row(otro ? 'Fueron a todas' : 'Fueron todo el año', st.nucleoFiel.total <= 3 ? nombresLista(st.nucleoFiel.nombres) : `${st.nucleoFiel.total} personas`) : ''}
       </div>` : ''}`;
     return `<div class="card dark bal-card">${heroe}${stats}</div>`;
   }
@@ -1196,7 +1195,7 @@
     const nums = l.length ? `<div class="rifa-g">${l.map(x => `<div class="rifa-n${x.id === r.ganador ? ' gano' : ''}"><b>${x.n}</b><span>${x.id === pid ? 'Vos' : e(nombrePersona(x.id))}</span></div>`).join('')}</div>` : '';
     const ahorra = pid && (S().persona(pid) || {}).estado === 'ahorrador', ab = !!(ui && ui.rifaReglas);
     const dato = !Object.keys(r.numeros).length && !r.sorteo ? `<p class="hero-mes rifa-dato">${ahorra ? 'Tu número sale' : 'Los números salen'} el 1 de ${mesMin(r.mes)}.</p>` : r.proxima ? `<p class="hero-mes rifa-dato">La próxima es el ${rifaDiaLargo(r.proxima)}.</p>` : '';
-    const reglas = `Gana quien tenga las dos últimas cifras de la Lotería de Medellín. Si nadie las tiene, se acumula. Cada mes hay números nuevos para los ahorradores.${r.sorteo && r.sorteo.sorteo ? ` Este fue el sorteo ${r.sorteo.sorteo}, ${rifaDia(r.sorteo.fecha)}.` : ''}`;
+    const reglas = `Con las dos últimas cifras de la Lotería de Medellín. Si nadie las tiene, se acumula.${r.sorteo && r.sorteo.sorteo ? ` Este fue el sorteo ${r.sorteo.sorteo}, ${rifaDia(r.sorteo.fecha)}.` : ''}`;
     return cab('Rifa de ' + mesMin(r.mes)) + `<div class="rifa-top">${top}</div>${nums}${dato}<button class="cfg-fila rifa-como" data-act="toggle-rifa-reglas" aria-expanded="${ab ? 'true' : 'false'}"><span>Cómo se gana</span>${icon(ab ? 'chevron-down' : 'chevron-right', 'sm')}</button>${ab ? `<p class="cfg-hint">${reglas}</p>` : ''}</div>`;
   }
   // LAS FICHAS: un dato y a dónde lleva. Lo que ya dice la tarjeta grande no se repite.
@@ -1872,14 +1871,14 @@
     const fila = (s2, t, v) => `<button class="pf-f" data-act="perfil-sec" data-sec="${s2}"><span>${t}</span><span class="pf-v">${v}${icon('chevron-right', 'sm')}</span></button>`;
     const sw = (act, t, on) => `<button class="pf-f" role="switch" data-act="${act}" aria-checked="${on ? 'true' : 'false'}"><span>${t}</span><span class="pf-sw" aria-hidden="true"></span></button>`;
     const build = (typeof document !== 'undefined' && (document.querySelector('meta[name="build"]') || {}).content) || '—';
-    const cab = `${ui.miEmail ? `<div class="pf-c pf-correo">${e(ui.miEmail)}</div>` : ''}${!per && state.personas.length && !ui.yoEspera ? `<button class="pf-f" data-act="open-yo"><span>Elegir mi nombre</span>${icon('chevron-right', 'sm')}</button>` : ''}`;
+    const cab = `${!per && state.personas.length && !ui.yoEspera ? `<button class="pf-f" data-act="open-yo"><span>Elegir mi nombre</span>${icon('chevron-right', 'sm')}</button>` : ''}`;
     // Avisos: solo en la app instalada que ya sabe avisar. "Borrar mi cuenta" es obligatorio para Apple (5.1.1(v)).
     return hoja(per ? e(per.nombre) : 'Perfil', `${cab}
       ${per ? fila('llave', 'Llave Bre-B', per.breB ? `<span>${e(per.breB)}</span>` : '<span>Ponerla</span>') : ''}
       ${ui.avisos && per ? sw('toggle-avisos', 'Avisos', ui.avisos === 'si') : ''}
       ${ui.letra ? sw('toggle-letra', 'Letra más grande', ui.letra === 'grande') : ''}
       ${ui.editor ? `<div class="pf-s">La Primada</div>${fila('personas', 'Personas', `<span>${state.personas.filter(x => !x.oculta).length}</span>`)}${fila('cover', 'Cover', `<span>${$peso(c.ahorrador)} · ${$peso(c.invitado)}</span>`)}` : ''}
-      ${ui.sesion ? '<button class="pf-f pf-salir" data-act="cerrar-sesion">Cerrar sesión</button>' : ''}
+      ${ui.sesion ? `<div class="pf-salida"><button class="pf-f pf-salir" data-act="cerrar-sesion">Cerrar sesión</button>${ui.miEmail ? `<span class="pf-c">${e(ui.miEmail)}</span>` : ''}</div>` : ''}
       <div class="pf-pie"><a href="privacy.html" target="_blank" rel="noopener">Privacidad</a>${ui.sesion ? '<button data-act="borrar-mi-cuenta">Borrar mi cuenta</button>' : ''}<span class="pf-ver">Versión ${e(versionLegible(build))}</span></div>`);
   }
   // (LEGADO ELIMINADO) `primadaAdminFila` (Reabrir/Eliminar en la lista del gear › Calendario) se quitó:
