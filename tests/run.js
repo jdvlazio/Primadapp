@@ -1319,6 +1319,8 @@ section('v9: aviso de pago y entrega al Tesorero');
   const g = S.ganancia(P(id));
   check('Todos pagaron: toca entregar la ganancia', S.entregaDe(P(id)).monto === g && g > 0 && !S.entregaDe(P(id)).hecha);
   A.cerrarPrimada(id); A.setEntrega(id, true);
+  { const c = S.cuentaAnfitrion(P(id)), i = S.informePrincipal(P(id));
+    check('La cuenta de quien organizó cuadra con lo que le pagaron', c.recibe === i.pagadoTerceros && c.recibe - c.entrega === c.queda && c.queda === c.puso - c.consumio && c.entrega === g); }
   check('Se marca aun cerrada, con monto y día', S.entregaDe(P(id)).hecha && P(id).entrega.monto === g && P(id).entrega.fecha === U.diaDeFiesta());
   const m = Store.migrate(JSON.parse(JSON.stringify(S.state()))).primadas.find(p => p.id === id);
   check('Sobreviven a recargar', m.entrega.monto === g && m.asistencias.find(x => x.personaId === be).aviso === a().aviso);

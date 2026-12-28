@@ -680,6 +680,12 @@
       const e = p.entrega || null;
       return { monto: inf.entregaTesorero, hecha: !!e && e.monto === inf.entregaTesorero, fecha: e ? e.fecha : '', antes: e ? e.monto : 0 };
     },
+    // LA CUENTA DE QUIEN ORGANIZÓ, con la plata que de verdad pasó por sus manos: lo que le pagaron − lo que entrega = lo que le queda.
+    // Lo suyo (su consumo) no se lo pagó nadie: por eso le queda el costo de los productos MENOS lo que consumió. Negativo = pone de su bolsillo.
+    cuentaAnfitrion(p) {
+      const inf = select.informePrincipal(p), entrega = Math.max(0, inf.entregaTesorero);
+      return { recibe: inf.pagadoTerceros, entrega, queda: inf.pagadoTerceros - entrega, puso: select.costoNetoTotal(p), consumio: inf.autoAbonoPrincipal };
+    },
     faseCobro(p) {
       if (!p) return false;
       return p.estado === 'cerrada' || (/^\d{4}-\d{2}-\d{2}$/.test(String(p.fecha || '')) && p.fecha < Util.diaDeFiesta());
@@ -885,9 +891,10 @@
         const mias = select.deudasPendientes().filter(x => x.primada.organizadorPrincipalId === personaId);
         if (mias.length) return { tipo: 'teDeben', monto: mias.reduce((t, x) => t + x.saldo, 0), personas: new Set(mias.flatMap(x => x.deudores.map(d => d.personaId))).size, primada: mias.length === 1 ? mias[0].primada : null, primadas: mias.map(x => x.primada) };
       }
-      const anio = select.recapDeHoy(), recap = { tipo: 'recap', anio }; if (anio && String(recapVisto || '') !== anio) return recap;
+      // Entregar va antes que el recap (28 dic 2026): el recap tapaba el último paso de quien organizó.
       const ult = select.ultima(), ent = ult && personaId && ult.organizadorPrincipalId === personaId ? select.entregaDe(ult) : null;   // solo la última: de las viejas no se avisa
       if (ent && !ent.hecha) return { tipo: 'entrega', monto: ent.monto, primada: ult };
+      const anio = select.recapDeHoy(), recap = { tipo: 'recap', anio }; if (anio && String(recapVisto || '') !== anio) return recap;
       const prox = select.proxima();
       // Ya visto, el recap sigue en el inicio toda la temporada (Juan, 22 dic 2026: escondido parecía que faltaba); cede cuando la próxima ya tiene día y pregunta quién va.
       if (anio && !(prox && personaId && select.preguntaVas(prox))) return recap;

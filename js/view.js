@@ -950,6 +950,14 @@
     return { titulo: primadaDe(a.primada), cuerpo };
   }
 
+  function asisCuerpo(p, ui) {
+    const picker = pickerAsistentes(p, ui);
+    return `${rondaLink(p)}<div class="asis-list">
+          ${p.asistencias.length
+            ? S().asistenciasLista(p).map(a => asistenteFilaViva(p, a, ui)).join('')   // abierta: alfabético ESTABLE (no salta al apuntar); cerrada: por total
+            : '<div class="empty-soft">Nadie todavía. Agregá a quien llegue.</div>'}
+        </div>${picker ? `<div class="asis-add">${picker}</div>` : ''}`;
+  }
   function primadaDetalle(p, ui) {
     // CTA contextual para CERRAR (P5 lote visual): NO vive en Configuración. Aparece como banner arriba
     // de la operación SOLO cuando ya hubo plata y TODOS saldaron (saldoPendiente 0 = nadie debe; el
@@ -964,14 +972,7 @@
     const chip = `<button class="asis-toggle ${abierto ? 'on' : ''}" data-act="toggle-asis-panel" aria-expanded="${abierto ? 'true' : 'false'}">
         <span>Asistentes ${p.asistencias.length}</span>${icon(abierto ? 'chevron-down' : 'chevron-right')}
       </button>`;
-    const picker = pickerAsistentes(p, ui);
-    const body = abierto
-      ? `${rondaLink(p)}<div class="asis-list">
-          ${p.asistencias.length
-            ? S().asistenciasLista(p).map(a => asistenteFilaViva(p, a, ui)).join('')   // abierta: alfabético ESTABLE (no salta al apuntar); cerrada: por total
-            : '<div class="empty-soft">Nadie todavía. Agregá a quien llegue.</div>'}
-        </div>${picker ? `<div class="asis-add">${picker}</div>` : ''}`
-      : '';
+    const body = abierto ? asisCuerpo(p, ui) : '';
     return `${citaHoy(p, ui)}${cerrarCTA}${presenciaLinea(ui)}<div class="asis-dock">${chip}${body}</div>`;
   }
 
@@ -1572,6 +1573,8 @@
     const cerrar = activa.estado === 'cerrada'
       ? `<div class="cerrar-zona"><button class="cerrar-link" data-act="reabrir-primada" data-id="${e(activa.id)}">${icon('rotate-ccw')}Reabrir la cuenta</button></div>`
       : `<div class="cerrar-zona"><button class="cerrar-link" data-act="cerrar-primada" data-id="${e(activa.id)}">${icon('check')}Cerrar la cuenta</button></div>`;
+    // Terminada: sin "Balance" que desplegar; la cuenta de quien organizó es la página.
+    if (terminada(activa, ui, infc)) return `${citaHoy(activa, ui)}${presenciaLinea(ui)}${balancePrimada(activa, ui, enviar)}${cerrar}`;
     const panel = abierto ? `<div class="balance-panel">${balancePrimada(activa, ui, enviar)}${cerrar}</div>` : '';
     return `${primadaDetalle(activa, ui)}<div class="balance-dock">${chip}${abierto ? '' : enviar}${panel}</div>${pedirDia(activa)}`;
   }
@@ -1604,10 +1607,33 @@
   }
   // EL ÚLTIMO PASO: la ganancia pasa al Tesorero. Ocupa el alto que ya reservaba el titular, así que al cobrar al último
   // la lista no se mueve. Si la cuenta cambia después de entregar, vuelve a quedar pendiente y dice cuánto se había dado.
-  function entregaFila(ent, inf, solo) {   // solo: la cifra ya está arriba, en grande
-    const sub = ent.hecha ? (ent.fecha ? Util.diaMes(ent.fecha) : '') : ent.antes ? `Ya diste ${$peso(ent.antes)}` : inf.recuperaPrincipal > 0 && !solo ? 'Ya sin el reembolso' : '';
-    return `<div class="bal-linea bal-entrega"><div class="bal-row${ent.hecha ? ' saldada' : ''}"><span>${ent.hecha ? 'Entregado al Tesorero' : 'Entregar al Tesorero'}${sub ? `<span class="bal-aviso">${e(sub)}</span>` : ''}</span>${solo ? '' : `<b>${$peso(ent.monto)}</b>`}</div>
+  function entregaFila(ent, inf) {
+    const sub = ent.hecha ? (ent.fecha ? Util.diaMes(ent.fecha) : '') : ent.antes ? `Ya diste ${$peso(ent.antes)}` : inf.recuperaPrincipal > 0 ? 'Ya sin el reembolso' : '';
+    return `<div class="bal-linea bal-entrega"><div class="bal-row${ent.hecha ? ' saldada' : ''}"><span>${ent.hecha ? 'Entregado al Tesorero' : 'Entregar al Tesorero'}${sub ? `<span class="bal-aviso">${e(sub)}</span>` : ''}</span><b>${$peso(ent.monto)}</b></div>
       <button class="asis-pay entrega-pay${ent.hecha ? ' on' : ''}" data-act="toggle-entrega" data-estado="${ent.hecha ? 'ya' : 'debe'}" aria-pressed="${ent.hecha ? 'true' : 'false'}" aria-label="${ent.hecha ? 'Entregado al Tesorero, tocar para deshacer' : 'Marcar como entregado al Tesorero'}"><span class="circ">${ent.hecha ? icon('check', 'sm') : ''}</span></button></div>`;
+  }
+  // LA CUENTA DE QUIEN ORGANIZÓ (28 dic 2026): cuánto entrega, cuánto le queda y por qué. Antes decía "Reembolso" y "Ganancia", que
+  // sumados no daban lo que le habían pagado (faltaba lo que consumió). La misma en la página y en la hoja del último pago.
+  function cuentaCierre(p, ui, enviar) {
+    const c = S().cuentaAnfitrion(p), ent = S().entregaDe(p), mia = yoId(ui) === p.organizadorPrincipalId, quien = e(nombrePersona(p.organizadorPrincipalId)), hecha = !!ent && ent.hecha;
+    const fila = (t, v, cl) => `<div class="cierre-fila${cl || ''}"><span>${t}</span><b>${v}</b></div>`;
+    const tit = !ent ? 'Ganancia' : hecha ? 'Entregado al Tesorero' : mia ? 'Entregale al Tesorero' : quien + ' le entrega al Tesorero';
+    const nota = !ent ? '' : hecha ? (ent.fecha ? e(Util.diaMes(ent.fecha)) : '') : ent.antes ? `Ya ${mia ? 'diste' : 'dio'} ${$peso(ent.antes)}` : '';
+    const partes = [c.puso > 0 ? `${mia ? 'Pusiste' : 'Puso'} ${$peso(c.puso)} en productos` : '', c.consumio > 0 ? `${mia ? 'consumiste' : 'consumió'} ${$peso(c.consumio)}` : ''].filter(Boolean).join(' y ');
+    const act = `data-act="toggle-entrega" data-id="${e(p.id)}"`;
+    return `<div class="cierre"><div class="bal-label">${tit}${nota ? `<span>${nota}</span>` : ''}${hecha && mia ? `<button class="asis-pay entrega-pay on" ${act} data-estado="ya" aria-pressed="true" aria-label="Entregado al Tesorero, tocar para deshacer"><span class="circ">${icon('check', 'sm')}</span></button>` : ''}</div>
+      <div class="bal-amount entregado">${$peso(ent ? ent.monto : S().ganancia(p))}</div>
+      <div class="cierre-cuenta">${fila(mia ? 'Te pagaron' : 'Le pagaron', $peso(c.recibe))}${ent ? fila(mia ? 'Entregás' : 'Entrega', '− ' + $peso(c.entrega)) : ''}
+        ${c.queda < 0 ? fila(mia ? 'Ponés de lo tuyo' : 'Pone de lo suyo', $peso(-c.queda), ' total') : fila(mia ? 'Te queda' : 'Le queda', $peso(c.queda), ' total')}
+        ${partes ? `<div class="cierre-nota">${partes.replace(/^./, x => x.toUpperCase())}.</div>` : ''}</div>
+      ${ent && !hecha && mia ? `<button class="cobro-cta" ${act} data-estado="debe">Ya entregué</button>` : ''}${enviar || ''}</div>`;
+  }
+  // Sube al marcar el ÚLTIMO pago en el celular de quien organizó: el paso que sigue no queda escondido, y la lista de atrás no se mueve.
+  function cierreSheet(state, ui) {
+    const p = state.primadas.find(x => x.id === ui.cierreId);
+    return `<div class="sheet"><div class="sheet-head"><div class="sheet-title">Todos pagaron</div>
+        <button class="gear" data-act="close-overlay" aria-label="Cerrar">${icon('x')}</button></div>
+      <div class="sheet-body">${p ? cuentaCierre(p, ui) : ''}</div></div>`;
   }
   // PRIMADA TERMINADA (dic 2026): cerrada y cobrada, lo que se viene a ver es el RESULTADO; los pagos y el reparto quedan en
   // dos líneas. Si el Balance se abrió cobrando, la lista NO se cambia por esto hasta volver a entrar: se movería bajo el dedo.
@@ -1668,9 +1694,9 @@
         </div>`;
       }).join('');
       if (terminada(p, ui, inf)) {
-        const ah = sel.asistenciasAhorradoras(p).length, ab = !!(ui && ui.pagosOpen);
-        cobro = `<div class="bal-hero solo"><div class="bal-label">Ganancia<span>${ah ? `${$peso(sel.parteIgual(p))} cada uno` : 'Sin ahorradores'}</span></div><div class="bal-amount entregado">${$peso(sel.ganancia(p))}</div>${ent ? entregaFila(ent, inf, true) : ''}</div>
-          ${enviar || ''}${lineaPlegada('toggle-pagos', ab, 'Pagos', 'Todos pagaron')}${ab ? `<div class="bal-lista">${lista}</div>` : ''}`;
+        const ab = !!(ui && ui.pagosOpen), as = asisAbierto(p, ui);
+        return `${cuentaCierre(p, ui, enviar)}<div class="cierre-mas">${lineaPlegada('toggle-pagos', ab, 'Pagos', 'Todos pagaron')}${ab ? `<div class="bal-lista">${lista}</div>` : ''}${gananciaReparto(p, ui, inf)}
+          ${lineaPlegada('toggle-asis-panel', as, 'Asistentes', p.asistencias.length)}${as ? asisCuerpo(p, ui) : ''}</div>`;
       } else cobro = `${head}${enviar || ''}${breBLine}
         <div class="bal-lista">${lista}</div>`;
     }
@@ -1687,7 +1713,7 @@
     const sel = S();
     const ahorr = sel.asistenciasAhorradoras(p);
     const pi = sel.parteIgual(p), sob = sel.sobranteFondo(p);
-    const prinId = p.organizadorPrincipalId, fin = terminada(p, ui, inf);   // terminada: cuánto recibe cada uno ya lo dice el titular
+    const prinId = p.organizadorPrincipalId, fin = terminada(p, ui, inf);   // terminada: cuánto recibe cada uno ya lo dice su línea, y el reembolso, la cuenta de arriba
     const abierto = gananciaAbierta(p, ui, inf);
     let det = '';
     if (abierto) {
@@ -1700,13 +1726,13 @@
           <div class="bal-group">
             <div class="bal-row"><span>Cover</span><b>${$peso(sel.coverCobrado(p))}</b></div>
             <div class="bal-row"><span>Margen</span><b>${$peso(sel.margenTotal(p))}</b></div>
-            ${!inf.incompleta ? `<div class="bal-row"><span>Reembolso a ${e(nombrePersona(prinId))}</span><b>${$peso(sel.costoNetoTotal(p))}</b></div>` : ''}
+            ${!inf.incompleta && !fin ? `<div class="bal-row"><span>Reembolso a ${e(nombrePersona(prinId))}</span><b>${$peso(sel.costoNetoTotal(p))}</b></div>` : ''}
             ${sob > 0 ? `<div class="bal-row"><span>Sobrante al fondo</span><b>${$peso(sob)}</b></div>` : ''}
           </div>
           ${nombres ? `<div class="bal-label">Reciben${fin ? '' : ` ${$peso(pi)} cada uno`}</div><div class="bal-rep-list">${nombres}</div>` : fin ? '' : '<div class="bal-label">Sin ahorradores aún</div>'}
         </div>`;
     }
-    if (fin) return lineaPlegada('toggle-ganancia', abierto, 'Reparto') + det;
+    if (fin) return lineaPlegada('toggle-ganancia', abierto, 'Reparto', ahorr.length ? `${$peso(pi)} cada uno` : 'Sin ahorradores') + det;
     return `<button class="bal-gan" data-act="toggle-ganancia" aria-expanded="${abierto ? 'true' : 'false'}">
         <span class="bal-gan-id"><span class="bal-gan-t">Ganancia y reparto</span></span>
         <b class="bal-gan-v">${$peso(sel.ganancia(p))}</b><span class="acc-caret${abierto ? ' open' : ''}">${icon('chevron-down')}</span></button>${det}`;
@@ -2073,6 +2099,7 @@
     else if (ui.wizard)                                         els.overlay.innerHTML = wizardSheet(state, ui);
     else if (ui.overlay === 'login')                           els.overlay.innerHTML = loginSheet(state, ui);
     else if (ui.overlay === 'pagar')                           els.overlay.innerHTML = pagarSheet(state, ui);
+    else if (ui.overlay === 'cierre')                          els.overlay.innerHTML = cierreSheet(state, ui);
     else if (ui.overlay === 'ultimo')                          els.overlay.innerHTML = ultimoSheet(state, ui);
     else if (ui.overlay === 'ronda')                           els.overlay.innerHTML = rondaSheet(state, ui);
     else if (ui.overlay === 'yo')                              els.overlay.innerHTML = yoSheet(state, ui);

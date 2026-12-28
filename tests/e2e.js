@@ -115,9 +115,9 @@ function abrirConfig(sub) {
 function abrirConfigPersona(pid) { abrirConfig('asistentes'); click(`[data-act="config-persona"][data-pid="${pid}"]`); }
 // Panel de Balance del detalle (IA list→detalle): debajo de la Lista viva, mismo scroll. Un chip lo
 // despliega/colapsa. balanceVisible() = el panel (con Ganancia/Recaudo) está renderizado.
-function balanceVisible() { return /class="balance-panel"/.test(q('#screen').innerHTML); }
+function balanceVisible() { return /class="(balance-panel|cierre)"/.test(q('#screen').innerHTML); }   // terminada: su cuenta, sin panel que plegar
 function abrirBalance() { if (!balanceVisible()) click('[data-act="toggle-balance-panel"]'); }
-function cerrarBalance() { if (balanceVisible()) click('[data-act="toggle-balance-panel"]'); }
+function cerrarBalance() { if (balanceVisible() && !q('.cierre')) click('[data-act="toggle-balance-panel"]'); }
 // Ajustes GLOBALES = pantalla PLANA (⚙ del home): Personas · Cover · Legal · Versión · Cuenta, sin tabs.
 function abrirGear() {
   irHome();
@@ -832,17 +832,18 @@ click(cta);                                                      // cerrar por e
 eq('Primada cerrada vía CTA', prm().estado, 'cerrada');
 // PANEL por estado (IA list→detalle): al cerrar, el panel de Balance se DESPLIEGA solo (documento final);
 // la Lista viva (Consumos) sigue presente arriba (congelada). El cálculo no cambia.
-check('Cerrada → panel de Balance desplegado (héroe Ganancia)', balanceVisible() && /Ganancia/.test(q('#screen').innerHTML));
-check('Lista viva + chip de Balance coexisten (mismo scroll)',
-  !!q('[data-act="toggle-balance-panel"]') && /Asistentes/.test(q('#screen').innerHTML));
-check('Chip de Balance marcado activo (on) al abrir cerrada',
-  /class="balance-toggle on"/.test(q('#screen').innerHTML));
+// Terminada (28 dic 2026): sin "Balance" que desplegar, la página ES la cuenta de quien organizó.
+check('Terminada → la cuenta de quien organizó, a la vista', !!q('.cierre') && /le entrega al Tesorero/.test(q('.cierre .bal-label').textContent) && !q('[data-act="toggle-balance-panel"]'));
+{ const c = Store.select.cuentaAnfitrion(prm()), $ = window.Util.peso, f = qa('.cierre-fila b').map(x => x.textContent);
+  check('Le pagaron − entrega = le queda, con las cifras de la primada', f[0] === $(c.recibe) && f[1] === '− ' + $(c.entrega) && f[2] === $(Math.abs(c.queda)) && c.recibe - c.entrega === c.queda); }
+check('Asistentes sigue ahí, en su línea', /Asistentes/.test(q('.cierre-mas').textContent) && !!q('.cierre-mas [data-act="toggle-asis-panel"]'));
+check('Si no sos quien organizó, no se te ofrece "Ya entregué"', !q('[data-act="toggle-entrega"]'));
 // STATE-AWARE en CERRADA (documento final): SIN nota provisional; UN solo héroe = Ganancia, tono NEUTRO
 // (ya no hay 2º héroe "Por cobrar"/"Entregado al Tesorero"). Nadie debe → sin bloque de cobro.
 check('Cerrada: SIN nota "Provisional"', !/[Pp]rovisional/.test(q('#screen').innerHTML));
 check('Cerrada: el pie del Balance ofrece "Reabrir la cuenta"',
-  !!q('.balance-panel .cerrar-link[data-act="reabrir-primada"]')
-  && /Reabrir la cuenta/.test(q('.balance-panel .cerrar-link').textContent));
+  !!q('.cerrar-link[data-act="reabrir-primada"]')
+  && /Reabrir la cuenta/.test(q('.cerrar-link').textContent));
 // POR COBRAR en el HOME: una CERRADA con saldo pendiente ya no desaparece del radar. Con el dot gris se veía
 // idéntica a una cobrada al 100% y la deuda se olvidaba al mes siguiente (auditoría de producto, sep 2026).
 {
@@ -874,8 +875,8 @@ check('Cerrada: el pie del Balance ofrece "Reabrir la cuenta"',
   irHome(); entrarDetalle(pid0);
   abrirBalance();
 }
-check('Terminada: la ganancia manda; pagos y reparto en dos líneas plegadas',
-  q('.bal-amount').textContent === window.Util.peso(Store.select.ganancia(prm())) && !q('.bal-lista') && !q('.bal-gan-det') && qa('.bal-gan').length === 2);
+check('Terminada: la ganancia manda; pagos, reparto y asistentes en líneas plegadas',
+  q('.bal-amount').textContent === window.Util.peso(Store.select.ganancia(prm())) && !q('.bal-lista') && !q('.bal-gan-det') && qa('.bal-gan').length === 3);
 click('[data-act="toggle-ganancia"]'); check('El reparto se abre con un toque', /Reciben/.test(q('.bal-gan-det').textContent)); click('[data-act="toggle-ganancia"]');
 click('[data-act="toggle-pagos"]'); check('Los pagos también, con sus círculos', !!q(`.bal-lista .bal-pay.on[data-pid="${beto.id}"]`));
 Store.actions.setPagado(prm().id, beto.id, false); check('Si alguien vuelve a deber, manda Por cobrar', !!q('.bal-amount.por-cobrar') && !q('[data-act="toggle-pagos"]'));
@@ -954,7 +955,7 @@ irHome();
 check('Home: hero de la activa + sin tab bar (#tabbar eliminado)', !!q('.hero-card') && !q('#tabbar'));
 check('Home: la topbar ofrece solo "+" y el Perfil', qa('#topbar button').length === 2 && !!q('#topbar [data-act="new-primada"]') && !!q('#topbar [data-act="open-ajustes"]'));
 entrarDetalle();
-check('Entrar: vista detalle (← Inicio + Lista viva + chip de Balance)', enDetalle() && !!q('[data-act="toggle-balance-panel"]'));
+check('Entrar: vista detalle (← Inicio + Lista viva + chip de Balance)', enDetalle() && !!q('[data-act="toggle-balance-panel"], .cierre'));
 check('Back stack: pushState dejó una entrada de detalle (history.state.lp)', !!(window.history.state && window.history.state.lp === 1));
 // popstate (back del sistema): vuelve al home, NO sale de la PWA.
 window.dispatchEvent(new window.PopStateEvent('popstate', { state: null }));
@@ -1698,6 +1699,9 @@ section('Te deben: lo ve de una quien organizó');
   check('Queda en la primada y en su ficha, y el aviso se va', P(pr).pago.breB === '@hostia' && Store.select.persona(host).breB === '@hostia' && !q('.falta-llave') && q('#overlay').hidden);
   click('.mom-bot[data-act="open-cobrar"]'); click(`.cobrar-card .cobrar-pay[data-pid="${d1}"]`); click(`.cobrar-card .cobrar-pay[data-pid="${d2}"]`);
   check('Marcado por quien cobra: sin aviso', asis(d1).pagado && asis(d1).aviso === null);
+  { const t = q('#overlay').textContent.replace(/\s/g, ' '), c = Store.select.cuentaAnfitrion(P(pr)), z = v => window.Util.peso(v).replace(/\s/g, ' ');
+    check('Al cobrar al último sube su cuenta: entrega, le queda y puede marcarla', !!q('#overlay .cierre') && t.includes(z(c.entrega)) && t.includes(z(Math.abs(c.queda))) && c.recibe - c.entrega === c.queda && !!q('#overlay .cobro-cta[data-act="toggle-entrega"]')); }
+  click('[data-act="close-overlay"]');
   check('Con todo cobrado la lista sigue ahí y recuerda la entrega', card().querySelectorAll('.cobrar-pay.on').length === 2 && /Falta entregar/.test(card().textContent));
   const recordar = v => { const u = Store.select.ultima, rr = Store.select.recapDeHoy; Store.select.ultima = () => P(pr); Store.select.recapDeHoy = () => null; home(host); const t = q('.mom').textContent; Store.select.ultima = u; Store.select.recapDeHoy = rr; return /Falta entregar/.test(t) === v; };
   check('Al volver, el recordatorio está en la tarjeta grande', recordar(true)); home(host);

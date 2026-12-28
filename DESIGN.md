@@ -517,9 +517,10 @@ la topbar del detalle → el panel **no repite cabecera**.
 5. **Ganancia y reparto** (`.bal-gan`, `toggle-ganancia`): una línea plegada, solo con el total en teal. Al abrir:
    Cover · Margen · Reembolso · Sobrante (cifras suaves: manda la ganancia) y "Reciben $X cada uno" sobre los nombres (28 dic 2026). Se abre sola únicamente en la **cerrada sin deuda**: ahí el cobro terminó y toca repartir.
 
-**Primada terminada** (`View.terminada`: cerrada y cobrada; dic 2026): el resultado primero. Ganancia a 48px en teal (`.bal-amount.entregado`), a la derecha de "Ganancia", "$X cada uno" (cuántos y quiénes,
-en Reparto), "Entregar al Tesorero" sin repetir la cifra, y dos líneas plegadas de un renglón: **Pagos** (`toggle-pagos`, "Todos pagaron" a la derecha) y **Reparto**. Si el Balance se abrió con deuda, la lista se queda
-como estaba hasta volver a entrar (`ui.balOrden.cobrando`): nada se esconde bajo el dedo.
+**Primada terminada** (`View.terminada`: cerrada y cobrada; 28 dic 2026, `cuentaCierre`): reemplaza a "Asistentes" y "Balance". Primero LA CUENTA DE QUIEN ORGANIZÓ: "Entregale al Tesorero" y la cifra
+a 48px en teal (`.bal-amount.entregado`); debajo **Te pagaron − Entregás = Te queda** (el resultado en `--ink`/700) y una línea chica que lo explica ("Pusiste $X en productos y consumiste $Y"). "Ya entregué" es el botón
+lleno; el acta queda de contorno. Quien no organizó lo lee en tercera persona y sin botón. Entregado, el botón se vuelve un ✓ junto al título. Al final, tres líneas de un renglón: **Pagos**, **Reparto** ("$X cada uno") y **Asistentes**.
+Si el Balance se abrió con deuda, la lista se queda como estaba hasta volver a entrar (`ui.balOrden.cobrando`); en el celular de quien organizó, el último pago sube esa misma cuenta en una hoja (`cierreSheet`, "Todos pagaron").
 
 Se ancla el scroll al marcar un pago (`View.anclarNodo`) y, si la fila no pudo quedar quieta, los toques de pago se
 descartan 300 ms. Las identidades del modelo no cambian: solo cambió qué se muestra primero.

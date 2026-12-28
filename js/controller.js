@@ -163,8 +163,12 @@
   }
   function pagar(id, pid, valor) {
     vibrar();
+    const pr = Store.select.state().primadas.find(x => x.id === id), debia = pr && Store.select.informePrincipal(pr).saldoPendiente > 0;
     const paso = Store.actions.setPagado(id, pid, valor, { aviso: esPropio(pid), reabrir: ui.autoCerrada === id + '|' + pid });
     if (paso) ui.autoCerrada = paso === 'cerrada' ? id + '|' + pid : null;
+    // Era el último y lo marcó quien organizó: sube su cuenta (cuánto entrega y cuánto le queda).
+    const ent = pr && debia && pr.estado === 'cerrada' && ui.yo && ui.yo === pr.organizadorPrincipalId ? Store.select.entregaDe(pr) : null;
+    if (ent && !ent.hecha) { ui.cierreDesde = ui.overlay; ui.overlay = 'cierre'; ui.cierreId = id; return paso === 'cerrada' ? '. La cuenta quedó cerrada' : ''; }
     return paso === 'cerrada' ? '. Todos pagaron: la cuenta quedó cerrada' : paso === 'reabierta' ? '. La cuenta se reabrió' : '';
   }
   // ¿El pago lo está marcando quien debe? (es su celular, o llegó por su link personal)
@@ -249,7 +253,8 @@
   }
   // Lo mismo con la hoja "Por cobrar": fija mientras esté abierta (o debajo de la cuenta de alguien o del login).
   function fijarCobrar() {
-    const abierta = ui.overlay === 'cobrar' || (ui.overlay === 'cuenta' && ui.cuentaDesde === 'cobrar') || ((ui.overlay === 'login' || ui.overlay === 'llave') && (ui.overlayPrevio === 'cobrar' || (ui.overlayPrevio === 'cuenta' && ui.cuentaDesde === 'cobrar')));
+    let h = ui.overlay; if (h === 'login' || h === 'llave') h = ui.overlayPrevio; if (h === 'cierre') h = ui.cierreDesde;   // la hoja que quedó debajo
+    const abierta = h === 'cobrar' || (h === 'cuenta' && ui.cuentaDesde === 'cobrar');
     ui.cobrarFijo = abierta && Store.select.state() ? View.cobrarFilas(ui.cobrarFijo) : null;
   }
   // Un cambio de OTRO celular puede agrandar una fila o achicar lo de arriba justo cuando alguien va a tocar un círculo: se
@@ -473,16 +478,17 @@
     const base = ui.view === 'primadas' ? 1 : ui.view === 'detalle' && Store.select.activePrimada() ? (ui.desdePrimadas ? 2 : 1) : 0;
     if (ui.recap) return base + 1;                     // "atrás" lo cierra
     if (ui.wizard) return base + (ui.wizard.paso === 'rev' ? (ui.wizard.eligiendo ? 3 : 2) : ui.wizard.paso);   // el asistente: un paso por nivel
-    return base + (ui.pregunta ? 1 : 0) + (ui.overlay ? 1 : 0) + (ui.overlay === 'config-primada' && ui.configSub ? (ui.configSub === 'persona' ? 2 : 1) : 0) + (ui.cuentaDesde && (ui.overlay === 'cuenta' || (ui.overlay === 'login' && ui.overlayPrevio === 'cuenta')) ? 1 : 0) + (tras() ? 1 : 0) + (ui.overlay === 'yo' && ui.yoDesde ? 1 : 0) + (tieneAtras() ? 2 : 0) + (ui.overlay === 'ajustes' ? (ui.perfilSec ? 1 : 0) + (ui.editPersonaId ? 1 : 0) : 0);
+    return base + (ui.pregunta ? 1 : 0) + (ui.overlay ? 1 : 0) + (ui.overlay === 'config-primada' && ui.configSub ? (ui.configSub === 'persona' ? 2 : 1) : 0) + (ui.cuentaDesde && (ui.overlay === 'cuenta' || (ui.overlay === 'login' && ui.overlayPrevio === 'cuenta')) ? 1 : 0) + (tras() ? 1 : 0) + (ui.overlay === 'cierre' && ui.cierreDesde ? 1 + (ui.cierreDesde === 'cuenta' && ui.cuentaDesde ? 1 : 0) : 0) + (ui.overlay === 'yo' && ui.yoDesde ? 1 : 0) + (tieneAtras() ? 2 : 0) + (ui.overlay === 'ajustes' ? (ui.perfilSec ? 1 : 0) + (ui.editPersonaId ? 1 : 0) : 0);
   }
   // La hoja que quedó debajo: cerrar el login o la llave abiertos desde "Por cobrar" (o desde una cuenta) vuelve ahí.
-  const tras = () => (ui.overlay === 'login' || (ui.overlay === 'llave' && ui.llaveId)) && ['cobrar', 'cuenta', 'ultimo'].includes(ui.overlayPrevio) ? ui.overlayPrevio : null;
+  const tras = () => (ui.overlay === 'login' || (ui.overlay === 'llave' && ui.llaveId)) && ['cobrar', 'cuenta', 'ultimo', 'cierre'].includes(ui.overlayPrevio) ? ui.overlayPrevio : null;
   // La cuenta de alguien abierta desde "Por cobrar" vuelve a la lista, no al inicio.
   // Agregar asistente y Exonerar cover, abiertas desde Configurar › Asistentes, vuelven ahí (dos niveles).
   const tieneAtras = () => !!ui.desdeConfig && (ui.overlay === 'exonerar' || ui.overlay === 'add-asis');
   function cerrarHoja() {
     if (tieneAtras()) { ui.desdeConfig = false; ui.overlay = 'config-primada'; ui.configSub = 'asistentes'; return; }
     if (ui.overlay === 'avisos') { if (Avisos && !Avisos.pref()) Avisos.apagar(); ui.overlay = ui.avisosTras || null; ui.avisosTras = null; return; }
+    if (ui.overlay === 'cierre') { ui.overlay = ui.cierreDesde || null; ui.cierreDesde = ui.cierreId = null; return; }
     if (ui.overlay === 'yo' && ui.yoDesde) { ui.overlay = 'ajustes'; return; }   // se abrió desde el Perfil
     const t = tras(); ui.overlayPrevio = null;
     if (t) { ui.overlay = t; return; }
@@ -1156,8 +1162,9 @@
       }
       case 'toggle-entrega': {
         if (Date.now() < bloqueoPagoHasta) return;
-        const ent = Store.select.entregaDe(Store.select.activePrimada()); if (!ent) return;
-        A.setEntrega(prm, !ent.hecha);
+        const cual = id || prm, ent = Store.select.entregaDe(Store.select.state().primadas.find(x => x.id === cual)); if (!ent) return;
+        if (ui.overlay === 'cierre') cerrarHoja();
+        A.setEntrega(cual, !ent.hecha);
         View.toast(ent.hecha ? 'Falta entregar ' + Util.peso(ent.monto) + ' al Tesorero' : '✓ Entregaste ' + Util.peso(ent.monto) + ' al Tesorero', ent.hecha ? undefined : 'ok'); return;
       }
       // ----- La cuenta de UNA persona (todas sus primadas) -----

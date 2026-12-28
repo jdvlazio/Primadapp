@@ -308,8 +308,9 @@ El JS vive en módulos separados. **Respetar la separación es la regla #1.**
     lista viva, que solo INFORMA (pagar es otro momento que consumir). Tocar el **nombre** abre el recibo
     (`toggle-recibo`, `ui.recibos`), nunca marca. El anfitrión está auto-saldado: sin check, con la columna vacía reservada
     (`.asis-pay-sp`). Pago reversible de un toque, avisa con la cifra.
-    **Primada terminada** (cerrada y cobrada, 27 dic 2026; `View.terminada`): primero la ganancia y cuánto recibe cada ahorrador; Pagos y Reparto, en dos líneas plegadas. Nunca cambia
-    a esa vista mientras el Balance siga abierto desde que alguien debía.
+    **Primada terminada** (cerrada y cobrada; Juan, 28 dic 2026, a Caro no le quedó claro cuánto entregar; `cuentaCierre`, `select.cuentaAnfitrion`): **Te pagaron − Entregás = Te queda**, con lo que son plata que de verdad pasó por sus
+    manos (⚠️ "Reembolso" y "Ganancia" no sumaban lo recibido: faltaba lo que consumió). Pagos, Reparto y Asistentes, plegados. Al marcar el ÚLTIMO pago en el celular de quien organizó sube esa cuenta en una hoja (`cierre`); la lista de atrás no cambia
+    mientras el Balance siga abierto desde que alguien debía. En su inicio la entrega va antes que el recap sin ver.
     ⚠️ **ORDEN ESTABLE:** UNA lista por **total DESCENDENTE**, que no depende de si pagó. Agrupar por estado de pago hacía
     que tres toques en el mismo punto marcaran a TRES PERSONAS DISTINTAS. **Nunca volver a agrupar por pago.** Y mientras el Balance está ABIERTO el orden queda
     CONGELADO (`ui.balOrden`, `View.ordenBalance`): un consumo de otro celular cambia la cifra, no el sitio; al cerrarlo se reordena. Además

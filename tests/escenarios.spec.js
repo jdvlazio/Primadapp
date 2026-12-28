@@ -452,7 +452,7 @@ for (const an of [320, 390]) test(`N52 — ${an}: ganancias y primada terminada 
   // Terminada: "cada uno" al lado de "Ganancia".
   const yo = await ev(page, p => { const A = window.Store.actions, x = window.Store.select.state().primadas.find(q => q.id === p); A.setFecha(p, new Date(Date.now() - 40 * 864e5).toISOString().slice(0, 10)); x.asistencias.forEach(a => { a.pagado = true; }); A.cerrarPrimada(p); return x.organizadorPrincipalId; }, p);
   await ver({ overlay: null, balanceOpen: true, balOrden: null }); await w();
-  await expect(page.locator('.bal-hero .bal-label')).toHaveText(/^Ganancia\$[\d.]+ cada uno$/); await expect(page.locator('.bal-hero .bal-note')).toHaveCount(0);
+  await expect(page.locator('.cierre .bal-label')).toHaveText(/entrega al Tesorero$/); await expect(page.locator('.cierre-mas')).toContainText(/Reparto\s*\$[\d.]+ cada uno/);
   await ver({ view: 'home', overlay: 'ganancias', yo }); await w();
   await expect(page.locator('.gan-tot .cobrar-nota')).toHaveText(/^en \d+ primadas?$/); expect(await page.locator('.gan-tot').evaluate(x => x.getBoundingClientRect().height)).toBeLessThan(50);
   // Asistente: un renglón por producto; el aviso de que no deja ganancia sigue.
@@ -555,4 +555,28 @@ test('N58 — el acta: nada cortado, dos renglones iguales por persona y las cif
       veces: h.textContent.split('Todos pagaron').length - 1, sale: [...h.querySelectorAll('.informe-card *')].some(n => n.getBoundingClientRect().right > c.right + 1), gan: h.querySelector('.informe-cell-v').textContent === window.Util.peso(S.select.ganancia(x)) };
   }, p);
   expect(m.eraActa).toBe(false); expect(m.abierta.every(n => n === 1)).toBe(true); expect(m.celdas).toEqual([1, 1]); expect([450, 852]).toEqual(expect.arrayContaining(m.der)); expect(m.altos).toBe(1); expect(m.veces).toBe(1); expect(m.sale).toBe(false); expect(m.gan).toBe(true);
+});
+
+for (const an of [320, 390]) test(`N59 — ${an}: al cobrar al último, quien organizó ve cuánto entrega y cuánto le queda; la lista de atrás no se mueve`, async ({ page }) => {
+  await page.route(/supabase/i, r => r.abort());
+  await page.setViewportSize({ width: an, height: 844 }); await abrirApp(page); const { p, ids } = await sembrar(page); const w = () => page.waitForTimeout(450);
+  await ev(page, ([p, yo]) => { window.Controller._ui.yo = yo; window.Store.select.state().primadas.find(q => q.id === p).productos.forEach(q => { q.costoNeto = 125000; q.precioVenta = 135000; }); }, [p, ids[0]]);
+  await entrarDetalle(page, p); await expect(page.locator('.sync-linea')).toBeVisible(); await page.waitForTimeout(1200); /* el aviso de señal, al salir, frena los pagos */ const c = page.locator(`.bal-pay[data-pid="${ids[2]}"]`), y0 = (await c.boundingBox()).y;
+  await c.click(); await w(); const h = page.locator('#overlay .cierre');
+  await expect(h).toBeVisible(); expect(Math.abs((await c.boundingBox()).y - y0)).toBeLessThan(2);
+  const cta = await ev(page, p => { const x = window.Store.select.state().primadas.find(q => q.id === p), k = window.Store.select.cuentaAnfitrion(x); return { ...k, gan: window.Store.select.ganancia(x) }; }, p);
+  expect(cta.recibe - cta.entrega).toBe(cta.queda); expect(cta.queda).toBe(cta.puso - cta.consumio); expect(cta.entrega).toBe(cta.gan);   // las cuentas dan
+  const plata = n => new RegExp('\\$\\s?' + String(n).replace(/\B(?=(\d{3})+$)/g, '\\.'));
+  for (const n of [cta.recibe, cta.entrega, cta.queda]) await expect(h).toContainText(plata(n));
+  // Ninguna cifra ni nombre se monta con el de al lado.
+  expect(await h.locator('.cierre-fila').evaluateAll(l => l.every(f => f.children[0].getBoundingClientRect().right <= f.children[1].getBoundingClientRect().left && f.getBoundingClientRect().height < 48))).toBe(true);
+  expect(await ev(page, () => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.goBack(); await w(); await expect(page.locator('#overlay')).toBeHidden(); await expect(c).toHaveAttribute('data-estado', 'ya');   // "atrás" cierra solo la hoja
+  await page.locator('.topbar-back').click(); await w(); await entrarDetalle(page, p); await page.waitForTimeout(900);
+  await expect(page.locator('#screen .cierre')).toHaveCount(1); await page.locator('#screen .cierre [data-act="toggle-entrega"]').click(); await w();
+  await expect(page.locator('#screen .cierre .bal-label')).toContainText('Entregado al Tesorero'); await page.locator('#screen .cierre .entrega-pay').click(); await w();
+  await expect(page.locator('#screen .cierre .bal-label')).toContainText('Entregale al Tesorero');
+  // Otra persona lo lee en tercera persona y no puede marcarlo.
+  await ev(page, yo => { window.Controller._ui.yo = yo; window.View.render(window.Store.select.state(), window.Controller._ui); }, ids[2]);
+  await expect(page.locator('#screen .cierre')).toContainText('Ana le entrega al Tesorero'); await expect(page.locator('#screen .cierre [data-act="toggle-entrega"]')).toHaveCount(0);
 });
