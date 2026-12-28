@@ -46,7 +46,7 @@
 <meta name="apple-mobile-web-app-title" content="Primadapp">
 <!-- build de ESTE HTML (sellado por scripts/stamp-sw.js). Verdad de tierra de qué versión corre:
      el check de versión compara version.json contra ESTO (no contra localStorage, que podía mentir). -->
-<meta name="build" content="20261228-085451-41ea5ae">
+<meta name="build" content="20261228-090608-10b33e9">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -397,7 +397,7 @@
   .vas-acc{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-3);margin-top:var(--space-3)}
   .vas-acc .btn,.vas-acc .mini,.vas-linea .mini{margin:0;min-height:var(--tap-input);justify-content:center}
   .vas-nombres{color:var(--ink-soft);font-size:14px;line-height:1.5}
-  .por-venir .asis-fila{cursor:default}
+  .por-venir .asis-fila{cursor:default}.por-venir .asis-fila-id{align-items:baseline}
   .por-venir>.add-link{margin-left:calc(var(--space-2) * -1)}
   .por-venir{margin-top:var(--space-5)}
   .por-venir .grp-head{margin-bottom:var(--space-2)}
@@ -408,10 +408,11 @@
   .yo-debe{display:inline-flex;align-items:center;min-height:var(--tap-input);padding:0;background:transparent;border:none;cursor:pointer;color:var(--amber);font-family:inherit;font-weight:700;font-size:14px;font-variant-numeric:tabular-nums}
   .yo-aldia{flex:none;display:inline-flex;align-items:center;gap:var(--space-1);color:var(--accent);font-weight:500;font-size:14px}
   button.yo-aldia{min-height:var(--tap-input);padding:0;background:transparent;border:none;cursor:pointer;font-family:inherit}
-  .cuenta-ya{display:flex;align-items:center;gap:var(--space-3);width:100%;min-height:60px;padding:var(--space-2) 0;background:transparent;border:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
-  .cuenta-ya-id{flex:1;min-width:0;display:flex;flex-direction:column;overflow-wrap:anywhere}
+  .cuenta-ya{display:flex;align-items:center;gap:var(--space-3);width:100%;min-height:var(--tap-row);padding:var(--space-1) 0;background:transparent;border:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+  .cuenta-ya-id{flex:1;min-width:0;overflow-wrap:anywhere}.cuenta-ya-id .cfg-s{white-space:nowrap}
   .cuenta-ya-id b{font-weight:500}
-  .cuenta-ya-n{flex:none;font-variant-numeric:tabular-nums}
+  .cuenta-ya-n{flex:none;color:var(--ink-soft);font-variant-numeric:tabular-nums}
+  .cuenta-ya[aria-expanded=true] .cuenta-ya-n{color:var(--ink);font-weight:500}.cuenta-ya+.pagar-desglose .bal-row b{font-weight:400;color:var(--ink-soft)}
   .cuenta-ya .icon{color:var(--ink-soft)}
   .yo-acc{display:flex;gap:var(--space-2);margin-top:var(--space-3)}
   .yo-acc .mini{min-height:var(--tap-input)}
@@ -599,7 +600,6 @@
   .bal-gan+.bal-gan{margin-top:0}.bal-hero.solo .bal-entrega{margin-top:var(--space-3)}
   .bal-gan-id{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
   .bal-gan-t{font-size:16px;font-weight:500}
-  .bal-gan-sub{font-size:14px;color:var(--ink-soft)}
   .bal-gan-v{flex:none;min-width:84px;text-align:right;font-size:16px;font-weight:500;color:var(--accent);font-variant-numeric:tabular-nums}
   .bal-gan .acc-caret{flex:none;width:auto;margin-left:calc(var(--tap-row) - 18px);display:inline-flex}
   .bal-gan-det{padding-right:calc(var(--tap-row) + var(--space-2))}
@@ -612,7 +612,7 @@
   .bal-row{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-3);font-size:14px}
   .bal-row span{color:var(--ink-soft)}
   .bal-row b{font-weight:700;color:var(--ink)}
-  .bal-gan-det .bal-row b{font-weight:500}
+  .bal-gan-det .bal-row b{font-weight:500;color:var(--ink-soft)}
   .bal-row.dim span,.bal-row.dim b{color:var(--ink-soft);font-weight:400}
   /* MINI RECIBO en el cobro del Balance: nombre + total como cabecera, partidas indentadas debajo. */
   .bal-row b{font-variant-numeric:tabular-nums}
@@ -635,7 +635,7 @@
   .bal-cobro-ok{display:inline-flex;align-items:center;gap:var(--space-1);color:var(--accent);font-weight:700;font-size:20px}
   /* Llave 🔑 Bre-B para los deudores (cómo pagan): etiqueta tenue + VALOR en teal (.breb-val). Solo si hay deuda. */
   .bal-breb.hueco,.bal-note.hueco{visibility:hidden}   /* sin deuda no se muestra, pero su alto queda: la lista no sube bajo el dedo */
-  .bal-breb{padding:var(--space-3) 0 0;font-size:14px;color:var(--ink-soft);display:flex;align-items:baseline;gap:var(--space-2);flex-wrap:wrap;word-break:break-all}
+  .bal-breb{min-height:var(--tap-input);font-size:14px;color:var(--ink-soft);display:flex;align-items:center;gap:var(--space-2);word-break:break-all}.bal-breb .copiar{margin-left:auto}
 
   /* ---------- INFORME COMPARTIBLE (PNG vía html2canvas) ----------
      Superficie OSCURA fiel al sistema (paper/ink/accent/amber), CAPTURA-ONLY: vive fuera de pantalla
@@ -1165,23 +1165,23 @@
 
   <!-- SDK de Supabase (UMD → window.supabase): copia fija DENTRO del repo. Por CDN, si no cargaba, el celular quedaba
        sin nube y sin avisar (27 dic 2026). -->
-  <script src="js/supabase-2.121.0.js?v=20261228-085451-41ea5ae"></script>
+  <script src="js/supabase-2.121.0.js?v=20261228-090608-10b33e9"></script>
 
   <!-- Orden de carga: config → util → api → auth → store → recap → view → controller -->
   <!-- ?v=__BUILD__ lo estampa scripts/stamp-sw.js (hook pre-commit), sincronizado con CACHE_VERSION.
        En iOS WKWebView el HTML recarga fresco pero el .js puede servirse del HTTP cache si la URL no
        cambia; el ?v= fuerza una URL distinta por build → cada deploy trae el código nuevo. -->
-  <script src="js/config.js?v=20261228-085451-41ea5ae"></script>
-  <script src="js/util.js?v=20261228-085451-41ea5ae"></script>
-  <script src="js/emojis.js?v=20261228-085451-41ea5ae"></script>
-  <script src="js/api.js?v=20261228-085451-41ea5ae"></script>
-  <script src="js/auth.js?v=20261228-085451-41ea5ae"></script>
-  <script src="js/store.js?v=20261228-085451-41ea5ae"></script>
-  <script src="js/avisos.js?v=20261228-085451-41ea5ae"></script>
-  <script src="js/recap.js?v=20261228-085451-41ea5ae"></script>
-  <script src="js/reloj-puente.js?v=20261228-085451-41ea5ae"></script>
-  <script src="js/view.js?v=20261228-085451-41ea5ae"></script>
-  <script src="js/controller.js?v=20261228-085451-41ea5ae"></script>
+  <script src="js/config.js?v=20261228-090608-10b33e9"></script>
+  <script src="js/util.js?v=20261228-090608-10b33e9"></script>
+  <script src="js/emojis.js?v=20261228-090608-10b33e9"></script>
+  <script src="js/api.js?v=20261228-090608-10b33e9"></script>
+  <script src="js/auth.js?v=20261228-090608-10b33e9"></script>
+  <script src="js/store.js?v=20261228-090608-10b33e9"></script>
+  <script src="js/avisos.js?v=20261228-090608-10b33e9"></script>
+  <script src="js/recap.js?v=20261228-090608-10b33e9"></script>
+  <script src="js/reloj-puente.js?v=20261228-090608-10b33e9"></script>
+  <script src="js/view.js?v=20261228-090608-10b33e9"></script>
+  <script src="js/controller.js?v=20261228-090608-10b33e9"></script>
 
   <!-- PWA + propagación de versión (modelo de Otrofestiv) — fuerza la versión nueva en iOS SIN
        depender solo del SW (WKWebView lo termina entre sesiones, su controllerchange es flaky).

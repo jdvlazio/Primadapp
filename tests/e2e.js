@@ -380,8 +380,8 @@ check('Balance: "Ganancia y reparto" plegada en una línea, con el monto a la vi
   q('.bal-gan').getAttribute('aria-expanded') === 'false' && q('.bal-gan-v').textContent === window.Util.peso(Store.select.ganancia(prm()))
   && !/<span>Margen<\/span>/.test(q('#screen').innerHTML));
 click('[data-act="toggle-ganancia"]');
-check('Ganancia y reparto: se despliega con Margen y la nota "Cuenta en curso"',
-  /<span>Margen<\/span>/.test(q('#screen').innerHTML) && /Cuenta en curso/.test(q('.bal-gan-det').textContent));
+check('Ganancia y reparto: se despliega con Margen y sin notas',
+  /<span>Margen<\/span>/.test(q('#screen').innerHTML) && !q('.bal-gan-det .bal-note'));
 // LOTE B · CERRAR DESDE EL DETALLE CON DEUDA (auditoría de producto, sep 2026). Antes el único cerrar del
 // detalle era el banner verde "Todos pagaron", que exige saldoPendiente 0 → con deuda había que volver al
 // home. El caso real es el contrario (fiesta terminada, falta plata) e INV#4 lo permite: cerrar congela la
@@ -440,7 +440,7 @@ const cuerpo = q('#screen').innerHTML;
 // COBRO PRIMERO (dic 2026): titular = Por cobrar $7.000 · cuántos pagaron · llave · una fila por persona.
 check('Cobro: titular "Por cobrar" $7.000 en ámbar + "0 de 1 ya pagaron"',
   q('.bal-hero .bal-amount.por-cobrar').textContent === '$7.000' && /0 de 1 ya pagaron/.test(q('.bal-hero').textContent));
-check('Cobro: llave Bre-B del anfitrión (hay deuda)', /class="bal-breb">Bre-B <span class="breb-val">ana@bre-b<\/span>/.test(cuerpo));
+check('Cobro: llave Bre-B del anfitrión (hay deuda)', /class="bal-breb">Bre-B <span class="breb-val">ana@bre-b<\/span>/.test(cuerpo) && q('.bal-breb .copiar').dataset.llave === 'ana@bre-b');
 check('Balance: el cobro va ANTES que la ganancia', cuerpo.indexOf('bal-lista') < cuerpo.indexOf('bal-gan'));
 check('Recibo plegado: no hay desglose hasta tocar el nombre', !q('.bal-desglose'));
 click(`[data-act="toggle-recibo"][data-pid="${beto.id}"]`);
@@ -450,7 +450,7 @@ click(`[data-act="toggle-recibo"][data-pid="${beto.id}"]`);
 check('Tocarlo de nuevo lo cierra', !q('.bal-desglose'));
 // REPARTO: a QUIÉNES. El Anfitrión (Ana) aparece marcado; el monto se dice una vez, no por fila.
 check('Ganancia y reparto: resumen "1 ahorrador · $X c/u" y Ana marcada Anfitrión',
-  q('.bal-gan-sub').textContent === window.Util.peso(Store.select.parteIgual(prm())) + ' cada uno'
+  q('.bal-gan-det .bal-label').textContent === 'Reciben ' + window.Util.peso(Store.select.parteIgual(prm())) + ' cada uno' && (cuerpo.match(/cada uno/g) || []).length === 1
   && q('.bal-rep-list').textContent.split(',')[0] === ana.nombre && q('.bal-rep-list').children.length === 1);
 check('Composición: Cover · Margen · Reembolso a Ana $5.000 atenuado (.bal-row.dim)',
   /<span>Cover<\/span>/.test(cuerpo) && /<span>Margen<\/span>/.test(cuerpo)
@@ -459,8 +459,7 @@ check('Composición: Cover · Margen · Reembolso a Ana $5.000 atenuado (.bal-ro
 check('Resumen sin "Ganancia" repetida, sin "Recaudo teórico/de terceros/del principal"',
   !/<span>Ganancia<\/span>/.test(cuerpo) && !/Recaudo teórico/.test(cuerpo)
   && !/de terceros/.test(cuerpo) && !/del principal/.test(cuerpo) && !/Recuperás/.test(cuerpo));
-check('Balance: la nota "Cuenta en curso" aparece UNA sola vez (la del héroe) y ya no dice "provisional"',
-  (cuerpo.match(/Cuenta en curso/g) || []).length === 1 && !/provisional/i.test(cuerpo));
+check('Balance: ni "Cuenta en curso" ni "provisional"', !/Cuenta en curso|provisional/i.test(cuerpo));
 cerrarBalance();   // volver a operar (no contaminar tests siguientes)
 cerrarBalance();
 

@@ -612,7 +612,8 @@
   // paga se autosirve y marca su propio pago). Sin comprobante en la app (se comparte por fuera).
   const copiarMonto = n => `<button class="copiar" data-act="copiar-monto" data-monto="${e(String(Math.round(n)))}" aria-label="Copiar el monto">${icon('copy')}</button>`;   // solo el número: así lo recibe el banco
   // La llave, sin caja: el dato y su ícono de copiar, igual que el monto.
-  const llaveFila = ll => `<div class="pagar-llave"><span class="pagar-llave-val breb-val">${e(ll)}</span><button class="copiar" data-act="copiar-llave" data-llave="${e(ll)}" aria-label="Copiar la llave">${icon('copy')}</button></div>`;
+  const copiarLlave = ll => `<button class="copiar" data-act="copiar-llave" data-llave="${e(ll)}" aria-label="Copiar la llave">${icon('copy')}</button>`;
+  const llaveFila = ll => `<div class="pagar-llave"><span class="pagar-llave-val breb-val">${e(ll)}</span>${copiarLlave(ll)}</div>`;
   function pagarSheet(state, ui) {
     const p = S().activePrimada();
     const a = p && (p.asistencias || []).find(x => x.personaId === (ui && ui.pagarPid));
@@ -643,7 +644,8 @@
   }
   // Va ARRIBA de la lista: con 16 personas, al pie quedaba a dos pantallas de distancia en plena fiesta.
   function rondaLink(p) {
-    const ronda = p.estado !== 'cerrada' && p.asistencias.length > 1 && p.productos.length;
+    if (p.estado === 'cerrada') return '';   // cerrada no se apunta ni se deshace nada
+    const ronda = p.asistencias.length > 1 && p.productos.length;
     const ult = (p.consumos || []).length;   // ocupa su sitio desde antes: que aparezca no mueve nada
     if (!ronda && !ult) return '';
     return `<div class="asis-ronda">${ronda ? `<button class="add-link" data-act="open-ronda">${icon('users')}Apuntar una ronda</button>` : '<span></span>'}
@@ -848,9 +850,8 @@
   // Antes del día la fila no se abre: no hay nada que apuntar ni que pagar (un "+" sin querer la volvía una fiesta en curso).
   // Lo normal (ahorrador) no se dice: solo quién es el anfitrión y quién va de invitado.
   function asistenteQuieto(a) {
-    const sub = (a.estadoEnEseMomento === 'invitado' ? rolTag('invitado') : '') + (a.rol === 'principal' ? '<span class="dot prin"></span><span class="rol-tag">Anfitrión</span>' : '');
-    return `<div class="asis"><div class="asis-fila"><span class="asis-fila-stack"><span class="asis-fila-id"><b>${e(nombrePersona(a.personaId))}</b></span>
-      ${sub ? `<span class="asis-sub">${sub}</span>` : ''}</span></div></div>`;
+    const sub = [a.estadoEnEseMomento === 'invitado' && 'Invitado', a.rol === 'principal' && 'Anfitrión'].filter(Boolean).join(' · ');
+    return `<div class="asis"><div class="asis-fila"><span class="asis-fila-stack"><span class="asis-fila-id"><b>${e(nombrePersona(a.personaId))}</b>${sub ? `<span class="cfg-s">${sub}</span>` : ''}</span></span></div></div>`;
   }
   // La llave se pide ANTES de la fiesta, solo a quien va a recibir los pagos y solo si no la tiene (Juan, 26 dic 2026).
   const faltaMiLlave = (p, ui) => p.estado === 'abierta' && !!yoId(ui) && p.organizadorPrincipalId === yoId(ui) && !llaveDe(p);
@@ -1398,7 +1399,7 @@
     const pagadas = paga && !filas.length ? S().pagadasDe(pid) : [];
     if (pagadas.length) return `<div class="sheet full">${head(yoId(ui) === pid ? 'Tu cuenta' : e(per.nombre))}<div class="sheet-body"><div class="cuenta-ok">${icon('check')}${state.primadas.some(p => p.estado === 'abierta' && !S().porVenir(p) && p.asistencias.some(a => a.personaId === pid && S().saldoDe(p, a) > 0)) ? 'No tenés pagos pendientes de primadas anteriores' : 'Todo pagado'}</div>
       ${pagadas.map(({ primada: p, asistencia: a, total }) => { const ab = ui.cuentaAbierta === p.id; return `<button class="cuenta-ya" data-act="cuenta-detalle" data-id="${e(p.id)}" aria-expanded="${ab}">
-        <span class="cuenta-ya-id"><b>${e(enLista(p))}</b><span class="muted small">${e(p.fecha ? Util.diaMes(p.fecha) : Util.monthName(p.mesContable))}</span></span><b class="cuenta-ya-n">${$peso(total)}</b>${icon(ab ? 'chevron-down' : 'chevron-right', 'sm')}</button>${ab ? desgloseHTML(p, a, 'bal-row', 'pagar-desglose') : ''}`; }).join('')}</div></div>`;
+        <span class="cuenta-ya-id"><b>${e(enLista(p))}</b> <span class="cfg-s">${e(p.fecha ? Util.diaMes(p.fecha) : Util.monthName(p.mesContable))}</span></span><span class="cuenta-ya-n">${$peso(total)}</span>${icon(ab ? 'chevron-down' : 'chevron-right', 'sm')}</button>${ab ? desgloseHTML(p, a, 'bal-row', 'pagar-desglose') : ''}`; }).join('')}</div></div>`;
     if (!filas.length) return `<div class="sheet">${head(yoId(ui) === pid ? 'Tu cuenta' : paga ? e(per.nombre) : 'Cuenta de ' + e(per.nombre))}<div class="sheet-body"><div class="cuenta-ok">${icon('check')}${paga ? 'No tenés pagos pendientes de primadas anteriores' : 'Todo cobrado'}</div></div></div>`;
     const total = filas.reduce((t, x) => t + x.saldo, 0);
     const pagoCirc = (p, saldo) => `<button class="asis-pay cuenta-pay${saldo ? '' : ' on'}" data-act="cuenta-pagado" data-pid="${e(pid)}" data-id="${e(p.id)}" data-estado="${saldo ? 'debe' : 'ya'}" aria-pressed="${saldo ? 'false' : 'true'}"><span>Ya pagó</span><span class="circ">${saldo ? '' : icon('check', 'sm')}</span></button>`;
@@ -1588,7 +1589,7 @@
       // Al cobrar al último la llave deja de verse, pero su alto se RESERVA: si no, la lista subía y el dedo quedaba
       // sobre otra persona (pasaba en la cerrada, sin scroll para compensar).
       const breBLine = (breB && (debe || hueco))
-        ? `<div class="bal-breb${debe ? '' : ' hueco'}"${debe ? '' : ' aria-hidden="true"'}>Bre-B <span class="breb-val">${e(breB)}</span></div>` : '';
+        ? `<div class="bal-breb${debe ? '' : ' hueco'}"${debe ? '' : ' aria-hidden="true"'}>Bre-B <span class="breb-val">${e(breB)}</span>${copiarLlave(breB)}</div>` : '';
       // Dos controles por fila, sin anidar: el NOMBRE abre el recibo; el CÍRCULO marca el pago. El anfitrión está
       // auto-saldado → columna vacía, para que los montos no se descuadren.
       const lista = filas.map(({ a, total, anf }) => {
@@ -1623,11 +1624,8 @@
     const sel = S();
     const ahorr = sel.asistenciasAhorradoras(p);
     const pi = sel.parteIgual(p), sob = sel.sobranteFondo(p);
-    const cerrada = p.estado === 'cerrada', prinId = p.organizadorPrincipalId;
+    const prinId = p.organizadorPrincipalId, fin = terminada(p, ui, inf);   // terminada: cuánto recibe cada uno ya lo dice el titular
     const abierto = gananciaAbierta(p, ui, inf);
-    const sub = ahorr.length
-      ? `${$peso(pi)} cada uno`   // cuántos y quiénes: al abrir la fila
-      : 'Sin ahorradores aún';
     let det = '';
     if (abierto) {
       // A quiénes se distribuye: solo nombres (el monto ya está en la línea). Anfitrión primero, luego por nombre.
@@ -1635,20 +1633,19 @@
         (sel.esPrincipal(p, b) ? 1 : 0) - (sel.esPrincipal(p, a) ? 1 : 0)
         || nombrePersona(a.personaId).localeCompare(nombrePersona(b.personaId)))
         .map((a, i, t) => `<span>${e(nombrePersona(a.personaId))}${i < t.length - 1 ? ',' : ''}</span>`).join(' ');   // seguidos; un nombre nunca se parte
-      det = `<div class="bal-gan-det${terminada(p, ui, inf) ? ' al-ras' : ''}">
-          ${cerrada ? '' : '<div class="bal-note">Cuenta en curso: cambia mientras se apunta.</div>'}
+      det = `<div class="bal-gan-det${fin ? ' al-ras' : ''}">
           <div class="bal-group">
             <div class="bal-row"><span>Cover</span><b>${$peso(sel.coverCobrado(p))}</b></div>
             <div class="bal-row"><span>Margen</span><b>${$peso(sel.margenTotal(p))}</b></div>
             ${!inf.incompleta ? `<div class="bal-row"><span>Reembolso a ${e(nombrePersona(prinId))}</span><b>${$peso(sel.costoNetoTotal(p))}</b></div>` : ''}
             ${sob > 0 ? `<div class="bal-row"><span>Sobrante al fondo</span><b>${$peso(sob)}</b></div>` : ''}
           </div>
-          ${nombres ? `<div class="bal-label">Reciben</div><div class="bal-rep-list">${nombres}</div>` : ''}
+          ${nombres ? `<div class="bal-label">Reciben${fin ? '' : ` ${$peso(pi)} cada uno`}</div><div class="bal-rep-list">${nombres}</div>` : fin ? '' : '<div class="bal-label">Sin ahorradores aún</div>'}
         </div>`;
     }
-    if (terminada(p, ui, inf)) return lineaPlegada('toggle-ganancia', abierto, 'Reparto') + det;
+    if (fin) return lineaPlegada('toggle-ganancia', abierto, 'Reparto') + det;
     return `<button class="bal-gan" data-act="toggle-ganancia" aria-expanded="${abierto ? 'true' : 'false'}">
-        <span class="bal-gan-id"><span class="bal-gan-t">Ganancia y reparto</span><span class="bal-gan-sub">${sub}</span></span>
+        <span class="bal-gan-id"><span class="bal-gan-t">Ganancia y reparto</span></span>
         <b class="bal-gan-v">${$peso(sel.ganancia(p))}</b><span class="acc-caret${abierto ? ' open' : ''}">${icon('chevron-down')}</span></button>${det}`;
   }
 

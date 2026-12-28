@@ -509,14 +509,13 @@ la topbar del detalle → el panel **no repite cabecera**.
 1. **TITULAR** `.bal-hero`: "Por cobrar" + `.bal-amount.por-cobrar` (ámbar) + `.bal-note` "5 de 15 ya pagaron"; sin deuda,
    `.bal-cobro-ok` "Todo cobrado" (teal).
 2. **Enviar cuenta** (`.cobro-cta`): dentro del panel cuando está abierto, bajo el chip cuando está plegado. Siempre UNO.
-3. **Llave Bre-B** (`.bal-breb`), visible solo con deuda y llave cargada; sin deuda su alto queda reservado (`.hueco`) para que la
+3. **Llave Bre-B** (`.bal-breb`), en un renglón con su ícono de copiar, visible solo con deuda y llave cargada; sin deuda su alto queda reservado (`.hueco`) para que la
    lista no suba al marcar el último pago.
 4. **Una fila por persona** (`.bal-lista > .bal-persona > .bal-linea`): nombre + monto (`toggle-recibo` abre SU recibo
    `.bal-desglose`) y, a la derecha, el check de pago (`toggle-pagado`; el anfitrión reserva la columna vacía). Son **dos blancos
    distintos**: mirar nunca marca un pago. Orden por total descendente, **estable**.
-5. **Ganancia y reparto** (`.bal-gan`, `toggle-ganancia`): una línea plegada con el total en teal y "$X cada uno" (cuántos y quiénes, al abrir; 27 dic 2026). Al abrir:
-   nota, Cover · Margen · Reembolso (atenuado) · Sobrante, y los nombres que reciben (anfitrión marcado, el monto una sola
-   vez). Se abre sola únicamente en la **cerrada sin deuda**: ahí el cobro terminó y toca repartir.
+5. **Ganancia y reparto** (`.bal-gan`, `toggle-ganancia`): una línea plegada, solo con el total en teal. Al abrir:
+   Cover · Margen · Reembolso · Sobrante (cifras suaves: manda la ganancia) y "Reciben $X cada uno" sobre los nombres (28 dic 2026). Se abre sola únicamente en la **cerrada sin deuda**: ahí el cobro terminó y toca repartir.
 
 **Primada terminada** (`View.terminada`: cerrada y cobrada; dic 2026): el resultado primero. Ganancia a 48px en teal (`.bal-amount.entregado`), "7 ahorradores · $X cada
 uno", "Entregar al Tesorero" sin repetir la cifra, y dos líneas plegadas de un renglón: **Pagos** (`toggle-pagos`, "Todos pagaron" a la derecha) y **Reparto**. Si el Balance se abrió con deuda, la lista se queda
@@ -534,7 +533,7 @@ Los productos van en el orden del catálogo. Los `:hover` de chips viven bajo `@
 hover se queda pegado y un chip sin marcar parecía marcado.
 Arriba, si ya hubo una en esa primada, **"Otra igual"** (`.ronda-otra`: `.btn.ghost` con los nombres debajo) marca lo mismo sin apuntarlo.
 
-**Lo último** (`open-ultimo` → `ultimoSheet`, a la derecha del mismo renglón): cada consumo en UN renglón de 48px: nombre y emoji (único por primada; sin emoji, el nombre del producto), la hora a la derecha y "por vos" si lo apuntaste vos (el admin ve debajo quién fue), y la flecha de deshacer (`undo-2`, teal, 22px, toque de 44) en su
+**Lo último** (`open-ultimo` → `ultimoSheet`, a la derecha del mismo renglón; con la cuenta cerrada no sale: no hay nada que deshacer): cada consumo en UN renglón de 48px: nombre y emoji (único por primada; sin emoji, el nombre del producto), la hora a la derecha y "por vos" si lo apuntaste vos (el admin ve debajo quién fue), y la flecha de deshacer (`undo-2`, teal, 22px, toque de 44) en su
 fila. La lista queda fija mientras se ve: lo deshecho se tacha y ofrece "Rehacer"; lo que llega de otro celular se ofrece arriba ("Ver 2 nuevos").
 
 ### 2.11.3 · La próxima y Tus ganancias (✅ CANÓNICO · dic 2026)

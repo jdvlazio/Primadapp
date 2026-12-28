@@ -387,3 +387,19 @@ test('N48 — Un renglón por primada y por consumo, y la cuenta de otro igual d
   expect(await lee({ view: 'home', overlay: 'cuenta', cuentaPid: pid, cuentaLink: null, cuentaFijo: null })).toEqual(await lee({ view: 'detalle', overlay: 'pagar', pagarPid: pid }));
   expect(await ev(page, () => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test('N49 — La llave se copia desde el Balance sin marcar a nadie, cobrar al último no mueve la lista, y cerrada no ofrece "Lo último"', async ({ page }) => {
+  await abrirApp(page); const { p } = await sembrar(page); const w = () => page.waitForTimeout(450);
+  const ver = ui => ev(page, ui => { Object.assign(window.Controller._ui, ui); window.View.render(window.Store.select.state(), window.Controller._ui); }, ui);
+  await ev(page, p => { const A = window.Store.actions, x = window.Store.select.state().primadas.find(q => q.id === p); A.setFecha(p, new Date(Date.now() - 40 * 864e5).toISOString().slice(0, 10)); A.seleccionarPrimada(p); x.pago.breB = '@prueba'; }, p);
+  await ver({ view: 'detalle', overlay: null, asisOpen: true, balanceOpen: true }); await w();
+  await expect(page.locator('[data-act="open-ultimo"]')).toHaveCount(1);
+  const pagos = () => page.locator('.bal-pay[data-estado="ya"]').count(), antes = await pagos();
+  const c = page.locator('.bal-breb .copiar'); await c.scrollIntoViewIfNeeded(); const caja = await c.boundingBox(); expect(Math.min(caja.width, caja.height)).toBeGreaterThanOrEqual(44);
+  await c.click(); await expect(page.locator('.toast')).toContainText('lave'); expect(await pagos()).toBe(antes);
+  const alto = await page.locator('.bal-breb').evaluate(x => x.getBoundingClientRect().height);
+  await ver({ pagoReciente: true }); await ev(page, p => { const x = window.Store.select.state().primadas.find(q => q.id === p); x.asistencias.forEach(a => { a.pagado = true; }); }, p); await ver({});
+  await expect(page.locator('.bal-breb.hueco')).toHaveCount(1); expect(await page.locator('.bal-breb').evaluate(x => x.getBoundingClientRect().height)).toBe(alto);
+  await ev(page, p => window.Store.actions.cerrarPrimada(p), p); await ver({ asisOpen: true }); await expect(page.locator('[data-act="open-ultimo"], .asis-ronda')).toHaveCount(0);
+  expect(await ev(page, () => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

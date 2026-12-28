@@ -779,7 +779,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   Balance, visible con el panel colapsado**, con el texto según el momento: con deuda —abierta **o cerrada**, porque cerrar no cobra— **"Enviar cuenta de cobro"** (sin el monto: el chip de encima ya lo dice), abierta sin deuda **"Compartir cuenta"**, cerrada y cobrada **"Compartir acta"**. "Cerrar/Reabrir la cuenta" queda
   **solo al pie del panel**, separado por aire (`.cerrar-zona`), en una línea sin caja; qué hace lo dice la pregunta al tocarla (28 dic 2026). En la imagen, la
   nota de una abierta pasó de "Provisional — se confirma al cerrar" (se leía "todavía no paguen") a **"Cuenta al
-  sáb 25 oct · 9:40 p. m."** (y en la app, el héroe dice **"Cuenta en curso · se puede cobrar ya"**) (`cuentaAhora()`, el momento en que se genera). No vuelve a la topbar: ahí se
+  sáb 25 oct · 9:40 p. m."** (`cuentaAhora()`, el momento en que se genera). No vuelve a la topbar: ahí se
   tocaba sin querer mientras se operaba.
 - **LA LLAVE SE PIDE ANTES DE ENVIAR LA CUENTA (oct 2026).** Si alguien debe y el anfitrión **no tiene llave
   Bre-B** (ni en la primada ni en su ficha, `View.llaveDe`), tocar "Enviar cuenta de cobro" abre primero la hoja
