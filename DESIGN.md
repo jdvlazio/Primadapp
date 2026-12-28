@@ -353,7 +353,7 @@ Se abre tocando el **nombre** de la primada en la topbar del detalle (`open-conf
 **Regla: la primera pantalla INFORMA; se cambia un toque adentro.** Nada destructivo en la lista.
 - `configLista`: filas `.cfg-fila` (`config-sub`): **Nombre y fecha · Anfitrión · Productos** · **Cover de ese mes** (solo mes
   pasado) · **Asistentes** ('6 ahorradores · 6 invitados'), cada una con su valor actual. Cinco líneas: los nombres NO van acá (27 dic 2026).
-- `configAsistentes`: **Ahorradores** e **Invitados** con `Cover $X` una vez por grupo y una fila por persona (`config-persona`);
+- `configAsistentes`: **Ahorradores** e **Invitados** con `Cover $X` una vez por grupo y un botón por persona (`.wz-gente`, `config-persona`; cerrada, texto);
   solo la excepción lleva marca (`Anfitrión`, `sin cover`). "Atrás" desde una persona, Agregar o Exonerar vuelve a esta lista.
 - **Volver va en el título** (27 dic 2026): `.back-link` es solo la flecha, 44px, a la izquierda del título de la hoja (`volverBtn`); nunca un renglón propio. Igual en Perfil.
 - **Productos:** la flecha a la derecha, como toda lista. Los campos de uno nuevo salen con "Otro producto" o al tocar uno ya vendido (`ui.prodNuevo`).
@@ -361,7 +361,7 @@ Se abre tocando el **nombre** de la primada en la topbar del detalle (`open-conf
 - Adentro, UNA tarea: `configNombre` (nombre, mes, día) · `configAnfitrion` (elegir; vuelve sola a la
   lista) · Productos · `configCover` · `configPersona` (estado en esta primada + quitar). El **anfitrión no se quita**:
   primero se elige otro, y la pantalla lo dice.
-- Al pie de Asistentes: `+ Agregar asistente` · `+ Exonerar cover`. **Cerrada**: anfitrión y personas son filas sin toque.
+- Al pie de Asistentes: `+ Agregar asistente` · `+ Exonerar cover`. **Cerrada**: el anfitrión es una fila sin toque y las personas, texto.
 
 **PRODUCTOS — CLON del componente de Personas (§2.9), SIN cambios.** Las filas de producto usan EXACTAMENTE
 las mismas clases que la fila de Personas — mismo componente acordeón.
@@ -390,7 +390,7 @@ solo **dónde** se editan (rol → creación; exoneración → Agregar; identida
 del tipo "Activados · Apagar".** Subtítulo "La Primada" (`.pf-s`) con Personas y Cover, solo para quien puede editarlos. "Cerrar sesión" en teal; al pie, a 13px y atenuado, Privacidad y Borrar
 mi cuenta. Lo que tiene detalle (Llave, Personas, Cover) ocupa la hoja con "‹ Perfil" arriba. Sin líneas divisorias. Las iniciales del botón van a 15px en teal; sin nombre elegido, una silueta.
 
-**Reabrir / Eliminar una primada** ya no viven en un calendario: Reabrir está al pie del Balance y Eliminar en Configurar › Nombre, fecha y lugar
+**Reabrir / Eliminar una primada** ya no viven en un calendario: Reabrir está al pie del Balance y Eliminar en Configurar › Nombre y fecha
 (`rowMenuBtn` → `primadaMenuSheet`, §2.11) — Reabrir (si cerrada) / Eliminar (confirmación).
 
 ### 2.9 · Directorio Personas — LISTA COMPACTA + editar ENFOCADO (✅ CANÓNICO)
@@ -420,7 +420,7 @@ sumar varios. **Agregar es UN solo gesto** — la cortesía NO se decide aquí.
 
 > **Cortesía (exonerar cover) = "+ Exonerar cover"** (pie de Configurar › Asistentes, junto a "+ Agregar"):
 > abre `exonerarSheet` con los asistentes que **pagan** cover, en los botones de nombres (`.wz-gente`); marcado = no paga.
-> En la lista de Configurar, **solo el exonerado** lleva un tag tenue `sin cover` (muestra la excepción, no la regla).
+> En la lista de Configurar, **solo el exonerado** sale en la línea "Sin cover: X" (muestra la excepción, no la regla).
 > Ya NO se decide al agregar (era confuso) ni hay toggle por fila.
 
 ### 2.11 · HOME — lista de primadas (pantalla de inicio) (✅ CANÓNICO)
@@ -532,7 +532,7 @@ Los productos van en el orden del catálogo. Los `:hover` de chips viven bajo `@
 hover se queda pegado y un chip sin marcar parecía marcado.
 Arriba, si ya hubo una en esa primada, **"Otra igual"** (`.ronda-otra`: `.btn.ghost` con los nombres debajo) marca lo mismo sin apuntarlo.
 
-**Lo último** (`open-ultimo` → `ultimoSheet`, a la derecha del mismo renglón): cada consumo en dos renglones (quién · qué y hora, con "Vos" si lo apuntaste vos; el admin ve quién fue) y **Deshacer** en su
+**Lo último** (`open-ultimo` → `ultimoSheet`, a la derecha del mismo renglón): cada consumo en dos renglones (quién · qué y hora, con "Vos" si lo apuntaste vos; el admin ve quién fue) y la flecha de deshacer (`undo-2`, teal, 22px, toque de 44) en su
 fila. La lista queda fija mientras se ve: lo deshecho se tacha y ofrece "Rehacer"; lo que llega de otro celular se ofrece arriba ("Ver 2 nuevos").
 
 ### 2.11.3 · La próxima y Tus ganancias (✅ CANÓNICO · dic 2026)

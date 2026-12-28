@@ -421,7 +421,7 @@ eq('Ganancia baja al margen puro (2.000)', Store.select.ganancia(prm()), 2000);
 click('[data-act="close-overlay"]');   // cierra la hoja → vuelve al detalle
 // "Muestra la excepción": en Configurar SOLO el exonerado lleva un tag tenue "sin cover".
 abrirConfig('asistentes');
-check('Configurar: solo el exonerado muestra "sin cover" (tag tenue)', /class="sin-cover"/.test(q('#overlay').innerHTML));
+check('Configurar: los exonerados, en una línea "Sin cover"', qa('#overlay .sin-cover').length === 1 && q('#overlay .sin-cover').textContent === 'Sin cover: Beto');
 click('[data-act="close-overlay"]');
 
 /* ---------- 7. Balance = RESUMEN EJECUTIVO: héroe Ganancia + KPI parte igual + composición + cobro ---------- */
@@ -496,8 +496,8 @@ check('Enviar cuenta: con deuda dice "Enviar cuenta de cobro" (sin repetir el mo
     check('Con llave cargada: enviar NO pide nada', q('#overlay').hidden);
   }
 }
-check('Cerrar la cuenta: separado y explicado (.cerrar-zona con su frase)',
-  !!q('.balance-panel .cerrar-zona .cerrar-hint') && /^Congela los consumos\. Los pagos se siguen marcando\./.test(q('.cerrar-zona').textContent));
+check('Cerrar la cuenta: una línea al pie; qué hace lo dice la pregunta',
+  q('.balance-panel .cerrar-zona').textContent.trim() === 'Cerrar la cuenta');
 check('Informe ABIERTA: la nota dice "Cuenta al …" (ya no "Provisional")',
   /informe-nota">Corte: /.test(window.View.informeTemplateHTML(prm())) && !/Provisional/.test(window.View.informeTemplateHTML(prm())));
 check('Trigger ya NO está en la topbar', !q('#topbar [data-act="compartir-informe"]'));

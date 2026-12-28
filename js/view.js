@@ -305,7 +305,9 @@
     'chevron-left':'<path d="m15 18-6-6 6-6"/>',
     'chevron-right':'<path d="m9 18 6-6-6-6"/>',
     'more-vertical':'<circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/>',
-    'rotate-ccw': '<path d="M3 2v6h6"/><path d="M3 8a9 9 0 1 0 2.6-5.6L3 8"/>',
+    'rotate-ccw': '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+    'undo-2': '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+    'redo-2': '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
     'eye':        '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
     'edit':       '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
     'piggy-bank': '<path d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2V5z"/><path d="M2 9v1c0 1.1.9 2 2 2h1"/><path d="M16 11h.01"/>',
@@ -364,7 +366,7 @@
     return sub === 'nombre' ? configNombre(p, ui) : sub === 'anfitrion' ? configAnfitrion(p)
       : sub === 'productos' ? productosConfig(p, ui) : sub === 'cover' ? configCover(p) : sub === 'asistentes' ? configAsistentes(p) : configPersona(p, asisDe(p, ui.configPid));
   }
-  const tituloNombre = p => S().sirveLugar(p) ? 'Nombre, fecha y lugar' : 'Nombre y fecha';
+  const tituloNombre = p => S().sirveLugar(p) ? 'Fecha y lugar' : 'Nombre y fecha';
   function configLista(p) {
     const cerrada = p.estado === 'cerrada', incompleta = S().primadaIncompleta(p);
     const cuando = p.fecha ? Util.diaMes(p.fecha) + ' ' + String(p.fecha).slice(0, 4) : Util.monthYear(p.mesContable);
@@ -385,20 +387,20 @@
       </div>`;
   }
   // Quiénes son: agrupados por su estado de entonces, con el cover una vez por grupo. Agregar y exonerar viven acá.
+  const enFrase = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' y ' + l[l.length - 1];
   function configAsistentes(p) {
     const cerrada = p.estado === 'cerrada';
     const grupo = (estado, titulo) => {
       const g = p.asistencias.filter(a => a.estadoEnEseMomento === estado).sort(porNombre);
       if (!g.length) return '';
       const cover = S().coverDe(p, { estadoEnEseMomento: estado, rol: 'asistente', coverExonerado: false });
-      const filas = g.map(a => {
-        // Muestra la EXCEPCIÓN, no la regla: el cover va una vez en el encabezado; solo el exonerado lleva tag.
-        const exo = a.coverExonerado && a.rol === 'asistente' && cover > 0;
-        const cont = `<span class="cfg-id"><span class="cfg-t">${e(nombrePersona(a.personaId))}</span></span>${exo ? '<span class="sin-cover">sin cover</span>' : ''}`;
-        return cerrada ? `<div class="cfg-fila" data-pid="${e(a.personaId)}">${cont}</div>`
-          : `<button class="cfg-fila" data-act="config-persona" data-pid="${e(a.personaId)}">${cont}${icon('chevron-right', 'sm')}</button>`;
-      }).join('');
-      return `<div class="grp-head"><span class="grp-titulo">${titulo} <span class="grp-n">${g.length}</span></span>${cover > 0 ? `<span class="grp-cover">Cover ${$peso(cover)}</span>` : ''}</div><div class="cfg-lista">${filas}</div>`;
+      // Muestra la EXCEPCIÓN, no la regla: el cover va una vez en el encabezado; los exonerados, en una línea al pie del grupo.
+      const exo = g.filter(a => a.coverExonerado && a.rol === 'asistente' && cover > 0).map(a => e(nombrePersona(a.personaId)));
+      const sinCover = exo.length ? `<div class="sin-cover">Sin cover: <b>${enFrase(exo)}</b></div>` : '';
+      // Cerrada no se toca nada: los nombres van como texto, no como botones.
+      const gente = cerrada ? `<div class="bal-rep-list">${g.map(a => e(nombrePersona(a.personaId))).join(', ')}</div>`
+        : `<div class="wz-chips wz-gente">${g.map(a => `<button class="chip" data-act="config-persona" data-pid="${e(a.personaId)}">${e(nombrePersona(a.personaId))}</button>`).join('')}</div>`;
+      return `<div class="grp-head"><span class="grp-titulo">${titulo} <span class="grp-n">${g.length}</span></span>${cover > 0 ? `<span class="grp-cover">Cover ${$peso(cover)}</span>` : ''}</div>${gente}${sinCover}`;
     };
     const personas = p.asistencias.length ? grupo('ahorrador', 'Ahorradores') + grupo('invitado', 'Invitados')
       : '<div class="empty-soft">Nadie todavía. Agregá a quien llegue.</div>';
@@ -419,7 +421,7 @@
           <input class="ti" type="time" data-ch="hora-primada" data-id="${e(p.id)}" value="${e(p.hora || '')}" aria-label="Hora de la primada"></label>
       <label class="fld cfg-dir"><span>Dirección</span>
         <textarea class="ti" rows="2" data-ch="dir-primada" data-id="${e(p.id)}" maxlength="200"${ui && ui.authEstado === 'out' ? ' readonly data-act="poner-cita"' : ''} autocomplete="off" autocapitalize="words" placeholder="${p.conLugar && ui && ui.authEstado === 'out' ? 'Entrá para verla' : 'Calle, número y apartamento'}" aria-label="Dirección">${e(S().direccionDe(p))}</textarea></label>
-      <div class="cfg-hint">La dirección la ven quienes entraron con su correo y quienes reciban el mensaje del grupo. Se borra al día siguiente.</div>` : ''}
+      <div class="cfg-hint">La ven quienes entraron y el grupo. Se borra al día siguiente.</div>` : ''}
       ${ui && ui.admin ? `<button class="menu-item danger cfg-quitar" data-act="borrar-primada" data-id="${e(p.id)}">${icon('trash-2')}Eliminar esta primada</button>` : ''}`;
   }
   // Cualquier asistente puede ser anfitrión, también un invitado: recibe los pagos, pero no entra al reparto.
@@ -668,10 +670,10 @@
       const prod = p.productos.find(x => x.id === f.productoId), va = p.asistencias.some(x => x.personaId === f.personaId);
       const de = map[f.apuntadoPor], quien = f.mio || (f.apuntadoPor && f.apuntadoPor === mio) ? 'Vos' : !de ? '' : S().persona(de) ? nombrePersona(de) : de;   // el admin ve quién; los demás, solo lo suyo
       const hora = f.createdAt ? Util.horaCorta(f.createdAt).replace(/^0/, '').replace(/\s/g, '\u00a0') : '';
-      const btn = cerrada || (!esta && !(prod && va)) ? '' : `<button class="add-link" data-act="${esta ? 'quitar-consumo' : 'rehacer-consumo'}" data-id="${e(f.id)}">${esta ? 'Deshacer' : 'Rehacer'}</button>`;
+      const btn = cerrada || (!esta && !(prod && va)) ? '' : `<button class="ult-btn" data-act="${esta ? 'quitar-consumo' : 'rehacer-consumo'}" data-id="${e(f.id)}" aria-label="${esta ? 'Deshacer' : 'Rehacer'}: ${e(prod ? prod.nombre : '')} de ${e(nombrePersona(f.personaId))}">${icon(esta ? 'undo-2' : 'redo-2')}</button>`;
       return `<div class="ult-fila${esta ? '' : ' no'}"><div class="ult-id"><b>${e(nombrePersona(f.personaId))}</b><span>${prod && conEmoji(prod) ? e(prod.emoji) + ' ' : ''}${e([prod ? prod.nombre : '—'].concat(va ? [hora, quien] : ['ya no está en la primada']).filter(Boolean).join(' · '))}</span></div>${btn}</div>`;
     };
-    const sub = faltan ? `<button class="add-link" data-act="open-ultimo">Ver ${faltan} ${faltan === 1 ? 'nuevo' : 'nuevos'}</button>` : `<span>${cerrada ? 'La cuenta está cerrada.' : 'Por si algo se apuntó dos veces.'}</span>`;
+    const sub = faltan ? `<button class="add-link" data-act="open-ultimo">Ver ${faltan} ${faltan === 1 ? 'nuevo' : 'nuevos'}</button>` : `<span>${cerrada ? 'La cuenta está cerrada.' : '¿Algo quedó dos veces? La flecha lo deshace.'}</span>`;
     return `<div class="sheet full">${head}<div class="sheet-body"><div class="ult-sub">${sub}</div>${filas.length ? filas.map(fila).join('') : '<div class="empty-soft">Nada apuntado todavía.</div>'}</div></div>`;
   }
 
@@ -1373,10 +1375,10 @@
   function yoSheet(state, ui) {
     const rec = ui && ui.recapTras, tom = (!rec && ui && ui.tomadas) || [];   // un nombre que ya tiene dueño no se ofrece
     const per = state.personas.filter(x => rec || (!x.oculta && !tom.includes(x.id))).sort((a, b) => a.nombre.localeCompare(b.nombre, (root.CONFIG || {}).locale, { sensitivity: 'base' }));
-    return `<div class="sheet full"><div class="sheet-head"><div class="sheet-title">¿Quién sos?</div>
+    return `<div class="sheet"><div class="sheet-head"><div class="sheet-title">¿Quién sos?</div>
         <button class="gear" data-act="close-overlay" aria-label="Cerrar">${icon('x')}</button></div>
       <div class="sheet-body"><div class="cfg-hint">${rec ? `Elegí tu nombre y mirá tu ${e(rec)}.` : 'Se elige una sola vez y queda con tu correo.'}</div>
-        <div class="cfg-lista">${per.map(x => `<button class="cfg-fila" data-act="set-yo" data-pid="${e(x.id)}"><span class="cfg-id"><span class="cfg-t">${e(x.nombre)}</span></span></button>`).join('')}</div>
+        <div class="wz-chips wz-gente yo-gente">${per.map(x => `<button class="chip" data-act="set-yo" data-pid="${e(x.id)}">${e(x.nombre)}</button>`).join('')}</div>
         <button class="add-link al-ras" data-act="${rec ? 'recap-general' : 'yo-saltar'}">No estoy en la lista</button>
       </div></div>`;
   }
@@ -1490,8 +1492,8 @@
     // Cerrar congela los consumos pero SIGUE aceptando pagos (INV#4), así que no hace falta que todos hayan
     // pagado. Se separa por AIRE (no por línea: DESIGN.md §1) y con una frase que dice qué hace.
     const cerrar = activa.estado === 'cerrada'
-      ? `<div class="cerrar-zona"><div class="cerrar-hint">Reabrir permite volver a apuntar consumos.</div><button class="cerrar-link" data-act="reabrir-primada" data-id="${e(activa.id)}">${icon('rotate-ccw')}Reabrir la cuenta</button></div>`
-      : `<div class="cerrar-zona"><div class="cerrar-hint">Congela los consumos. Los pagos se siguen marcando.</div><button class="cerrar-link" data-act="cerrar-primada" data-id="${e(activa.id)}">${icon('check')}Cerrar la cuenta</button></div>`;
+      ? `<div class="cerrar-zona"><button class="cerrar-link" data-act="reabrir-primada" data-id="${e(activa.id)}">${icon('rotate-ccw')}Reabrir la cuenta</button></div>`
+      : `<div class="cerrar-zona"><button class="cerrar-link" data-act="cerrar-primada" data-id="${e(activa.id)}">${icon('check')}Cerrar la cuenta</button></div>`;
     const panel = abierto ? `<div class="balance-panel">${balancePrimada(activa, ui, enviar)}${cerrar}</div>` : '';
     return `${primadaDetalle(activa, ui)}<div class="balance-dock">${chip}${abierto ? '' : enviar}${panel}</div>${pedirDia(activa)}`;
   }

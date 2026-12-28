@@ -284,7 +284,7 @@ El JS vive en módulos separados. **Respetar la separación es la regla #1.**
 - **PRIMADAS (`ui.view='primadas'`)**: todas, por año, con estadísticas y recap de cada año. Una primada abierta desde ahí vuelve ahí
   (`ui.desdePrimadas`; "atrás" también: `nivelUi`). Cada pantalla conserva su scroll.
   - **Topbar del home:** **"+" Nueva primada** (ÚNICO punto de creación → wizard) · **tus iniciales = Perfil** (sin entrar, lleva a entrar). Nada más arriba.
-  - **Sin "···" en las filas (Juan, 27 dic 2026):** Reabrir vive al pie del Balance; **Eliminar**, en Configurar › Nombre, fecha y lugar (solo admins, con confirmación). ⚠️ Nada que borre en la lista ni en la primera pantalla.
+  - **Sin "···" en las filas (Juan, 27 dic 2026):** Reabrir vive al pie del Balance; **Eliminar**, en Configurar › Nombre y fecha ("Fecha y lugar" si no ha pasado; solo admins, con confirmación). ⚠️ Nada que borre en la lista ni en la primera pantalla.
   - **MOVIMIENTO (27 dic 2026; `deslizar`, `subirHoja`, `bajarHoja` en la Vista, `onTouchStart` en el controller):** las pantallas entran y salen de lado (300 ms), las hojas suben (280) y bajan (220), también con el dedo. El estado cambia
     ENSEGUIDA; lo que se mueve no recibe toques y lo que se va es una copia sin acciones. Con algo sin guardar la hoja se resiste. Web Animations: no deja `transform` puesto (rompería el nombre pegado). Quien pidió menos movimiento no ve nada. `tests/movimiento.spec.js`.
   - **Asistente:** se tocan nombres (`wz-org`): el primero recibe los pagos, los demás organizan con él. Título, barra y botones fijos; solo se deslizan los nombres. Los productos van en UNA línea cada uno
@@ -519,7 +519,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   página se dibuja en menos ancho, nunca menos de 320px. Mira la ventana (pantalla partida) y de lado vuelve a la normal. No tocar tamaños uno por uno ni usar `zoom`. No se ofrece en pantallas de menos de 350px ni en la app de Android (su WebView ignora ese ancho y
   ya sigue la letra del teléfono). La cuenta que se comparte y el recap no cambian.
 - **LO ÚLTIMO APUNTADO (26 dic 2026, `ultimoSheet`):** con celulares y relojes a la vez algo se apunta dos veces. Hoja con todos los consumos de la primada y
-  "Deshacer" en cada uno (`quitarConsumo`, por id: no el más reciente). **Reemplaza al ⓘ por persona**; no volver a ponerlo. Lista FIJA mientras se ve (`ui.ultFijo`).
+  una flecha teal para deshacer cada uno (`undo-2`; `redo-2` lo devuelve; `quitarConsumo`, por id: no el más reciente). **Reemplaza al ⓘ por persona**; no volver a ponerlo. Lista FIJA mientras se ve (`ui.ultFijo`).
 - **CONFIRMACIÓN IMPLÍCITA al apuntar:** `View.flashConsumo(pid, prodId)` — destello corto (`transform`, no
   toca layout) sobre la cifra que cambió y sobre el total de la persona. Apuntar **no avisaba NADA** (ni toast
   ni animación) y un consumo fantasma quedaba con aspecto de dato legítimo. Es **quirúrgico** (la Vista dibuja
@@ -690,7 +690,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   edita desde "+ Exonerar cover"** al pie de Configurar › Asistentes (junto a "+ Agregar asistente"): abre una hoja
   (`exonerarSheet`) con los asistentes que PAGAN cover, en los botones de nombres del Anfitrión (`.wz-gente`); tap = exonerar/cobrar (toggle, `toggle-exonerado`).
   **Ya NO se decide al agregar** (el doble botón "Agregar / Sin cover" era confuso) **ni hay toggle por fila** (metía
-  "Sin cover" en cada asistente). En la lista de Configurar, **solo el exonerado** lleva un tag tenue `sin cover`
+  "Sin cover" en cada asistente). En la lista de Configurar, **solo el exonerado** sale en la línea "Sin cover: X"
   ("muestra la excepción, no la regla").
 - **`aportadoPor`** por producto (default = principal) permite que un co-organizador frontee productos.
 - **Cover "fijo" = un único valor vigente** (ahorrador/invitado), **editable hacia adelante**; sugerido inicial
@@ -748,7 +748,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   al final, y tras el primer consumo ese botón deja de verse pero CONSERVA SU HUECO (quitarlo corría los productos bajo el dedo). La que viene nunca cae en Pasadas ni es molde de "Igual que".
 - **LA LLAVE ANTES DE LA PRIMADA (`llaveCard`, Juan, 26 dic 2026):** a quien recibe los pagos y no tiene llave se le pide en el detalle de la que viene y en la
   tarjeta grande. ⚠️ **El día se acuerda por WhatsApp:** no reproponer votar fechas en la app.
-- **HORA Y DIRECCIÓN (Juan, 26 dic 2026; `citaCard`, `citaHoy`).** Se ponen en Configurar › Nombre, fecha y lugar. La hora la ve cualquiera; **la dirección, solo quien entró**: es
+- **HORA Y DIRECCIÓN (Juan, 26 dic 2026; `citaCard`, `citaHoy`).** Se ponen en Configurar › Fecha y lugar. La hora la ve cualquiera; **la dirección, solo quien entró**: es
   la casa de alguien y cualquiera con el link lee `primadas`, por eso vive en `lugares` y la primada solo dice `conLugar`. No va al historial ni a las copias, y desde las 6 a. m. del día
   siguiente la base ya no la entrega y se borra. Sí viaja en "Preguntar en el grupo" y en "Agendar". "Agendar" (Google Calendar) no sale en iPhone: ahí no se puede llegar al Calendario. Cambiar el día NO la borra en el acto (al corregir la fecha se pasa por días vencidos).
   El mismo día, el título dice "Hoy, 7:30 p. m." (sin hora, "Hoy, sábado 19 de diciembre") y debajo solo va la dirección, o la línea para ponerla o para entrar a verla; sin nada de eso, ningún renglón.
@@ -777,7 +777,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   Balance** —colapsado por defecto en una abierta— y **junto a "Cerrar la cuenta"** con el mismo aspecto: nadie lo
   encontraba ni entendía que sirve antes de cerrar. Hoy es un **botón primario `.cobro-cta` bajo el chip de
   Balance, visible con el panel colapsado**, con el texto según el momento: con deuda —abierta **o cerrada**, porque cerrar no cobra— **"Enviar cuenta de cobro"** (sin el monto: el chip de encima ya lo dice), abierta sin deuda **"Compartir cuenta"**, cerrada y cobrada **"Compartir acta"**. "Cerrar/Reabrir la cuenta" queda
-  **solo al pie del panel**, separado por aire (`.cerrar-zona`) y con una frase que dice qué hace. En la imagen, la
+  **solo al pie del panel**, separado por aire (`.cerrar-zona`), en una línea sin caja; qué hace lo dice la pregunta al tocarla (28 dic 2026). En la imagen, la
   nota de una abierta pasó de "Provisional — se confirma al cerrar" (se leía "todavía no paguen") a **"Cuenta al
   sáb 25 oct · 9:40 p. m."** (y en la app, el héroe dice **"Cuenta en curso · se puede cobrar ya"**) (`cuentaAhora()`, el momento en que se genera). No vuelve a la topbar: ahí se
   tocaba sin querer mientras se operaba.
@@ -811,7 +811,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
     la primada en curso y por eso el inicio se suscribe a los consumos (`sincronizarVivo`) mientras se muestra.
   - **LAS PREGUNTAS SON DE LA APP (27 dic 2026; `preguntar` en el controller, `preguntaSheet` en la Vista):** nada de `confirm()`, que salía gris y con "Cancel" y "Ok". Una hoja con la pregunta, una línea con lo que pasa y un
     botón que dice la acción ("Quitar a Eddie", en `--alert` si algo se pierde). Vive en `ui.pregunta`, encima de la hoja abierta: "Cancelar" y "atrás" vuelven a ella donde estaba. Lo que sigue va en la función que recibe, nunca después.
-  - **Configurar sin riesgo:** lista de filas; nada destructivo en la primera pantalla (`config-sub`, `config-persona`). Los nombres viven en su fila **Asistentes** (27 dic 2026), con Agregar y Exonerar.
+  - **Configurar sin riesgo:** lista de filas; nada destructivo en la primera pantalla (`config-sub`, `config-persona`). Los nombres viven en su fila **Asistentes** (27 dic 2026), en botones (`.wz-gente`, como "¿Quién sos?") y con "Sin cover: X" al pie del grupo; cerrada, como texto.
   - **GUARDIÁN DE DOBLE TOQUE (`toqueCaidoEnOtro`, controller):** descarta un toque en el MISMO punto (<24px, <350 ms) si el
     control ya es OTRO (hoja que se cerró o cambió bajo el dedo). Medido sin él: el segundo toque de "Apuntar" cambiaba el pago
     de otra persona (24 de 45) y en Configurar pasaba a alguien de ahorrador a invitado. Repetir sobre el mismo (+1 +1) pasa.

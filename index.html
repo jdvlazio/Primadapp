@@ -46,7 +46,7 @@
 <meta name="apple-mobile-web-app-title" content="Primadapp">
 <!-- build de ESTE HTML (sellado por scripts/stamp-sw.js). Verdad de tierra de qué versión corre:
      el check de versión compara version.json contra ESTO (no contra localStorage, que podía mentir). -->
-<meta name="build" content="20261227-220347-f1f54ee">
+<meta name="build" content="20261228-063616-4a56bf5">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -823,7 +823,7 @@
   .ult-fila{display:flex;align-items:center;gap:var(--space-3);min-height:56px;padding:var(--space-1) 0}
   .ult-id{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;font-size:15px;overflow-wrap:anywhere}
   .ult-id b{font-weight:500;font-size:16px}.ult-id span{font-size:14px;color:var(--ink-soft)}
-  .ult-fila .add-link{flex:none;justify-content:flex-end;min-width:88px;padding-right:0;color:var(--ink-soft);font-weight:500}
+  .ult-btn{flex:none;display:flex;align-items:center;justify-content:flex-end;width:44px;min-height:var(--tap-row);padding:0;background:transparent;border:0;cursor:pointer;color:var(--accent)}.ult-btn .icon{width:22px;height:22px;margin:0}.ult-btn:active{opacity:.6}
   .ult-fila.no b,.ult-fila.no span{color:var(--ink-soft);text-decoration:line-through}
   /* chips: catálogo del wizard (co-organizadores) + productos DISPONIBLES en la lista viva (tap = +1). */
   .chips{display:flex;flex-wrap:wrap;gap:var(--space-2)}
@@ -935,9 +935,9 @@
   .cobro-cta:active{transform:scale(.98)}
   .cobro-cta .icon{width:18px;height:18px}
   /* Cerrar / reabrir: separado por AIRE (DESIGN.md §1, sin líneas) y explicado. */
+  .yo-gente{margin-bottom:var(--space-4)}
   .cerrar-zona{margin-top:var(--space-6)}
-  .cerrar-hint{font-size:14px;color:var(--ink-soft);margin-bottom:var(--space-2)}
-  .cerrar-link{display:flex;align-items:center;justify-content:center;gap:var(--space-2);width:100%;min-height:var(--tap-row);margin-top:var(--space-2);background:transparent;border:1px solid var(--line);border-radius:var(--radius-md);cursor:pointer;color:var(--ink-soft);font-family:inherit;font-weight:700;font-size:14px}
+  .cerrar-link{display:flex;align-items:center;gap:var(--space-2);min-height:var(--tap-row);padding:0;background:transparent;border:0;cursor:pointer;color:var(--ink-soft);font-family:inherit;font-weight:700;font-size:14px}
   .cerrar-link:active{opacity:.7}
   .cerrar-link .icon{width:18px;height:18px}
 
@@ -1101,7 +1101,7 @@
   .grp-head{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-2);margin:var(--space-4) 0 var(--space-1)}
   .grp-head:first-child{margin-top:0}
   .grp-cover{font-size:14px;color:var(--ink-soft)}
-  .sin-cover{font-size:14px;color:var(--ink-soft);background:var(--paper-3);border-radius:var(--radius-sm);padding:1px var(--space-2)}
+  .sin-cover{margin-top:var(--space-3);font-size:14px;line-height:1.45;color:var(--ink-soft)}.sin-cover b{font-weight:500;color:var(--ink)}
 
   [hidden]{display:none !important}
 </style>
@@ -1172,23 +1172,23 @@
 
   <!-- SDK de Supabase (UMD → window.supabase): copia fija DENTRO del repo. Por CDN, si no cargaba, el celular quedaba
        sin nube y sin avisar (27 dic 2026). -->
-  <script src="js/supabase-2.121.0.js?v=20261227-220347-f1f54ee"></script>
+  <script src="js/supabase-2.121.0.js?v=20261228-063616-4a56bf5"></script>
 
   <!-- Orden de carga: config → util → api → auth → store → recap → view → controller -->
   <!-- ?v=__BUILD__ lo estampa scripts/stamp-sw.js (hook pre-commit), sincronizado con CACHE_VERSION.
        En iOS WKWebView el HTML recarga fresco pero el .js puede servirse del HTTP cache si la URL no
        cambia; el ?v= fuerza una URL distinta por build → cada deploy trae el código nuevo. -->
-  <script src="js/config.js?v=20261227-220347-f1f54ee"></script>
-  <script src="js/util.js?v=20261227-220347-f1f54ee"></script>
-  <script src="js/emojis.js?v=20261227-220347-f1f54ee"></script>
-  <script src="js/api.js?v=20261227-220347-f1f54ee"></script>
-  <script src="js/auth.js?v=20261227-220347-f1f54ee"></script>
-  <script src="js/store.js?v=20261227-220347-f1f54ee"></script>
-  <script src="js/avisos.js?v=20261227-220347-f1f54ee"></script>
-  <script src="js/recap.js?v=20261227-220347-f1f54ee"></script>
-  <script src="js/reloj-puente.js?v=20261227-220347-f1f54ee"></script>
-  <script src="js/view.js?v=20261227-220347-f1f54ee"></script>
-  <script src="js/controller.js?v=20261227-220347-f1f54ee"></script>
+  <script src="js/config.js?v=20261228-063616-4a56bf5"></script>
+  <script src="js/util.js?v=20261228-063616-4a56bf5"></script>
+  <script src="js/emojis.js?v=20261228-063616-4a56bf5"></script>
+  <script src="js/api.js?v=20261228-063616-4a56bf5"></script>
+  <script src="js/auth.js?v=20261228-063616-4a56bf5"></script>
+  <script src="js/store.js?v=20261228-063616-4a56bf5"></script>
+  <script src="js/avisos.js?v=20261228-063616-4a56bf5"></script>
+  <script src="js/recap.js?v=20261228-063616-4a56bf5"></script>
+  <script src="js/reloj-puente.js?v=20261228-063616-4a56bf5"></script>
+  <script src="js/view.js?v=20261228-063616-4a56bf5"></script>
+  <script src="js/controller.js?v=20261228-063616-4a56bf5"></script>
 
   <!-- PWA + propagación de versión (modelo de Otrofestiv) — fuerza la versión nueva en iOS SIN
        depender solo del SW (WKWebView lo termina entre sesiones, su controllerchange es flaky).
