@@ -370,7 +370,8 @@
   const tituloNombre = p => S().sirveLugar(p) ? 'Fecha y lugar' : 'Nombre y fecha';
   function configLista(p) {
     const cerrada = p.estado === 'cerrada', incompleta = S().primadaIncompleta(p);
-    const otroAnio = String(p.fecha || '').slice(0, 4) !== Util.mesDeFiesta().slice(0, 4);
+    // El año solo se dice si ya pasó: la que viene se entiende sola.
+    const otroAnio = !S().sirveLugar(p) && String(p.fecha || '').slice(0, 4) !== Util.mesDeFiesta().slice(0, 4);
     const cuando = p.fecha ? Util.diaMes(p.fecha) + (otroAnio ? ' ' + String(p.fecha).slice(0, 4) : '') : Util.monthYear(p.mesContable);
     const fila = (sub, t, v, fijo) => {
       const cont = `<span class="cfg-id"><span class="cfg-t">${t}</span></span>${v}`;
@@ -745,13 +746,13 @@
         ${ya}
         ${prodIdInput('', '', 'id="pn-emoji"', 'id="pn-nombre"', false)}
         ${nombreProp('')}
-        <div class="prod-new-bot">
+        <div class="prod-new-bot ancho">
           <label class="prodrow-f"><span>Costo</span><input class="ti num" id="pn-costo" type="text" data-plata autocomplete="off" inputmode="numeric" enterkeyhint="next" aria-label="Costo neto"></label>
           <label class="prodrow-f"><span>Venta</span><input class="ti num" id="pn-venta" type="text" data-plata autocomplete="off" inputmode="numeric" enterkeyhint="done" aria-label="Precio de venta"></label>
         </div>
         ${margenNota('', '')}${precioPrevio('')}
         <button class="btn" data-act="add-producto" data-pid="${e(pid || '')}">${icon('plus-circle')}${nom ? `Agregar y apuntar 1 a ${e(nom)}` : 'Agregar'}</button>
-        <div class="alta-hint">Queda en los productos de esta primada para todos.</div>
+        <div class="alta-hint">Queda para todos en esta primada.</div>
       </div>
     </div>`;
   }
@@ -828,10 +829,11 @@
   function citaCard(p, ui) {
     const agenda = !/iPhone|iPad|iPod/.test(navigator.userAgent);
     const dir = S().direccionDe(p), a = p.asistencias.find(x => x.personaId === yoId(ui)), falta = [!p.hora && 'la hora', !dir && !(p.conLugar && ui.authEstado === 'out') && 'la dirección'].filter(Boolean).join(' y ');
+    const ver = dir ? '' : verLugar(p, ui);
     return `<div class="cita"><div class="cita-dia">${e(conHora(rifaDiaLargo(p.fecha).replace(/^./, x => x.toUpperCase()), p))}</div>
-      ${dir ? `<div class="cita-dir">${e(dir)}</div>` : verLugar(p, ui)}
+      ${dir ? `<div class="cita-dir">${e(dir)}</div>` : ''}
       ${falta && a && a.rol !== 'asistente' ? `<button class="add-link al-ras" data-act="poner-cita">${icon('map-pin')}Poné ${falta}</button>` : ''}
-      ${dir || agenda ? `<div class="cita-acc">${dir ? `<a class="add-link al-ras" data-act="mapa" href="${e(mapaDe(dir))}" target="_blank" rel="noopener">${icon('map-pin')}Cómo llegar</a>` : ''}${agenda ? `<button class="add-link al-ras" data-act="al-calendario" data-id="${e(p.id)}">${icon('calendar')}Agendar</button>` : ''}</div>` : ''}</div>`;
+      ${dir || ver || agenda ? `<div class="cita-acc${ver ? ' ver' : ''}">${ver}${dir ? `<a class="add-link al-ras" data-act="mapa" href="${e(mapaDe(dir))}" target="_blank" rel="noopener">${icon('map-pin')}Cómo llegar</a>` : ''}${agenda ? `<button class="add-link al-ras" data-act="al-calendario" data-id="${e(p.id)}">${icon('calendar')}Agendar</button>` : ''}</div>` : ''}</div>`;
   }
   // El mismo día: la dirección, o ponerla. "Hoy" y la hora los dice el título. Si la línea llega o se va desde otro celular, `render` compensa el scroll.
   function citaHoy(p, ui) {
@@ -1368,7 +1370,7 @@
   function avisosSheet(state, ui) {
     const yo = yoId(ui) && S().persona(yoId(ui)), rifa = yo && yo.estado === 'ahorrador';
     return `<div class="sheet"><div class="sheet-head"><div class="sheet-title">¿Te avisamos de las primadas?</div></div>
-      <div class="sheet-body"><p class="avisos-txt">Pocos y puntuales: si vas, el día de la primada${rifa ? ', si ya pagaste y la rifa del mes' : ' y si ya pagaste'}.</p>
+      <div class="sheet-body"><p class="avisos-txt">Pocos: si vas${rifa ? ', tu pago y la rifa del mes' : ' y tu pago'}.</p>
         <button class="btn" data-act="avisos-si">Sí, avisame</button>
         <button class="btn-txt" data-act="avisos-no">Ahora no</button></div></div>`;
   }
@@ -1433,7 +1435,7 @@
     };
     return `<div class="sheet full">${head(yoId(ui) === pid ? 'Tu cuenta' : (paga ? 'Hola, ' : 'Cuenta de ') + e(per.nombre))}
       <div class="sheet-body">
-        <div class="cuenta-tot${total ? '' : ' cero'}"><span class="home-sub">${paga ? 'Debés' : 'Debe'}</span>${paga && filas.length === 1 ? `<div class="monto-fila"><b>${$peso(total)}</b>${copiarMonto(total)}</div>` : `<b>${$peso(total)}</b>`}
+        <div class="cuenta-tot${total ? '' : ' cero'}">${yoId(ui) === pid ? '' : `<span class="home-sub">${paga ? 'Debés' : 'Debe'}</span>`}${paga && filas.length === 1 ? `<div class="monto-fila"><b>${$peso(total)}</b>${copiarMonto(total)}</div>` : `<b>${$peso(total)}</b>`}
           <span class="muted small">${filas.length === 1 ? '' : 'en ' + filas.length + ' primadas'}</span></div>
         ${filas.map(bloque).join('')}
         ${paga ? '' : enviar}

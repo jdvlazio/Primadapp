@@ -425,6 +425,7 @@ for (const an of [320, 390]) test(`N50 — ${an}: cobrar al último no mueve la 
 });
 
 for (const an of [320, 390]) test(`N51 — ${an}: una cifra por renglón en Primadas, "Por cobrar" no cambia de alto al marcar, productos en un renglón y el nombre de título`, async ({ page }) => {
+  await page.route(/supabase/i, r => r.abort());   // sin nube desde el principio: el aviso de señal, al salir, frena los pagos medio segundo
   await page.setViewportSize({ width: an, height: 844 }); await abrirApp(page); const { p } = await sembrar(page); const w = () => page.waitForTimeout(450);
   const ver = ui => ev(page, ui => { Object.assign(window.Controller._ui, ui); window.View.render(window.Store.select.state(), window.Controller._ui); }, ui);
   await ev(page, p => { const A = window.Store.actions, x = window.Store.select.state().primadas.find(q => q.id === p); A.setFecha(p, new Date(Date.now() - 40 * 864e5).toISOString().slice(0, 10)); A.renombrarPrimada(p, 'Ana + Caro'); A.addAsistencia(p, A.addPersona({ nombre: 'Rosa', estado: 'invitado' })); x.productos.forEach((q, i) => { q.precioVenta = i ? q.costoNeto + 1000 : q.costoNeto; }); }, p);
@@ -512,4 +513,20 @@ for (const an of [320, 390]) test(`N55 — ${an}: el correo va con Cerrar sesió
   await expect(page.locator('#overlay')).toContainText(/Solo quedan los pagos: faltan \$/);
   const filas = await ev(page, () => { const n = [...document.querySelectorAll('#overlay *')].find(x => !x.children.length && /Solo quedan/.test(x.textContent)), r = document.createRange(); r.selectNodeContents(n); return r.getClientRects().length; });
   expect(filas).toBe(1);
+});
+
+// Cinco ajustes del 28 dic: tu cuenta sin "Debés", precios a todo el ancho, fecha sin año, avisos cortos, dirección y Agendar juntos.
+for (const an of [320, 390]) test(`N56 — ${an}: precios a todo el ancho, la que viene sin año y la dirección con Agendar`, async ({ page }) => {
+  await page.setViewportSize({ width: an, height: 844 }); await abrirApp(page); const { p, ids } = await sembrar(page); const w = () => page.waitForTimeout(450);
+  const ver = ui => ev(page, ui => { Object.assign(window.Controller._ui, ui); window.View.render(window.Store.select.state(), window.Controller._ui); }, ui);
+  await ev(page, p => window.Store.actions.seleccionarPrimada(p), p);
+  await ver({ view: 'detalle', overlay: 'add-prod', activaPid: null, prodNuevo: true }); await w();
+  const m = await ev(page, () => { const r = s => document.querySelector(s).getBoundingClientRect(), n = r('#pn-nombre'), c = r('#pn-costo'), v = r('#pn-venta'), h = r('#overlay .btn'); return { izq: c.left - h.left, der: h.right - v.right, igual: Math.abs(c.width - v.width) < 1, aire: v.left - c.right, mismo: c.top === v.top, n: n.right - v.right }; });
+  expect(Math.abs(m.izq)).toBeLessThan(1.5); expect(Math.abs(m.der)).toBeLessThan(1.5); expect(m.igual && m.mismo).toBe(true); expect(m.aire).toBeGreaterThan(8);
+  const anio = await ev(page, () => { const a = window.Store.select.activePrimada(), y = Number(window.Util.diaDeFiesta().slice(0, 4)) + 1; a.fecha = `${y}-01-23`; a.mesContable = `${y}-01`; a.hora = '19:30'; a.conLugar = true; a.estado = 'abierta'; a.consumos = []; return y; });
+  await ver({ overlay: 'config-primada', configSub: null }); await w();
+  await expect(page.locator('.cfg-cuando')).toContainText('23 ene, 7:30'); await expect(page.locator('.cfg-cuando')).not.toContainText(String(anio));
+  await ver({ overlay: null, authEstado: 'out' }); await w();
+  const c = await ev(page, () => { const b = [...document.querySelectorAll('.cita-acc .add-link')].map(x => x.getBoundingClientRect()), f = document.querySelector('.cita-acc').getBoundingClientRect(); return { n: b.length, junta: b.length === 2 && b[0].top === b[1].top, dentro: b.every(x => x.left >= f.left - 9 && x.right <= f.right + 9), alto: Math.min(...b.map(x => x.height)) }; });
+  expect(c.n).toBe(2); expect(c.dentro).toBe(true); expect(c.alto).toBeGreaterThanOrEqual(36); if (an === 390) expect(c.junta).toBe(true);
 });

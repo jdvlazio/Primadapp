@@ -46,7 +46,7 @@
 <meta name="apple-mobile-web-app-title" content="Primadapp">
 <!-- build de ESTE HTML (sellado por scripts/stamp-sw.js). Verdad de tierra de qué versión corre:
      el check de versión compara version.json contra ESTO (no contra localStorage, que podía mentir). -->
-<meta name="build" content="20261228-143716-0fbbfa4">
+<meta name="build" content="20261228-153524-b1b9ee0">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -437,7 +437,7 @@
   .cita{margin-bottom:var(--space-4)}
   .cita-dia{font-size:17px;font-weight:700;letter-spacing:-.01em}
   .cita-dir{font-size:15px;color:var(--ink-soft);line-height:1.4;margin-top:2px;overflow-wrap:anywhere}
-  .cita-acc{display:flex;gap:var(--space-4)}.cita-acc a{text-decoration:none}
+  .cita-acc{display:flex;gap:var(--space-4)}.cita-acc a{text-decoration:none}.cita-acc.ver{flex-wrap:wrap;row-gap:0;justify-content:space-between}.cita-acc.ver .add-link{width:auto;margin-right:calc(var(--space-2) * -1)}
   .cita .add-link,.cita-hoy{display:flex}
   .cita-hoy{text-decoration:none;font-weight:700;height:var(--tap-input);max-width:100%}
   .cita-hoy span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1054,6 +1054,7 @@
   .ya-chip.on{background:var(--accent);color:var(--accent-ink,#0d1716)}
   .prod-new-bot{display:flex;flex-wrap:wrap;gap:var(--space-3);align-items:flex-end}
   .prod-new-bot .prodrow-f{flex:0 0 auto}
+  .prod-new-bot.ancho .prodrow-f{flex:1 1 0;min-width:0}.prod-new-bot.ancho .ti.num{width:100%}
   .prod-new-bot .mini{margin-left:auto}
 
   /* Hoja "Agregar asistente": filas tappables del directorio (un toque agrega). */
@@ -1164,23 +1165,23 @@
 
   <!-- SDK de Supabase (UMD → window.supabase): copia fija DENTRO del repo. Por CDN, si no cargaba, el celular quedaba
        sin nube y sin avisar (27 dic 2026). -->
-  <script src="js/supabase-2.121.0.js?v=20261228-143716-0fbbfa4"></script>
+  <script src="js/supabase-2.121.0.js?v=20261228-153524-b1b9ee0"></script>
 
   <!-- Orden de carga: config → util → api → auth → store → recap → view → controller -->
   <!-- ?v=__BUILD__ lo estampa scripts/stamp-sw.js (hook pre-commit), sincronizado con CACHE_VERSION.
        En iOS WKWebView el HTML recarga fresco pero el .js puede servirse del HTTP cache si la URL no
        cambia; el ?v= fuerza una URL distinta por build → cada deploy trae el código nuevo. -->
-  <script src="js/config.js?v=20261228-143716-0fbbfa4"></script>
-  <script src="js/util.js?v=20261228-143716-0fbbfa4"></script>
-  <script src="js/emojis.js?v=20261228-143716-0fbbfa4"></script>
-  <script src="js/api.js?v=20261228-143716-0fbbfa4"></script>
-  <script src="js/auth.js?v=20261228-143716-0fbbfa4"></script>
-  <script src="js/store.js?v=20261228-143716-0fbbfa4"></script>
-  <script src="js/avisos.js?v=20261228-143716-0fbbfa4"></script>
-  <script src="js/recap.js?v=20261228-143716-0fbbfa4"></script>
-  <script src="js/reloj-puente.js?v=20261228-143716-0fbbfa4"></script>
-  <script src="js/view.js?v=20261228-143716-0fbbfa4"></script>
-  <script src="js/controller.js?v=20261228-143716-0fbbfa4"></script>
+  <script src="js/config.js?v=20261228-153524-b1b9ee0"></script>
+  <script src="js/util.js?v=20261228-153524-b1b9ee0"></script>
+  <script src="js/emojis.js?v=20261228-153524-b1b9ee0"></script>
+  <script src="js/api.js?v=20261228-153524-b1b9ee0"></script>
+  <script src="js/auth.js?v=20261228-153524-b1b9ee0"></script>
+  <script src="js/store.js?v=20261228-153524-b1b9ee0"></script>
+  <script src="js/avisos.js?v=20261228-153524-b1b9ee0"></script>
+  <script src="js/recap.js?v=20261228-153524-b1b9ee0"></script>
+  <script src="js/reloj-puente.js?v=20261228-153524-b1b9ee0"></script>
+  <script src="js/view.js?v=20261228-153524-b1b9ee0"></script>
+  <script src="js/controller.js?v=20261228-153524-b1b9ee0"></script>
 
   <!-- PWA + propagación de versión (modelo de Otrofestiv) — fuerza la versión nueva en iOS SIN
        depender solo del SW (WKWebView lo termina entre sesiones, su controllerchange es flaky).
