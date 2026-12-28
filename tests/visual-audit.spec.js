@@ -521,8 +521,9 @@ test.describe('Pagar (binario) + llave Bre-B', () => {
     await page.click(`[data-act="open-pagar"][data-pid="${betoId}"]`);
     // la hoja muestra la llave Bre-B del principal
     await expect(page.locator('.overlay .pagar-llave-val')).toContainText('ana-bre-b-123');
-    await page.click(`.overlay [data-act="marcar-pagado"][data-pid="${betoId}"]`);  // "Ya pagué"
-    await expect(page.locator('.overlay')).toBeHidden();                            // la hoja se cerró
+    await page.click(`.overlay [data-act="marcar-pagado"][data-pid="${betoId}"]`);  // la mira otro: círculo "Ya pagó", la hoja se queda
+    await expect(page.locator('.overlay .cuenta-pay')).toHaveClass(/ on/); await page.waitForTimeout(400);
+    await page.click('.overlay [data-act="close-overlay"]'); await expect(page.locator('.overlay')).toBeHidden();
     const r = await page.evaluate((id) => {
       const p = window.Store.select.state().primadas[0];
       const a = p.asistencias.find(x => x.personaId === id);

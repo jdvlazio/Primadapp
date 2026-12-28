@@ -355,3 +355,19 @@ test('N46 — El círculo de la cuenta se queda bajo el dedo y se deshace; el ma
   await page.locator('[data-ch="venta-producto"]').fill('1000'); await expect(page.locator('.prow.open .prod-mar')).toHaveClass(/cero/);
   await page.locator('.prod-plegar').click(); await w(); await expect(page.locator('.acc-head').first()).toContainText('pierde $1.000');
 });
+
+test('N47 — "Igual que" elige anfitrión con los nombres y "atrás" vuelve; en Pagar, el círculo de otro se queda en su sitio', async ({ page }) => {
+  await abrirApp(page); const { p } = await sembrar(page); const w = () => page.waitForTimeout(450), tit = page.locator('.sheet-title');
+  await ev(page, p => { window.Store.actions.setFecha(p, new Date(Date.now() - 40 * 864e5).toISOString().slice(0, 10)); }, p);
+  const pid = await ev(page, p => { const x = window.Store.select.state().primadas.find(q => q.id === p); return x.asistencias.find(a => window.Store.select.saldoDe(x, a) > 0).personaId; }, p);
+  await ev(page, ({ p, pid }) => { window.Store.actions.seleccionarPrimada(p); Object.assign(window.Controller._ui, { view: 'detalle', overlay: 'pagar', pagarPid: pid }); window.View.render(window.Store.select.state(), window.Controller._ui); }, { p, pid }); await w();
+  const c = page.locator('.cuenta-pay'), y = (await c.boundingBox()).y, pag = () => ev(page, ({ p, pid }) => window.Store.select.state().primadas.find(q => q.id === p).asistencias.find(a => a.personaId === pid).pagado, { p, pid });
+  for (const v of [true, false]) { await c.click(); await w(); expect(await pag()).toBe(v); expect(Math.abs((await c.boundingBox()).y - y)).toBeLessThan(1); }
+  await page.click('[data-act="close-overlay"]'); await w();
+  await page.click('[data-act="volver-home"]'); await w(); await page.click('[data-act="new-primada"]'); await expect(tit).toHaveText('¿Quién organiza?'); await w();
+  await page.click('[data-act="wz-como"]'); await expect(tit).toHaveText(/^Igual que /); await w();
+  await page.click('[data-act="wz-elegir"]'); await expect(tit).toHaveText('Anfitrión'); await w();
+  await page.goBack(); await expect(tit).toHaveText(/^Igual que /); await expect(page.locator('.wz-anf')).toContainText('Elegir'); await w();
+  await page.click('[data-act="wz-elegir"]'); await w(); const n = page.locator('[data-act="wz-anfitrion"]').first(), nom = await n.textContent(); await n.click(); await w();
+  await expect(page.locator('.wz-anf')).toContainText(nom); await expect(page.locator('#overlay select')).toHaveCount(0);
+});

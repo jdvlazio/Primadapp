@@ -120,5 +120,5 @@ for (const [w, h] of [[320, 568], [375, 667], [390, 844]]) test(`M8 — asistent
   const u = page.locator('[data-act="wz-org"]', { hasText: 'Valen' }); await u.scrollIntoViewIfNeeded(); const antes = (await u.boundingBox()).y, s = (await m()).s;
   await u.tap(); expect(Math.abs((await u.boundingBox()).y - antes)).toBeLessThan(1); a = await m(); expect(a.s).toBe(s); expect(a.n).toBeLessThanOrEqual(a.alto);
   await expect(page.locator('.wz')).toContainText('Valen recibe los pagos');
-  for (const sig of ['¿Qué se vende?', '¿Cuándo es?']) { await page.waitForTimeout(380); await page.click('[data-act="wz-siguiente"]'); await expect(page.locator('.wz-title')).toHaveText(sig); a = await page.evaluate(() => document.querySelector('.wz-nav').getBoundingClientRect().bottom - innerHeight); expect(a).toBeLessThanOrEqual(0); }
+  for (const sig of ['¿Qué se vende?', '¿Cuándo es?']) { await page.waitForTimeout(380); await page.click('[data-act="wz-siguiente"]'); await expect(page.locator('.sheet-title')).toHaveText(sig); a = await page.evaluate(() => document.querySelector('.wz-nav').getBoundingClientRect().bottom - innerHeight); expect(a).toBeLessThanOrEqual(0); }
 });

@@ -519,7 +519,7 @@ la topbar del detalle → el panel **no repite cabecera**.
    vez). Se abre sola únicamente en la **cerrada sin deuda**: ahí el cobro terminó y toca repartir.
 
 **Primada terminada** (`View.terminada`: cerrada y cobrada; dic 2026): el resultado primero. Ganancia a 48px en teal (`.bal-amount.entregado`), "7 ahorradores · $X cada
-uno", "Entregar al Tesorero" sin repetir la cifra, y dos líneas plegadas: **Pagos** (`toggle-pagos`) y **Reparto**. Si el Balance se abrió con deuda, la lista se queda
+uno", "Entregar al Tesorero" sin repetir la cifra, y dos líneas plegadas de un renglón: **Pagos** (`toggle-pagos`, "Todos pagaron" a la derecha) y **Reparto**. Si el Balance se abrió con deuda, la lista se queda
 como estaba hasta volver a entrar (`ui.balOrden.cobrando`): nada se esconde bajo el dedo.
 
 Se ancla el scroll al marcar un pago (`View.anclarNodo`) y, si la fila no pudo quedar quieta, los toques de pago se
@@ -542,7 +542,7 @@ fila. La lista queda fija mientras se ve: lo deshecho se tacha y ofrece "Rehacer
 la pregunta "¿vas?" no repite el día. El mismo día, "Hoy" y la hora van en el subtítulo y la dirección en UNA línea (`.cita-hoy`, `--tap-input`) que se recorta con "…"; sin dirección no hay renglón. El mapa recibe la dirección completa.
 - **Pregunta:** `.yo-card` con dos botones iguales de ancho ("Voy" primario, "No voy" secundario). Respondida, se pliega a UNA línea con la
   opción contraria a la derecha. Grupos con `.grp-head`; la gente sin responder va como texto corrido, no como filas. Sin montos.
-- **Tus ganancias:** una ficha del inicio. En la hoja la única cifra grande es el total.
+- **Tus ganancias:** una ficha del inicio. En la hoja la única cifra grande es el total; cada primada, un renglón (nombre, fecha chica al lado, cifra) y la abierta dice "Al cerrar".
 
 ### 2.12 · Pago BINARIO — "Pagar" + hoja con la llave Bre-B (✅ CANÓNICO)
 
@@ -556,7 +556,7 @@ la pregunta "¿vas?" no repite el día. El mismo día, "Hoy" y la hora van en el
   | `.pagar-amount` | monto que debe, **800/34px** (lo primero que se ve) |
   | `.pagar-to` | "Llave Bre-B" (a quién ya lo dice el título) |
   | `.pagar-llave` | la **llave Bre-B** del principal (`pago.breB`, fallback a la vigente), 22·700, sin caja. El monto y la llave llevan cada uno su ícono `.copiar` (22px teal, toque de 44, con `aria-label`); nunca un botón "Copiar" |
-  | `.btn` "Ya pagué" | `marcar-pagado` → marca `pagado`, cierra la hoja, toast |
+  | `.btn` "Ya pagué" | `marcar-pagado` → marca `pagado`, cierra la hoja, toast. Si la mira otro: círculo "Ya pagó" (`.cuenta-pay`) debajo del detalle, que se queda y se deshace |
 
 > **Sin comprobante en la app** (decisión de producto): el comprobante se comparte por fuera (ej. WhatsApp).
 > La llave Bre-B es el dato para **recibir** (no sensible, visible para todos). QR queda para una fase
@@ -606,7 +606,7 @@ Cuatro señales, todas **presentación pura** (los cálculos no cambian; `saldoD
 - **Ya los vendimos (dic 2026):** `.ya-chip`, dos columnas parejas, 44px, fondo `--paper-2` sin borde; encendido en `--accent`. Van ARRIBA del formulario (6; 8 en el asistente) y no se corren al tocarlos (en Configurar y en la ficha, el primer toque abre los campos). El rótulo solo va en Configurar: en las otras dos el título ya pregunta.
 - **Elegir entre nombres o productos es siempre el mismo botón (27 dic 2026):** sin borde, `--paper-2`, `--radius-md`, y lleno de acento al elegirlo: Nueva primada, Anfitrión (`.wz-gente`),
   Ya los vendimos (`.ya-chip`) y Apuntar una ronda. Las ayudas de una hoja caben en un renglón. En la primada que viene, "Ahorrador" no se dice: solo Anfitrión e Invitado.
-- **Crear primada (27 dic 2026):** gente en columnas parejas (`.wz-gente`, mínimo 96px, sin borde, como `.ya-chip`); "Igual que {anterior}" es una fila de 56px con flecha;
+- **Crear primada (27 dic 2026):** la pregunta de cada paso es el título de la hoja; gente en columnas parejas (`.wz-gente`, mínimo 96px, sin borde, como `.ya-chip`); "Igual que {anterior}" es una fila de 56px con flecha;
   cada producto, una línea (`.wz-prod`: nombre 16·500, "Cada uno deja" 14, venta a la derecha), con un solo producto abierto a la vez. **Calendario** (`.cal`): días de 44px, el elegido
   en círculo `--accent`, hoy en letra `--accent`, el día en palabras bajo el título.
 - **Precio de la última vez (dic 2026):** junto con el emoji se llenan costo y venta (`Store.select.precioAnterior`) y sale `.prod-prev`:
@@ -629,7 +629,7 @@ sostienen el peso/tamaño/aire, no las cajas.
 | **Primario** | `--ink` (#e2eeec) | 700 | 15px fila · 22px título primada · 14px monto | nombre de persona, monto/total, nombre de primada |
 | **Secundario** | `--ink-soft` (#8aa3a0) | 400 | **14px** (piso) | rol (Ahorrador/Invitado), meta (fecha, mes), cover, unidad del monto |
 | **Terciario** (sección) | `--ink-soft` | 600 | 14px, sin mayúsculas ni espaciado | título pequeño (Asistentes, Productos) |
-| **Display** | `--ink` | 800 | 22–40px | wordmark, `.sheet-title`, `.wz-title` |
+| **Display** | `--ink` | 800 | 22–40px | wordmark, `.sheet-title` |
 
 Roles **semánticos** (sobreescriben el color, no el peso/tamaño):
 - **Debe / saldo pendiente** → `--alert`, en el **número** (`.owe`). Nunca borde/fondo de fila.

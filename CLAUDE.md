@@ -787,8 +787,8 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   **primada** (`setLlavePrimada`, snapshot `pago.breB`) **y en la ficha del anfitrión** (`setBreBPersona` → RPC
   `set_llave_persona`), así no se la vuelve a pedir en sus próximas primadas. Se acepta aun con la cuenta cerrada.
 - **"IGUAL QUE {LA ANTERIOR}" EN EL ASISTENTE (oct 2026).** El paso 1 ofrece copiar la primada más reciente con
-  gente (`primadaAnterior`): sus productos con precios y sus asistentes ya marcados, en UNA pantalla "Revisá y creá"
-  (anfitrión —se elige, rota cada mes—, chips de asistentes, resumen de productos, mes/día). `createPrimada({asistentes})`
+  gente (`primadaAnterior`): sus productos con precios y sus asistentes ya marcados, en UNA pantalla titulada "Igual que Ana y Caro"
+  (anfitrión —fila que abre los nombres, `wz-elegir`—, calendario, asistentes en botones, resumen de productos). `createPrimada({asistentes})`
   los mete en un solo commit con su estado vigente como snapshot. NO copia organizadores (se asignan en Configurar).
   Si la fecha es futura (`porVenir`) entra SOLO el anfitrión: a los demás se les pregunta (Juan, 22 dic 2026).
   Si es de este mes, pide el día: sin él no se sabe si marcar gente o preguntar.
@@ -832,7 +832,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   otro celular sostiene el círculo del medio y, si algo se corrió, no acepta pagos por 700 ms (`sostenerCirculos`). Cerrar el login sin entrar
   olvida el toque pendiente.
   **Para quien PAGA** (dic 2026: es su cuenta o llegó por el link, `ui.cuentaLink`): "Hola, X", llave + "Ya pagué" grande primero y el
-  detalle debajo, sin "Enviar cuenta de cobro". Si la mira otro, "Ya pagó" es el mismo círculo de Por cobrar (28 dic 2026; `ui.cuentaFijo`: lo marcado queda en su sitio y se deshace con otro toque): nadie habla por quien debe. La hoja Pagar, igual: "Cuenta de Eddie", "Se le paga a Caro".
+  detalle debajo, sin "Enviar cuenta de cobro". Si la mira otro, "Ya pagó" es el mismo círculo de Por cobrar (28 dic 2026; `ui.cuentaFijo`: lo marcado queda en su sitio y se deshace con otro toque): nadie habla por quien debe. La hoja Pagar, igual: "Cuenta de Eddie", "Bre-B de Caro" y el mismo círculo (`marcar-pagado`), sin cerrarse.
   ⚠️ El nombre se EDITA con el + ("Ana + Caro"): a Juan le gusta mucho más así; no reproponer cambiarlo por "y".
 - **CUATRO MEJORAS DE COBRO (22 dic 2026, pedidas por Juan tras ver el antes/después).**
   - **"Te deben":** quien organizó lo ve en la tarjeta grande (total y personas) y al tocarla, la hoja con los círculos: lo suyo arriba, lo "De otras

@@ -640,6 +640,7 @@ activar(beto.id);
 check('Ficha de Beto abierta (botón "Pagar" inline)', !!q(`[data-act="open-pagar"][data-pid="${beto.id}"]`));
 click(`[data-act="open-pagar"][data-pid="${beto.id}"]`);
 click(`[data-act="marcar-pagado"][data-pid="${beto.id}"]`);   // paga el ÚLTIMO → saldo 0
+click('[data-act="close-overlay"]');
 eq('Saldo pendiente = 0 tras pagar al último', Store.select.informePrincipal(prm()).saldoPendiente, 0);
 check('Auto: Asistentes se COLAPSÓ (lista oculta, ficha sin "Pagar")', !asisVisible() && !q(`[data-act="open-pagar"][data-pid="${beto.id}"]`));
 check('Auto: el toggle de Asistentes no repite que todos pagaron (lo dice el Balance)', !q('.asis-toggle-ok') && !q('.asis-hint'));
@@ -729,12 +730,16 @@ const czPag = prm().productos.find(x => x.id === 'cerveza');
 const filasPag = [...document.querySelectorAll('.pagar-desglose .bal-row')].map(r => r.textContent);
 check('Hoja Pagar: mini recibo (una fila "🍺 Costeñita ×2 $7.000"), sin Cover por exonerado',
   filasPag.length === 1 && filasPag[0].includes(czPag.nombre) && /×2/.test(filasPag[0]) && /\$7\.000/.test(filasPag[0]) && !filasPag.some(t => /Cover/.test(t)));
-click(`[data-act="marcar-pagado"][data-pid="${beto.id}"]`); // "Ya pagué"
+click(`[data-act="marcar-pagado"][data-pid="${beto.id}"]`); // cuenta de OTRO: círculo
+check('Pagar, cuenta de otro: el círculo queda marcado y la hoja sigue abierta', !q('#overlay').hidden && q('[data-act="marcar-pagado"]').classList.contains('on') && q('[data-act="marcar-pagado"]').textContent.trim() === 'Ya pagó');
+click(`[data-act="marcar-pagado"][data-pid="${beto.id}"]`);
+eq('Otro toque lo deshace, sin salir de la hoja', betoAsis().pagado, false);
+click(`[data-act="marcar-pagado"][data-pid="${beto.id}"]`);
 eq('Beto marcado pagado', betoAsis().pagado, true);
 eq('Saldo de Beto = 0 tras pagar', Store.select.saldoDe(prm(), betoAsis()), 0);
 eq('Informe: recaudado real = 7.000', Store.select.informePrincipal(prm()).recaudadoReal, 7000);
 eq('Informe: saldo pendiente = 0', Store.select.informePrincipal(prm()).saldoPendiente, 0);
-check('La hoja Pagar se cerró al marcar', q('#overlay').hidden);
+click('[data-act="close-overlay"]');
 check('Pagar al último también colapsa la ficha (incluso cerrada): "Deshacer" deja de estar inline',
   !q(`[data-act="set-no-pagado"][data-pid="${beto.id}"]`));
 // El Balance se abrió solo al saldar al último: la fila de Beto trae su MINI RECIBO (.bal-desglose), el mismo
@@ -748,7 +753,10 @@ activar(beto.id);
 click(`[data-act="set-no-pagado"][data-pid="${beto.id}"]`);
 eq('Deshacer: Beto vuelve a deber 7.000', Store.select.saldoDe(prm(), betoAsis()), 7000);
 click(`[data-act="open-pagar"][data-pid="${beto.id}"]`);
-click(`[data-act="marcar-pagado"][data-pid="${beto.id}"]`);
+{ const u = window.Controller._ui, y = u.yo; u.yo = beto.id; window.View.render(Store.select.state(), u);
+  check('Si es tu cuenta sigue siendo el botón "Ya pagué"', q('[data-act="marcar-pagado"]').textContent.trim() === 'Ya pagué');
+  click(`[data-act="marcar-pagado"][data-pid="${beto.id}"]`);
+  check('"Ya pagué" marca y cierra la hoja', q('#overlay').hidden); u.yo = y; }
 eq('Re-marcado pagado (persistencia)', betoAsis().pagado, true);
 
 /* ---------- 8b·3. Feedback del pago: check en Consumos + el saldado SALE del cobro del Balance ---------- */
@@ -1097,14 +1105,14 @@ eq('Wizard: margen Cóctel = 8000', Store.select.margenProducto(nueva.productos[
 section('Wizard: "Agregar en Personas" cierra el wizard y abre Ajustes (no deja encerrado)');
 click('[data-act="volver-home"]');
 click('[data-act="new-primada"]');
-check('Wizard abierto', !q('#overlay').hidden && /wz-title/.test(q('#overlay').innerHTML));
+check('Wizard abierto', !q('#overlay').hidden && /wz-barra/.test(q('#overlay').innerHTML));
 // El enlace se pinta en el paso 1 SOLO cuando no hay ahorradores (el arranque en frío). Aquí sí los hay,
 // así que se verifica la RUTA del controller con el mismo data-act, con el wizard abierto: es el caso real.
 const linkPers = q('#overlay').ownerDocument.createElement('button');
 linkPers.setAttribute('data-act', 'open-personas');
 q('#screen').appendChild(linkPers);
 click(linkPers);
-check('El wizard se CERRÓ (ya no se pinta encima)', !/wz-title/.test(q('#overlay').innerHTML));
+check('El wizard se CERRÓ (ya no se pinta encima)', !/wz-barra/.test(q('#overlay').innerHTML));
 check('Ajustes quedó abierto y usable (+ Agregar persona a la vista)',
   !q('#overlay').hidden && !!q('[data-act="nueva-persona"], [data-act="open-nueva-persona"]'));
 click('[data-act="close-overlay"]');
@@ -1383,9 +1391,12 @@ section('Wizard › Como {la anterior} · Home › Por persona › cuenta');
   click('[data-act="new-primada"]');
   check('Paso 1 ofrece "Igual que Ana"', /Igual que Ana/.test(q('#overlay').textContent) && !!q('[data-act="wz-como"]'));
   click('[data-act="wz-como"]');
-  check('Revisá y creá: una sola pantalla', /Revisá y creá/.test(q('#overlay').textContent));
+  check('Igual que: una sola pantalla, titulada con la anterior', q('.sheet-title').textContent === 'Igual que Ana');
   check('Asistentes de la anterior ya marcados', q('#overlay').querySelectorAll('[data-act="wz-toggle-inv"].on').length === 3);
-  setVal('#wz-principal', ca);
+  click('[data-act="wz-elegir"]'); check('El anfitrión se elige con los nombres', q('.sheet-title').textContent === 'Anfitrión' && !q('#overlay select')); click('[data-act="wz-atras"]');
+  check('Atrás vuelve sin elegir', /Elegir/.test(q('.wz-anf').textContent));
+  click('[data-act="wz-elegir"]'); click(`[data-act="wz-anfitrion"][data-pid="${ca}"]`);
+  check('Elegido: vuelve y dice Caro', /Caro/.test(q('.wz-anf').textContent) && !q(`[data-act="wz-toggle-inv"][data-pid="${ca}"]`));
   click(`[data-act="wz-toggle-inv"][data-pid="${an}"]`);   // Ana no viene
   click('[data-act="wz-crear"]');
   check('De este mes sin día: lo pide en vez de dar a todos por confirmados', !!q('.cal') && !q('#overlay').hidden);
@@ -1802,11 +1813,11 @@ section('Igual que {la anterior}, con fecha futura: se pregunta, no se da por he
   const an = A.addPersona({ nombre: 'Ana', estado: 'ahorrador' }), be = A.addPersona({ nombre: 'Beto', estado: 'invitado' });
   A.createPrimada({ principalId: an, mesContable: '2020-08', fecha: '2020-08-08', asistentes: [be] });
   irHome(); click('[data-act="new-primada"]'); click('[data-act="wz-como"]');
-  setVal('#wz-principal', an);
+  click('[data-act="wz-elegir"]'); click(`[data-act="wz-anfitrion"][data-pid="${an}"]`);
   const y = +window.Util.currentMonth().slice(0, 4) + 1;
-  check('Con el mes actual se eligen asistentes', !q('#wz-van').hidden && q('#wz-preg').hidden);
+  check('Con el mes actual se eligen asistentes', !!q('.wz-van') && !/se les pregunta/.test(q('#overlay').textContent));
   irMes(y + '-03');
-  check('Con un mes futuro avisa que les va a preguntar', q('#wz-van').hidden && !q('#wz-preg').hidden);
+  check('Con un mes futuro avisa que les va a preguntar', !q('.wz-van') && /se les pregunta si van/.test(q('#overlay').textContent));
   click('[data-act="wz-crear"]');
   const p = Store.select.activePrimada();
   check('Solo entra el anfitrión; Beto queda sin responder', p.asistencias.length === 1 && Store.select.sinResponder(p).join() === be);

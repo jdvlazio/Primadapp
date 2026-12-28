@@ -46,7 +46,7 @@
 <meta name="apple-mobile-web-app-title" content="Primadapp">
 <!-- build de ESTE HTML (sellado por scripts/stamp-sw.js). Verdad de tierra de qué versión corre:
      el check de versión compara version.json contra ESTO (no contra localStorage, que podía mentir). -->
-<meta name="build" content="20261228-080355-a50020a">
+<meta name="build" content="20261228-083139-20076aa">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -236,7 +236,7 @@
   .cuenta-prm-head:has(.copiar){align-items:center}.cuenta-prm-head b.debe{margin-left:auto;color:var(--amber);font-variant-numeric:tabular-nums}
   .cuenta-prm-head>span>b{font-size:16px;font-weight:500}
   .asis-pay.cuenta-pay{width:100%;justify-content:space-between;font-family:inherit;font-size:16px;font-weight:500}.asis-pay.cuenta-pay,.asis-pay.cuenta-pay.on{color:var(--ink)}.asis-pay.cuenta-pay.on .circ{color:var(--accent)}.asis-pay.cuenta-pay:active{transform:none;opacity:.7}
-  .cuenta-tot.cero b,.cuenta-prm-head b.debe.cero{color:var(--ink-soft)}.cobro-cta.guarda{visibility:hidden}
+  .cuenta-tot.cero b,.cuenta-prm-head b.debe.cero{color:var(--ink-soft)}.cobro-cta.guarda{visibility:hidden}.pagar .cuenta-pay{margin-top:var(--space-3)}
   .cuenta-prm .pagar-desglose{margin-top:var(--space-2)}
   .cuenta-ok{display:flex;align-items:center;gap:var(--space-2);color:var(--accent);font-weight:700;padding:var(--space-4) 0}
   /* Wizard › "Como {la anterior}" */
@@ -252,7 +252,7 @@
   .cal-pie{font-size:14px;color:var(--ink-soft);margin-bottom:var(--space-2)}
   .ficha-pie{display:flex;align-items:center;justify-content:space-between;min-height:var(--tap-input);margin-top:var(--space-2)}.ficha-pie .add-prod{margin-top:0}.pagar-l{margin-left:auto;padding-right:0}.pagar-l .icon{margin-right:-4px}
   .wz-hint{margin-bottom:var(--space-2)}
-  .wz-prods{line-height:1.6}
+  .wz-prods{line-height:1.6;margin-top:var(--space-4)}
   .wz-chips .chip .icon{width:14px;height:14px}
   .wz-step>.fld+.fld{margin-top:var(--space-5)}
   .add-link{display:inline-flex;align-items:center;gap:var(--space-1);min-height:var(--tap-input);background:transparent;border:none;cursor:pointer;color:var(--accent);font-family:inherit;font-weight:700;font-size:14px;padding:var(--space-1) var(--space-2)}
@@ -424,6 +424,7 @@
   .cfg-t{font-size:16px;font-weight:500}
   .cfg-v{flex:none;max-width:50%;text-align:right;font-size:16px;font-weight:400;color:var(--ink-soft)}
   .cfg-s{font-size:14px;color:var(--ink-soft)}
+  .gan-id{flex:1;min-width:0}.gan-id .cfg-s{white-space:nowrap;margin-left:2px}
   .cfg-v.cfg-cov{max-width:none;white-space:nowrap}
   .cfg-fila>.icon{flex:none;color:var(--ink-soft)}
   .cfg-ok{flex:none;color:var(--accent)}
@@ -886,6 +887,7 @@
   .pagar-desglose .bal-row{font-size:14px}
   .pagar-desglose .bal-row b{font-weight:500;color:var(--ink-soft)}
   .pagar-desglose .q{opacity:.65}
+  .pagar-amount.cero{color:var(--ink-soft)}
   .pagar-to{font-size:14px;color:var(--ink-soft);text-align:left}
   .pagar-to b{color:var(--ink);font-weight:700}
   .pagar-llave{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3)}
@@ -978,7 +980,8 @@
   .wz-barra{display:flex;gap:6px;margin-bottom:var(--space-4)}
   .wz-barra i{flex:1;height:3px;border-radius:2px;background:var(--line)}
   .wz-barra i.on{background:var(--accent)}
-  .wz-title{font-weight:700;font-size:17px;margin:var(--space-1) 0 var(--space-2)}
+  .wz-anf{margin-bottom:var(--space-2)}
+  .wz-van{margin-bottom:var(--space-4)}
   .wz-chips.wz-gente{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));margin-top:var(--space-3)}.wz-gente .chip{border:0;border-radius:var(--radius-md);background:var(--paper-2);justify-content:flex-start;text-align:left;padding:var(--space-1) var(--space-2)}
   .prow-new .estado-chips{width:100%}
   .wz-chips.estado-chips{grid-template-columns:1fr 1fr;margin-top:0}
@@ -1160,23 +1163,23 @@
 
   <!-- SDK de Supabase (UMD → window.supabase): copia fija DENTRO del repo. Por CDN, si no cargaba, el celular quedaba
        sin nube y sin avisar (27 dic 2026). -->
-  <script src="js/supabase-2.121.0.js?v=20261228-080355-a50020a"></script>
+  <script src="js/supabase-2.121.0.js?v=20261228-083139-20076aa"></script>
 
   <!-- Orden de carga: config → util → api → auth → store → recap → view → controller -->
   <!-- ?v=__BUILD__ lo estampa scripts/stamp-sw.js (hook pre-commit), sincronizado con CACHE_VERSION.
        En iOS WKWebView el HTML recarga fresco pero el .js puede servirse del HTTP cache si la URL no
        cambia; el ?v= fuerza una URL distinta por build → cada deploy trae el código nuevo. -->
-  <script src="js/config.js?v=20261228-080355-a50020a"></script>
-  <script src="js/util.js?v=20261228-080355-a50020a"></script>
-  <script src="js/emojis.js?v=20261228-080355-a50020a"></script>
-  <script src="js/api.js?v=20261228-080355-a50020a"></script>
-  <script src="js/auth.js?v=20261228-080355-a50020a"></script>
-  <script src="js/store.js?v=20261228-080355-a50020a"></script>
-  <script src="js/avisos.js?v=20261228-080355-a50020a"></script>
-  <script src="js/recap.js?v=20261228-080355-a50020a"></script>
-  <script src="js/reloj-puente.js?v=20261228-080355-a50020a"></script>
-  <script src="js/view.js?v=20261228-080355-a50020a"></script>
-  <script src="js/controller.js?v=20261228-080355-a50020a"></script>
+  <script src="js/config.js?v=20261228-083139-20076aa"></script>
+  <script src="js/util.js?v=20261228-083139-20076aa"></script>
+  <script src="js/emojis.js?v=20261228-083139-20076aa"></script>
+  <script src="js/api.js?v=20261228-083139-20076aa"></script>
+  <script src="js/auth.js?v=20261228-083139-20076aa"></script>
+  <script src="js/store.js?v=20261228-083139-20076aa"></script>
+  <script src="js/avisos.js?v=20261228-083139-20076aa"></script>
+  <script src="js/recap.js?v=20261228-083139-20076aa"></script>
+  <script src="js/reloj-puente.js?v=20261228-083139-20076aa"></script>
+  <script src="js/view.js?v=20261228-083139-20076aa"></script>
+  <script src="js/controller.js?v=20261228-083139-20076aa"></script>
 
   <!-- PWA + propagación de versión (modelo de Otrofestiv) — fuerza la versión nueva en iOS SIN
        depender solo del SW (WKWebView lo termina entre sesiones, su controllerchange es flaky).

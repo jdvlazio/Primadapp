@@ -30,8 +30,6 @@
   // El wizard es UI pura: no pasa por el Store, así que leemos el DOM directamente.
   function wzSync() {
     const w = ui.wizard; if (!w) return;
-    const val = id => { const el = document.getElementById(id); return el ? el.value : undefined; };
-    if (w.paso === 1 || w.paso === 'rev') { const p = val('wz-principal'); if (p !== undefined) w.principalId = p; }
     if (w.paso === 2) {
       document.querySelectorAll('[data-wz]').forEach(el => {
         const i = Number(el.dataset.i), campo = el.dataset.wz; if (!w.productos[i]) return;
@@ -474,7 +472,7 @@
   function nivelUi() {
     const base = ui.view === 'primadas' ? 1 : ui.view === 'detalle' && Store.select.activePrimada() ? (ui.desdePrimadas ? 2 : 1) : 0;
     if (ui.recap) return base + 1;                     // "atrás" lo cierra
-    if (ui.wizard) return base + (ui.wizard.paso === 'rev' ? 2 : ui.wizard.paso);   // el asistente: un paso por nivel
+    if (ui.wizard) return base + (ui.wizard.paso === 'rev' ? (ui.wizard.eligiendo ? 3 : 2) : ui.wizard.paso);   // el asistente: un paso por nivel
     return base + (ui.pregunta ? 1 : 0) + (ui.overlay ? 1 : 0) + (ui.overlay === 'config-primada' && ui.configSub ? (ui.configSub === 'persona' ? 2 : 1) : 0) + (ui.cuentaDesde && (ui.overlay === 'cuenta' || (ui.overlay === 'login' && ui.overlayPrevio === 'cuenta')) ? 1 : 0) + (tras() ? 1 : 0) + (ui.overlay === 'yo' && ui.yoDesde ? 1 : 0) + (tieneAtras() ? 2 : 0) + (ui.overlay === 'ajustes' ? (ui.perfilSec ? 1 : 0) + (ui.editPersonaId ? 1 : 0) : 0);
   }
   // La hoja que quedó debajo: cerrar el login o la llave abiertos desde "Por cobrar" (o desde una cuenta) vuelve ahí.
@@ -492,7 +490,8 @@
   }
   function wzAtras() {
     const w = ui.wizard;
-    if (w.paso === 'rev') { wzSync(); w.paso = 1; w.productos = nuevoWizard().productos; w.invitar = []; w.candidatos = []; w.coorg = []; }
+    if (w.eligiendo) w.eligiendo = false;
+    else if (w.paso === 'rev') { w.paso = 1; w.productos = nuevoWizard().productos; w.invitar = []; w.candidatos = []; w.coorg = []; }
     else if (w.paso > 1) { wzSync(); w.paso--; }
   }
   let nivelNav = null;   // dónde quedó (o va a quedar) el history: `go` es asíncrono
@@ -806,7 +805,7 @@
       case 'wz-cancelar':   ui.wizard = null; ui.overlay = null; rerender(); return;
       case 'wz-atras': {
         if (!ui.wizard) return;
-        // Desde "Revisá y creá" se vuelve al paso 1 y se suelta lo copiado (empezar de cero es otra cosa).
+        // Desde "Igual que" se vuelve al paso 1 y se suelta lo copiado (empezar de cero es otra cosa).
         wzAtras();
         rerender(); return;
       }
@@ -821,11 +820,12 @@
       }
       case 'wz-toggle-inv': {
         const w = ui.wizard; if (!w) return;
-        wzSync();
         const i = w.invitar.indexOf(pid);
         if (i >= 0) w.invitar.splice(i, 1); else w.invitar.push(pid);
         rerender(); return;
       }
+      case 'wz-elegir': if (ui.wizard) { ui.wizard.eligiendo = true; rerender(); } return;
+      case 'wz-anfitrion': if (ui.wizard) { ui.wizard.principalId = pid; ui.wizard.eligiendo = false; rerender(); } return;
       // El primero que se toca recibe los pagos; al quitarlo, pasa a recibirlos el siguiente.
       case 'wz-org': {
         const w = ui.wizard; if (!w) return;
@@ -1115,8 +1115,11 @@
       case 'open-pagar':    ui.overlay = 'pagar'; ui.pagarPid = pid; rerender(); return;
       case 'marcar-pagado': {
         const antes = Store.select.informePrincipal(Store.select.activePrimada()).saldoPendiente;
-        const fin = pagar(prm, pid, true); ui.overlay = null; ui.pagarPid = null;
-        const nom = nomDe(pid, 'Alguien');   // confirmación VISIBLE: saldó su cuenta
+        const mia = ui.yo === pid, nom = nomDe(pid, 'Alguien');
+        // La cuenta de OTRO es un círculo, como en Por cobrar: la hoja se queda y otro toque lo deshace.
+        const suya = Store.select.activePrimada().asistencias.find(x => x.personaId === pid);
+        if (!mia && suya && suya.pagado) { const f = pagar(prm, pid, false); View.toast(nom + ' vuelve a deber ' + Util.peso(totalDe(pid)) + f); rerender(); return; }
+        const fin = pagar(prm, pid, true); if (mia) { ui.overlay = null; ui.pagarPid = null; }
         View.toast('✓ ' + nom + ' pagó ' + Util.peso(totalDe(pid)) + fin, 'ok');
         // Si este pago SALDÓ la última deuda (saldoPendiente >0 → 0): cierra la ficha del asistente,
         // COLAPSA la sección Asistentes y DESPLIEGA el Balance —el documento de cierre. Acordeones simétricos.
@@ -1295,12 +1298,6 @@
 
   /* ---------- Cambios de inputs/selects (delegados en document) ---------- */
   function onChange(ev) {
-    // Wizard: cambiar el principal refresca la lista de co-organizadores (excluye al elegido).
-    if (ui.wizard && ev.target && ev.target.id === 'wz-principal') {
-      ui.wizard.principalId = ev.target.value;
-      ui.wizard.coorg = ui.wizard.coorg.filter(id => id !== ev.target.value);
-      rerender(); return;
-    }
     const t = ev.target.closest('[data-ch]'); if (!t) return;
     t._sinAvisar = false;
     // Todo data-ch es EDICIÓN (escritura): sin sesión, abre el login en vez de aplicar (gate invertido).

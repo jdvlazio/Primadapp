@@ -112,5 +112,6 @@ test('S9 — apuntar y marcar un pago dan un toquecito; mirar, no', async ({ pag
   await page.addInitScript(() => { window.__v = 0; window.webkit = { messageHandlers: { toque: { postMessage: () => { window.__v++; } } } }; });
   await abrirApp(page); await sembrarPersonas(page, [{ nombre: 'Ana', estado: 'ahorrador' }]); await crearPrimada(page, 'Ana'); const v = () => page.evaluate(() => window.__v);
   expect(await v()).toBe(0); await page.evaluate(() => { const p = window.Store.select.activePrimada(); window.Controller._ui.activaPid = p.asistencias[0].personaId; window.Controller._ui.asisOpen = true; window.View.render(window.Store.select.state(), window.Controller._ui); });
+  await page.waitForTimeout(400);   // ritmo humano: si no, el guardián de doble toque lo descarta
   await page.locator('[data-act="item-plus"]').first().click(); expect(await v()).toBe(1);
 });

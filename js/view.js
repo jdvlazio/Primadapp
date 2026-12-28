@@ -627,11 +627,11 @@
     const desg = desgloseHTML(p, a, 'bal-row', 'pagar-desglose');   // qué está pagando: debajo de lo que hay que hacer, como en "Tu cuenta"
     const mia = yoId(ui) === a.personaId;   // si la abre otro, la cuenta dice de quién es y nadie habla por quien debe
     const cuerpo = `
-      <div class="monto-fila"><div class="pagar-amount">${$peso(total)}</div>${copiarMonto(total)}</div>
-      ${llave ? `<div class="pagar-to">${mia ? 'Por Bre-B' : `Se le paga a <b>${e(nombrePrin)}</b> por Bre-B`}</div>` : ''}
+      <div class="monto-fila"><div class="pagar-amount${!mia && a.pagado ? ' cero' : ''}">${$peso(total)}</div>${copiarMonto(total)}</div>
+      ${llave ? `<div class="pagar-to">${mia ? 'Por Bre-B' : `Bre-B de <b>${e(nombrePrin)}</b>`}</div>` : ''}
       ${llaveBlock}
-      <button class="btn${llave && mia ? '' : ' ghost'}" data-act="marcar-pagado" data-pid="${e(a.personaId)}">${icon('check')}${mia ? 'Ya pagué' : 'Ya pagó'}</button>
-      ${desg}`;
+      ${mia ? `<button class="btn${llave ? '' : ' ghost'}" data-act="marcar-pagado" data-pid="${e(a.personaId)}">${icon('check')}Ya pagué</button>${desg}`
+        : `${desg}<button class="asis-pay cuenta-pay${a.pagado ? ' on' : ''}" data-act="marcar-pagado" data-pid="${e(a.personaId)}" data-estado="${a.pagado ? 'ya' : 'debe'}" aria-pressed="${!!a.pagado}"><span>Ya pagó</span><span class="circ">${a.pagado ? icon('check', 'sm') : ''}</span></button>`}`;
     return `<div class="sheet">${head(mia ? 'Pagar a ' + e(nombrePrin) : 'Cuenta de ' + e(nombrePersona(a.personaId)))}<div class="sheet-body pagar">${cuerpo}</div></div>`;
   }
 
@@ -1326,13 +1326,13 @@
     const head = t => `<div class="sheet-head"><div class="sheet-title">${t}</div>
       <button class="gear" data-act="close-overlay" aria-label="Cerrar">${icon('x')}</button></div>`;
     if (!g) return `<div class="sheet">${head('Tus ganancias')}<div class="empty-soft">Todavía no hay primadas cerradas con tu parte</div></div>`;
-    const fila = (t, sub, v, cls) => `<div class="cfg-fila gan-fila"><span class="cfg-id"><span class="cfg-t">${e(t)}</span><span class="cfg-s">${e(sub)}</span></span><span class="cfg-v ${cls || ''}">${v}</span></div>`;
+    const fila = (t, sub, v, cls) => `<div class="cfg-fila gan-fila"><span class="gan-id"><span class="cfg-t">${e(t)}</span>${sub ? ` <span class="cfg-s">${e(sub)}</span>` : ''}</span><span class="cfg-v ${cls || ''}">${v}</span></div>`;
     const st = S().estadisticas(g.anio);
     return `<div class="sheet">${head('Tus ganancias ' + e(g.anio))}<div class="sheet-body">
       <div class="cuenta-tot gan-tot"><span class="home-sub">Llevás</span><b>${$peso(g.total)}</b><span class="hist-mes">en ${g.filas.length} ${g.filas.length === 1 ? 'primada' : 'primadas'}</span></div>
-      <div class="cfg-lista">${g.faltan.map(p => fila(enLista(p), cuandoDe(p) + ' · se suma al cerrar la cuenta', '')).join('')}${g.filas.map(x => fila(enLista(x.primada), cuandoDe(x.primada), $peso(x.monto))).join('')}</div>
+      <div class="cfg-lista">${g.faltan.map(p => fila(enLista(p), cuandoDe(p), 'Al cerrar')).join('')}${g.filas.map(x => fila(enLista(x.primada), cuandoDe(x.primada), $peso(x.monto))).join('')}</div>
       <div class="grp-head"><span class="grp-titulo">El fondo</span></div>
-      <div class="cfg-lista">${fila('Ganancia de todos', st.nPrimadas === 1 ? "1 primada cerrada" : st.nPrimadas + " primadas cerradas", $peso(st.ganancia), 'ac')}</div>
+      <div class="cfg-lista">${fila('Ganancia de todos', '', $peso(st.ganancia), 'ac')}</div>
     </div></div>`;
   }
   // MI CONSUMO en la primada EN CURSO: un renglón en su tarjeta ("🍺 ×3 · 🌭 ×1   $19.000"). Es el ÚNICO sitio del inicio
@@ -1535,8 +1535,8 @@
     return !!p && p.estado === 'cerrada' && !inf.incompleta && !(inf.saldoPendiente > 0) && !(ui && (ui.pagoReciente || (ui.balOrden && ui.balOrden.id === p.id && ui.balOrden.cobrando)))
       && p.asistencias.some(a => !S().esPrincipal(p, a) && S().totalAsistencia(p, a) > 0);
   }
-  function lineaPlegada(act, abierto, t, sub) {
-    return `<button class="bal-gan" data-act="${act}" aria-expanded="${abierto ? 'true' : 'false'}"><span class="bal-gan-id"><span class="bal-gan-t">${t}</span><span class="bal-gan-sub">${sub}</span></span>${icon(abierto ? 'chevron-down' : 'chevron-right')}</button>`;
+  function lineaPlegada(act, abierto, t, v) {
+    return `<button class="bal-gan" data-act="${act}" aria-expanded="${abierto ? 'true' : 'false'}"><span class="bal-gan-id"><span class="bal-gan-t">${t}</span></span>${v ? `<span class="cfg-v">${v}</span>` : ''}${icon(abierto ? 'chevron-down' : 'chevron-right')}</button>`;
   }
   function balancePrimada(p, ui, enviar) {
     const sel = S();
@@ -1632,7 +1632,7 @@
           ${nombres ? `<div class="bal-label">Reciben</div><div class="bal-rep-list">${nombres}</div>` : ''}
         </div>`;
     }
-    if (terminada(p, ui, inf)) return lineaPlegada('toggle-ganancia', abierto, 'Reparto', 'Cover, margen, reembolso y quiénes reciben') + det;
+    if (terminada(p, ui, inf)) return lineaPlegada('toggle-ganancia', abierto, 'Reparto') + det;
     return `<button class="bal-gan" data-act="toggle-ganancia" aria-expanded="${abierto ? 'true' : 'false'}">
         <span class="bal-gan-id"><span class="bal-gan-t">Ganancia y reparto</span><span class="bal-gan-sub">${sub}</span></span>
         <b class="bal-gan-v">${$peso(sel.ganancia(p))}</b><span class="acc-caret${abierto ? ' open' : ''}">${icon('chevron-down')}</span></button>${det}`;
@@ -1725,7 +1725,6 @@
           <span class="wz-prod-m">${(ant.asistencias || []).length} asistentes · ${ant.productos.length} productos</span></span>${icon('chevron-right', 'sm')}</button>` : '';
     return `<div class="wz-step">
       ${como}
-      <div class="wz-title">¿Quién organiza?</div>
       <div class="muted small wz-hint" aria-live="polite">${anf ? `${e(anf.nombre)} recibe los pagos` : 'Tocá primero a quien recibe los pagos'}</div>
       ${chips ? `<div class="chips wz-chips wz-gente">${chips}</div>` : '<div class="muted small">Todavía no hay personas. <button class="link-inline" data-act="open-personas">Agregar en Personas</button></div>'}
     </div>`;
@@ -1774,36 +1773,38 @@
   // "Como {la anterior}" en UNA pantalla: anfitrión (cambia cada mes), asistentes de la anterior ya
   // marcados (tocar quita), productos con sus precios (resumen) y fecha. Crear sale de aquí mismo.
   function wizardRevisar(state, w) {
-    const ahorradores = S().ahorradores().concat(S().state().personas.filter(x => x.estado !== 'ahorrador')).filter(x => !x.oculta);   // el anfitrión puede ser invitado
-    const sel = `<select class="sel" id="wz-principal"><option value="">—</option>
-      ${ahorradores.map(p => `<option value="${e(p.id)}" ${w.principalId === p.id ? 'selected' : ''}>${e(p.nombre)}</option>`).join('')}</select>`;
-    const chips = (w.candidatos || []).filter(id => id !== w.principalId && S().persona(id)).map(id => {
-      const per = S().persona(id), on = w.invitar.indexOf(id) >= 0;
-      return `<button class="chip ${on ? 'on' : ''}" data-act="wz-toggle-inv" data-pid="${e(id)}" aria-pressed="${on}">${on ? icon('check', 'sm') : ''}${e(per.nombre)} <i>${cap(per.estado)}</i></button>`;
+    const anf = S().persona(w.principalId);
+    const chips = (w.candidatos || []).filter(id => id !== w.principalId && S().persona(id)).sort((a, b) => porNombre({ personaId: a }, { personaId: b })).map(id => {
+      const on = w.invitar.indexOf(id) >= 0;
+      return `<button class="chip${on ? ' on' : ''}" data-act="wz-toggle-inv" data-pid="${e(id)}" aria-pressed="${on}">${e(S().persona(id).nombre)}</button>`;
     }).join('');
     const viene = S().porVenir({ fecha: w.fecha, mesContable: w.mesContable });
     const sinGan = w.productos.filter(x => (Number(x.precioVenta) || 0) <= (Number(x.costoNeto) || 0)).map(x => x.nombre);
     const prods = w.productos.map(x => `${x.emoji ? e(x.emoji) + ' ' : ''}${e(x.nombre)}`).join(' · ');
     return `<div class="wz-step">
-      <label class="fld"><span>Anfitrión</span>${sel}</label>
-      <div class="sub">Fecha</div>
+      <button class="cfg-fila wz-anf" data-act="wz-elegir"><span class="cfg-id"><span class="cfg-t">Anfitrión</span></span><span class="cfg-v">${anf ? e(anf.nombre) : 'Elegir'}</span>${icon('chevron-right')}</button>
       ${calendario(w)}
-      <div class="sub">Asistentes</div>
-      <div class="muted small wz-hint" id="wz-preg"${viene ? '' : ' hidden'}>Como todavía no llega el día, no se da a nadie por hecho: la app les pregunta si van cuando tenga día.</div>
-      <div id="wz-van"${viene ? ' hidden' : ''}><div class="muted small wz-hint">Tocá a quien no viene para quitarlo. En la fiesta se puede agregar gente; los co-organizadores se asignan en Configurar.</div>
-      <div class="chips wz-chips">${chips || '<span class="muted small">Sin personas</span>'}</div></div>
-      <div class="sub">Productos · ${w.productos.length}</div>
+      ${viene || !chips ? '' : `<div class="wz-van"><div class="sub">Asistentes</div><div class="muted small">Tocá a quien no viene</div><div class="chips wz-chips wz-gente">${chips}</div></div>`}
       <div class="small wz-prods">${prods}</div>
       ${sinGan.length ? `<div class="small mar0">${e(sinGan.join(', '))}: no ${sinGan.length === 1 ? 'deja' : 'dejan'} ganancia</div>` : ''}
-      <div class="muted small">Con los mismos precios. Se ajustan después en Configurar.</div>
+      <div class="muted small">Con los mismos precios.${viene ? ' A los demás se les pregunta si van.' : ''}</div>
     </div>`;
   }
 
   function wizardSheet(state, ui) {
     const w = ui.wizard;
-    if (w.paso === 'rev') {
+    // El anfitrión de "Igual que" se elige con los nombres de siempre; tocar uno vuelve.
+    if (w.paso === 'rev' && w.eligiendo) {
       return `<div class="sheet full wz">
-        <div class="sheet-head">${volverBtn('data-act="wz-atras"', 'Nueva primada')}<div class="sheet-title">Revisá y creá</div>
+        <div class="sheet-head">${volverBtn('data-act="wz-atras"', 'la primada')}<div class="sheet-title">Anfitrión</div>
+          <button class="gear" data-act="wz-cancelar" aria-label="Cerrar">${icon('x')}</button></div>
+        <div class="sheet-body"><div class="muted small">Recibe los pagos</div><div class="chips wz-chips wz-gente">${S().personasVigentes().map(p => `<button class="chip${p.id === w.principalId ? ' on' : ''}" data-act="wz-anfitrion" data-pid="${e(p.id)}" aria-pressed="${p.id === w.principalId}">${e(p.nombre)}</button>`).join('')}</div></div>
+      </div>`;
+    }
+    if (w.paso === 'rev') {
+      const ant = S().primadaAnterior();
+      return `<div class="sheet full wz">
+        <div class="sheet-head">${volverBtn('data-act="wz-atras"', 'Nueva primada')}<div class="sheet-title">${ant ? 'Igual que ' + e(primadaDe(ant, true)) : 'Nueva primada'}</div>
           <button class="gear" data-act="wz-cancelar" aria-label="Cerrar">${icon('x')}</button></div>
         <div class="sheet-body">${wizardRevisar(state, w)}</div>
         <div class="wz-nav"><button class="btn" data-act="wz-crear">${icon('plus-circle')}Crear</button></div>
@@ -1816,11 +1817,11 @@
       : `<button class="btn" data-act="wz-crear">${icon('plus-circle')}Crear</button>`;
     return `<div class="sheet full wz${w.paso === 2 ? ' alto' : ''}">
       <div class="sheet-head">
-        ${w.paso > 1 ? volverBtn('data-act="wz-atras"', 'paso anterior').replace('Volver a', 'Volver al') : ''}<div class="sheet-title">Nueva primada</div>
+        ${w.paso > 1 ? volverBtn('data-act="wz-atras"', 'paso anterior').replace('Volver a', 'Volver al') : ''}<div class="sheet-title">${titulos[w.paso - 1]}</div>
         <button class="gear" data-act="wz-cancelar" aria-label="Cerrar">${icon('x')}</button>
       </div>
-      <div class="wz-barra" role="img" aria-label="Paso ${w.paso} de 3">${[1, 2, 3].map(n => `<i${n <= w.paso ? ' class="on"' : ''}></i>`).join('')}</div>
-      <div class="sheet-body">${w.paso === 1 ? '' : `<div class="wz-title">${titulos[w.paso - 1]}</div>`}${cuerpo}</div>
+      <div class="wz-barra" role="img" aria-label="Nueva primada, paso ${w.paso} de 3">${[1, 2, 3].map(n => `<i${n <= w.paso ? ' class="on"' : ''}></i>`).join('')}</div>
+      <div class="sheet-body">${cuerpo}</div>
       <div class="wz-nav">${adelante}</div>
     </div>`;
   }
@@ -1977,7 +1978,7 @@
     // El re-render reescribe els.overlay.innerHTML → recrea el .sheet (el scroll vive ahí, overflow:auto) y
     // saltaría al TOPE en cada toggle interno (p.ej. desplegar una persona). PRESERVAMOS el scrollTop del
     // .sheet cuando seguimos en el MISMO overlay (mismo overlayKey); al cambiar de overlay/tab, arranca arriba.
-    const overlayKey = ui.pregunta ? 'pregunta' : ui.wizard ? 'wizard:' + ui.wizard.paso : (ui.overlay ? ui.overlay + (ui.overlay === 'config-primada' ? ':' + (ui.configSub || '') : ui.overlay === 'ajustes' ? ':' + (ui.perfilSec || '') + ':' + (ui.editPersonaId || '') : '') : null);
+    const overlayKey = ui.pregunta ? 'pregunta' : ui.wizard ? 'wizard:' + ui.wizard.paso + (ui.wizard.eligiendo ? ':anf' : '') : (ui.overlay ? ui.overlay + (ui.overlay === 'config-primada' ? ':' + (ui.configSub || '') : ui.overlay === 'ajustes' ? ':' + (ui.perfilSec || '') + ':' + (ui.editPersonaId || '') : '') : null);
     const prevSheet = rueda(), hojaAntes = els.overlay.querySelector('.sheet');
     const keepScroll = (prevSheet && overlayKey && overlayKey === lastOverlayKey) ? prevSheet.scrollTop : lastOverlayKey === 'pregunta' && overlayKey && overlayKey === bajoPregunta.k ? bajoPregunta.y : overlayKey === LISTA_PER && String(lastOverlayKey).startsWith(LISTA_PER) ? scrollPer : 0;
     if (overlayKey === 'pregunta' && lastOverlayKey !== 'pregunta') bajoPregunta = { k: lastOverlayKey, y: prevSheet ? prevSheet.scrollTop : 0 };
@@ -2019,7 +2020,7 @@
     if (seVa) bajarHoja(seVa.capa, seVa.y, seVa.scroll);
     if (overlayKey) subirHoja();
     if (els.toast.classList.contains('show')) els.toast.classList.toggle('over-sheet', !els.overlay.hidden);   // un aviso que sigue a la vista no tapa el botón de la hoja recién abierta
-    const titulo = els.overlay.querySelector('.sheet-title, .wz-title');   // el lector de pantalla anuncia qué hoja se abrió
+    const titulo = els.overlay.querySelector('.sheet-title');   // el lector de pantalla anuncia qué hoja se abrió
     els.overlay.setAttribute('aria-label', titulo ? titulo.textContent.trim() : '');
   }
 
