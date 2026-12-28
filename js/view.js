@@ -368,21 +368,20 @@
   const tituloNombre = p => S().sirveLugar(p) ? 'Fecha y lugar' : 'Nombre y fecha';
   function configLista(p) {
     const cerrada = p.estado === 'cerrada', incompleta = S().primadaIncompleta(p);
-    const cuando = p.fecha ? Util.diaMes(p.fecha) + ' ' + String(p.fecha).slice(0, 4) : Util.monthYear(p.mesContable);
-    const fila = (sub, t, s, v, fijo) => {
-      const cont = `<span class="cfg-id"><span class="cfg-t">${t}</span>${s ? `<span class="cfg-s">${s}</span>` : ''}</span>${v || ''}`;
+    const otroAnio = String(p.fecha || '').slice(0, 4) !== Util.mesDeFiesta().slice(0, 4);
+    const cuando = p.fecha ? Util.diaMes(p.fecha) + (otroAnio ? ' ' + String(p.fecha).slice(0, 4) : '') : Util.monthYear(p.mesContable);
+    const fila = (sub, t, v, fijo) => {
+      const cont = `<span class="cfg-id"><span class="cfg-t">${t}</span></span>${v}`;
       return fijo ? `<div class="cfg-fila">${cont}<span class="cfg-sp"></span></div>`
         : `<button class="cfg-fila" data-act="config-sub" data-sub="${sub}">${cont}${icon('chevron-right', 'sm')}</button>`;
     };
-    const anf = incompleta ? badge('falta anfitrión', 'warn') : `<span class="cfg-v ac">${e(nombrePersona(p.organizadorPrincipalId))}</span>`;
-    const n = est => p.asistencias.filter(a => a.estadoEnEseMomento === est).length, nA = n('ahorrador'), nI = n('invitado');
-    const quienes = [nA ? nA + (nA === 1 ? ' ahorrador' : ' ahorradores') : '', nI ? nI + (nI === 1 ? ' invitado' : ' invitados') : ''].filter(Boolean).join(' · ') || 'Nadie todavía';
+    const anf = incompleta ? badge('falta anfitrión', 'warn') : `<span class="cfg-v">${e(nombrePersona(p.organizadorPrincipalId))}</span>`;
     return `<div class="cfg-lista">
-        ${fila('nombre', tituloNombre(p), `<span class="cfg-cuando">${e(cuando)}${p.hora && S().sirveLugar(p) ? ', ' + Util.hora12(p.hora) : ''}</span>`)}
-        ${fila('anfitrion', 'Anfitrión', 'Recibe los pagos', anf, cerrada)}
-        ${fila('productos', 'Productos', '', `<span class="cfg-v">${p.productos.length}</span>`)}
-        ${coverDeEntonces(p) ? fila('cover', 'Cover de ese mes', `Ahorrador ${$peso(S().coverDe(p, { estadoEnEseMomento: 'ahorrador', rol: 'asistente' }))} · invitado ${$peso(S().coverDe(p, { estadoEnEseMomento: 'invitado', rol: 'asistente' }))}`, '') : ''}
-        ${fila('asistentes', 'Asistentes', quienes, `<span class="cfg-v">${p.asistencias.length}</span>`)}
+        ${fila('nombre', tituloNombre(p), `<span class="cfg-v cfg-cuando">${e(cuando)}${p.hora && S().sirveLugar(p) ? ', ' + Util.hora12(p.hora) : ''}</span>`)}
+        ${fila('anfitrion', 'Anfitrión', anf, cerrada)}
+        ${fila('productos', 'Productos', `<span class="cfg-v">${p.productos.length}</span>`)}
+        ${coverDeEntonces(p) ? fila('cover', 'Cover', `<span class="cfg-v cfg-cov">${$peso(S().coverDe(p, { estadoEnEseMomento: 'ahorrador', rol: 'asistente' }))} · ${$peso(S().coverDe(p, { estadoEnEseMomento: 'invitado', rol: 'asistente' }))}</span>`) : ''}
+        ${fila('asistentes', 'Asistentes', `<span class="cfg-v">${p.asistencias.length}</span>`)}
       </div>`;
   }
   // Quiénes son: agrupados por su estado de entonces, con el cover una vez por grupo. Agregar y exonerar viven acá.
@@ -969,8 +968,9 @@
     const cerrada = p.estado === 'cerrada';
     const filas = p.productos.map(prod => productoConfigRow(p, prod, ui)).join('');
     const ya = vendidosChips(S().vendidos(p.productos.map(x => x.nombre)), []);
-    // Los campos salen al tocar "Otro producto" o uno de los ya vendidos (27 dic 2026). Sin nada que elegir, están a la vista.
-    const alta = cerrada ? '' : !(ui && ui.prodNuevo) && (ya || p.productos.length) ? `<div class="prod-new">${ya}<button class="add-link al-ras" data-act="otro-producto">${icon('plus-circle')}Otro producto</button></div>` : `<div class="prod-new">
+    // De a un paso (28 dic 2026): "Agregar producto" → los ya vendidos → los campos. Sin productos todavía, los vendidos salen de una.
+    const alta = cerrada ? '' : !(ui && ui.prodNuevo) && p.productos.length ? `<div class="prod-new"><button class="add-link al-ras" data-act="${ya ? 'ver-vendidos' : 'otro-producto'}">${icon('plus-circle')}Agregar producto</button></div>`
+      : ya && ui && ui.prodNuevo !== true ? `<div class="prod-new">${ya}<button class="add-link al-ras" data-act="otro-producto">${icon('plus-circle')}Otro producto</button></div>` : `<div class="prod-new">
       ${ya}
       ${prodIdInput('', '', 'id="pn-emoji"', 'id="pn-nombre"', false)}
       ${nombreProp('')}
@@ -986,28 +986,26 @@
   }
   function productoConfigRow(p, prod, ui) {
     const cerrada = p.estado === 'cerrada';
-    const ro = cerrada ? 'disabled' : '';
-    const abierto = ui && ui.configProd && ui.configProd.has(prod.id);
+    const abierto = !cerrada && ui && ui.configProd && ui.configProd.has(prod.id);
     const margen = (Util.precio(prod.precioVenta) || 0) - (Util.precio(prod.costoNeto) || 0);
-    const cabecera = `<button class="acc-head" data-act="toggle-cfg-prod" data-id="${e(prod.id)}" aria-expanded="${abierto ? 'true' : 'false'}">
-        <span class="acc-id-stack">
+    const id = `<span class="acc-id-stack">
           <span class="acc-id"><b>${e(prod.emoji)} ${e(prod.nombre)}</b></span>
           <span class="acc-sub">Venta ${$peso(prod.precioVenta)} · ${margen > 0 ? 'deja ' + $peso(margen) : margen === 0 ? '<b class="mar0">no deja ganancia</b>' : `<b class="mar0">pierde ${$peso(-margen)}</b>`}</span>
-        </span>
-        <span class="acc-caret ${abierto ? 'open' : ''}">${icon('chevron-down')}</span>
-      </button>`;
-    if (!abierto) return `<div class="prow">${cabecera}</div>`;
+        </span>`;
+    if (cerrada) return `<div class="prow"><div class="acc-head fija">${id}</div></div>`;   // nada que cambiar: no se abre
+    if (!abierto) return `<div class="prow"><button class="acc-head" data-act="toggle-cfg-prod" data-id="${e(prod.id)}" aria-expanded="false">${id}<span class="acc-caret">${icon('chevron-down')}</span></button></div>`;
+    // Abierta, los campos SON la fila: el nombre y los precios no se dicen dos veces (28 dic 2026).
     return `<div class="prow open">
-      ${cabecera}
       <div class="acc-body">
-        ${cerrada ? '' : prodIdInput(prod.emoji, prod.nombre, `data-ch="emoji-producto" data-id="${e(prod.id)}"`, `data-ch="nombre-producto" data-id="${e(prod.id)}"`, true)}
+        <div class="prod-abierto">${prodIdInput(prod.emoji, prod.nombre, `data-ch="emoji-producto" data-id="${e(prod.id)}"`, `data-ch="nombre-producto" data-id="${e(prod.id)}"`, true)}<button class="prod-plegar" data-act="toggle-cfg-prod" data-id="${e(prod.id)}" aria-expanded="true" aria-label="Cerrar ${e(prod.nombre)}">${icon('chevron-down')}</button></div>
         <div class="grid2">
           <label class="fld"><span>Costo</span>
-            <input class="ti" type="text" data-plata autocomplete="off" inputmode="numeric" value="${$peso(prod.costoNeto)}" data-ch="costo-producto" data-id="${e(prod.id)}" ${ro}></label>
+            <input class="ti" type="text" data-plata autocomplete="off" inputmode="numeric" value="${$peso(prod.costoNeto)}" data-ch="costo-producto" data-id="${e(prod.id)}"></label>
           <label class="fld"><span>Venta</span>
-            <input class="ti" type="text" data-plata autocomplete="off" inputmode="numeric" value="${$peso(prod.precioVenta)}" data-ch="venta-producto" data-id="${e(prod.id)}" ${ro}></label>
+            <input class="ti" type="text" data-plata autocomplete="off" inputmode="numeric" value="${$peso(prod.precioVenta)}" data-ch="venta-producto" data-id="${e(prod.id)}"></label>
         </div>
-        <button class="menu-item danger prod-quitar" data-act="remove-producto" data-id="${e(prod.id)}" ${ro}>${icon('trash-2')}Quitar de esta primada</button>
+        ${margenNota(prod.costoNeto, prod.precioVenta)}
+        <button class="menu-item danger prod-quitar" data-act="remove-producto" data-id="${e(prod.id)}">${icon('trash-2')}Quitar de esta primada</button>
       </div>
     </div>`;
   }
@@ -1389,10 +1387,13 @@
     const head = (t) => `<div class="sheet-head"><div class="sheet-title">${t}</div>
       <button class="gear" data-act="close-overlay" aria-label="Cerrar">${icon('x')}</button></div>`;
     if (!per) return `<div class="sheet">${head('Cuenta')}<div class="empty-soft">Sin datos</div></div>`;
-    const filas = S().cuentaDe(pid);
+    const deuda = S().cuentaDe(pid);
     // PAGA = la mira quien debe: es suya en este celular, o llegó por el link que le mandaron. Para esa persona lo
     // primero es a dónde pagar; el detalle va debajo, y "Enviar cuenta de cobro" no le sirve de nada.
     const paga = yoId(ui) === pid || ui.cuentaLink === pid;
+    // Si la mira otro, lo que marca se queda en su sitio con ✓ y otro toque lo deshace, como en Por cobrar (`ui.cuentaFijo`).
+    const fijas = paga ? [] : ui.cuentaFijo || [], enSitio = id => { const p = state.primadas.find(x => x.id === id), a = p && asisDe(p, pid); return a && a.pagado ? { primada: p, asistencia: a, saldo: 0 } : null; };
+    const filas = fijas.length ? fijas.map(id => deuda.find(x => x.primada.id === id) || enSitio(id)).filter(Boolean).concat(deuda.filter(x => !fijas.includes(x.primada.id))) : deuda;
     const pagadas = paga && !filas.length ? S().pagadasDe(pid) : [];
     if (pagadas.length) return `<div class="sheet full">${head(yoId(ui) === pid ? 'Tu cuenta' : e(per.nombre))}<div class="sheet-body"><div class="cuenta-ok">${icon('check')}${state.primadas.some(p => p.estado === 'abierta' && !S().porVenir(p) && p.asistencias.some(a => a.personaId === pid && S().saldoDe(p, a) > 0)) ? 'No tenés pagos pendientes de primadas anteriores' : 'Todo pagado'}</div>
       ${pagadas.map(({ primada: p, asistencia: a, total }) => { const ab = ui.cuentaAbierta === p.id; return `<button class="cuenta-ya" data-act="cuenta-detalle" data-id="${e(p.id)}" aria-expanded="${ab}">
@@ -1404,20 +1405,21 @@
       const prin = nombrePersona(p.organizadorPrincipalId);
       const cuando = p.fecha ? Util.diaMes(p.fecha) : Util.monthName(p.mesContable);
       return `<div class="cuenta-prm">
-        <div class="bal-row cuenta-prm-head"><span><b>${e(filas.length > 1 ? enLista(p) : primadaDe(p))}</b> <span class="hist-mes">${e(cuando)}</span></span>${filas.length > 1 ? `<b class="debe">${$peso(saldo)}</b>${paga ? copiarMonto(saldo) : ''}` : ''}</div>
+        <div class="bal-row cuenta-prm-head"><span><b>${e(filas.length > 1 ? enLista(p) : primadaDe(p))}</b> <span class="hist-mes">${e(cuando)}</span></span>${filas.length > 1 ? `<b class="debe${saldo ? '' : ' cero'}">${$peso(saldo || S().totalAsistencia(p, a))}</b>${paga ? copiarMonto(saldo) : ''}` : ''}</div>
         ${paga ? '' : desgloseHTML(p, a, 'bal-row', 'pagar-desglose')}
         ${llave ? `<div class="pagar-to">${paga ? 'Pagale a' : 'Bre-B de'} <b>${e(prin)}</b>${paga ? ' por Bre-B' : ''}</div>${llaveFila(llave)}`
           : paga ? sinLlaveHTML(p, ui) : `<div class="muted small">${e(prin)} no ha puesto su llave Bre-B.</div>`}
-        <button class="${paga && llave ? 'btn' : 'btn ghost'}" data-act="cuenta-pagado" data-pid="${e(pid)}" data-id="${e(p.id)}">${icon('check')}${paga ? 'Ya pagué' : 'Ya pagó'}</button>
+        ${paga ? `<button class="${llave ? 'btn' : 'btn ghost'}" data-act="cuenta-pagado" data-pid="${e(pid)}" data-id="${e(p.id)}">${icon('check')}Ya pagué</button>`
+          : `<button class="asis-pay cuenta-pay${saldo ? '' : ' on'}" data-act="cuenta-pagado" data-pid="${e(pid)}" data-id="${e(p.id)}" data-estado="${saldo ? 'debe' : 'ya'}" aria-pressed="${saldo ? 'false' : 'true'}"><span>Ya pagó</span><span class="circ">${saldo ? '' : icon('check', 'sm')}</span></button>`}
         ${paga ? desgloseHTML(p, a, 'bal-row', 'pagar-desglose') : ''}
       </div>`;
     };
     return `<div class="sheet full">${head(yoId(ui) === pid ? 'Tu cuenta' : (paga ? 'Hola, ' : '') + e(per.nombre))}
       <div class="sheet-body">
-        <div class="cuenta-tot"><span class="home-sub">${paga ? 'Debés' : 'Debe'}</span>${paga && filas.length === 1 ? `<div class="monto-fila"><b>${$peso(total)}</b>${copiarMonto(total)}</div>` : `<b>${$peso(total)}</b>`}
+        <div class="cuenta-tot${total ? '' : ' cero'}"><span class="home-sub">${paga ? 'Debés' : 'Debe'}</span>${paga && filas.length === 1 ? `<div class="monto-fila"><b>${$peso(total)}</b>${copiarMonto(total)}</div>` : `<b>${$peso(total)}</b>`}
           <span class="muted small">${filas.length === 1 ? '' : 'en ' + filas.length + ' primadas'}</span></div>
         ${filas.map(bloque).join('')}
-        ${paga ? '' : `<button class="btn cobro-cta" data-act="enviar-cuenta" data-pid="${e(pid)}">${icon('share-2')}Enviar cuenta de cobro</button>`}
+        ${paga ? '' : `<button class="btn cobro-cta${total ? '' : ' guarda'}" data-act="enviar-cuenta" data-pid="${e(pid)}"${total ? '' : ' disabled aria-hidden="true"'}>${icon('share-2')}Enviar cuenta de cobro</button>`}
       </div>
     </div>`;
   }
@@ -1695,17 +1697,14 @@
   // EDICIÓN ENFOCADA de UNA persona (drill-in dentro del tab Personas): back + nombre + estado + Bre-B.
   // Conserva TODO lo ajustable; solo cambia la presentación (detalle, no acordeón en una lista gigante).
   function personaEditView(per, ui) {
-    const ap = S().aparicionesDe(per.id);
     return `<div class="persona-edit">
         <label class="fld"><span>Nombre</span>
           <input class="ti" data-ch="rename-persona" data-pid="${e(per.id)}" value="${e(per.nombre)}" maxlength="40" autocapitalize="words" aria-label="Nombre"></label>
         <div class="fld"><span>Estado</span>${estadoChips('set-estado-persona', per.estado, per.id)}</div>
         <label class="fld"><span>Bre-B</span>
-          <input class="ti breb" data-ch="breb-persona" data-pid="${e(per.id)}" value="${per.breB ? e(per.breB) : ''}" placeholder="Bre-B" aria-label="Bre-B"></label>
+          <input class="ti breb" data-ch="breb-persona" data-pid="${e(per.id)}" value="${per.breB ? e(per.breB) : ''}" placeholder="Sin llave" aria-label="Bre-B"></label>
         ${ui && ui.correos && ui.correos[per.id] ? `<div class="fld"><span>Entra con</span><div class="pf-f"><span class="pf-c">${e(ui.correos[per.id])}</span><button class="mini" data-act="soltar-persona" data-pid="${e(per.id)}">No es suyo</button></div></div>` : ''}
-        <div class="muted small mt-3">${ap ? ('Aparece en ' + ap + ' primada' + (ap > 1 ? 's' : '')) : 'Sin primadas todavía'}</div>
-        <div class="mt-3"><button class="menu-item cfg-noorg" data-act="ocultar-persona" data-pid="${e(per.id)}">${icon('user')}${per.oculta ? 'Vuelve a participar' : 'Ya no participa'}</button>
-        <div class="muted small">${per.oculta ? 'Hoy no sale en las listas para armar primadas.' : 'Deja de salir en las listas. Su historia y el recap quedan igual.'}</div></div>
+        <button class="menu-item cfg-noorg quieta" data-act="ocultar-persona" data-pid="${e(per.id)}">${per.oculta ? 'Vuelve a participar' : 'Ya no participa'}</button>
       </div>`;
   }
 

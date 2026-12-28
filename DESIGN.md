@@ -353,8 +353,8 @@ Se abre tocando el **nombre** de la primada en la topbar del detalle (`open-conf
 > `.cfg-hist`, `.cfg-aviso`, `.hacer-prin`.)*
 
 **Regla: la primera pantalla INFORMA; se cambia un toque adentro.** Nada destructivo en la lista.
-- `configLista`: filas `.cfg-fila` (`config-sub`): **Nombre y fecha · Anfitrión · Productos** · **Cover de ese mes** (solo mes
-  pasado) · **Asistentes** ('6 ahorradores · 6 invitados'), cada una con su valor actual. Cinco líneas: los nombres NO van acá (27 dic 2026).
+- `configLista`: filas `.cfg-fila` (`config-sub`): **Nombre y fecha · Anfitrión · Productos** · **Cover** (solo mes
+  pasado) · **Asistentes**, cada una en UN renglón: qué es a la izquierda, su valor a la derecha en `--ink-soft` (28 dic 2026; sin subtextos). Producto abierto: los campos SON la fila, sin cabecera que los repita. Cinco líneas: los nombres NO van acá (27 dic 2026).
 - `configAsistentes`: **Ahorradores** e **Invitados** con `Cover $X` una vez por grupo y un botón por persona (`.wz-gente`, `config-persona`; cerrada, texto);
   solo la excepción lleva marca (`Anfitrión`, `sin cover`). "Atrás" desde una persona, Agregar o Exonerar vuelve a esta lista.
 - **Volver va en el título** (27 dic 2026): `.back-link` es solo la flecha, 44px, a la izquierda del título de la hoja (`volverBtn`); nunca un renglón propio. Igual en Perfil.

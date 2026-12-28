@@ -561,7 +561,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
 - **Precio de la última vez** (`precioAnterior`): al escribir un producto se proponen su costo y venta más recientes. Solo si es el MISMO
   producto (`Emojis.mismoProducto`: Sprite y Coca-Cola comparten emoji, no precio) y nunca sobre lo puesto a mano.
 - **Ya los vendimos** (`select.vendidos`, `vendidosChips`, Juan, 26 dic 2026): al agregar un producto (ficha, Configurar y asistente) salen a un toque los que ya se vendieron, los
-  más pedidos primero, sin repetir ("Club" y "Club Colombia" son uno, con el nombre más reciente). En el alta llena los campos; en el asistente prende y apaga. ⚠️ No se mueven al tocarlos (en Configurar, el primer toque abre los campos, que están guardados). Con ellos a la vista el teclado no se abre solo.
+  más pedidos primero, sin repetir ("Club" y "Club Colombia" son uno, con el nombre más reciente). En el alta llena los campos; en el asistente prende y apaga. ⚠️ No se mueven al tocarlos (en Configurar salen con "Agregar producto", o de una si no hay ninguno; el primer toque abre los campos). Con ellos a la vista el teclado no se abre solo.
 - **La venta se propone** (`proponerVenta`, Juan, 26 dic 2026): al escribir el costo de un producto nuevo, la venta sale con $1.500 más
   (`CONFIG.margenSugerido`; puede subir a $2.000 en 2027). Nunca sobre una venta puesta a mano ni sobre el precio de la última vez.
 - **Cuánto deja cada producto** (`View.margenNota`, 23 dic 2026): al escribir los precios dice "Cada uno deja $X" y avisa en ámbar si no deja ganancia o
@@ -706,7 +706,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   `coverDe` lo usa **aunque esté abierta**; `cerrarPrimada` NO lo pisa; default false = se comporta como cualquiera) +
   **estado EN ESE MOMENTO por asistente** (`setEstadoEnEseMomento` corrige el snapshot histórico de una asistencia —
   p.ej. alguien que era invitado y hoy es ahorrador; respeta INV#2, **no toca el directorio** → INV#1 intacta). UI:
-  fila **"Cover de ese mes"** en Configurar (el estado de entonces, en la pantalla de cada persona), visible SOLO si `mesContable < Util.currentMonth()` (mes pasado).
+  fila **"Cover"** en Configurar (adentro, "Cover de ese mes") (el estado de entonces, en la pantalla de cada persona), visible SOLO si `mesContable < Util.currentMonth()` (mes pasado).
 - **PRODUCTO NUEVO DESDE LA FICHA DE UNA PERSONA (fricción en primadas reales, oct 2026).** Agregar un asistente
   era obvio ("+ Agregar" a la vista), pero agregar un producto solo existía escondido en ⚙ Configurar › Productos.
   El caso real es "alguien pide algo que no estaba": la ficha de esa persona lleva **"+ Producto nuevo"** al pie de
@@ -767,7 +767,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   cerrar y la ganancia del fondo (`select.gananciasDe`; año más reciente con algo; estado de ENTONCES).
 - **YA NO PARTICIPA (`Persona.oculta`, Juan, 23 dic 2026).** Para quien dejó de venir (exparejas de primos): nunca se borra a nadie. Sale de las listas
   para ELEGIR gente (`select.personasVigentes`: anfitrión, organizadores, asistentes, "Igual que", "¿Quién sos?") y de "Sin responder". El recap, sus
-  primadas, las cuentas y las estadísticas quedan idénticos; el "¿Quién sos?" del recap sí la muestra. Se cambia en Perfil › Personas; quedan en "Ya no participan".
+  primadas, las cuentas y las estadísticas quedan idénticos; el "¿Quién sos?" del recap sí la muestra. Se cambia en Perfil › Personas (pregunta antes); quedan en "Ya no participan".
   Una lista nueva para elegir gente usa `personasVigentes`, no `personasOrdenadas`.
 - **DESCARTADO por el PM (22 y 26 dic 2026), no volver a proponer:** "Otra igual" en el inicio (casi todo son rondas distintas) · que la pantalla no se apague · "Van N" de cada producto · pago por parejas · foto de cada primada · mensaje de cobro para todo el grupo · gastos de la primada (cada producto
   ya lleva su costo) · código QR para entrar.
@@ -832,7 +832,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   otro celular sostiene el círculo del medio y, si algo se corrió, no acepta pagos por 700 ms (`sostenerCirculos`). Cerrar el login sin entrar
   olvida el toque pendiente.
   **Para quien PAGA** (dic 2026: es su cuenta o llegó por el link, `ui.cuentaLink`): "Hola, X", llave + "Ya pagué" grande primero y el
-  detalle debajo, sin "Enviar cuenta de cobro". Si la mira otro, el botón dice "Ya pagó" (27 dic 2026): nadie habla por quien debe. La hoja Pagar, igual: "Cuenta de Eddie", "Se le paga a Caro".
+  detalle debajo, sin "Enviar cuenta de cobro". Si la mira otro, "Ya pagó" es el mismo círculo de Por cobrar (28 dic 2026; `ui.cuentaFijo`: lo marcado queda en su sitio y se deshace con otro toque): nadie habla por quien debe. La hoja Pagar, igual: "Cuenta de Eddie", "Se le paga a Caro".
   ⚠️ El nombre se EDITA con el + ("Ana + Caro"): a Juan le gusta mucho más así; no reproponer cambiarlo por "y".
 - **CUATRO MEJORAS DE COBRO (22 dic 2026, pedidas por Juan tras ver el antes/después).**
   - **"Te deben":** quien organizó lo ve en la tarjeta grande (total y personas) y al tocarla, la hoja con los círculos: lo suyo arriba, lo "De otras

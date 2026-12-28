@@ -73,7 +73,7 @@ test('N9 — "Ya no participa": sale de las listas y se puede volver atrás', as
   await abrirApp(page); await sembrar(page); const ex = await ev(page, () => window.Store.actions.addPersona({ nombre: 'Exnovio', estado: 'invitado' }));
   const w = () => page.waitForTimeout(400), toca = async (a, x = '') => { await page.click(`[data-act="${a}"]${x}`); await w(); };
   await page.locator('[data-act="open-ajustes"]').first().click(); await w(); await toca('perfil-sec', '[data-sec="personas"]'); await toca('toggle-ajustes-sec', '[data-sec="per-invitado"]'); await toca('editar-persona', `[data-pid="${ex}"]`);
-  await toca('ocultar-persona'); await expect(page.locator('.toast')).toContainText('Exnovio ya no sale en las listas');
+  await toca('ocultar-persona'); await expect(page.locator('#overlay')).toContainText('¿Exnovio ya no participa?'); await toca('pregunta-si'); await expect(page.locator('.toast')).toContainText('Exnovio ya no sale en las listas');
   await expect(page.locator('.sheet')).toContainText('Ya no participan'); await toca('close-overlay');
   await page.click(SEL.nuevaPrimada); await w(); await expect(page.locator(SEL.wzPrincipal, { hasText: 'Beto' })).toHaveCount(1); await expect(page.locator(SEL.wizard)).not.toContainText('Exnovio');
   await toca('wz-cancelar'); await page.locator('[data-act="open-ajustes"]').first().click(); await w(); await toca('perfil-sec', '[data-sec="personas"]');
@@ -116,8 +116,8 @@ for (const w of [320, 390]) test('N8 — nada se sale de la pantalla ni queda ch
   const sale = () => ev(page, () => { const W = innerWidth, q = document.querySelector('#overlay:not([hidden]) .sheet') || document.querySelector('#screen');
     return [...q.querySelectorAll('*')].filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.right > W + 1 || r.left < -1); }).map(e => e.className + ':' + Math.round(e.getBoundingClientRect().right)).slice(0, 5); });
   expect(await sale()).toEqual([]); await configurar(page); expect(await sale()).toEqual([]);
-  for (const s of ['Nombre y fecha', 'Anfitrión', 'Cover de ese mes', 'Productos']) { await seccion(page, s); expect(await sale(), s).toEqual([]);
-    if (s === 'Productos') { await page.click('[data-act="otro-producto"]'); await page.waitForTimeout(400); await expect(page.locator('.prod-new-bot')).toBeVisible(); expect(await sale(), 'Producto nuevo').toEqual([]); }
+  for (const s of ['Nombre y fecha', 'Anfitrión', 'Cover', 'Productos']) { await seccion(page, s); expect(await sale(), s).toEqual([]);
+    if (s === 'Productos') { if (await page.locator('[data-act="ver-vendidos"]').count()) { await page.click('[data-act="ver-vendidos"]'); await page.waitForTimeout(400); } await page.click('[data-act="otro-producto"]'); await page.waitForTimeout(400); await expect(page.locator('.prod-new-bot')).toBeVisible(); expect(await sale(), 'Producto nuevo').toEqual([]); }
     await page.goBack(); await page.waitForTimeout(400); }
   await seccion(page, 'Asistentes'); expect(await sale(), 'Asistentes').toEqual([]); await page.click('[data-act="open-exonerar"]'); await page.waitForTimeout(400); expect(await sale(), 'Exonerar').toEqual([]); await page.goBack(); await page.waitForTimeout(400);
   await page.goBack(); await page.waitForTimeout(400); await page.goBack(); await page.waitForTimeout(400);
@@ -294,7 +294,7 @@ for (const alto of [640, 900]) test('N22 — ' + alto + ': un producto ya vendid
   const c = n => page.locator(`.ya-chip[data-nom="${n}"]`);
   await page.waitForTimeout(400);   // que termine de subir la hoja
   await expect(c('Smirnoff')).toBeVisible(); expect(await page.locator('.ya-chip').evaluateAll(l => l.every(b => b.getBoundingClientRect().height >= 44 && b.getBoundingClientRect().right <= 320))).toBe(true);
-  await expect(page.locator('#pn-nombre')).toHaveCount(0); await page.waitForTimeout(500); await page.click('[data-act="otro-producto"]'); await page.waitForTimeout(500); await expect(page.locator('.prod-mar')).toBeHidden(); const y = (await c('Agua').boundingBox()).y; await page.fill('#pn-costo', '999');
+  await expect(page.locator('#pn-nombre')).toHaveCount(0); await page.waitForTimeout(500); if (await page.locator('[data-act="ver-vendidos"]').count()) { await page.click('[data-act="ver-vendidos"]'); await page.waitForTimeout(400); } await page.click('[data-act="otro-producto"]'); await page.waitForTimeout(500); await expect(page.locator('.prod-mar')).toBeHidden(); const y = (await c('Agua').boundingBox()).y; await page.fill('#pn-costo', '999');
   await c('Smirnoff').click(); await expect(page.locator('#pn-nombre')).toHaveValue('Smirnoff'); await expect(page.locator('#pn-venta')).toHaveValue('$14.500'); await expect(page.locator('#pn-costo')).toHaveValue('$13.000'); await expect(c('Smirnoff')).toHaveClass(/on/); expect(Math.abs((await c('Agua').boundingBox()).y - y)).toBeLessThan(2);
   await page.waitForTimeout(400); await c('Agua').click(); await expect(page.locator('#pn-venta')).toHaveValue('$3.500'); await expect(page.locator('#pn-emoji')).toHaveValue('💧'); await expect(page.locator('.ya-chip.on')).toHaveCount(1);
   await page.fill('#pn-nombre', 'smirnof'); await expect(c('Agua')).not.toHaveClass(/on/);
@@ -302,6 +302,7 @@ for (const alto of [640, 900]) test('N22 — ' + alto + ': un producto ya vendid
   expect((await de())[1]).toBe('Agua,💧,2000,3500'); expect(await ev(page, h => window.Store.select.state().primadas.find(p => p.id === h).consumos.length, hoy)).toBe(1);
   await ev(page, () => { Object.assign(window.Controller._ui, { overlay: 'config-primada', configSub: 'productos', prodNuevo: false }); window.View.render(window.Store.select.state(), window.Controller._ui); });
   await expect(c('Agua')).toHaveCount(0); await page.waitForTimeout(500); // Configurar: los campos están guardados; el primer toque los abre llenos y un doble toque no elige otro
+  await expect(c('Smirnoff')).toHaveCount(0); await page.click('[data-act="ver-vendidos"]'); await page.waitForTimeout(500);
   await expect(page.locator('#pn-nombre')).toHaveCount(0); const bx = await c('Smirnoff').boundingBox(), px = bx.x + bx.width / 2, py = bx.y + bx.height / 2; await page.mouse.click(px, py); await page.mouse.click(px, py); await expect(page.locator('#pn-nombre')).toHaveValue('Smirnoff');
   await expect(c('Smirnoff')).toHaveClass(/on/); await page.waitForTimeout(500); const y2 = (await c('Smirnoff').boundingBox()).y; await c('Smirnoff').click(); expect(Math.abs((await c('Smirnoff').boundingBox()).y - y2)).toBeLessThan(2); await page.waitForTimeout(400); await page.click('#overlay [data-act="add-producto"]'); expect((await de())[2]).toBe('Smirnoff,🧊,13000,14500');
 });
@@ -331,9 +332,26 @@ test('N30 — la plata se escribe con puntos: teclado real, borrar en el medio, 
   await costo.click(); await page.waitForTimeout(50); expect(await de()).toBe('2500,145000');   // salir del campo lo guardó
   await page.keyboard.type('4000'); await page.locator('#overlay [data-act="close-overlay"]').click(); expect(await de()).toBe('4000,145000');
   // Cover de ese mes: se guarda por tecla; vacío no vale y un 0 sí.
-  await page.waitForTimeout(400); await configurar(page).catch(() => {}); await seccion(page, 'Cover de ese mes');
+  await page.waitForTimeout(400); await configurar(page).catch(() => {}); await seccion(page, 'Cover');
   const cov = page.locator('[data-ch="cover-primada-ahorrador"]'), cv = async () => (await prim(page)).cover.ahorrador;
   await cov.click(); await page.waitForTimeout(50); await page.keyboard.type('20000'); await expect(cov).toHaveValue('$20.000'); expect(await cv()).toBe(20000);
   await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.press('Backspace'); await cov.blur(); await expect(cov).toHaveValue(/^\$\d/); const q = await cv(); expect(q).toBeGreaterThan(0);
   await cov.click(); await page.waitForTimeout(50); await page.keyboard.type('0'); expect(await cv()).toBe(0); await expect(cov).toHaveValue('$0');
+});
+
+test('N46 — El círculo de la cuenta se queda bajo el dedo y se deshace; el margen se ve mientras se escribe', async ({ page }) => {
+  await abrirApp(page); const { p, ids } = await sembrar(page); const w = () => page.waitForTimeout(450);
+  const mes = new Date(Date.now() - 40 * 864e5).toISOString().slice(0, 10);
+  await ev(page, ({ p, d }) => { window.Store.actions.setFecha(p, d); }, { p, d: mes });
+  const pid = await ev(page, p => { const x = window.Store.select.state().primadas.find(q => q.id === p); return x.asistencias.find(a => window.Store.select.saldoDe(x, a) > 0).personaId; }, p);
+  await ev(page, pid => { Object.assign(window.Controller._ui, { view: 'home', overlay: 'cuenta', cuentaPid: pid, cuentaLink: null, cuentaFijo: null }); window.View.render(window.Store.select.state(), window.Controller._ui); }, pid); await w();
+  const c = page.locator('.cuenta-pay'), y = (await c.boundingBox()).y, pag = () => ev(page, ({ p, pid }) => window.Store.select.state().primadas.find(q => q.id === p).asistencias.find(a => a.personaId === pid).pagado, { p, pid });
+  await c.click(); await w(); expect(await pag()).toBe(true); await expect(c).toHaveClass(/ on/); expect(Math.abs((await c.boundingBox()).y - y)).toBeLessThan(1);
+  await c.click(); await w(); expect(await pag()).toBe(false); expect(Math.abs((await c.boundingBox()).y - y)).toBeLessThan(1);
+  await page.click('[data-act="close-overlay"]'); await w();
+  await ev(page, p => { Object.assign(window.Controller._ui, { view: 'detalle', overlay: 'config-primada', configSub: 'productos' }); window.Store.actions.seleccionarPrimada(p); window.View.render(window.Store.select.state(), window.Controller._ui); }, p); await w();
+  await page.locator('[data-act="toggle-cfg-prod"]').first().click(); await w();
+  await page.locator('[data-ch="costo-producto"]').fill('2000'); await page.locator('[data-ch="venta-producto"]').fill('5000'); await expect(page.locator('.prow.open .prod-mar')).toContainText('$3.000');
+  await page.locator('[data-ch="venta-producto"]').fill('1000'); await expect(page.locator('.prow.open .prod-mar')).toHaveClass(/cero/);
+  await page.locator('.prod-plegar').click(); await w(); await expect(page.locator('.acc-head').first()).toContainText('pierde $1.000');
 });

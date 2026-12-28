@@ -293,8 +293,9 @@
   function notaMargen(t) {
     const fila = t.closest('.wz-prodrow'), mc = fila && fila.querySelector('.wz-mar');
     if (mc) { mc.outerHTML = View.margenCorta(fila.querySelector('[data-wz="costoNeto"]').value, fila.querySelector('[data-wz="precioVenta"]').value); return; }
-    const caja = t.closest('.prod-new'), m = caja && caja.querySelector('.prod-mar'); if (!m) return;
-    m.outerHTML = View.margenNota(caja.querySelector('#pn-costo').value, caja.querySelector('#pn-venta').value);
+    const caja = t.closest('.prod-new, .prow.open'), m = caja && caja.querySelector('.prod-mar'); if (!m) return;
+    const v = q => caja.querySelector(q).value;
+    m.outerHTML = View.margenNota(v('#pn-costo, [data-ch="costo-producto"]'), v('#pn-venta, [data-ch="venta-producto"]'));
   }
   // Se escribe el costo → la venta se propone. Nunca sobre una venta puesta a mano (ni la de la última vez): solo si está vacía o era propuesta.
   function proponerVenta(t, caja, w, est) {
@@ -886,6 +887,7 @@
         return;
       }
       // Configurar: entrar a una fila / volver a la lista.
+      case 'ver-vendidos':     ui.prodNuevo = 'ya'; rerender(); return;
       case 'otro-producto':    ui.prodNuevo = true; rerender(); enfocar('pn-nombre'); return;
       case 'config-sub':       ui.configSub = b.dataset.sub || null; ui.prodNuevo = false; rerender(); return;
       case 'config-persona':   ui.configSub = 'persona'; ui.configPid = pid; rerender(); return;
@@ -1192,7 +1194,7 @@
         else elegirYo(pid, b); return; }   // el recap se mira sin cuenta: ahí no se une nada
       case 'yo-saltar':     ui.cobrarFijo = null; guardarYo('-', sesionActiva ? ultimoUid : null); ui.overlay = null; rerender(); return;
       case 'open-cobrar':   ui.overlay = 'cobrar'; rerender(); return;
-      case 'open-cuenta':   ui.cuentaDesde = ui.overlay === 'cobrar' ? 'cobrar' : null; ui.overlay = 'cuenta'; ui.cuentaPid = pid; ui.cuentaLink = null; ui.cuentaAbierta = null; rerender(); return;
+      case 'open-cuenta':   ui.cuentaDesde = ui.overlay === 'cobrar' ? 'cobrar' : null; ui.overlay = 'cuenta'; ui.cuentaPid = pid; ui.cuentaLink = null; ui.cuentaAbierta = null; ui.cuentaFijo = null; rerender(); return;
       case 'cuenta-detalle': ui.cuentaAbierta = ui.cuentaAbierta === id ? null : id; rerender(); refoco(`cuenta-detalle"][data-id="${id}`); return;
       // CÍRCULO de "Por cobrar": el mismo gesto del Balance, sobre la primada de ESA fila (no la activa).
       case 'cobrar-pagado': {
@@ -1213,10 +1215,16 @@
         const a = p && (p.asistencias || []).find(x => x.personaId === pid);
         if (!a) return;
         const monto = Store.select.totalAsistencia(p, a);
-        const fin = pagar(id, pid, true);
-        View.toast('✓ ' + nomDe(pid, 'Alguien') + ' pagó ' + Util.peso(monto) + fin, 'ok');
-        ofrecerAvisos(pid);
-        rerender(); return;
+        const circ = b.classList.contains('cuenta-pay'), era = circ && !!a.pagado, nom = nomDe(pid, 'Alguien');
+        if (circ && Date.now() < bloqueoPagoHasta) return;
+        const topAntes = circ ? b.getBoundingClientRect().top : null;
+        if (circ && !ui.cuentaFijo) ui.cuentaFijo = Store.select.cuentaDe(pid).map(x => x.primada.id);
+        const fin = pagar(id, pid, !era);
+        View.toast((era ? nom + ' vuelve a deber ' : '✓ ' + nom + ' pagó ') + Util.peso(monto) + fin, era ? undefined : 'ok');
+        if (!era) ofrecerAvisos(pid);
+        rerender();
+        if (circ && View.anclarNodo(`.cuenta-pay[data-id="${id}"]`, topAntes)) bloqueoPagoHasta = Date.now() + 300;
+        return;
       }
       // Link PERSONAL: abre esta misma hoja en el teléfono de quien debe, sin buscar nada.
       case 'enviar-cuenta': {
@@ -1275,8 +1283,10 @@
       // INVARIANTE #1: solo cambia el estado VIGENTE; NUNCA toca estadoEnEseMomento de asistencias pasadas.
       case 'ocultar-persona': {
         const x = Store.select.persona(pid); if (!x) return;
-        const o = !x.oculta; ui.editPersonaId = null; A.setOculta(pid, o);
-        View.toast(nomDe(pid, 'Esta persona') + (o ? ' ya no sale en las listas' : ' vuelve a las listas'), 'ok'); break;
+        const o = !x.oculta, nom = nomDe(pid, 'Esta persona');
+        const poner = () => { ui.editPersonaId = null; A.setOculta(pid, o); View.toast(nom + (o ? ' ya no sale en las listas' : ' vuelve a las listas'), 'ok'); };
+        if (o) { preguntar({ t: `¿${nom} ya no participa?`, txt: 'Deja de salir en las listas. Su historia y el recap quedan igual.', si: 'Ya no participa' }, poner); return; }
+        poner(); break;
       }
       case 'set-estado-persona': A.setEstadoPersona(pid, b.dataset.estado); break;
       default: break;
@@ -1375,6 +1385,7 @@
       return;
     }
     const esNombre = t.id === 'pn-nombre' || t.dataset.wz === 'nombre';
+    if (t.dataset.ch === 'costo-producto' || t.dataset.ch === 'venta-producto') { notaMargen(t); return; }
     if (t.id === 'pn-costo' || t.id === 'pn-venta' || t.dataset.wz === 'costoNeto' || t.dataset.wz === 'precioVenta') { precioAMano(t); notaMargen(t); return; }
     if (esNombre) {
       proponerPrecio(t); notaMargen(t); marcarVendidos(t);

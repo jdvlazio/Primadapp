@@ -218,7 +218,7 @@ section('Asignar principal — fix mínimo en Configurar › Asistentes (primada
 // (lista compacta agrupada). La config vive en el gear › tab Primada (Asistentes por defecto).
 abrirConfig();
 check('Configurar: lista de filas (nombre y fecha, anfitrión, productos) + personas agrupadas',
-  ['nombre', 'anfitrion', 'productos', 'asistentes'].every(k => q(`[data-act="config-sub"][data-sub="${k}"]`)) && !q('#overlay [data-act="config-persona"]') && /ahorrador/.test(q('[data-sub="asistentes"]').textContent));
+  ['nombre', 'anfitrion', 'productos', 'asistentes'].every(k => q(`[data-act="config-sub"][data-sub="${k}"]`)) && !q('#overlay [data-act="config-persona"]') && /^Asistentes\s*\d+$/.test(q('[data-sub="asistentes"]').textContent.trim()));
 check('Configurar: nada destructivo ni "Hacer anfitrión" a la vista en la lista',
   !q('#overlay [data-act="remove-asistencia"]') && !q('#overlay [data-act="hacer-principal"]'));
 check('Config-primada = SOLO config del evento (sin Calendario ni "Nueva primada")',
@@ -268,6 +268,7 @@ check('Ya NO existe la pastilla suelta de "disponible" (.chip sin .has)', !q('.c
   click(`[data-act="open-add-prod"][data-pid="${beto.id}"]`);
   const enter = el => el.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
   const nProd = prm().productos.length;
+  if (q('[data-act="ver-vendidos"]')) click('[data-act="ver-vendidos"]');
   if (!q('#pn-nombre')) click('[data-act="otro-producto"]');
   setVal('#pn-nombre', 'Agua Cristal');
   enter(q('#pn-nombre'));
@@ -281,6 +282,7 @@ check('Ficha: lleva "+ Producto nuevo" al pie de la rejilla', !!q(`[data-act="op
   const nProdAntes = prm().productos.length;
   click(`[data-act="open-add-prod"][data-pid="${beto.id}"]`);
   check('Producto nuevo: la hoja pregunta qué pidió', new RegExp('¿Qué pidió ' + beto.nombre).test(q('#overlay').textContent));
+  if (q('[data-act="ver-vendidos"]')) click('[data-act="ver-vendidos"]');
   if (!q('#pn-nombre')) click('[data-act="otro-producto"]');
   check('Producto nuevo: abre la hoja con el botón que nombra a quién se le apunta',
     !q('#overlay').hidden && new RegExp('Agregar y apuntar 1 a ' + beto.nombre).test(q('#overlay').innerHTML));
@@ -1413,9 +1415,14 @@ section('Wizard › Como {la anterior} · Home › Por persona › cuenta');
   check('La cuenta muestra la llave del anfitrión de esa primada', /ana@bre-b/.test(q('#overlay').textContent));
   check('Y el botón Enviar cuenta de cobro', !!q('[data-act="enviar-cuenta"]'));
   check('En la cuenta de otra persona dice "Ya pagó"', q(`[data-act="cuenta-pagado"][data-id="${p1}"]`).textContent.trim() === 'Ya pagó');
-  click(`[data-act="cuenta-pagado"][data-id="${p1}"]`);
-  check('Ya pagué saca esa primada de la cuenta', !q(`[data-act="cuenta-pagado"][data-id="${p1}"]`));
-  check('Sin más deuda cerrada: Todo cobrado', /Todo cobrado/.test(q('#overlay').textContent));
+  {
+    const c = () => q(`.cuenta-pay[data-id="${p1}"]`), pag = () => Store.select.state().primadas.find(x => x.id === p1).asistencias.find(x => x.personaId === be).pagado;
+    click(`.cuenta-pay[data-id="${p1}"]`);
+    check('El círculo "Ya pagó" marca y la primada se queda en su sitio, sin nada que enviar', pag() === true && c().classList.contains('on') && q('[data-act="enviar-cuenta"]').disabled && q('.cuenta-tot').classList.contains('cero'));
+    click(`.cuenta-pay[data-id="${p1}"]`);
+    check('Otro toque lo deshace', pag() === false && !c().classList.contains('on') && !q('[data-act="enviar-cuenta"]').disabled);
+    click(`.cuenta-pay[data-id="${p1}"]`);
+  }
   click('[data-act="close-overlay"]'); click('[data-act="close-overlay"]');
 }
 
