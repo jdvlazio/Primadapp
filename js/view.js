@@ -67,6 +67,8 @@
     if (!partes.length || !partes.every(x => conocidos.has(k(x)))) return corto;
     return (soloNombres ? '' : 'Primada de ') + (partes.length === 1 ? partes[0] : partes.slice(0, -1).join(', ') + ' y ' + partes[partes.length - 1]);
   }
+  // Cuando va de TÍTULO (28 dic 2026): "Ana y Caro", como al abrirla. Con UNA sola persona conserva "Primada de Sofía": sola parecía alguien.
+  function comoTitulo(p) { const n = enLista(p); return / y /.test(n) ? n : primadaDe(p); }
   // Lo que falta por cobrar en una primada (0 si no tiene anfitrión: no hay a quién pagarle).
   function faltanDe(p) { const i = S().informePrincipal(p); return i.incompleta ? 0 : Math.max(0, i.saldoPendiente); }
 
@@ -355,7 +357,7 @@
   function configTitulo(p, ui) {
     const sub = configSubDe(p, ui);
     return { nombre: tituloNombre(p), anfitrion: 'Anfitrión', productos: 'Productos', cover: 'Cover de ese mes', asistentes: 'Asistentes' }[sub]
-      || (sub === 'persona' ? nombrePersona(ui.configPid) : primadaDe(p));
+      || (sub === 'persona' ? nombrePersona(ui.configPid) : comoTitulo(p));
   }
   // VOLVER va en el título (27 dic 2026): la flecha sola, al lado; el destino lo dice la etiqueta para lectores de pantalla.
   function volverBtn(attrs, a) { return `<button class="back-link" ${attrs} aria-label="Volver a ${a}">${icon('chevron-left')}</button>`; }
@@ -534,14 +536,14 @@
   function subFila(p, a, esPrin) {
     const cons = S().resumenConsumoDe(p, a), inv = a.estadoEnEseMomento !== 'ahorrador';
     if (!cons.length) {   // sin consumos, dice de dónde sale su monto
-      if (esPrin) return (inv ? rolTag(a.estadoEnEseMomento) : '') + '<span class="dot prin"></span><span class="rol-tag">Anfitrión</span>';
+      if (esPrin) return (inv ? rolTag(a.estadoEnEseMomento) : '') + '<span class="rol-tag">Anfitrión</span>';
       const q = a.rol !== 'asistente' ? 'organiza' : S().coverDe(p, a) ? 'solo cover' : 'sin cover';
       return `<span class="rol-tag">${inv ? 'Invitado · ' + q : cap(q)}</span>`;
     }
     // Lo que entra en 320px sin cortar una cantidad: 4 emojis (2 si además dice Anfitrión o Invitado); un nombre ocupa por dos.
     const peso = x => conEmoji(x.prod) ? 1 : 2, tope = inv || esPrin ? 2 : 4, ver = [];
     let van = 0; for (const x of cons) { if (ver.length && van + peso(x) > (ver.length === cons.length - 1 ? tope : tope - (inv || esPrin ? 0 : 1))) break; ver.push(x); van += peso(x); }
-    return (esPrin ? '<span class="dot prin"></span><span class="rol-tag">Anfitrión</span>' : inv ? rolTag(a.estadoEnEseMomento) : '')
+    return (esPrin ? '<span class="rol-tag">Anfitrión</span>' : inv ? rolTag(a.estadoEnEseMomento) : '')
       + ver.map(({ prod, cantidad }) => conEmoji(prod) ? `<span class="asis-q">${e(prod.emoji)} ×${cantidad}</span>` : `<span class="asis-q nom"><span>${e(prod.nombre)}</span> ×${cantidad}</span>`).join('')
       + (cons.length > ver.length ? `<span class="asis-q mas">+${cons.length - ver.length}</span>` : '');
   }
@@ -985,14 +987,14 @@
     return `${p.productos.length ? `<div class="prow-list">${filas}</div>` : '<div class="empty-soft">Sin productos: agregá lo que se va a vender.</div>'}
       <div class="prow-foot">${alta}</div>`;
   }
-  const dejaTxt = m => m > 0 ? 'Cada uno deja ' + $peso(m) : m === 0 ? 'No deja ganancia' : 'Pierde ' + $peso(-m);   // la misma fila al crear y en Configurar
+  const dejaTxt = m => m > 0 ? 'Cada uno deja ' + $peso(m) : m === 0 ? 'No deja ganancia' : 'Pierde ' + $peso(-m);   // en Configurar solo sale si no deja ganancia; al tocarlo se ve siempre
   function productoConfigRow(p, prod, ui) {
     const cerrada = p.estado === 'cerrada';
     const abierto = !cerrada && ui && ui.configProd && ui.configProd.has(prod.id);
     const margen = (Util.precio(prod.precioVenta) || 0) - (Util.precio(prod.costoNeto) || 0);
     const id = `<span class="acc-id-stack">
           <span class="acc-id"><b>${e(prod.emoji)} ${e(prod.nombre)}</b></span>
-          <span class="acc-sub${margen <= 0 ? ' mar0' : ''}">${dejaTxt(margen)}</span>
+          ${margen > 0 ? '' : `<span class="acc-sub mar0">${dejaTxt(margen)}</span>`}
         </span><span class="wz-prod-v">${$peso(prod.precioVenta)}</span>`;
     if (cerrada) return `<div class="prow"><div class="acc-head fija">${id}</div></div>`;   // nada que cambiar: no se abre
     if (!abierto) return `<div class="prow"><button class="acc-head" data-act="toggle-cfg-prod" data-id="${e(prod.id)}" aria-expanded="false">${id}<span class="acc-caret">${icon('chevron-down')}</span></button></div>`;
@@ -1134,7 +1136,7 @@
     const pid = yoId(ui), p = m.primada, abrir = p ? `data-act="entrar-primada" data-id="${e(p.id)}"` : '';
     const caja = (act, rot, tit, sub, pie, cls) => `<div class="mom ${cls || ''}"><button class="hero-card" ${act}>
         ${rot ? `<span class="mom-rot">${rot}</span>` : ''}${tit}${sub ? `<span class="hero-mes">${sub}</span>` : ''}</button>${pie ? `<div class="mom-pie">${pie}</div>` : ''}</div>`;
-    const nombre = () => `<span class="hero-name">${e(primadaDe(p))}</span>`, monto = v => `<span class="yo-monto" style="--n:${$peso(v).length}">${$peso(v)}</span>`;
+    const nombre = () => `<span class="hero-name">${e(comoTitulo(p))}</span>`, monto = v => `<span class="yo-monto" style="--n:${$peso(v).length}">${$peso(v)}</span>`;
     const bot = (act, t, cls) => `<button class="mom-bot ${cls || ''}" ${act}>${t}</button>`;
     const cual = () => p ? e(primadaDe(p)) + ', ' + e(cuandoDe(p)) : '';
     if (m.tipo === 'vivo') {
@@ -1294,16 +1296,16 @@
     const total = S().deudaTotal(), mias = filasCobrar(ui, true), otras = filasCobrar(ui, false);
     const ps = [...new Set(mias.flatMap(f => f.ids))].map(id => state.primadas.find(p => p.id === id)), sin = ps.find(p => !llaveDe(p));   // aunque ya hayan pagado todos: quitar la fila correría la lista bajo el dedo
     const ent = ps.map(p => S().entregaDe(p)).reduce((t, x) => t + (x && !x.hecha ? x.monto : 0), 0);
-    // Si todos deben de la misma primada, la fecha se dice UNA vez, bajo el total. El renglón está siempre: marcar un pago no corre la lista.
+    // Si todos deben de la misma primada, la fecha se dice UNA vez, al lado del total. El alto es fijo (.cobrar-hero): marcar un pago no corre la lista.
     const filas = [...mias, ...otras], unica = new Set(filas.flatMap(f => f.ids)).size === 1 && state.primadas.find(p => p.id === filas[0].ids[0]);
-    const deben = S().deudoresPorPersona().length, nota = [deben ? deben + (deben === 1 ? ' persona' : ' personas') : '', unica ? cuandoDe(unica) : ''].filter(Boolean).join(' · ');
-    const pagar = `<div class="cobrar-nota">${nota || '&nbsp;'}</div><div class="cobrar-card">${sin ? `<button class="cobrar-fila falta-llave" data-act="open-mi-llave" data-id="${e(sin.id)}"><span class="cobrar-id"><span class="cobrar-name">Falta tu llave Bre-B</span><span class="cobrar-quien">Sin ella no saben a dónde pagarte</span></span><span class="falta-llave-ir">Ponerla</span></button>` : ''}
+    const deben = S().deudoresPorPersona().length, nota = !total ? '' : [deben + (deben === 1 ? ' persona' : ' personas'), unica ? e(cuandoDe(unica)) : ''].filter(Boolean).map(x => `<span>${x}</span>`).join(', ');
+    const pagar = `<div class="cobrar-card">${sin ? `<button class="cobrar-fila falta-llave" data-act="open-mi-llave" data-id="${e(sin.id)}"><span class="cobrar-id"><span class="cobrar-name">Falta tu llave Bre-B</span><span class="cobrar-quien">Sin ella no saben a dónde pagarte</span></span><span class="falta-llave-ir">Ponerla</span></button>` : ''}
       ${mias.length && otras.length ? `<div class="home-sub">Te deben</div>${deudoresLista(ui, true, ps.length === 1)}` : deudoresLista(ui, null, !!unica)}
       ${ent ? `<div class="cobrar-entrega">Falta entregar ${$peso(ent)} al Tesorero</div>` : ''}
       ${mias.length && otras.length ? `<div class="home-sub">De otras primadas</div>${deudoresLista(ui, false)}` : ''}</div>`;
     return `<div class="sheet"><div class="sheet-head"><div class="sheet-title">${mias.length && !otras.length ? 'Te deben' : 'Por cobrar'}</div>
         <button class="gear" data-act="close-overlay" aria-label="Cerrar">${icon('x')}</button></div>
-      <div class="sheet-body"><div class="cobrar-tot${total ? '' : ' ya'}">${total ? $peso(total) : 'Todo cobrado'}</div>${mias.length || otras.length ? pagar : '<div class="cobrar-quien">Nadie debe nada.</div>'}</div></div>`;
+      <div class="sheet-body"><div class="cobrar-hero"><div class="cobrar-tot${total ? '' : ' ya'}">${total ? $peso(total) : 'Todo cobrado'}</div>${nota ? `<div class="cobrar-nota">${nota}</div>` : ''}</div>${mias.length || otras.length ? pagar : '<div class="cobrar-quien">Nadie debe nada.</div>'}</div></div>`;
   }
 
   /* CADA QUIEN VE LO SUYO. Cada correo es una persona (26 dic 2026, supabase/perfiles.sql): se elige UNA vez y queda fijo; '-' = no está
@@ -1438,15 +1440,15 @@
     </div>`;
   }
 
-  // Fila de una primada en "Primadas": UN renglón (28 dic 2026): nombre y fecha chica al lado; a la derecha la ganancia y lo que falte por
-  // entrar. La que viene sin día dice solo su mes, a la derecha.
+  // Fila de una primada en "Primadas": UN renglón (28 dic 2026): nombre y fecha chica al lado; a la derecha UNA cifra: lo que falta por
+  // entrar o, ya cobrada, la ganancia. La que viene sin día dice solo su mes, a la derecha.
   function historialFila(p, ui) {
     const falta = S().enCobro(p) ? faltanDe(p) : 0, n = p.asistencias.length, haber = S().porHacer(p);
     const voy = S().preguntaVas(p) && yoId(ui) ? S().respuestaDe(p, yoId(ui)) : undefined;
     return `<div class="hist-row">
       <button class="hist-fila una" data-act="entrar-primada" data-id="${e(p.id)}" aria-label="Abrir ${e(primadaDe(p))}">
         <span class="hist-id"><span class="hist-name">${e(enLista(p))}</span>${haber && !p.fecha ? '' : ` <span class="hist-sub"><span class="hist-mes">${e(cuandoDe(p))}</span>${haber ? ` · ${n === 1 ? 'va 1' : 'van ' + n}` : ''}</span>`}</span>
-        <span class="hist-gan${!haber ? '' : voy === null ? ' vas' : ' ya'}">${!haber ? $peso(S().ganancia(p)) : !p.fecha ? `<span class="hist-mes">${e(cuandoDe(p))}</span>` : voy === 'va' ? 'Vas' : voy === 'no' ? 'No vas' : voy === null ? '¿Vas?' : 'Por venir'}${falta > 0 ? `<span class="faltan">faltan ${$peso(falta)}</span>` : ''}</span>
+        <span class="hist-gan${!haber ? '' : voy === null ? ' vas' : ' ya'}">${falta > 0 ? `<span class="faltan">faltan ${$peso(falta)}</span>` : !haber ? $peso(S().ganancia(p)) : !p.fecha ? `<span class="hist-mes">${e(cuandoDe(p))}</span>` : voy === 'va' ? 'Vas' : voy === 'no' ? 'No vas' : voy === null ? '¿Vas?' : 'Por venir'}</span>
       </button>
     </div>`;
   }

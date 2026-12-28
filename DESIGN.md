@@ -67,7 +67,7 @@ Valores resueltos, extraídos de `:root` en `index.html`. **Son la única fuente
 ### Color — acento y semántica de estado
 | Token | Valor | Rol |
 |---|---|---|
-| `--accent` (alias `--red`) | `#2DD4BF` | **Acento** — botón primario, foco, activo, ganancia, punto del principal |
+| `--accent` (alias `--red`) | `#2DD4BF` | **Acento** — botón primario, foco, activo, ganancia |
 | `--accent-ink` | `#0d1716` | Texto **sobre** el acento (nunca blanco) |
 | `--red-deep` | `#14b8a6` | Teal de énfasis (hover, monto de ganancia) |
 | `--pos` (alias `--green`) | `#4DD9A0` | **Pagó / éxito puntual** — texto (check de pago, toast saldado) |
@@ -204,7 +204,7 @@ el dato manda, no el contenedor.
 | **Identidad** (`.acc-id`) | `flex:1; min-width:0; display:flex; align-items:center; gap:var(--space-2); flex-wrap:wrap` |
 | · **Nombre** | **primario**: `color:var(--ink); font-weight:700; font-size:15px` |
 | · **Rol** (Ahorrador / Invitado) | **etiqueta tenue en texto**, junto al nombre: `color:var(--ink-soft); font-weight:400; font-size:12px`. **NO** badge con borde |
-| · **Principal** | **punto teal** (`.dot`, `8px`, `background:var(--accent)`) **+ la palabra "Principal"** como etiqueta tenue (`--ink-soft`, 400). **NO** badge rojo, **NO** borde en la fila |
+| · **Anfitrión** | **la palabra "Anfitrión"** como etiqueta tenue (`--ink-soft`, 400), sin punto (28 dic 2026). **NO** badge rojo, **NO** borde en la fila |
 | **Cifra-resumen** (`.acc-amt`) | total a la derecha: número **primario** `color:var(--ink); font-weight:700; font-size:14px`. Unidad/etiqueta pequeña (`i`, `font-size:11px; color:var(--ink-soft)`) |
 | · **Debe** | el saldo se marca con **el color en el NÚMERO**: `color:var(--alert)`. **Nunca** borde rojo en la fila ni fondo |
 
@@ -359,7 +359,7 @@ Se abre tocando el **nombre** de la primada en la topbar del detalle (`open-conf
   solo la excepción lleva marca (`Anfitrión`, `sin cover`). "Atrás" desde una persona, Agregar o Exonerar vuelve a esta lista.
 - **Volver va en el título** (27 dic 2026): `.back-link` es solo la flecha, 44px, a la izquierda del título de la hoja (`volverBtn`); nunca un renglón propio. Igual en Perfil.
 - **Productos:** la flecha a la derecha, como toda lista. Los campos de uno nuevo salen con "Otro producto" o al tocar uno ya vendido (`ui.prodNuevo`).
-- **Pagar** sigue el orden de "Tu cuenta": monto, llave, "Ya pagué" y debajo el detalle. **Reparto:** quienes reciben van seguidos, separados por comas. **Por cobrar:** si todos deben de la misma primada, la fecha va una vez bajo el total (`.cobrar-nota`).
+- **Pagar** sigue el orden de "Tu cuenta": monto, llave, "Ya pagué" y debajo el detalle. **Reparto:** quienes reciben van seguidos, separados por comas. **Por cobrar:** si todos deben de la misma primada, la fecha va una vez al lado del total (`.cobrar-nota`).
 - Adentro, UNA tarea: `configNombre` (nombre, mes, día) · `configAnfitrion` (elegir; vuelve sola a la
   lista) · Productos · `configCover` · `configPersona` (estado en esta primada + quitar). El **anfitrión no se quita**:
   primero se elige otro, y la pantalla lo dice.
@@ -435,7 +435,7 @@ La app **arranca en el HOME** (`ui.view='home'`): la lista de primadas ES la pan
 (`new-primada`) es el **ÚNICO punto de creación** → wizard. Las **iniciales** abren el Perfil (§2.8.1).
 
 **Nombres:** `primadaDe(p)` → **"Primada de Sofía"** / "Primada de Ana y Beto" cuando el nombre son personas del directorio
-(un "Sofía" suelto parecía una persona). **Solo cuando va sola**: en una lista de primadas (la pantalla Primadas, la cuenta con varias) el
+(un "Sofía" suelto parecía una persona). **De título** (tarjeta grande y Configurar) va sin "Primada de" si nombra a varios (`comoTitulo`, 28 dic 2026). **Solo cuando va sola**: en una lista de primadas (la pantalla Primadas, la cuenta con varias) el
 encabezado ya lo dice → `enLista(p)`, "Sofía"; y cada deudor dice la fecha (`19 nov`), no el nombre de la primada. Un nombre propio ("Año nuevo") se respeta.
 
 **Regla (dic 2026):** el inicio se había llenado de renglones porque cada mejora sumaba uno. Ahora es **saludo + UNA tarjeta grande + fichas**,

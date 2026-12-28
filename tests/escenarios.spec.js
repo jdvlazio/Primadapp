@@ -423,3 +423,18 @@ for (const an of [320, 390]) test(`N50 — ${an}: cobrar al último no mueve la 
   await expect(page.locator('.cita .mini')).toHaveCount(0);
   expect(await ev(page, () => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+for (const an of [320, 390]) test(`N51 — ${an}: una cifra por renglón en Primadas, "Por cobrar" no cambia de alto al marcar, productos en un renglón y el nombre de título`, async ({ page }) => {
+  await page.setViewportSize({ width: an, height: 844 }); await abrirApp(page); const { p } = await sembrar(page); const w = () => page.waitForTimeout(450);
+  const ver = ui => ev(page, ui => { Object.assign(window.Controller._ui, ui); window.View.render(window.Store.select.state(), window.Controller._ui); }, ui);
+  await ev(page, p => { const A = window.Store.actions, x = window.Store.select.state().primadas.find(q => q.id === p); A.setFecha(p, new Date(Date.now() - 40 * 864e5).toISOString().slice(0, 10)); A.renombrarPrimada(p, 'Ana + Caro'); A.addAsistencia(p, A.addPersona({ nombre: 'Rosa', estado: 'invitado' })); x.productos.forEach((q, i) => { q.precioVenta = i ? q.costoNeto + 1000 : q.costoNeto; }); }, p);
+  await ver({ view: 'primadas', overlay: null }); await expect(page.locator('.hist-gan')).toHaveText(/^faltan \$/);
+  await ver({ view: 'detalle', overlay: 'config-primada', configSub: null, editor: true, admin: true }); await w(); await expect(page.locator('#overlay .sheet-title')).toHaveText('Ana y Caro');
+  await ver({ configSub: 'productos' }); await expect(page.locator('#overlay .acc-sub')).toHaveText(['No deja ganancia']);
+  await ver({ view: 'home', overlay: null }); await page.locator('#screen [data-act="open-cobrar"]').first().click(); await w();
+  const alto = () => page.locator('.cobrar-hero').evaluate(x => x.getBoundingClientRect().height), antes = await alto(), n = await page.locator('.cobrar-pay').count(); expect(n).toBeGreaterThan(0);
+  for (let i = 0; i < n; i++) { await page.locator('.cobrar-pay').nth(i).click(); await w(); expect(Math.abs(await alto() - antes)).toBeLessThan(1); }
+  await expect(page.locator('.cobrar-tot')).toHaveText('Todo cobrado');
+  await ver({ view: 'primadas', overlay: null }); await expect(page.locator('.hist-gan')).toHaveText(/^\$/);
+  expect(await ev(page, () => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

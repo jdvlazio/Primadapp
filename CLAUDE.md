@@ -539,7 +539,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
 - **IDENTIDAD DE LA FILA EN DOS LÍNEAS (idea del PM, sep 2026; desde el 26 dic 2026 el subtexto dice QUÉ LLEVA cada quien, `subFila`; sin consumos, de dónde sale su monto: "Solo cover", "Sin cover" u "Organiza", nunca "Ahorrador"):** **nombre** arriba (`.asis-fila-id`, lleva
   `.saldado`), **rol / Anfitrión** como **subtexto** debajo (`.asis-sub`), ambos en `.asis-fila-stack`. Con el
   rol en la MISMA línea, un nombre de tres palabras se comía el ancho y envolvía; bajándolo, el nombre dispone
-  de la fila entera. Mismo patrón que `.acc-id-stack`. *(Los tests de Playwright miran `.asis-fila-stack .dot.prin`.)*
+  de la fila entera. Mismo patrón que `.acc-id-stack`. *(El anfitrión lo dice la palabra, sin punto: 28 dic 2026.)*
 - **COLUMNA DE MONTOS (regla de maquetación):** todo monto en lista lleva **ancho reservado + `tabular-nums`**
   (`.acc-amt{min-width:84px}`), y las filas sin círculo de pago (anfitrión, quien no debe) reservan la
   **columna vacía** (`.asis-pay-sp`) para no descuadrar la columna 48px. ⚠️ **El NOMBRE DE UNA PERSONA NO SE
@@ -728,7 +728,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
 - **POR COBRAR EN EL HOME — la deuda no puede desaparecer al cerrar (auditoría de producto, sep 2026).** Una
   primada **cerrada con saldo pendiente** se veía en el home **idéntica** a una cobrada al 100% (dot gris +
   ganancia): la única forma de acordarse era entrar y desplegar el Balance, y al mes siguiente esa plata se
-  olvidaba. Hoy la ficha **Por cobrar** del inicio dice total y personas (y abre la hoja), y en **Primadas** la fila dice "faltan $X".
+  olvidaba. Hoy la ficha **Por cobrar** del inicio dice total y personas (y abre la hoja), y en **Primadas** la fila dice "faltan $X" en vez de la ganancia (28 dic 2026).
 - **EL LOGIN DICE A QUÉ VENÍA Y NO SE COME EL TOQUE (auditoría de producto, sep 2026).** El gate invertido
   abría una hoja **muda** ("Entrar · Te enviamos un código") y **descartaba la acción**: el anfitrión tocaba
   `🍺 +` en la fiesta, veía una pantalla de correo sin explicación y, al volver, la cerveza **no estaba

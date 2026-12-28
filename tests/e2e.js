@@ -854,7 +854,7 @@ check('Cerrada: el pie del Balance ofrece "Reabrir la cuenta"',
   click('.ficha[data-act="open-cobrar"]');
   check('Hoja: el total y UNA lista de deudas, por persona',
     q('#overlay .cobrar-tot').textContent === window.Util.peso(Store.select.deudaTotal()) && qa('.cobrar-list').length === 1 && !!q(`.cobrar-fila[data-act="open-cuenta"][data-pid="${beto.id}"]`));
-  check('Hoja: una sola primada debe → la fecha se dice una vez, bajo el total', /^1 persona · ./.test(q('.cobrar-nota').textContent) && !q(`.cobrar-fila[data-pid="${beto.id}"] .cobrar-quien`));
+  check('Hoja: una sola primada debe → la fecha se dice una vez, al lado del total', /^1 persona, ./.test(q('.cobrar-nota').textContent) && !q(`.cobrar-fila[data-pid="${beto.id}"] .cobrar-quien`));
   click(`.cobrar-fila[data-pid="${beto.id}"]`);
   check('Tocar el nombre abre su cuenta', /Beto/.test(q('#overlay .sheet-title').textContent) && !q('.cobrar-list'));
   click('[data-act="close-overlay"]');
@@ -865,7 +865,7 @@ check('Cerrada: el pie del Balance ofrece "Reabrir la cuenta"',
   check('Inicio: sin deuda, la ficha dice "Todo cobrado"', /\$\s?0Todo cobrado/.test(ficha()));
   irPrimadas();
   Store.actions.setPagado(pid0, beto.id, false);
-  check('Primadas: la fila dice cuánto falta', /faltan \$/.test(q(`.hist-fila[data-id="${pid0}"]`).textContent));
+  check('Primadas: la fila dice cuánto falta', /^faltan \$[\d.]+$/.test(q(`.hist-fila[data-id="${pid0}"] .hist-gan`).textContent.replace(/\s/g, ' ').replace('$ ', '$')));
   Store.actions.setPagado(pid0, beto.id, true);
   check('Primadas: saldada, ya no', !/faltan/.test(q(`.hist-fila[data-id="${pid0}"]`).textContent));
   click(`[data-act="entrar-primada"][data-id="${pid0}"]`);

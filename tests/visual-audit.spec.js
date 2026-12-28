@@ -178,10 +178,10 @@ test.describe('Conformidad DESIGN.md — rediseño aplicado', () => {
     const ident = await page.evaluate(() => ({
       // La identidad va en DOS líneas (.asis-fila-stack): nombre arriba, rol/Anfitrión de subtexto abajo.
       badges: document.querySelectorAll('.asis-fila-stack .badge').length,
-      dotPrin: document.querySelectorAll('.asis-fila-stack .dot.prin').length,
+      anfitrion: [...document.querySelectorAll('.asis-fila-stack .rol-tag')].filter(x => x.textContent === 'Anfitrión').length,
     }));
     expect(ident.badges).toBe(0);     // cero badges en la identidad
-    expect(ident.dotPrin).toBeGreaterThan(0); // el principal lleva punto teal
+    expect(ident.anfitrion).toBe(1); // lo dice la palabra, sin punto (28 dic 2026)
   });
 
   test('D3 — sin divisores punteados en el detalle de primada (§2 / Densidad)', async ({ page }) => {

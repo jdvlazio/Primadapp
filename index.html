@@ -46,7 +46,7 @@
 <meta name="apple-mobile-web-app-title" content="Primadapp">
 <!-- build de ESTE HTML (sellado por scripts/stamp-sw.js). Verdad de tierra de qué versión corre:
      el check de versión compara version.json contra ESTO (no contra localStorage, que podía mentir). -->
-<meta name="build" content="20261228-095548-8ba30c7">
+<meta name="build" content="20261228-101706-bd53d4a">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -214,8 +214,9 @@
   /* POR COBRAR (hoja): el total y una fila por persona con su círculo. */
   .cobrar-card{margin-top:var(--space-3)}
   .cobrar-card>.home-sub:first-child{margin-top:0}
-  .cobrar-tot{color:var(--amber);font-weight:700;font-size:40px;line-height:1.1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-  .cobrar-nota{margin-top:var(--space-1);font-size:14px;line-height:20px;color:var(--ink-soft)}
+  .cobrar-tot{color:var(--amber);font-weight:700;font-size:min(40px,11vw);line-height:1.1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+  .cobrar-hero{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;column-gap:var(--space-3);min-height:44px}
+  .cobrar-nota{flex:1 1 76px;font-size:14px;line-height:20px;color:var(--ink-soft);text-align:right}.cobrar-nota span{white-space:nowrap}
   .cobrar-list{display:flex;flex-direction:column}
   .cobrar-fila{display:flex;align-items:center;gap:var(--space-3);width:100%;min-height:var(--tap-row);padding:var(--space-2) 0;background:transparent;border:none;cursor:pointer;color:var(--ink);font-family:inherit;text-align:left}
   .cobrar-fila:active{opacity:.7}
@@ -260,7 +261,6 @@
   .add-link:active{opacity:.6}
   /* punto de estado discreto (sin badge con borde) */
   .dot{display:inline-block;width:var(--space-2);height:var(--space-2);border-radius:50%;background:var(--pos);margin-right:var(--space-1);vertical-align:middle}
-  .dot.prin{background:var(--accent)}                 /* punto del principal (teal) */
   /* etiqueta de rol / estado en texto tenue (reemplaza los badges con borde en la identidad) */
   .rol-tag{color:var(--ink-soft);font-weight:400;font-size:14px}
   /* estado vacío SIN caja: solo texto centrado con aire */
@@ -362,8 +362,7 @@
   .prims .hist-fila{min-height:60px}
   .prims .hist-name{overflow-wrap:anywhere}
   .prims .hist-fila.una{min-height:var(--tap-row)}.una .hist-id{display:block}.una .hist-id .hist-sub{white-space:nowrap}.una .hist-gan .hist-mes{display:block;font-size:16px;font-weight:400}
-  .faltan{color:var(--amber);font-weight:700}
-  .hist-gan .faltan{display:block;font-size:14px}
+  .faltan{color:var(--amber)}
   .hist-list{display:flex;flex-direction:column}
   .hist-fila{display:flex;align-items:center;gap:var(--space-3);min-height:var(--tap-row);width:100%;background:transparent;border:none;cursor:pointer;color:var(--ink);font-family:inherit;text-align:left;padding:var(--space-2) var(--space-1) var(--space-2) 0}
   .hist-fila:active{background:var(--paper-2)}
@@ -375,7 +374,7 @@
   .hist-mes::first-letter{text-transform:uppercase}
   .hist-gan{flex:none;min-width:84px;text-align:right;font-size:16px;font-weight:500;color:var(--ink);font-variant-numeric:tabular-nums}
   .cobrar-fila>.icon{flex:none;color:var(--ink-soft)}
-  .cobrar-tot.ya{color:var(--accent)}
+  .cobrar-tot.ya{color:var(--accent);margin:0}
   .cobrar-entrega{padding:8px 0;color:var(--accent);font-weight:700;font-size:14px}
   .falta-llave-ir{flex:none;color:var(--accent);font-weight:700;font-size:14px}
   .bal-aviso{display:block;font-size:14px;font-weight:400;color:var(--ink-soft)}
@@ -1165,23 +1164,23 @@
 
   <!-- SDK de Supabase (UMD → window.supabase): copia fija DENTRO del repo. Por CDN, si no cargaba, el celular quedaba
        sin nube y sin avisar (27 dic 2026). -->
-  <script src="js/supabase-2.121.0.js?v=20261228-095548-8ba30c7"></script>
+  <script src="js/supabase-2.121.0.js?v=20261228-101706-bd53d4a"></script>
 
   <!-- Orden de carga: config → util → api → auth → store → recap → view → controller -->
   <!-- ?v=__BUILD__ lo estampa scripts/stamp-sw.js (hook pre-commit), sincronizado con CACHE_VERSION.
        En iOS WKWebView el HTML recarga fresco pero el .js puede servirse del HTTP cache si la URL no
        cambia; el ?v= fuerza una URL distinta por build → cada deploy trae el código nuevo. -->
-  <script src="js/config.js?v=20261228-095548-8ba30c7"></script>
-  <script src="js/util.js?v=20261228-095548-8ba30c7"></script>
-  <script src="js/emojis.js?v=20261228-095548-8ba30c7"></script>
-  <script src="js/api.js?v=20261228-095548-8ba30c7"></script>
-  <script src="js/auth.js?v=20261228-095548-8ba30c7"></script>
-  <script src="js/store.js?v=20261228-095548-8ba30c7"></script>
-  <script src="js/avisos.js?v=20261228-095548-8ba30c7"></script>
-  <script src="js/recap.js?v=20261228-095548-8ba30c7"></script>
-  <script src="js/reloj-puente.js?v=20261228-095548-8ba30c7"></script>
-  <script src="js/view.js?v=20261228-095548-8ba30c7"></script>
-  <script src="js/controller.js?v=20261228-095548-8ba30c7"></script>
+  <script src="js/config.js?v=20261228-101706-bd53d4a"></script>
+  <script src="js/util.js?v=20261228-101706-bd53d4a"></script>
+  <script src="js/emojis.js?v=20261228-101706-bd53d4a"></script>
+  <script src="js/api.js?v=20261228-101706-bd53d4a"></script>
+  <script src="js/auth.js?v=20261228-101706-bd53d4a"></script>
+  <script src="js/store.js?v=20261228-101706-bd53d4a"></script>
+  <script src="js/avisos.js?v=20261228-101706-bd53d4a"></script>
+  <script src="js/recap.js?v=20261228-101706-bd53d4a"></script>
+  <script src="js/reloj-puente.js?v=20261228-101706-bd53d4a"></script>
+  <script src="js/view.js?v=20261228-101706-bd53d4a"></script>
+  <script src="js/controller.js?v=20261228-101706-bd53d4a"></script>
 
   <!-- PWA + propagación de versión (modelo de Otrofestiv) — fuerza la versión nueva en iOS SIN
        depender solo del SW (WKWebView lo termina entre sesiones, su controllerchange es flaky).
