@@ -308,7 +308,9 @@ El input **sí** lleva borde: es la affordance del control, no una caja decorati
 |---|---|---|
 | **Primario** (sólido teal, único/pantalla) | `.btn` | `background:var(--accent); color:var(--accent-ink); min-height:var(--tap-btn); border:none; border-radius:var(--radius-md); font-weight:700; width:100%`. Hover → `--red-deep` |
 | **Secundario** (texto o borde sutil) | `.btn.ghost` · `.mini` · `.add-link` · `.icon-btn` | `.btn.ghost`: `background:var(--paper-2); border:2px solid var(--line); color:var(--ink)`. `.mini`: chico, `border:2px solid var(--line)`. `.add-link`/`.icon-btn`: texto/ícono sin caja |
-| **Destructivo** (rojo, escondido + confirmación) | `.mini.danger` · `.xmini` | `color:var(--alert)`; ícono `trash-2`. **Siempre** tras confirmación, en la hoja de la app (`preguntaSheet`: pregunta 22·700, una línea 14 suave, botón con la acción en `.btn.ghost.peligro` y "Cancelar"); nunca `confirm()`. No es nunca el botón primario de la pantalla |
+| **Salida de una hoja** ("Cancelar", "Ahora no", "Enviar sin llave") | `.btn-txt` | Texto suave centrado, 44px de toque, sin caja: cada hoja tiene UN solo botón. En el asistente no hay "Cancelar" ni "Atrás" abajo: están la X y la flecha del título |
+| **Ahorrador o invitado** | `estadoChips(acción, valor, pid)` | Dos botones como los de nombres (`.wz-gente`), el elegido en teal. Es la única forma de elegirlo: persona, alta, asistente nuevo y Configurar |
+| **Destructivo** (rojo, escondido + confirmación) | `.mini.danger` · `.xmini` | `color:var(--alert)`; ícono `trash-2`. **Siempre** tras confirmación, en la hoja de la app (`preguntaSheet`: pregunta 22·700, una línea 14 suave, botón con la acción en `.btn.ghost.peligro` y "Cancelar" en `.btn-txt`); nunca `confirm()`. No es nunca el botón primario de la pantalla |
 
 ### 2.5 · Overlay / sheet (✅ CANÓNICO)
 
@@ -401,7 +403,7 @@ Patrón **lista → detalle**: la lista queda escaneable y editar es un drill-in
 | Estado | Anatomía |
 |---|---|
 | **Lista** (`.persona-list` + `.persona-fila`) | agrupada por estado (`.grp-head` = "Ahorradores"/"Invitados" + conteo, igual que la lista compacta de Asistentes §2.8). Cada fila = una línea: `<b>nombre</b>` + nº de primadas (`.persona-fila-meta`, tenue) + chevron de drill-in (`chevron-right`). Tap = `editar-persona`. Sin caja, sin editor inline |
-| **Detalle enfocado** (`personaEditView`) | back **`‹ Personas`** (`.back-link`, `cerrar-persona-edit`) + campos: Nombre (`.ti`, `rename-persona`), Estado (`.seg-nav.sm`, `set-estado-persona`), Bre-B (`.ti`, `breb-persona`), y nº de primadas. Conserva TODO lo ajustable; solo cambia la presentación |
+| **Detalle enfocado** (`personaEditView`) | back **`‹ Personas`** (`.back-link`, `cerrar-persona-edit`) + campos: Nombre (`.ti`, `rename-persona`), Estado (`estadoChips`, `set-estado-persona`), Bre-B (`.ti`, `breb-persona`), y nº de primadas. Conserva TODO lo ajustable; solo cambia la presentación |
 | **Alta** | al pie de la lista, botón **`+ Agregar persona`** (`.add-link`) que despliega un form inline (`.prow-new`) |
 
 > El acordeón inline anterior (`.prow` + `.acc-head` en Personas) se **ELIMINÓ**. Las clases `.prow`/`.acc-*`
@@ -553,7 +555,7 @@ la pregunta "¿vas?" no repite el día. El mismo día, "Hoy" y la hora van en el
   |---|---|
   | `.pagar-amount` | monto que debe, **800/34px** (lo primero que se ve) |
   | `.pagar-to` | "Llave Bre-B" (a quién ya lo dice el título) |
-  | `.pagar-llave` | la **llave Bre-B** del principal (`pago.breB`, fallback a la vigente), monoespaciada + **"Copiar"** (`copiar-llave`). Si no hay llave: nota + enlace a Personas |
+  | `.pagar-llave` | la **llave Bre-B** del principal (`pago.breB`, fallback a la vigente), 22·700, sin caja. El monto y la llave llevan cada uno su ícono `.copiar` (22px teal, toque de 44, con `aria-label`); nunca un botón "Copiar" |
   | `.btn` "Ya pagué" | `marcar-pagado` → marca `pagado`, cierra la hoja, toast |
 
 > **Sin comprobante en la app** (decisión de producto): el comprobante se comparte por fuera (ej. WhatsApp).

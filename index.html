@@ -46,7 +46,7 @@
 <meta name="apple-mobile-web-app-title" content="Primadapp">
 <!-- build de ESTE HTML (sellado por scripts/stamp-sw.js). Verdad de tierra de qué versión corre:
      el check de versión compara version.json contra ESTO (no contra localStorage, que podía mentir). -->
-<meta name="build" content="20261228-063616-4a56bf5">
+<meta name="build" content="20261228-064954-0e13d63">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -226,12 +226,14 @@
   /* Cuenta de una persona (home › Por persona, y el link ?cuenta=) */
   .cuenta-tot{display:flex;flex-direction:column;gap:2px;margin-bottom:var(--space-4)}
   .cuenta-tot .home-sub{margin:0}
-  .monto-fila{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3)}.monto-fila .mini,.cuenta-prm-head .mini{flex:none}
+  .monto-fila{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3)}
+  /* Copiar: solo el ícono, alineado al margen; el área de toque es de 44. */
+  .copiar{flex:none;display:flex;align-items:center;justify-content:flex-end;width:var(--tap-input);height:var(--tap-input);padding:0;background:none;border:0;color:var(--accent);cursor:pointer}.copiar .icon{width:22px;height:22px}.copiar:active{opacity:.6}
   /* Quién quedó sin nada: el texto completo reserva el alto, así marcar un pago no corre la lista de abajo. */
   .sin-ap{display:grid;margin-top:var(--space-2);font-size:14px;line-height:20px;color:var(--ink-soft)}.sin-ap>span{grid-area:1/1}.sin-ap>[aria-hidden]{visibility:hidden}.sin-ap b{color:var(--ink);font-weight:700}
   .cuenta-tot b{font-size:40px;line-height:1.1;letter-spacing:-.03em;font-weight:700;color:var(--amber);font-variant-numeric:tabular-nums}
   .cuenta-prm{display:flex;flex-direction:column;gap:var(--space-2);padding:var(--space-4) 0}
-  .cuenta-prm-head:has(.mini){align-items:center}.cuenta-prm-head b.debe{margin-left:auto;color:var(--amber);font-variant-numeric:tabular-nums}
+  .cuenta-prm-head:has(.copiar){align-items:center}.cuenta-prm-head b.debe{margin-left:auto;color:var(--amber);font-variant-numeric:tabular-nums}
   .cuenta-prm-head>span>b{font-size:16px;font-weight:500}
   .cuenta-prm .pagar-desglose{margin-top:var(--space-2)}
   .cuenta-ok{display:flex;align-items:center;gap:var(--space-2);color:var(--accent);font-weight:700;padding:var(--space-4) 0}
@@ -247,7 +249,6 @@
   .cal-d span{width:36px;height:36px;line-height:36px;border-radius:50%}.cal-d.hoy{color:var(--accent)}.cal-d.on span{background:var(--accent);color:var(--accent-ink);font-weight:700}
   .cal-pie{font-size:14px;color:var(--ink-soft);margin-bottom:var(--space-2)}
   .ficha-pie{display:flex;align-items:center;justify-content:space-between;min-height:var(--tap-input);margin-top:var(--space-2)}.ficha-pie .add-prod{margin-top:0}.pagar-l{margin-left:auto;padding-right:0}.pagar-l .icon{margin-right:-4px}
-  .wz-nav .mini{min-height:var(--tap-input)}
   .wz-hint{margin-bottom:var(--space-2)}
   .wz-prods{line-height:1.6}
   .wz-chips .chip .icon{width:14px;height:14px}
@@ -427,8 +428,6 @@
   .cfg-quitar{margin-top:var(--space-5)}
   .menu-item.cfg-quitar,.menu-item.cfg-noorg{padding-left:0;padding-right:0}
   .cfg-sp{flex:none;width:16px}   /* fila sin flecha: reserva su columna para que los valores no se corran */
-  .fld .seg-nav{align-self:flex-start}
-  .fld .seg-nav .seg{min-height:var(--tap-input)}
   .fld+.cfg-hint{margin-top:var(--space-2)}
   /* Cuándo y dónde, arriba de la que viene. */
   .cita{margin-bottom:var(--space-4)}
@@ -489,9 +488,11 @@
   .login-form,.login-sent{display:flex;flex-direction:column;gap:var(--space-3)}
   .login-form .ti{font-size:16px}
   .login-mas{display:flex;justify-content:space-between}.login-mas .add-link:first-child{padding-left:0}.login-mas .add-link:last-child{padding-right:0}
-  .preg-txt{margin:0 0 var(--space-4);color:var(--ink-soft);font-size:14px;line-height:1.45}.preg .btn{width:100%}.preg .btn+.btn{margin-top:var(--space-3)}.btn.peligro{color:var(--alert)}
+  .preg-txt{margin:0 0 var(--space-4);color:var(--ink-soft);font-size:14px;line-height:1.45}.preg .btn{width:100%}
+  /* La salida de una hoja ("Cancelar", "Ahora no"): texto quieto, para que haya un solo botón. */
+  .btn-txt{display:block;width:100%;min-height:var(--tap-input);margin-top:var(--space-2);padding:0;background:none;border:0;font-family:inherit;font-size:14px;font-weight:700;color:var(--ink-soft);cursor:pointer}.btn-txt:active{opacity:.6}.btn.peligro{color:var(--alert)}
   .avisos-txt{margin:0 0 var(--space-5);color:var(--ink-soft);font-size:16px;line-height:1.45}
-  .avisos-txt~.btn{width:100%}.avisos-txt~.btn+.btn{margin-top:var(--space-3)}
+  .avisos-txt~.btn{width:100%}
   .login-sent p{font-size:14px;line-height:1.5}
   .login-code{font-size:24px;letter-spacing:.2em;font-variant-numeric:tabular-nums}
   /* Enlace legal (Política de Privacidad) al pie de la hoja de login — requisito de tienda. */
@@ -884,8 +885,8 @@
   .pagar-desglose .q{opacity:.65}
   .pagar-to{font-size:14px;color:var(--ink-soft);text-align:left}
   .pagar-to b{color:var(--ink);font-weight:700}
-  .pagar-llave{display:flex;align-items:center;gap:var(--space-2);justify-content:space-between;background:var(--paper-2);border:1px solid var(--line);border-radius:var(--radius-md);padding:var(--space-2) var(--space-3);margin-top:var(--space-1)}
-  .pagar-llave-val{font-size:16px;font-weight:700;word-break:break-all;text-align:left}
+  .pagar-llave{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3)}
+  .pagar-llave-val{font-size:22px;line-height:1.2;font-weight:700;overflow-wrap:anywhere;text-align:left}
   .xmini{border:none;background:none;cursor:pointer;color:var(--ink-soft);font-size:14px;padding:var(--space-1);border-radius:var(--radius-sm)}
   .xmini:active{transform:scale(.85)}
 
@@ -952,11 +953,7 @@
   /* Cuenta (zona destructiva): separada por AIRE, sin línea. Espaciado claro título / botón / nota. */
   /* Perfil: quién sos, y una fila por cosa. */
   .pf-av{font-size:15px;font-weight:700}
-  .pf-cab{display:flex;align-items:center;gap:var(--space-3);padding-bottom:var(--space-4)}
-  .pf-cir{flex:none;width:56px;height:56px;border-radius:50%;background:var(--paper-2);display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;color:var(--accent)}
-  .pf-id{min-width:0}
-  .pf-n{font-size:22px;font-weight:700;line-height:1.2;overflow-wrap:anywhere}
-  .pf-c{font-size:14px;text-transform:none;letter-spacing:0;color:var(--ink-soft);margin-top:2px;overflow-wrap:anywhere}
+  .pf-c{font-size:14px;text-transform:none;letter-spacing:0;color:var(--ink-soft);overflow-wrap:anywhere}.pf-correo{margin-bottom:var(--space-3)}
   .pf-f{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);width:100%;min-height:52px;padding:0;background:none;border:0;font-family:inherit;font-size:16px;font-weight:500;line-height:1.3;color:var(--ink);text-align:left;cursor:pointer}
   .pf-v{display:flex;align-items:center;gap:6px;min-width:0;font-size:16px;font-weight:400;color:var(--ink-soft);overflow-wrap:anywhere;text-align:right}
   .pf-sw{flex:none;width:48px;height:28px;border-radius:14px;background:var(--line);position:relative;transition:background .15s}
@@ -980,6 +977,8 @@
   .wz-barra i.on{background:var(--accent)}
   .wz-title{font-weight:700;font-size:17px;margin:var(--space-1) 0 var(--space-2)}
   .wz-chips.wz-gente{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));margin-top:var(--space-3)}.wz-gente .chip{border:0;border-radius:var(--radius-md);background:var(--paper-2);justify-content:flex-start;text-align:left;padding:var(--space-1) var(--space-2)}
+  .prow-new .estado-chips{width:100%}
+  .wz-chips.estado-chips{grid-template-columns:1fr 1fr;margin-top:0}
   .wz-gente .chip.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)!important}
   @keyframes pop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
   .wz-chips{display:flex;flex-wrap:wrap;gap:var(--space-2)}
@@ -999,24 +998,9 @@
   /* Separación de la nav por AIRE (DESIGN.md §2.8: "sin divisores"); el border-top inset se "cortaba"
      antes de los bordes redondeados de la hoja en mobile → se quitó. */
   .wz-nav{display:flex;gap:var(--space-2);margin-top:var(--space-4)}
-  .wz-nav .mini,.wz-nav .btn{flex:1}
+  .wz-nav .btn{flex:1}
 
-  /* seg-nav (segmented control) — Personas|Ajustes y estado ahorrador|invitado */
-  .seg-nav{display:inline-flex;gap:0;background:var(--paper-2);border:2px solid var(--line);border-radius:var(--radius-md);padding:var(--space-1)}
-  /* Gear › tab Primada: seg-nav de config del evento (Asistentes|Productos) + nombre de la activa arriba. */
   .cfg-nombre{margin-bottom:var(--space-4)}   /* campo Nombre editable de la primada (Configurar) */
-  /* "Cómo fue en su momento" (v7): registro histórico de primadas pasadas (cover propio + estado de entonces). */
-  .seg{min-height:var(--tap-sec);font-family:"Instrument Sans",sans-serif;font-weight:700;font-size:14px;cursor:pointer;border:none;background:transparent;color:var(--ink-soft);padding:var(--space-2) var(--space-3);border-radius:var(--radius-sm)}
-  /* .seg.on tenía background:var(--paper-2) — EXACTAMENTE el mismo color que el riel .seg-nav: la píldora
-     de selección era CSS muerto (contraste 1,00:1 medido) y el conmutador se leía como un título dentro de
-     una caja. --paper-3 la hace aparecer sin gritar. Aplica a Configurar y a Ahorrador|Invitado, donde el
-     valor actual es un DATO, no una decoración. */
-  .seg.on{background:var(--paper-3);color:var(--ink)}
-  .seg-nav.sm .seg{font-size:14px;padding:var(--space-2) var(--space-3)}
-  /* Gear: seg-nav de 4 tabs (Primada·Calendario·Personas·Ajustes) → full-width, segs distribuidos. */
-  .seg-nav.cols4{display:flex;flex:1;min-width:0}
-  .seg-nav.cols4 .seg{flex:1;text-align:center;padding:var(--space-2) var(--space-1);white-space:nowrap}
-
   /* Directorio de personas — filas livianas (DESIGN.md §2.9), sin cajas anidadas.
      Misma anatomía que la fila de asistente: caret + identidad; separación por línea tenue. */
   .prow-list{display:flex;flex-direction:column}
@@ -1072,9 +1056,6 @@
      defecto y nadie lo abría → el recién llegado entraba al reparto y pagaba el cover que no era. */
   .alta-foot{margin-top:var(--space-2)}.alta-foot .add-link{padding-left:0}
   .alta-inline{display:flex;flex-direction:column;gap:var(--space-3)}
-  .alta-chips{display:flex;gap:var(--space-2)}
-  .alta-chips .chip{flex:1;justify-content:center}
-  .alta-chips .chip.on{border-color:var(--accent);color:var(--accent)}
   .alta-go{align-self:flex-start;min-height:var(--tap-btn)}
   .alta-hint{font-size:14px;color:var(--ink-soft)}
   .nom-prop b{font-weight:700}
@@ -1172,23 +1153,23 @@
 
   <!-- SDK de Supabase (UMD → window.supabase): copia fija DENTRO del repo. Por CDN, si no cargaba, el celular quedaba
        sin nube y sin avisar (27 dic 2026). -->
-  <script src="js/supabase-2.121.0.js?v=20261228-063616-4a56bf5"></script>
+  <script src="js/supabase-2.121.0.js?v=20261228-064954-0e13d63"></script>
 
   <!-- Orden de carga: config → util → api → auth → store → recap → view → controller -->
   <!-- ?v=__BUILD__ lo estampa scripts/stamp-sw.js (hook pre-commit), sincronizado con CACHE_VERSION.
        En iOS WKWebView el HTML recarga fresco pero el .js puede servirse del HTTP cache si la URL no
        cambia; el ?v= fuerza una URL distinta por build → cada deploy trae el código nuevo. -->
-  <script src="js/config.js?v=20261228-063616-4a56bf5"></script>
-  <script src="js/util.js?v=20261228-063616-4a56bf5"></script>
-  <script src="js/emojis.js?v=20261228-063616-4a56bf5"></script>
-  <script src="js/api.js?v=20261228-063616-4a56bf5"></script>
-  <script src="js/auth.js?v=20261228-063616-4a56bf5"></script>
-  <script src="js/store.js?v=20261228-063616-4a56bf5"></script>
-  <script src="js/avisos.js?v=20261228-063616-4a56bf5"></script>
-  <script src="js/recap.js?v=20261228-063616-4a56bf5"></script>
-  <script src="js/reloj-puente.js?v=20261228-063616-4a56bf5"></script>
-  <script src="js/view.js?v=20261228-063616-4a56bf5"></script>
-  <script src="js/controller.js?v=20261228-063616-4a56bf5"></script>
+  <script src="js/config.js?v=20261228-064954-0e13d63"></script>
+  <script src="js/util.js?v=20261228-064954-0e13d63"></script>
+  <script src="js/emojis.js?v=20261228-064954-0e13d63"></script>
+  <script src="js/api.js?v=20261228-064954-0e13d63"></script>
+  <script src="js/auth.js?v=20261228-064954-0e13d63"></script>
+  <script src="js/store.js?v=20261228-064954-0e13d63"></script>
+  <script src="js/avisos.js?v=20261228-064954-0e13d63"></script>
+  <script src="js/recap.js?v=20261228-064954-0e13d63"></script>
+  <script src="js/reloj-puente.js?v=20261228-064954-0e13d63"></script>
+  <script src="js/view.js?v=20261228-064954-0e13d63"></script>
+  <script src="js/controller.js?v=20261228-064954-0e13d63"></script>
 
   <!-- PWA + propagación de versión (modelo de Otrofestiv) — fuerza la versión nueva en iOS SIN
        depender solo del SW (WKWebView lo termina entre sesiones, su controllerchange es flaky).

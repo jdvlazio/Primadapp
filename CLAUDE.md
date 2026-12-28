@@ -318,8 +318,8 @@ El JS vive en módulos separados. **Respetar la separación es la regla #1.**
     deuda y llave (`pago.breB`, respaldo en la persona). Cerrar no detiene los pagos (INV#4). El auto-abono del principal
     sigue en el modelo (`real+pendiente=teórico`), solo no se pinta.
   - **Presencia** ("X está apuntando") y el **indicador offline** viven DENTRO del detalle (se desuscriben en el home).
-- **PERFIL (Juan, 26 dic 2026; `ajustesSheet`, `ui.perfilSec`)** = la única puerta a lo propio y a lo del grupo: nombre y correo, Llave Bre-B, Avisos y Letra más
-  grande (interruptores), Cerrar sesión. **"La Primada" (Personas · Cover) solo la ven admins y editores.** Al pie, chico: Privacidad, Borrar mi cuenta (Apple lo exige) y la versión.
+- **PERFIL (Juan, 26 dic 2026; `ajustesSheet`, `ui.perfilSec`)** = la única puerta a lo propio y a lo del grupo: el título es tu nombre (sin elegirlo, "Perfil"); correo, Llave Bre-B, Avisos y Letra más
+  grande (interruptores), Cerrar sesión. **"La Primada" (Personas · Cover) solo la ven admins y editores.** Al pie, chico: Privacidad, Borrar mi cuenta (Apple lo exige) y la versión, dicha como fecha ("del 28 dic, 6:36 a. m.", `versionLegible`).
   ⚠️ No sumar cosas sueltas acá: una fila por cosa, y lo que tiene detalle vive un toque adentro (con su "atrás"). Reemplazó Ajustes, el engranaje y el botón de salir.
 - **Fondo** (tesorería futura) ya NO es un tab: se reubicará en una pasada futura (placeholder pendiente).
 - **Identidad de la primada (TODO editable en Configurar, commitQuiet):** **Nombre** (por defecto = suma de TODOS

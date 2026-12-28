@@ -286,14 +286,25 @@ test.describe('Ajustes: productos en Configurar + tabbar fija', () => {
 
   test('E4 — los <select> usan appearance:none + chevron (no flechas nativas)', async ({ page }) => {
     await appConPrimadaAbierta(page);
-    // El select de rol salió de Configurar; usamos el select de estado del alta de Personas (mismas clases).
-    await abrirGear(page); await page.waitForTimeout(400); await page.click('[data-act="perfil-sec"][data-sec="personas"]'); await page.waitForTimeout(400);
-    await page.click('.overlay [data-act="open-nueva-persona"]');
-    const sel = page.locator('.overlay select.sel').first();
-    await expect(sel).toBeVisible();
+    // El único que queda en la app es el del anfitrión en "Igual que…" (.sel): se mira la clase misma.
+    await page.evaluate(() => document.querySelector('#screen').insertAdjacentHTML('beforeend', '<select class="sel" id="sel-prueba"><option>Ana</option></select>'));
+    const sel = page.locator('#sel-prueba');
     const css = await sel.evaluate(el => ({ ap: getComputedStyle(el).appearance, bg: getComputedStyle(el).backgroundImage }));
     expect(css.ap).toBe('none');
     expect(css.bg).toContain('svg'); // chevron-down como background data-URI
+  });
+
+  test('E4b — persona nueva: el estado se elige con botones, sin perder el nombre ni salirse', async ({ page }) => {
+    await appConPrimadaAbierta(page);
+    await abrirGear(page); await page.waitForTimeout(400); await page.click('[data-act="perfil-sec"][data-sec="personas"]'); await page.waitForTimeout(400);
+    await page.click('.overlay [data-act="open-nueva-persona"]'); await page.fill('#np-nombre', 'Zoe');
+    const inv = page.locator('.overlay [data-act="set-np-estado"][data-estado="invitado"]');
+    expect((await inv.boundingBox()).height).toBeGreaterThanOrEqual(40);
+    await inv.click(); await expect(inv).toHaveAttribute('aria-pressed', 'true'); await expect(page.locator('#np-nombre')).toHaveValue('Zoe');
+    await page.click('.overlay [data-act="add-persona"]');
+    expect(await page.evaluate(() => Store.select.personasOrdenadas().find(p => p.nombre === 'Zoe').estado)).toBe('invitado');
+    await expect(page.locator('#np-nombre')).toHaveValue('');
+    await expect(page.locator('.overlay [data-act="set-np-estado"][data-estado="ahorrador"]')).toHaveAttribute('aria-pressed', 'true');
   });
 
   test('E5 — agregar asistente desde la hoja del directorio', async ({ page }) => {

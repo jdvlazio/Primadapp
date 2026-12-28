@@ -1260,14 +1260,15 @@
         if (ui.configProd.has(id)) ui.configProd.delete(id); else ui.configProd.add(id);
         rerender(); return;
       }
-      case 'open-nueva-persona': ui.nuevaPersona = true; rerender(); enfocar('np-nombre'); return;
+      case 'set-np-estado': ui.npNombre = (document.getElementById('np-nombre') || {}).value || ''; ui.npEstado = b.dataset.estado; rerender(); return;
+      case 'open-nueva-persona': ui.nuevaPersona = true; ui.npNombre = ''; ui.npEstado = null; rerender(); enfocar('np-nombre'); return;
       case 'add-persona': {
         const n = document.getElementById('np-nombre');
-        const es = document.getElementById('np-estado');
         const nombre = (n && n.value || '').trim();
         if (!nombre) { if (Date.now() - altaHace > 600) View.toast('Escribí el nombre', 'err'); return; }
         altaHace = Date.now();
-        A.addPersona({ nombre, estado: es ? es.value : 'ahorrador' });
+        const estado = ui.npEstado || 'ahorrador'; ui.npNombre = ''; ui.npEstado = null;   // limpio ANTES de mutar: el commit ya redibuja
+        A.addPersona({ nombre, estado });
         View.toast('Persona agregada'); enfocar('np-nombre');
         break;   // el form queda abierto (nuevaPersona) para sumar varias
       }

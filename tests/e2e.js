@@ -152,8 +152,8 @@ abrirGear(); check('Perfil sin sesión ni nombre: personas y cover, y nada de cu
 click('[data-act="perfil-sec"][data-sec="personas"]');
 check('Pantalla Personas visible', !q('#overlay').hidden && /Agregar persona/.test(q('#overlay').innerHTML));
 click('[data-act="open-nueva-persona"]');            // despliega el form al pie (sin cajas siempre abiertas)
-setVal('#np-nombre', 'Ana'); setVal('#np-estado', 'ahorrador'); click('[data-act="add-persona"]');
-setVal('#np-nombre', 'Beto'); setVal('#np-estado', 'invitado'); click('[data-act="add-persona"]');
+setVal('#np-nombre', 'Ana'); click('[data-act="add-persona"]');
+setVal('#np-nombre', 'Beto'); click('[data-act="set-np-estado"][data-estado="invitado"]'); check('Elegir el estado no borra el nombre', q('#np-nombre').value === 'Beto'); click('[data-act="add-persona"]');
 eq('2 personas en el directorio', st().personas.length, 2);
 const ana  = st().personas.find(p => p.nombre === 'Ana');
 const beto = st().personas.find(p => p.nombre === 'Beto');
@@ -1617,7 +1617,7 @@ section('Inicio: "¿Quién sos?" una vez, mi cuenta arriba; "Primada de …"');
   check('Todo pagado → una línea: saludo + "Al día"', !q('.yo-card') && /Hola, Beto.*Al día/.test(q('.yo-linea').textContent));
   check('Cambiar de persona NO está en el inicio', !q('[data-act="open-yo"]'));
   click('#topbar [data-act="open-ajustes"]');
-  check('…ni en el Perfil: ya sabe quién es, con sus iniciales arriba', /Beto/.test(q('.pf-cab').textContent) && !q('#overlay [data-act="open-yo"]') && q('#authBtn').textContent.trim() === 'B');
+  check('…ni en el Perfil: ya sabe quién es, con sus iniciales arriba', /Beto/.test(q('#overlay .sheet-title').textContent) && !q('#overlay [data-act="open-yo"]') && q('#authBtn').textContent.trim() === 'B');
   click('[data-act="perfil-sec"][data-sec="llave"]'); setVal('#overlay [data-ch="breb-persona"]', '@beto1'); click('[data-act="perfil-sec"][data-sec=""]');
   check('Pone su llave desde el Perfil', Store.select.persona(be).breB === '@beto1' && /@beto1/.test(q('#overlay').textContent));
   click('[data-act="close-overlay"]'); window.Controller._ui.yo = '-'; irHome(); irPrimadas(); irHome();

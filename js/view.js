@@ -161,12 +161,11 @@
       <div class="sheet-head"><div class="sheet-title">Llave Bre-B de ${e(anf)}</div>
         <button class="gear" data-act="close-overlay" aria-label="Cerrar">${icon('x')}</button></div>
       <div class="sheet-body llave-body">
-        <p class="muted small">${sola ? 'Quien te debe la ve en su cuenta y te paga directo.' : 'Va en la cuenta de cobro para que cada quien pague directo, sin preguntar.'}</p>
+        <p class="muted small">${sola ? 'Quien te debe la ve en su cuenta y te paga directo. Queda guardada para las próximas.' : 'Va en la cuenta de cobro para que cada quien pague directo. Queda guardada para las próximas.'}</p>
         <input class="ti" id="llave-breb" placeholder="Celular, correo o llave" autocomplete="off" enterkeyhint="send" autocapitalize="off" maxlength="80" aria-label="Llave Bre-B"${sola && ui.llaveTxt ? ` value="${e(ui.llaveTxt)}"` : ''}>
         ${sola ? `<button class="btn" data-act="guardar-mi-llave" data-id="${e(sola)}">${icon('check')}Guardar</button>`
           : `<button class="btn" data-act="guardar-llave-enviar">${icon('share-2')}Guardar y enviar</button>
-        <button class="btn ghost" data-act="enviar-sin-llave">Enviar sin llave</button>`}
-        <div class="alta-hint">Queda guardada para las próximas primadas.</div>
+        <button class="btn-txt" data-act="enviar-sin-llave">Enviar sin llave</button>`}
       </div>
     </div>`;
   }
@@ -439,10 +438,12 @@
     return `<div class="cfg-hint">El que se cobró ese mes. No cambia el actual.</div>
       <div class="grid2">${inp('ahorrador', 'Ahorrador')}${inp('invitado', 'Invitado')}</div>`;
   }
+  // Ahorrador o invitado: UNA forma de elegirlo en toda la app, con los mismos botones de los nombres.
+  const estadoChips = (act, on, pid) => `<div class="wz-chips wz-gente estado-chips">${['ahorrador', 'invitado'].map(est =>
+    `<button class="chip${on === est ? ' on' : ''}" data-act="${act}"${pid ? ` data-pid="${e(pid)}"` : ''} data-estado="${est}" aria-pressed="${on === est}">${cap(est)}</button>`).join('')}</div>`;
   function configPersona(p, a) {
     const pid = a.personaId, nom = e(nombrePersona(pid)), esPrin = S().esPrincipal(p, a);
-    const seg = est => `<button class="seg ${a.estadoEnEseMomento === est ? 'on' : ''}" data-act="set-estado-momento" data-pid="${e(pid)}" data-estado="${est}">${cap(est)}</button>`;
-    return `<div class="fld"><span>En esta primada fue</span><div class="seg-nav sm">${seg('ahorrador')}${seg('invitado')}</div></div>
+    return `<div class="fld"><span>En esta primada fue</span>${estadoChips('set-estado-momento', a.estadoEnEseMomento, pid)}</div>
       <div class="cfg-hint">Cambia su cover y si entra al reparto.</div>
       ${a.rol === 'organizador' ? `<div class="cfg-hint cfg-quitar">${nom} organiza: no paga cover.</div><button class="menu-item cfg-noorg" data-act="ya-no-organiza" data-pid="${e(pid)}">${icon('user')}Ya no organiza</button>` : ''}
       ${esPrin
@@ -610,7 +611,9 @@
   // Hoja "Pagar": muestra la llave Bre-B del PRINCIPAL de esta primada (snapshot pago.breB, fallback
   // a la llave vigente del principal) + el monto que debe la persona + "Copiar" + "Ya pagué" (el que
   // paga se autosirve y marca su propio pago). Sin comprobante en la app (se comparte por fuera).
-  const copiarMonto = n => `<button class="mini ghost" data-act="copiar-monto" data-monto="${e(String(Math.round(n)))}" aria-label="Copiar el monto">${icon('copy')}Copiar</button>`;   // solo el número: así lo recibe el banco
+  const copiarMonto = n => `<button class="copiar" data-act="copiar-monto" data-monto="${e(String(Math.round(n)))}" aria-label="Copiar el monto">${icon('copy')}</button>`;   // solo el número: así lo recibe el banco
+  // La llave, sin caja: el dato y su ícono de copiar, igual que el monto.
+  const llaveFila = ll => `<div class="pagar-llave"><span class="pagar-llave-val breb-val">${e(ll)}</span><button class="copiar" data-act="copiar-llave" data-llave="${e(ll)}" aria-label="Copiar la llave">${icon('copy')}</button></div>`;
   function pagarSheet(state, ui) {
     const p = S().activePrimada();
     const a = p && (p.asistencias || []).find(x => x.personaId === (ui && ui.pagarPid));
@@ -621,12 +624,7 @@
     const principalId = p.organizadorPrincipalId;
     const llave = (p.pago && p.pago.breB) || (principalId ? (S().persona(principalId) || {}).breB : null) || '';
     const nombrePrin = principalId ? nombrePersona(principalId) : '—';
-    const llaveBlock = llave
-      ? `<div class="pagar-llave">
-           <span class="pagar-llave-val breb-val">${e(llave)}</span>
-           <button class="mini ghost" data-act="copiar-llave" data-llave="${e(llave)}">${icon('copy')}Copiar</button>
-         </div>`
-      : sinLlaveHTML(p, ui);
+    const llaveBlock = llave ? llaveFila(llave) : sinLlaveHTML(p, ui);
     const desg = desgloseHTML(p, a, 'bal-row', 'pagar-desglose');   // qué está pagando: debajo de lo que hay que hacer, como en "Tu cuenta"
     const mia = yoId(ui) === a.personaId;   // si la abre otro, la cuenta dice de quién es y nadie habla por quien debe
     const cuerpo = `
@@ -791,10 +789,9 @@
     if (!abierta) return `<div class="alta-foot"><button class="add-link" data-act="open-nuevo-asis">${icon('plus-circle')}Agregar a alguien nuevo</button></div>`;
     const est = (ui && ui.nuevoAsisEstado) || 'invitado';
     const nom = (ui && ui.nuevoAsisNombre) || '';
-    const chip = (v, txt) => `<button class="chip ${est === v ? 'on' : ''}" data-act="set-nuevo-asis-estado" data-estado="${v}">${txt}</button>`;
     return `<div class="alta-foot alta-inline">
       <input class="ti" id="na-nombre" placeholder="Nombre" maxlength="40" autocomplete="off" autocapitalize="words" enterkeyhint="done" value="${e(nom)}">
-      <div class="alta-chips">${chip('invitado', 'Invitado')}${chip('ahorrador', 'Ahorrador')}</div>
+      ${estadoChips('set-nuevo-asis-estado', est)}
       <button class="mini alta-go" data-act="add-asis-nuevo">${icon('plus-circle')}Agregar</button>
       <div class="alta-hint">Se guarda en el directorio para las próximas primadas.</div>
     </div>`;
@@ -1363,14 +1360,14 @@
     return `<div class="sheet"><div class="sheet-head"><div class="sheet-title">${e(q.t)}</div></div>
       <div class="sheet-body preg"><p class="preg-txt">${e(q.txt)}</p>
         <button class="btn${q.peligro ? ' ghost peligro' : ''}" data-act="pregunta-si">${e(q.si)}</button>
-        <button class="btn ghost" data-act="pregunta-no">Cancelar</button></div></div>`;
+        <button class="btn-txt" data-act="pregunta-no">Cancelar</button></div></div>`;
   }
   function avisosSheet(state, ui) {
     const yo = yoId(ui) && S().persona(yoId(ui)), rifa = yo && yo.estado === 'ahorrador';
     return `<div class="sheet"><div class="sheet-head"><div class="sheet-title">¿Te avisamos de las primadas?</div></div>
       <div class="sheet-body"><p class="avisos-txt">Pocos y puntuales: si vas, el día de la primada${rifa ? ', si ya pagaste y la rifa del mes' : ' y si ya pagaste'}.</p>
         <button class="btn" data-act="avisos-si">Sí, avisame</button>
-        <button class="btn ghost" data-act="avisos-no">Ahora no</button></div></div>`;
+        <button class="btn-txt" data-act="avisos-no">Ahora no</button></div></div>`;
   }
   function yoSheet(state, ui) {
     const rec = ui && ui.recapTras, tom = (!rec && ui && ui.tomadas) || [];   // un nombre que ya tiene dueño no se ofrece
@@ -1409,8 +1406,7 @@
       return `<div class="cuenta-prm">
         <div class="bal-row cuenta-prm-head"><span><b>${e(filas.length > 1 ? enLista(p) : primadaDe(p))}</b> <span class="hist-mes">${e(cuando)}</span></span>${filas.length > 1 ? `<b class="debe">${$peso(saldo)}</b>${paga ? copiarMonto(saldo) : ''}` : ''}</div>
         ${paga ? '' : desgloseHTML(p, a, 'bal-row', 'pagar-desglose')}
-        ${llave ? `<div class="pagar-to">${paga ? 'Pagale a' : 'Bre-B de'} <b>${e(prin)}</b>${paga ? ' por Bre-B' : ''}</div><div class="pagar-llave"><span class="pagar-llave-val breb-val">${e(llave)}</span>
-            <button class="mini ghost" data-act="copiar-llave" data-llave="${e(llave)}">${icon('copy')}Copiar</button></div>`
+        ${llave ? `<div class="pagar-to">${paga ? 'Pagale a' : 'Bre-B de'} <b>${e(prin)}</b>${paga ? ' por Bre-B' : ''}</div>${llaveFila(llave)}`
           : paga ? sinLlaveHTML(p, ui) : `<div class="muted small">${e(prin)} no ha puesto su llave Bre-B.</div>`}
         <button class="${paga && llave ? 'btn' : 'btn ghost'}" data-act="cuenta-pagado" data-pid="${e(pid)}" data-id="${e(p.id)}">${icon('check')}${paga ? 'Ya pagué' : 'Ya pagó'}</button>
         ${paga ? desgloseHTML(p, a, 'bal-row', 'pagar-desglose') : ''}
@@ -1680,11 +1676,8 @@
     const nueva = ui && ui.nuevaPersona;
     const alta = nueva
       ? `<div class="prow-new">
-          <input class="ti" id="np-nombre" placeholder="Nombre" maxlength="40" autocapitalize="words" enterkeyhint="done">
-          <select class="sel" id="np-estado">
-            <option value="ahorrador">Ahorrador</option>
-            <option value="invitado">Invitado</option>
-          </select>
+          <input class="ti" id="np-nombre" placeholder="Nombre" maxlength="40" autocapitalize="words" enterkeyhint="done" value="${e(ui.npNombre || '')}">
+          ${estadoChips('set-np-estado', ui.npEstado || 'ahorrador')}
           <button class="mini" data-act="add-persona">${icon('plus-circle')}Agregar</button>
         </div>`
       : `<button class="add-link al-ras" data-act="open-nueva-persona">${icon('plus-circle')}Agregar persona</button>`;
@@ -1703,12 +1696,10 @@
   // Conserva TODO lo ajustable; solo cambia la presentación (detalle, no acordeón en una lista gigante).
   function personaEditView(per, ui) {
     const ap = S().aparicionesDe(per.id);
-    const seg = est => `<button class="seg ${per.estado === est ? 'on' : ''}" data-act="set-estado-persona" data-pid="${e(per.id)}" data-estado="${est}">${cap(est)}</button>`;
     return `<div class="persona-edit">
         <label class="fld"><span>Nombre</span>
           <input class="ti" data-ch="rename-persona" data-pid="${e(per.id)}" value="${e(per.nombre)}" maxlength="40" autocapitalize="words" aria-label="Nombre"></label>
-        <div class="fld"><span>Estado</span>
-          <div class="seg-nav sm">${seg('ahorrador')}${seg('invitado')}</div></div>
+        <div class="fld"><span>Estado</span>${estadoChips('set-estado-persona', per.estado, per.id)}</div>
         <label class="fld"><span>Bre-B</span>
           <input class="ti breb" data-ch="breb-persona" data-pid="${e(per.id)}" value="${per.breB ? e(per.breB) : ''}" placeholder="Bre-B" aria-label="Bre-B"></label>
         ${ui && ui.correos && ui.correos[per.id] ? `<div class="fld"><span>Entra con</span><div class="pf-f"><span class="pf-c">${e(ui.correos[per.id])}</span><button class="mini" data-act="soltar-persona" data-pid="${e(per.id)}">No es suyo</button></div></div>` : ''}
@@ -1813,27 +1804,25 @@
     const w = ui.wizard;
     if (w.paso === 'rev') {
       return `<div class="sheet full wz">
-        <div class="sheet-head"><div class="sheet-title">Revisá y creá</div>
+        <div class="sheet-head">${volverBtn('data-act="wz-atras"', 'Nueva primada')}<div class="sheet-title">Revisá y creá</div>
           <button class="gear" data-act="wz-cancelar" aria-label="Cerrar">${icon('x')}</button></div>
         <div class="sheet-body">${wizardRevisar(state, w)}</div>
-        <div class="wz-nav"><button class="mini ghost" data-act="wz-atras">Atrás</button>
-          <button class="btn" data-act="wz-crear">${icon('plus-circle')}Crear</button></div>
+        <div class="wz-nav"><button class="btn" data-act="wz-crear">${icon('plus-circle')}Crear</button></div>
       </div>`;
     }
     const titulos = ['¿Quién organiza?', '¿Qué se vende?', '¿Cuándo es?'];
     const cuerpo = w.paso === 1 ? wizardPaso1(state, w) : (w.paso === 2 ? wizardPaso2(state, w) : `<div class="wz-step">${calendario(w)}</div>`);
-    const atras = w.paso > 1 ? `<button class="mini ghost" data-act="wz-atras">Atrás</button>` : `<button class="mini ghost" data-act="wz-cancelar">Cancelar</button>`;
     const adelante = w.paso < 3
       ? `<button class="btn" data-act="wz-siguiente">Siguiente</button>`
       : `<button class="btn" data-act="wz-crear">${icon('plus-circle')}Crear</button>`;
     return `<div class="sheet full wz${w.paso === 2 ? ' alto' : ''}">
       <div class="sheet-head">
-        <div class="sheet-title">Nueva primada</div>
+        ${w.paso > 1 ? volverBtn('data-act="wz-atras"', 'paso anterior').replace('Volver a', 'Volver al') : ''}<div class="sheet-title">Nueva primada</div>
         <button class="gear" data-act="wz-cancelar" aria-label="Cerrar">${icon('x')}</button>
       </div>
       <div class="wz-barra" role="img" aria-label="Paso ${w.paso} de 3">${[1, 2, 3].map(n => `<i${n <= w.paso ? ' class="on"' : ''}></i>`).join('')}</div>
       <div class="sheet-body">${w.paso === 1 ? '' : `<div class="wz-title">${titulos[w.paso - 1]}</div>`}${cuerpo}</div>
-      <div class="wz-nav">${atras}${adelante}</div>
+      <div class="wz-nav">${adelante}</div>
     </div>`;
   }
 
@@ -1843,6 +1832,11 @@
   //   calendario en un scroll → mala IA; ahora son tabs distintos. seg-nav full-width (`.cols4`) para 4 tabs.
   // PERFIL (26 dic 2026) = la única puerta a lo propio y a lo del grupo, desde tus iniciales. Reemplaza Ajustes y el botón de salir.
   // "La Primada" (personas, cover) solo para quien puede editarlo. Una cosa por pantalla: `ui.perfilSec` 'personas' | 'cover' | 'llave'.
+  // El sello del deploy (20261228-063616-hash) dicho como fecha: sirve igual para saber qué versión corre en el celular.
+  function versionLegible(b) {
+    const m = /^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)/.exec(b);
+    return m ? `del ${Util.diaMes(`${m[1]}-${m[2]}-${m[3]}`)}, ${+m[4] % 12 || 12}:${m[5]} ${+m[4] < 12 ? 'a. m.' : 'p. m.'}` : b;
+  }
   function ajustesSheet(state, ui) {
     ui = ui || {};
     const hoja = (t, cuerpo, atras) => `<div class="sheet full"><div class="sheet-head">${atras || ''}<div class="sheet-title">${t}</div>
@@ -1862,16 +1856,15 @@
     const fila = (s2, t, v) => `<button class="pf-f" data-act="perfil-sec" data-sec="${s2}"><span>${t}</span><span class="pf-v">${v}${icon('chevron-right', 'sm')}</span></button>`;
     const sw = (act, t, on) => `<button class="pf-f" role="switch" data-act="${act}" aria-checked="${on ? 'true' : 'false'}"><span>${t}</span><span class="pf-sw" aria-hidden="true"></span></button>`;
     const build = (typeof document !== 'undefined' && (document.querySelector('meta[name="build"]') || {}).content) || '—';
-    const cab = per ? `<div class="pf-cab"><span class="pf-cir" aria-hidden="true">${e(iniciales(ui))}</span><div class="pf-id"><div class="pf-n">${e(per.nombre)}</div>${ui.miEmail ? `<div class="pf-c">${e(ui.miEmail)}</div>` : ''}</div></div>`
-      : `${ui.miEmail ? `<div class="pf-c">${e(ui.miEmail)}</div>` : ''}${state.personas.length && !ui.yoEspera ? `<button class="pf-f" data-act="open-yo"><span>Elegir mi nombre</span>${icon('chevron-right', 'sm')}</button>` : ''}`;
+    const cab = `${ui.miEmail ? `<div class="pf-c pf-correo">${e(ui.miEmail)}</div>` : ''}${!per && state.personas.length && !ui.yoEspera ? `<button class="pf-f" data-act="open-yo"><span>Elegir mi nombre</span>${icon('chevron-right', 'sm')}</button>` : ''}`;
     // Avisos: solo en la app instalada que ya sabe avisar. "Borrar mi cuenta" es obligatorio para Apple (5.1.1(v)).
-    return hoja('Perfil', `${cab}
+    return hoja(per ? e(per.nombre) : 'Perfil', `${cab}
       ${per ? fila('llave', 'Llave Bre-B', per.breB ? `<span>${e(per.breB)}</span>` : '<span>Ponerla</span>') : ''}
       ${ui.avisos && per ? sw('toggle-avisos', 'Avisos', ui.avisos === 'si') : ''}
       ${ui.letra ? sw('toggle-letra', 'Letra más grande', ui.letra === 'grande') : ''}
       ${ui.editor ? `<div class="pf-s">La Primada</div>${fila('personas', 'Personas', `<span>${state.personas.filter(x => !x.oculta).length}</span>`)}${fila('cover', 'Cover', `<span>${$peso(c.ahorrador)} · ${$peso(c.invitado)}</span>`)}` : ''}
       ${ui.sesion ? '<button class="pf-f pf-salir" data-act="cerrar-sesion">Cerrar sesión</button>' : ''}
-      <div class="pf-pie"><a href="privacy.html" target="_blank" rel="noopener">Privacidad</a>${ui.sesion ? '<button data-act="borrar-mi-cuenta">Borrar mi cuenta</button>' : ''}<span class="pf-ver">Versión ${e(build)}</span></div>`);
+      <div class="pf-pie"><a href="privacy.html" target="_blank" rel="noopener">Privacidad</a>${ui.sesion ? '<button data-act="borrar-mi-cuenta">Borrar mi cuenta</button>' : ''}<span class="pf-ver">Versión ${e(versionLegible(build))}</span></div>`);
   }
   // (LEGADO ELIMINADO) `primadaAdminFila` (Reabrir/Eliminar en la lista del gear › Calendario) se quitó:
   // Cerrar y Reabrir viven al pie del Balance; Eliminar, en Configurar › Nombre y fecha (solo admins).
