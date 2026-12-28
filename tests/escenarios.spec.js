@@ -466,3 +466,18 @@ for (const an of [320, 390]) test(`N52 — ${an}: ganancias y primada terminada 
   await expect(page.locator('.vas-nombres.van')).toHaveText(/\(anfitrión\).*Rosa <b>\s\(invitado\)/); await expect(page.locator('.vas-nombres.van b, .por-venir .asis')).toHaveCount(0);
   expect(await ev(page, () => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+for (const an of [320, 390]) test(`N53 — ${an}: ayudas de un renglón en Lo último, la llave y Estadísticas; Primadas no repite lo que falta`, async ({ page }) => {
+  await page.setViewportSize({ width: an, height: 844 }); await abrirApp(page); const { p } = await sembrar(page); const w = () => page.waitForTimeout(450);
+  const ver = ui => ev(page, ui => { Object.assign(window.Controller._ui, ui); window.View.render(window.Store.select.state(), window.Controller._ui); }, ui);
+  const unRenglon = async s => expect(await page.locator(s).evaluate(x => { const r = document.createRange(); r.selectNodeContents(x); return new Set([...r.getClientRects()].map(q => Math.round(q.top))).size; })).toBe(1);
+  const anio = await ev(page, p => { const A = window.Store.actions, x = window.Store.select.state().primadas.find(q => q.id === p); A.setFecha(p, new Date(Date.now() - 40 * 864e5).toISOString().slice(0, 10)); A.renombrarPrimada(p, 'Ana + Caro'); x.productos.forEach(q => { q.precioVenta = q.costoNeto + 1000; }); A.seleccionarPrimada(p); return window.Store.select.anioContable(x); }, p);
+  await ver({ view: 'detalle', overlay: 'ultimo', ultFijo: null }); await w(); await unRenglon('.ult-sub span');
+  await ver({ overlay: 'llave', llaveId: null }); await w(); await unRenglon('.llave-body p'); await ver({ llaveId: p }); await unRenglon('.llave-body p');
+  await ver({ view: 'primadas', overlay: null, llaveId: null }); await expect(page.locator('.prims')).toContainText('faltan $'); await expect(page.locator('.prims')).not.toContainText(/falta cerrar/i);
+  await ver({ overlay: 'stats', statsAnio: anio }); await w();
+  if (await page.locator('.stats-panel .bal-note', { hasText: 'Sin contar' }).count()) await unRenglon('.stats-panel .bal-note:has-text("Sin contar")');
+  await ver({ overlay: null }); await ev(page, p => window.Store.select.state().primadas.find(q => q.id === p).asistencias.forEach(a => { a.pagado = true; }), p);
+  await ver({}); await expect(page.locator('.prims')).toContainText(/falta cerrar la del/i);
+  expect(await ev(page, () => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

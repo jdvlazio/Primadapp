@@ -163,7 +163,7 @@
       <div class="sheet-head"><div class="sheet-title">Llave Bre-B de ${e(anf)}</div>
         <button class="gear" data-act="close-overlay" aria-label="Cerrar">${icon('x')}</button></div>
       <div class="sheet-body llave-body">
-        <p class="muted small">${sola ? 'Quien te debe la ve en su cuenta y te paga directo. Queda guardada para las próximas.' : 'Va en la cuenta de cobro para que cada quien pague directo. Queda guardada para las próximas.'}</p>
+        <p class="muted small">${sola ? 'Así te pagan directo.' : 'Así cada quien le paga directo.'}</p>
         <input class="ti" id="llave-breb" placeholder="Celular, correo o llave" autocomplete="off" enterkeyhint="send" autocapitalize="off" maxlength="80" aria-label="Llave Bre-B"${sola && ui.llaveTxt ? ` value="${e(ui.llaveTxt)}"` : ''}>
         ${sola ? `<button class="btn" data-act="guardar-mi-llave" data-id="${e(sola)}">${icon('check')}Guardar</button>`
           : `<button class="btn" data-act="guardar-llave-enviar">${icon('share-2')}Guardar y enviar</button>
@@ -676,7 +676,7 @@
       const btn = cerrada || (!esta && !(prod && va)) ? '' : `<button class="ult-btn" data-act="${esta ? 'quitar-consumo' : 'rehacer-consumo'}" data-id="${e(f.id)}" aria-label="${esta ? 'Deshacer' : 'Rehacer'}: ${e(prod ? prod.nombre : '')} de ${e(nombrePersona(f.personaId))}">${icon(esta ? 'undo-2' : 'redo-2')}</button>`;
       return `<div class="ult-fila${esta ? '' : ' no'}"><div class="ult-id"><b>${e(nombrePersona(f.personaId))}</b> ${prod && conEmoji(prod) ? `<span role="img" aria-label="${e(prod.nombre)}">${e(prod.emoji)}</span>` : `<span>${e(prod ? prod.nombre : '—')}</span>`}${va ? quien ? ` <small${quien === 'vos' ? '' : ' class="de"'}>por ${e(quien)}</small>` : '' : ' <small>ya no está en la primada</small>'}</div>${va && hora ? `<span class="ult-h">${e(hora)}</span>` : ''}${btn}</div>`;
     };
-    const sub = faltan ? `<button class="add-link" data-act="open-ultimo">Ver ${faltan} ${faltan === 1 ? 'nuevo' : 'nuevos'}</button>` : `<span>${cerrada ? 'La cuenta está cerrada.' : '¿Algo quedó dos veces? La flecha lo deshace.'}</span>`;
+    const sub = faltan ? `<button class="add-link" data-act="open-ultimo">Ver ${faltan} ${faltan === 1 ? 'nuevo' : 'nuevos'}</button>` : `<span>${cerrada ? 'La cuenta está cerrada.' : 'La flecha deshace el que sobra.'}</span>`;
     return `<div class="sheet full">${head}<div class="sheet-body"><div class="ult-sub">${sub}</div>${filas.length ? filas.map(fila).join('') : '<div class="empty-soft">Nada apuntado todavía.</div>'}</div></div>`;
   }
 
@@ -1075,7 +1075,7 @@
   function estadisticasBody(st, faltan) {
     // La cifra solo cuenta cerradas: sin decir cuáles faltan, el año parece peor de lo que fue.
     const f = faltan || [];
-    const sinSumar = f.length ? `<div class="bal-note">Falta cerrar la cuenta de ${nombresLista(f.map(p => `${enLista(p)} (${p.fecha ? Util.diaMes(p.fecha) : Util.monthName(p.mesContable)})`))}: todavía no ${f.length > 1 ? 'suman' : 'suma'} acá.</div>` : '';
+    const sinSumar = f.length ? `<div class="bal-note">Sin contar ${f.length === 1 ? `${enLista(f[0])}, ${e(cuandoDe(f[0]))}` : `${f.length} primadas por cerrar`}</div>` : '';
     const heroe = `<div class="bal-hero">
         <div class="bal-label">Ganancia</div>
         <div class="bal-amount entregado">${$peso(st.ganancia)}</div>
@@ -1234,7 +1234,7 @@
     const sel = S(), conStats = sel.aniosEstadisticas();
     // La cifra del año es la MISMA de Estadísticas (solo cerradas) y dice cuál falta: eran dos ganancias distintas para un mismo año.
     return `<div class="prims">${sel.primadasPorAnio().map(g => {
-      const suma = g.primadas.filter(p => p.estado === 'cerrada').reduce((t, p) => t + sel.ganancia(p), 0), sin = sel.sinCerrar(g.anio), rec = sel.recapGuardado(g.anio);
+      const suma = g.primadas.filter(p => p.estado === 'cerrada').reduce((t, p) => t + sel.ganancia(p), 0), sin = sel.sinCerrar(g.anio).filter(p => !faltanDe(p)), rec = sel.recapGuardado(g.anio);
       return `<section class="prims-anio"><div class="prims-head"><h2>${e(g.anio)}</h2><div class="prims-ir">${rec ? `<button class="prims-stats prims-recap" data-act="open-recap" data-id="${e(g.anio)}" aria-label="Recap de ${e(g.anio)}">Recap${icon('chevron-right', 'sm')}</button>` : ''}${conStats.includes(g.anio) ? `<button class="prims-stats" data-act="open-stats" data-anio="${e(g.anio)}">Estadísticas${icon('chevron-right', 'sm')}</button>` : ''}</div></div>
         ${suma > 0 || sin.length ? `<div class="hist-sub">${[suma > 0 ? $peso(suma) + ' de ganancia' : '', sin.length ? (suma > 0 ? 'falta' : 'Falta') + ' cerrar ' + (sin.length === 1 ? 'la ' + (sin[0].fecha ? 'del ' : 'de ') + e(cuandoDe(sin[0])) : sin.length) : ''].filter(Boolean).join(' · ')}</div>` : ''}
         <div class="hist-list">${g.primadas.map(p => historialFila(p, ui)).join('')}</div></section>`;
@@ -1337,8 +1337,7 @@
     return `<div class="sheet">${head('Tus ganancias ' + e(g.anio))}<div class="sheet-body">
       <div class="cobrar-hero gan-tot"><div class="cobrar-tot ya">${$peso(g.total)}</div><div class="cobrar-nota"><span>en ${g.filas.length} ${g.filas.length === 1 ? 'primada' : 'primadas'}</span></div></div>
       <div class="cfg-lista">${g.faltan.map(p => fila(enLista(p), cuandoDe(p), 'Al cerrar')).join('')}${g.filas.map(x => fila(enLista(x.primada), cuandoDe(x.primada), $peso(x.monto))).join('')}</div>
-      <div class="grp-head"><span class="grp-titulo">El fondo</span></div>
-      <div class="cfg-lista">${fila('Ganancia de todos', '', $peso(st.ganancia), 'ac')}</div>
+      <div class="cfg-lista gan-todos">${fila('Ganancia de todos', '', $peso(st.ganancia), 'ac')}</div>
     </div></div>`;
   }
   // MI CONSUMO en la primada EN CURSO: un renglón en su tarjeta ("🍺 ×3 · 🌭 ×1   $19.000"). Es el ÚNICO sitio del inicio

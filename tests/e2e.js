@@ -1314,7 +1314,9 @@ click('[data-act="close-overlay"]');
   A.addAsistencia(id, eBeto); A.changeItem(id, eBeto, 'cerveza', 2);
   const bloque = () => qa('.prims-anio').find(x => x.querySelector('h2').textContent === '2020').querySelector('.hist-sub').textContent;
   irHome(); irPrimadas();
-  check('Año con una sola sin cerrar: no suma y dice cuál', bloque() === 'Falta cerrar la del 7 mar');
+  const bl = () => qa('.prims-anio').find(x => x.querySelector('h2').textContent === '2020'), pagan = v => { st().primadas.find(x => x.id === id).asistencias.forEach(a => { if (a.rol !== 'principal') a.pagado = v; }); irHome(); irPrimadas(); };
+  check('Con plata por entrar no se repite: eso ya lo dice su renglón', !/[Ff]alta cerrar/.test(bl().textContent) && /faltan \$/.test(bl().textContent));
+  pagan(true); check('Ya pagaron todos y sigue abierta: dice cuál falta cerrar', bloque() === 'Falta cerrar la del 7 mar');
   const id2 = A.createPrimada({ principalId: eAna, organizadores: [eAna], mesContable: '2020-05', fecha: '2020-05-09' });
   A.addAsistencia(id2, eBeto); A.changeItem(id2, eBeto, 'cerveza', 3); A.cerrarPrimada(id2);
   irHome(); irPrimadas();
@@ -1720,7 +1722,7 @@ section('Tus ganancias: una ficha del inicio');
   como(i); check('Un invitado no la ve', !q('[data-act="open-ganancias"]'));
   como(g); check('Un ahorrador ve su cifra', q('[data-act="open-ganancias"]').textContent.includes(window.Util.peso(Store.select.gananciasDe(g).total)));
   click('[data-act="open-ganancias"]');
-  check('Al tocarla: de dónde sale y el fondo', /Tus ganancias 2020/.test(q('#overlay').textContent) && /El fondo/.test(q('#overlay').textContent) && !/undefined|NaN/.test(q('#overlay').textContent));
+  check('Al tocarla: de dónde sale y el fondo', /Tus ganancias 2020/.test(q('#overlay').textContent) && /Ganancia de todos/.test(q('#overlay').textContent) && !/undefined|NaN/.test(q('#overlay').textContent));
   click('[data-act="close-overlay"]'); ui.yo = '-';
 }
 

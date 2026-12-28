@@ -864,8 +864,8 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   como organizador ("Ana + Caro"), sin cambiarle el rol. "Atrás" lo cierra (`ui.recap`) y no se recarga la app mientras está abierto.
 - **PIDIÓ DESPUÉS DE PAGAR (dic 2026).** La línea del pago pasa a "Ya había pagado · Vuelve a deber" (`ui.pagadoCon`: con cuánto
   vio pagada la cuenta este celular; no es dato y se olvida al recargar). No cambia el pago sola ni mueve nada; tocarla devuelve la cuenta ENTERA a deuda (todo o nada).
-- **ESTADÍSTICAS DICEN QUÉ FALTA (`select.sinCerrar(anio)`, dic 2026):** solo suman las cerradas; una línea nombra las que ya pasaron,
-  dejaron ganancia y siguen abiertas. Primadas dice esa MISMA cifra por año ("$X de ganancia · falta cerrar la del 19 dic"): antes sumaba también las abiertas. En el informe, con deuda dice "Total de la cuenta"; "Total recogido" solo si pagaron todos.
+- **ESTADÍSTICAS DICEN QUÉ FALTA (`select.sinCerrar(anio)`, dic 2026):** solo suman las cerradas; una línea ("Sin contar Ana y Caro, 19 dic") nombra la que ya pasó,
+  dejó ganancia y sigue abierta. Primadas dice esa MISMA cifra por año ("$X de ganancia"; "· falta cerrar la del 19 dic" solo si ya pagaron todos): antes sumaba también las abiertas. En el informe, con deuda dice "Total de la cuenta"; "Total recogido" solo si pagaron todos.
 - **CERRAR LA CUENTA SE PUEDE SIEMPRE, DESDE EL DETALLE (auditoría de producto, sep 2026).** El único cerrar
   del detalle era el banner verde **"Todos pagaron · Cerrar primada"** (hoy solo "Cerrar la cuenta"), que exige `saldoPendiente === 0` → **con
   deuda no había forma de cerrar sin volver al home**. El caso real del anfitrión a la 1 a.m. es el CONTRARIO

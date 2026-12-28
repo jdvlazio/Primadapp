@@ -463,7 +463,7 @@ cuenta y al cerrarla se vuelve a la lista. Con deuda en varias primadas, un reng
 A quien organizó: "Te deben" arriba, "De otras primadas" debajo, `.falta-llave` y `.cobrar-entrega` (debajo de la lista, para no correrla).
 
 **Primadas** (`ui.view='primadas'`, `primadasBody`; una primada, un renglón: nombre, fecha chica al lado y cifra; la que viene sin día dice su mes a la derecha): "‹ Inicio", título, y un bloque por año (el más nuevo arriba): "Recap ›" (cuando ya se puede ver; queda ahí para siempre) y "Estadísticas ›" de ese año, ganancia del
-año (la misma cifra de Estadísticas: solo cerradas, y dice cuál falta cerrar), y las filas: nombre / día · personas, y a la derecha la ganancia y "faltan $X".
+año (la misma cifra de Estadísticas: solo cerradas; dice cuál falta cerrar solo si ya pagaron todos: con deuda lo dice su renglón), y las filas: nombre / día · personas, y a la derecha la ganancia y "faltan $X".
 
 **Cada correo es una persona:** "¿Quién sos?" se pregunta una sola vez, al entrar, y se confirma con el nombre. No hay "Cambiar" en ninguna parte.
 
