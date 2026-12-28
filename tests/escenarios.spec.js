@@ -481,3 +481,18 @@ for (const an of [320, 390]) test(`N53 — ${an}: ayudas de un renglón en Lo ú
   await ver({}); await expect(page.locator('.prims')).toContainText(/falta cerrar la del/i);
   expect(await ev(page, () => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+for (const an of [320, 390]) test(`N54 — ${an}: la rifa no repite mi número, y la llave de la cuenta de otro cabe corta o larga`, async ({ page }) => {
+  await page.setViewportSize({ width: an, height: 844 }); await abrirApp(page); const { p } = await sembrar(page); const w = () => page.waitForTimeout(450);
+  const ver = ui => ev(page, ui => { Object.assign(window.Controller._ui, ui); window.View.render(window.Store.select.state(), window.Controller._ui); }, ui);
+  const quien = await ev(page, p => window.Store.select.state().primadas.find(q => q.id === p).asistencias.find(a => a.rol === 'asistente').personaId, p);
+  for (const ll of ['@corta1', 'nombre.larguito@gmail.com']) {
+    await ev(page, ([p, ll]) => { window.Store.actions.setLlavePrimada(p, ll); window.Store.actions.seleccionarPrimada(p); }, [p, ll]);
+    await ver({ view: 'detalle', overlay: 'pagar', pagarPid: quien, yo: null }); await w();
+    const m = await ev(page, () => { const c = document.querySelector('.pagar-llave.una'), v = c.querySelector('.breb-val'), r = document.createRange(); r.selectNodeContents(v); return { txt: v.textContent, filas: new Set([...r.getClientRects()].map(x => Math.round(x.top))).size, alto: c.getBoundingClientRect().height, sale: c.scrollWidth > c.clientWidth + 1 }; });
+    expect(m.txt).toBe(ll); expect(m.filas, 'la llave no se parte').toBe(1); expect(m.sale).toBe(false); if (ll === '@corta1') expect(m.alto).toBeLessThan(50);
+  }
+  await ev(page, () => { const st = window.Store.select.state(), a = st.personas.filter(x => x.estado === 'ahorrador').slice(0, 2); st.rifas = [{ id: '2099-01', fecha: '2099-01-30', segura: true, numeros: { [a[0].id]: '31', [a[1].id]: '07' }, sorteo: null }]; window.Controller._ui.yo = a[0].id; });
+  await ver({ view: 'home', overlay: 'rifa', rifaMes: null }); await w();
+  await expect(page.locator('.rifa-mi')).toHaveText('31'); await expect(page.locator('.rifa-n')).toHaveCount(1); await expect(page.locator('.rifa-n b')).toHaveText('07');
+});

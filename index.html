@@ -46,7 +46,7 @@
 <meta name="apple-mobile-web-app-title" content="Primadapp">
 <!-- build de ESTE HTML (sellado por scripts/stamp-sw.js). Verdad de tierra de qué versión corre:
      el check de versión compara version.json contra ESTO (no contra localStorage, que podía mentir). -->
-<meta name="build" content="20261228-115038-25008fc">
+<meta name="build" content="20261228-121904-dd7725e">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -346,11 +346,10 @@
   .rifa-salio b{color:var(--accent)}
   .ficha-r{color:var(--accent);font-size:34px;line-height:1.05}
   .rifa-top{display:flex;flex-direction:column;gap:var(--space-2);margin-bottom:var(--space-4)}
-  .rifa-g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--space-2);margin:var(--space-2) 0 var(--space-4)}
+  .rifa-g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--space-2);margin:var(--space-4) 0}
   .rifa-n{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;padding:var(--space-3) 2px;background:var(--paper);border-radius:var(--radius-md)}
   .rifa-n b{font-size:22px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
   .rifa-n span{font-size:12px;line-height:1.2;color:var(--ink-soft);text-align:center;overflow-wrap:anywhere}
-  .rifa-n.yo b,.rifa-n.yo span{color:var(--accent)}
   .rifa-n.gano{background:var(--accent)}.rifa-n.gano b,.rifa-n.gano span{color:var(--accent-ink)}
   /* PRIMADAS — todas, por año. */
   .prims-tit{flex:0 0 100%;margin:0;font-weight:700;color:var(--ink)}
@@ -892,6 +891,7 @@
   .pagar-to{font-size:14px;color:var(--ink-soft);text-align:left}
   .pagar-to b{color:var(--ink);font-weight:700}
   .pagar-llave{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3)}
+  .una-id{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 var(--space-2);min-width:0}.una .pagar-llave-val{font-size:14px}
   .pagar-llave-val{font-size:22px;line-height:1.2;font-weight:700;overflow-wrap:anywhere;text-align:left}
   .xmini{border:none;background:none;cursor:pointer;color:var(--ink-soft);font-size:14px;padding:var(--space-1);border-radius:var(--radius-sm)}
   .xmini:active{transform:scale(.85)}
@@ -982,7 +982,7 @@
   .wz-barra i{flex:1;height:3px;border-radius:2px;background:var(--line)}
   .wz-barra i.on{background:var(--accent)}
   .wz-anf{margin-bottom:var(--space-2)}
-  .wz-van{margin-bottom:var(--space-4)}
+  .wz-van{margin-bottom:var(--space-4)}.wz-van-t{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 var(--space-3);margin:var(--space-4) 0 var(--space-2)}.wz-van-t .sub{margin:0}
   .wz-chips.wz-gente{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));margin-top:var(--space-3)}.wz-gente .chip{border:0;border-radius:var(--radius-md);background:var(--paper-2);justify-content:flex-start;text-align:left;padding:var(--space-1) var(--space-2)}
   .prow-new .estado-chips{width:100%}
   .wz-chips.estado-chips{grid-template-columns:1fr 1fr;margin-top:0}
@@ -1164,23 +1164,23 @@
 
   <!-- SDK de Supabase (UMD → window.supabase): copia fija DENTRO del repo. Por CDN, si no cargaba, el celular quedaba
        sin nube y sin avisar (27 dic 2026). -->
-  <script src="js/supabase-2.121.0.js?v=20261228-115038-25008fc"></script>
+  <script src="js/supabase-2.121.0.js?v=20261228-121904-dd7725e"></script>
 
   <!-- Orden de carga: config → util → api → auth → store → recap → view → controller -->
   <!-- ?v=__BUILD__ lo estampa scripts/stamp-sw.js (hook pre-commit), sincronizado con CACHE_VERSION.
        En iOS WKWebView el HTML recarga fresco pero el .js puede servirse del HTTP cache si la URL no
        cambia; el ?v= fuerza una URL distinta por build → cada deploy trae el código nuevo. -->
-  <script src="js/config.js?v=20261228-115038-25008fc"></script>
-  <script src="js/util.js?v=20261228-115038-25008fc"></script>
-  <script src="js/emojis.js?v=20261228-115038-25008fc"></script>
-  <script src="js/api.js?v=20261228-115038-25008fc"></script>
-  <script src="js/auth.js?v=20261228-115038-25008fc"></script>
-  <script src="js/store.js?v=20261228-115038-25008fc"></script>
-  <script src="js/avisos.js?v=20261228-115038-25008fc"></script>
-  <script src="js/recap.js?v=20261228-115038-25008fc"></script>
-  <script src="js/reloj-puente.js?v=20261228-115038-25008fc"></script>
-  <script src="js/view.js?v=20261228-115038-25008fc"></script>
-  <script src="js/controller.js?v=20261228-115038-25008fc"></script>
+  <script src="js/config.js?v=20261228-121904-dd7725e"></script>
+  <script src="js/util.js?v=20261228-121904-dd7725e"></script>
+  <script src="js/emojis.js?v=20261228-121904-dd7725e"></script>
+  <script src="js/api.js?v=20261228-121904-dd7725e"></script>
+  <script src="js/auth.js?v=20261228-121904-dd7725e"></script>
+  <script src="js/store.js?v=20261228-121904-dd7725e"></script>
+  <script src="js/avisos.js?v=20261228-121904-dd7725e"></script>
+  <script src="js/recap.js?v=20261228-121904-dd7725e"></script>
+  <script src="js/reloj-puente.js?v=20261228-121904-dd7725e"></script>
+  <script src="js/view.js?v=20261228-121904-dd7725e"></script>
+  <script src="js/controller.js?v=20261228-121904-dd7725e"></script>
 
   <!-- PWA + propagación de versión (modelo de Otrofestiv) — fuerza la versión nueva en iOS SIN
        depender solo del SW (WKWebView lo termina entre sesiones, su controllerchange es flaky).

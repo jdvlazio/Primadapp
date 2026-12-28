@@ -733,7 +733,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   abría una hoja **muda** ("Entrar · Te enviamos un código") y **descartaba la acción**: el anfitrión tocaba
   `🍺 +` en la fiesta, veía una pantalla de correo sin explicación y, al volver, la cerveza **no estaba
   apuntada**. Hoy `pedirLogin(b, act)` guarda **por qué** saltó (`ui.loginMotivo` → título **"Entrá para
-  apuntar"** + copy *"La primada se ve sin cuenta; para apuntar necesitás entrar…"*) y **cómo repetirlo**
+  apuntar"** + copy *"Te enviamos un código al correo; pegalo acá."*) y **cómo repetirlo**
   (`ui.intentoSel`, un **selector** —no el nodo: tras el login la app recarga y re-renderiza—). Al volver con
   sesión, `reanudarIntento()` **re-dispara el click real**. Solo se repiten las **frecuentes y de un toque**
   (`item-plus`, `item-minus`, `toggle-pagado`, `add-asistencia`): las **destructivas NO** se repiten solas.

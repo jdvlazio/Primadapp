@@ -1750,7 +1750,7 @@ section('La rifa: ficha, tarjeta grande y hoja');
   const f = () => qa('.ficha').find(x => x.querySelector('.ficha-t').textContent === 'La rifa'), mom = () => q('.mom') ? q('.mom').textContent.replace(/\s+/g, ' ') : '';
   pon('r0', null); check('Sin rifa todavía: no hay ficha', !f());
   pon('r0', { fecha: mas(9) }); check('Antes: mi número en la ficha', !!f() && f().querySelector('.ficha-v').textContent === '47' && !/rifa/i.test(mom()));
-  click(f()); check('Hoja: el mío primero y nombres escapados', qa('.rifa-n').length === 2 && qa('.rifa-n')[0].textContent === '47Vos' && !q('.rifa-n span b')); click('[data-act="close-overlay"]');
+  click(f()); check('Hoja: el mío solo en grande y nombres escapados', q('.rifa-mi').textContent === '47' && qa('.rifa-n').length === 1 && /^05Beto/.test(qa('.rifa-n')[0].textContent) && !q('.rifa-n span b')); click('[data-act="close-overlay"]');
   pon('r2', { fecha: mas(9) }); check('Invitado: la fecha y ver los números', !!f() && /Ver los números/.test(f().textContent));
   pon('r0', { fecha: mas(9), numeros: {} }); check('Anunciada: dice cuándo salen', !!f() && /Números el 1 de enero/.test(f().textContent)); click(f()); check('Hoja sin números', !q('.rifa-g') && /Tu número sale el 1 de enero/.test(q('.sheet').textContent) && !!q('.rifa-dia') && /Fecha por confirmar/.test(q('.rifa-top').textContent)); check('Las reglas, plegadas', !/se acumula/.test(q('.sheet').textContent)); click('[data-act="toggle-rifa-reglas"]'); check('…y con un toque', /se acumula/.test(q('.sheet').textContent)); click('[data-act="close-overlay"]');
   pon('r0', { fecha: hoy }); check('Ese día: tarjeta grande y sin ficha repetida', /Hoy juega la rifa ?47/.test(mom()) && !f());

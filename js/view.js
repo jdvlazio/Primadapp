@@ -421,7 +421,7 @@
           <input class="ti" type="time" data-ch="hora-primada" data-id="${e(p.id)}" value="${e(p.hora || '')}" aria-label="Hora de la primada"></label>
       <label class="fld cfg-dir"><span>Dirección</span>
         <textarea class="ti" rows="2" data-ch="dir-primada" data-id="${e(p.id)}" maxlength="200"${ui && ui.authEstado === 'out' ? ' readonly data-act="poner-cita"' : ''} autocomplete="off" autocapitalize="words" placeholder="${p.conLugar && ui && ui.authEstado === 'out' ? 'Entrá para verla' : 'Calle, número y apartamento'}" aria-label="Dirección">${e(S().direccionDe(p))}</textarea></label>
-      <div class="cfg-hint">La ven quienes entraron y el grupo. Se borra al día siguiente.</div>` : ''}
+      <div class="cfg-hint">La ven quienes entran y el grupo, hasta el otro día.</div>` : ''}
       ${ui && ui.admin ? `<button class="menu-item danger cfg-quitar" data-act="borrar-primada" data-id="${e(p.id)}">${icon('trash-2')}Eliminar esta primada</button>` : ''}`;
   }
   // Cualquier asistente puede ser anfitrión, también un invitado: recibe los pagos, pero no entra al reparto.
@@ -616,6 +616,8 @@
   // La llave, sin caja: el dato y su ícono de copiar, igual que el monto.
   const copiarLlave = ll => `<button class="copiar" data-act="copiar-llave" data-llave="${e(ll)}" aria-label="Copiar la llave">${icon('copy')}</button>`;
   const llaveFila = ll => `<div class="pagar-llave"><span class="pagar-llave-val breb-val">${e(ll)}</span>${copiarLlave(ll)}</div>`;
+  // La cuenta de OTRO: de quién es la llave y la llave, en un renglón (como en el Balance). Quien paga la ve en grande.
+  const llaveUna = (prin, ll) => `<div class="pagar-llave una"><span class="una-id"><span class="pagar-to">Bre-B de <b>${e(prin)}</b></span> <span class="pagar-llave-val breb-val">${e(ll)}</span></span>${copiarLlave(ll)}</div>`;
   function pagarSheet(state, ui) {
     const p = S().activePrimada();
     const a = p && (p.asistencias || []).find(x => x.personaId === (ui && ui.pagarPid));
@@ -626,12 +628,11 @@
     const principalId = p.organizadorPrincipalId;
     const llave = (p.pago && p.pago.breB) || (principalId ? (S().persona(principalId) || {}).breB : null) || '';
     const nombrePrin = principalId ? nombrePersona(principalId) : '—';
-    const llaveBlock = llave ? llaveFila(llave) : sinLlaveHTML(p, ui);
     const desg = desgloseHTML(p, a, 'bal-row', 'pagar-desglose');   // qué está pagando: debajo de lo que hay que hacer, como en "Tu cuenta"
     const mia = yoId(ui) === a.personaId;   // si la abre otro, la cuenta dice de quién es y nadie habla por quien debe
+    const llaveBlock = !llave ? sinLlaveHTML(p, ui) : mia ? `<div class="pagar-to">Por Bre-B</div>${llaveFila(llave)}` : llaveUna(nombrePrin, llave);
     const cuerpo = `
       <div class="monto-fila"><div class="pagar-amount${!mia && a.pagado ? ' cero' : ''}">${$peso(total)}</div>${copiarMonto(total)}</div>
-      ${llave ? `<div class="pagar-to">${mia ? 'Por Bre-B' : `Bre-B de <b>${e(nombrePrin)}</b>`}</div>` : ''}
       ${llaveBlock}
       ${mia ? `<button class="btn${llave ? '' : ' ghost'}" data-act="marcar-pagado" data-pid="${e(a.personaId)}">${icon('check')}Ya pagué</button>${desg}`
         : `${desg}<button class="asis-pay cuenta-pay${a.pagado ? ' on' : ''}" data-act="marcar-pagado" data-pid="${e(a.personaId)}" data-estado="${a.pagado ? 'ya' : 'debe'}" aria-pressed="${!!a.pagado}"><span>Ya pagó</span><span class="circ">${a.pagado ? icon('check', 'sm') : ''}</span></button>`}`;
@@ -1188,13 +1189,13 @@
     const pid = yoId(ui), r = S().rifa(pid, ui && ui.rifaMes), cab = t => `<div class="sheet"><div class="sheet-head"><div class="sheet-title">${t}</div>
         <button class="gear" data-act="close-overlay" aria-label="Cerrar">${icon('x')}</button></div>`;
     if (!r) return cab('La rifa') + '<p class="cfg-hint">Todavía no hay una rifa.</p></div>';
-    const l = Object.keys(r.numeros).map(id => ({ id, n: r.numeros[id] })).sort((a, b) => (b.id === pid) - (a.id === pid) || (a.n < b.n ? -1 : 1));
+    const l = Object.keys(r.numeros).map(id => ({ id, n: r.numeros[id] })).filter(x => x.id !== pid || x.id === r.ganador).sort((a, b) => a.n < b.n ? -1 : 1);   // el mío ya está en grande (o en "tenías el 31")
     const fija = r.segura ? '' : ' Fecha por confirmar.', solo = !r.sorteo && !r.numero && !r.esHoy && !r.paso;   // sin número propio, lo grande es la fecha
     const top = solo ? `<span class="rifa-mi rifa-dia">${+r.fecha.slice(8)} ${enFecha(r.fecha, { month: 'short' }).replace('.', '')}</span><span class="hero-mes">${enFecha(r.fecha, { weekday: 'long' })}, 11\u00a0p.\u00a0m.${fija}</span>` : r.sorteo ? `${rifaSalio(r)}<span class="hero-mes">${rifaGano(r)}${rifaTenias(r)}</span>`
       : `${r.numero ? `<span class="mom-rot">Tu número</span><span class="rifa-mi">${r.numero}</span>` : ''}<span class="hero-mes">${r.esHoy ? 'Juega hoy, 11\u00a0p.\u00a0m.' : r.paso ? 'Esperando el resultado' : `Juega el ${rifaDiaLargo(r.fecha)}, 11\u00a0p.\u00a0m.${fija}`}</span>`;
-    const nums = l.length ? `<div class="home-sub">Los números</div><div class="rifa-g">${l.map(x => `<div class="rifa-n${x.id === r.ganador ? ' gano' : x.id === pid ? ' yo' : ''}"><b>${x.n}</b><span>${x.id === pid ? 'Vos' : e(nombrePersona(x.id))}</span></div>`).join('')}</div>` : '';
+    const nums = l.length ? `<div class="rifa-g">${l.map(x => `<div class="rifa-n${x.id === r.ganador ? ' gano' : ''}"><b>${x.n}</b><span>${x.id === pid ? 'Vos' : e(nombrePersona(x.id))}</span></div>`).join('')}</div>` : '';
     const ahorra = pid && (S().persona(pid) || {}).estado === 'ahorrador', ab = !!(ui && ui.rifaReglas);
-    const dato = !l.length && !r.sorteo ? `<p class="hero-mes rifa-dato">${ahorra ? 'Tu número sale' : 'Los números salen'} el 1 de ${mesMin(r.mes)}.</p>` : r.proxima ? `<p class="hero-mes rifa-dato">La próxima es el ${rifaDiaLargo(r.proxima)}.</p>` : '';
+    const dato = !Object.keys(r.numeros).length && !r.sorteo ? `<p class="hero-mes rifa-dato">${ahorra ? 'Tu número sale' : 'Los números salen'} el 1 de ${mesMin(r.mes)}.</p>` : r.proxima ? `<p class="hero-mes rifa-dato">La próxima es el ${rifaDiaLargo(r.proxima)}.</p>` : '';
     const reglas = `Gana quien tenga las dos últimas cifras de la Lotería de Medellín. Si nadie las tiene, se acumula. Cada mes hay números nuevos para los ahorradores.${r.sorteo && r.sorteo.sorteo ? ` Este fue el sorteo ${r.sorteo.sorteo}, ${rifaDia(r.sorteo.fecha)}.` : ''}`;
     return cab('Rifa de ' + mesMin(r.mes)) + `<div class="rifa-top">${top}</div>${nums}${dato}<button class="cfg-fila rifa-como" data-act="toggle-rifa-reglas" aria-expanded="${ab ? 'true' : 'false'}"><span>Cómo se gana</span>${icon(ab ? 'chevron-down' : 'chevron-right', 'sm')}</button>${ab ? `<p class="cfg-hint">${reglas}</p>` : ''}</div>`;
   }
@@ -1409,10 +1410,10 @@
     const enviar = `<button class="btn cobro-cta${total ? '' : ' guarda'}" data-act="enviar-cuenta" data-pid="${e(pid)}"${total ? '' : ' disabled aria-hidden="true"'}>${icon('share-2')}Enviar cuenta de cobro</button>`;
     // La cuenta de otro, de UNA primada: la misma hoja que se abre desde el detalle (pagarSheet), con la primada y el botón de enviar.
     if (!paga && filas.length === 1) {
-      const { primada: p, asistencia: a, saldo } = filas[0], monto = S().totalAsistencia(p, a), llave = llaveDe(p), prin = e(nombrePersona(p.organizadorPrincipalId));
+      const { primada: p, asistencia: a, saldo } = filas[0], monto = S().totalAsistencia(p, a), llave = llaveDe(p), prin = nombrePersona(p.organizadorPrincipalId);
       return `<div class="sheet full">${head('Cuenta de ' + e(per.nombre))}<div class="sheet-body pagar">
         <div class="monto-fila"><div class="pagar-amount${saldo ? '' : ' cero'}">${$peso(monto)}</div>${copiarMonto(monto)}</div>
-        ${llave ? `<div class="pagar-to">Bre-B de <b>${prin}</b></div>${llaveFila(llave)}` : sinLlaveHTML(p, ui, true)}
+        ${llave ? llaveUna(prin, llave) : sinLlaveHTML(p, ui, true)}
         <div class="cuenta-de"><span class="cfg-t">${e(enLista(p))}</span> <span class="cfg-s">${e(cuandoDe(p))}</span></div>
         ${desgloseHTML(p, a, 'bal-row', 'pagar-desglose')}${pagoCirc(p, saldo)}${enviar}
       </div></div>`;
@@ -1424,7 +1425,7 @@
       return `<div class="cuenta-prm">
         <div class="bal-row cuenta-prm-head"><span><b>${e(filas.length > 1 ? enLista(p) : primadaDe(p))}</b> <span class="hist-mes">${e(cuando)}</span></span>${filas.length > 1 ? `<b class="debe${saldo ? '' : ' cero'}">${$peso(saldo || S().totalAsistencia(p, a))}</b>${paga ? copiarMonto(saldo) : ''}` : ''}</div>
         ${paga ? '' : desgloseHTML(p, a, 'bal-row', 'pagar-desglose')}
-        ${llave ? `<div class="pagar-to">${paga ? 'Pagale a' : 'Bre-B de'} <b>${e(prin)}</b>${paga ? ' por Bre-B' : ''}</div>${llaveFila(llave)}`
+        ${llave ? (paga ? `<div class="pagar-to">Pagale a <b>${e(prin)}</b> por Bre-B</div>${llaveFila(llave)}` : llaveUna(prin, llave))
           : paga ? sinLlaveHTML(p, ui) : `<div class="muted small">${e(prin)} no ha puesto su llave Bre-B.</div>`}
         ${paga ? `<button class="${llave ? 'btn' : 'btn ghost'}" data-act="cuenta-pagado" data-pid="${e(pid)}" data-id="${e(p.id)}">${icon('check')}Ya pagué</button>`
           : pagoCirc(p, saldo)}
@@ -1799,7 +1800,7 @@
     return `<div class="wz-step">
       <button class="cfg-fila wz-anf" data-act="wz-elegir"><span class="cfg-id"><span class="cfg-t">Anfitrión</span></span><span class="cfg-v">${anf ? e(anf.nombre) : 'Elegir'}</span>${icon('chevron-right')}</button>
       ${calendario(w)}
-      ${viene || !chips ? '' : `<div class="wz-van"><div class="sub">Asistentes</div><div class="muted small">Tocá a quien no viene</div><div class="chips wz-chips wz-gente">${chips}</div></div>`}
+      ${viene || !chips ? '' : `<div class="wz-van"><div class="wz-van-t"><span class="sub">Asistentes</span><span class="muted small">Tocá a quien no viene</span></div><div class="chips wz-chips wz-gente">${chips}</div></div>`}
       <div class="small wz-prods">${prods}</div>
       ${sinGan.length ? `<div class="small mar0">${e(sinGan.join(', '))}: no ${sinGan.length === 1 ? 'deja' : 'dejan'} ganancia</div>` : ''}
       <div class="muted small">Con los mismos precios.${viene ? ' A los demás se les pregunta si van.' : ''}</div>
@@ -2195,9 +2196,7 @@
            <div class="login-mas"><button class="add-link" data-act="login-reenviar">Pedir otro código</button><button class="add-link" data-act="login-reset">Otro correo</button></div>
          </div>`
       : `<div class="login-form">
-           <p class="muted small">${(ui && ui.loginMotivo)
-              ? 'La primada se ve sin cuenta; para ' + e(ui.loginMotivo) + ' necesitás entrar. Te enviamos un código al correo.'
-              : 'Te enviamos un código al correo; pegalo acá.'}</p>
+           <p class="muted small">Te enviamos un código al correo; pegalo acá.</p>
            <input class="ti" id="login-email" type="email" inputmode="email" autocomplete="email"
                   placeholder="tu@correo.com" value="${e(email)}" aria-label="Correo">
            ${err}

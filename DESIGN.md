@@ -456,7 +456,7 @@ Lo grande va (`.ficha-n`, 19px; 16 en 320; un solo tamaño para todos, nunca se 
 "Enero, sin día" · "23 ene · ¿Vas?", en un renglón (Juan, 22 dic 2026: con el mes en grande la ficha decía "Enero", "Febrero"… y nada más). Lo que dice la tarjeta no se repite.
 
 **La rifa:** ficha con el número propio en acento (`.ficha-r`, 34px); sin número, la fecha; después, quién ganó. Su día y el siguiente ocupa la tarjeta grande (número a 88px,
-`.rifa-mi`; resultado a 64px con las dos cifras que cuentan en acento, `.rifa-salio`) y su ficha no se repite. Hoja `rifaSheet`: rejilla de 4 columnas, el propio primero, el ganador relleno.
+`.rifa-mi`; resultado a 64px con las dos cifras que cuentan en acento, `.rifa-salio`) y su ficha no se repite. Hoja `rifaSheet`: rejilla de 4 columnas sin título; el propio NO se repite ahí (ya está en grande), salvo que haya ganado; el ganador relleno.
 
 **Por cobrar** (hoja `cobrarSheet`): total a 40px y una fila por persona con el **mismo círculo del Balance** (`.cobrar-pay`, 48px); el nombre (con `›`) abre su
 cuenta y al cerrarla se vuelve a la lista. Con deuda en varias primadas, un renglón por primada (`.cobrar-parte`). Quien pagó se atenúa con ✓ hasta cerrar la hoja.
@@ -554,7 +554,7 @@ la pregunta "¿vas?" no repite el día. El mismo día, "Hoy" y la hora van en el
   |---|---|
   | `.pagar-amount` | monto que debe, **800/34px** (lo primero que se ve) |
   | `.pagar-to` | "Llave Bre-B" (a quién ya lo dice el título) |
-  | `.pagar-llave` | la **llave Bre-B** del principal (`pago.breB`, fallback a la vigente), 22·700, sin caja. El monto y la llave llevan cada uno su ícono `.copiar` (22px teal, toque de 44, con `aria-label`); nunca un botón "Copiar" |
+  | `.pagar-llave` | la **llave Bre-B** del principal (`pago.breB`, fallback a la vigente), 22·700, sin caja; en la cuenta de otro va en un renglón (`.una`): "Bre-B de Caro @llave", 14·700. El monto y la llave llevan cada uno su ícono `.copiar` (22px teal, toque de 44, con `aria-label`); nunca un botón "Copiar" |
   | `.btn` "Ya pagué" | `marcar-pagado` → marca `pagado`, cierra la hoja, toast. Si la mira otro: círculo "Ya pagó" (`.cuenta-pay`) debajo del detalle, que se queda y se deshace |
 
 > **Sin comprobante en la app** (decisión de producto): el comprobante se comparte por fuera (ej. WhatsApp).
