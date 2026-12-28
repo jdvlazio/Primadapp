@@ -351,8 +351,9 @@ click(`[data-act="item-plus"][data-pid="${beto.id}"][data-prod="cerveza"]`);   /
   if (pr().consumos.some(c => c.id === 'cnsremoto')) {
     check('Lo que llega de otro celular se ofrece arriba sin correr las filas', filas().length === n && /Ver 1 nuevo/.test(q('.ult-sub').textContent));
     click('.ult-sub [data-act="open-ultimo"]'); check('Al tocarlo entra', filas().length === n + 1);
-    check('De otra persona no se dice nada, y menos el correo', !/Otra persona|@|·\s*·/.test(q('.ult-fila').textContent) && !q('.ult-fila small'));
-    ui.apuntadores = { otro1: 'b@x.co' }; window.View.render(Store.select.state(), ui); check('El admin sí ve el correo', /b@x\.co/.test(q('.ult-fila').textContent)); ui.apuntadores = { otro1: beto.id }; window.View.render(Store.select.state(), ui); check('…y si ya eligió quién es, el nombre', q('.ult-fila .ult-id span').textContent.endsWith('· ' + beto.nombre)); ui.apuntadores = {};
+    check('De otra persona no se dice nada, y menos el correo', !/Otra persona|@|·\s*·/.test(q('.ult-fila').textContent) && !q('.ult-fila').querySelector('small'));
+    check('Un renglón: nombre, emoji y hora; el emoji dice qué producto es', !!q('.ult-fila .ult-h') && !!q('.ult-fila [role="img"]').getAttribute('aria-label'));
+    ui.apuntadores = { otro1: 'b@x.co' }; window.View.render(Store.select.state(), ui); check('El admin sí ve el correo', /b@x\.co/.test(q('.ult-fila').textContent)); ui.apuntadores = { otro1: beto.id }; window.View.render(Store.select.state(), ui); check('…y si ya eligió quién es, el nombre', q('.ult-fila .ult-id small').textContent === 'por ' + beto.nombre); ui.apuntadores = {};
     click('[data-act="quitar-consumo"][data-id="cnsremoto"]');
   } else check('el consumo remoto entró', false);
   click('[data-act="close-overlay"]');
@@ -924,6 +925,8 @@ click(`[data-act="editar-persona"][data-pid="${beto.id}"]`);   // drill-in al de
 check('Detalle enfocado de Beto abierto (back + campos)', !!q('[data-act="cerrar-persona-edit"]') && !!q(`[data-ch="rename-persona"][data-pid="${beto.id}"]`));
 click(`[data-act="set-estado-persona"][data-pid="${beto.id}"][data-estado="ahorrador"]`);
 eq('Estado VIGENTE de Beto ahora = ahorrador', Store.select.persona(beto.id).estado, 'ahorrador');
+{ const i = q(`[data-ch="rename-persona"][data-pid="${beto.id}"]`), t = () => q('#overlay .sheet-title').textContent, n0 = i.value, pon = v => { i.value = v; i.dispatchEvent(new window.Event('change', { bubbles: true })); };
+  eq('La hoja se titula con su nombre', t(), n0); pon('Betico'); eq('Y cambia al renombrar', t(), 'Betico'); pon(n0); }
 eq('Snapshot histórico INTACTO (sigue invitado)', betoAsis().estadoEnEseMomento, 'invitado');
 check('Reparto no cambió: Beto sigue sin contar como ahorradora (snapshot)',
   Store.select.asistenciasAhorradoras(prm()).every(a => a.personaId !== beto.id));
@@ -1135,7 +1138,7 @@ Store.actions.seleccionarPrimada(idMay13);   // la de este mes, activa
 check('Modelo: la de este mes sin día y la que viene están por hacerse; la próxima es la primera',
   Store.select.porHacer(st().primadas.find(p => p.id === idJul13)) && Store.select.proxima().mesContable <= mesDesdeHoy(1));
 irPrimadas();
-check('Primadas: la que no llegó dice "Por venir" o "Sin día", no una ganancia', /Sin día/.test(q(`.hist-fila[data-id="${idMay13}"]`).textContent) && /Por venir/.test(q(`.hist-fila[data-id="${idJul13}"]`).textContent));
+check('Primadas: la que no llegó dice "Por venir" o su mes, no una ganancia', (t => t.includes(window.Util.monthName(st().primadas.find(p => p.id === idMay13).mesContable)) && !/\$/.test(t))(q(`.hist-fila[data-id="${idMay13}"]`).textContent) && /Por venir/.test(q(`.hist-fila[data-id="${idJul13}"]`).textContent));
 irHome();
 Store.actions.borrarPrimada(idJul13); Store.actions.borrarPrimada(idMay13);   // limpiar (no afectar el resto)
 // ÚNICO punto de creación: "+" en la topbar del home (no hay "+" inline ni selector).
@@ -1429,7 +1432,7 @@ section('Wizard › Como {la anterior} · Home › Por persona › cuenta');
   {
     const c = () => q(`.cuenta-pay[data-id="${p1}"]`), pag = () => Store.select.state().primadas.find(x => x.id === p1).asistencias.find(x => x.personaId === be).pagado;
     click(`.cuenta-pay[data-id="${p1}"]`);
-    check('El círculo "Ya pagó" marca y la primada se queda en su sitio, sin nada que enviar', pag() === true && c().classList.contains('on') && q('[data-act="enviar-cuenta"]').disabled && q('.cuenta-tot').classList.contains('cero'));
+    check('El círculo "Ya pagó" marca y la primada se queda en su sitio, sin nada que enviar', pag() === true && c().classList.contains('on') && q('[data-act="enviar-cuenta"]').disabled && q('.pagar-amount').classList.contains('cero') && q('#overlay .sheet-title').textContent.startsWith('Cuenta de '));
     click(`.cuenta-pay[data-id="${p1}"]`);
     check('Otro toque lo deshace', pag() === false && !c().classList.contains('on') && !q('[data-act="enviar-cuenta"]').disabled);
     click(`.cuenta-pay[data-id="${p1}"]`);
@@ -1791,7 +1794,7 @@ section('La próxima: Voy / No voy, sin Balance hasta el día');
     check('Puesta, no se vuelve a pedir', !q('[data-act="open-mi-llave"]') && Store.select.persona(h).breB === '@antes');
     const pf = Store.select.activePrimada(); ui.yo = antes[0]; pf.pago.breB = antes[1]; Store.select.persona(h).breB = antes[2]; window.View.render(st(), ui);
   }
-  irPrimadas(); check('En Primadas dice "Sin día" y no "¿Vas?"', (t => /Sin día/.test(t) && !/¿Vas\?|No vas/.test(t))(q(`.hist-fila[data-id="${pr}"]`).textContent)); irHome();
+  irPrimadas(); check('En Primadas dice su mes y no "¿Vas?"', (t => t.includes(window.Util.monthName(st().primadas.find(x => x.id === pr).mesContable)) && !/¿Vas\?|No vas/.test(t))(q(`.hist-fila[data-id="${pr}"]`).textContent)); irHome();
   A.setDiaPrimada(pr, 9); ui.view = 'detalle'; A.seleccionarPrimada(pr);
   let mandado = null; window.navigator.share = o => { mandado = o; return Promise.resolve(); };
   click('[data-act="preguntar-grupo"]');

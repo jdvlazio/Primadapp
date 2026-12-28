@@ -462,7 +462,7 @@ Lo grande va (`.ficha-n`, 19px; 16 en 320; un solo tamaño para todos, nunca se 
 cuenta y al cerrarla se vuelve a la lista. Con deuda en varias primadas, un renglón por primada (`.cobrar-parte`). Quien pagó se atenúa con ✓ hasta cerrar la hoja.
 A quien organizó: "Te deben" arriba, "De otras primadas" debajo, `.falta-llave` y `.cobrar-entrega` (debajo de la lista, para no correrla).
 
-**Primadas** (`ui.view='primadas'`, `primadasBody`): "‹ Inicio", título, y un bloque por año (el más nuevo arriba): "Recap ›" (cuando ya se puede ver; queda ahí para siempre) y "Estadísticas ›" de ese año, ganancia del
+**Primadas** (`ui.view='primadas'`, `primadasBody`; una primada, un renglón: nombre, fecha chica al lado y cifra; la que viene sin día dice su mes a la derecha): "‹ Inicio", título, y un bloque por año (el más nuevo arriba): "Recap ›" (cuando ya se puede ver; queda ahí para siempre) y "Estadísticas ›" de ese año, ganancia del
 año (la misma cifra de Estadísticas: solo cerradas, y dice cuál falta cerrar), y las filas: nombre / día · personas, y a la derecha la ganancia y "faltan $X".
 
 **Cada correo es una persona:** "¿Quién sos?" se pregunta una sola vez, al entrar, y se confirma con el nombre. No hay "Cambiar" en ninguna parte.
@@ -534,7 +534,7 @@ Los productos van en el orden del catálogo. Los `:hover` de chips viven bajo `@
 hover se queda pegado y un chip sin marcar parecía marcado.
 Arriba, si ya hubo una en esa primada, **"Otra igual"** (`.ronda-otra`: `.btn.ghost` con los nombres debajo) marca lo mismo sin apuntarlo.
 
-**Lo último** (`open-ultimo` → `ultimoSheet`, a la derecha del mismo renglón): cada consumo en dos renglones (quién · qué y hora, con "Vos" si lo apuntaste vos; el admin ve quién fue) y la flecha de deshacer (`undo-2`, teal, 22px, toque de 44) en su
+**Lo último** (`open-ultimo` → `ultimoSheet`, a la derecha del mismo renglón): cada consumo en UN renglón de 48px: nombre y emoji (único por primada; sin emoji, el nombre del producto), la hora a la derecha y "por vos" si lo apuntaste vos (el admin ve debajo quién fue), y la flecha de deshacer (`undo-2`, teal, 22px, toque de 44) en su
 fila. La lista queda fija mientras se ve: lo deshecho se tacha y ofrece "Rehacer"; lo que llega de otro celular se ofrece arriba ("Ver 2 nuevos").
 
 ### 2.11.3 · La próxima y Tus ganancias (✅ CANÓNICO · dic 2026)

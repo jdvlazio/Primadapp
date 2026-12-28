@@ -353,7 +353,7 @@ test('N46 — El círculo de la cuenta se queda bajo el dedo y se deshace; el ma
   await page.locator('[data-act="toggle-cfg-prod"]').first().click(); await w();
   await page.locator('[data-ch="costo-producto"]').fill('2000'); await page.locator('[data-ch="venta-producto"]').fill('5000'); await expect(page.locator('.prow.open .prod-mar')).toContainText('$3.000');
   await page.locator('[data-ch="venta-producto"]').fill('1000'); await expect(page.locator('.prow.open .prod-mar')).toHaveClass(/cero/);
-  await page.locator('.prod-plegar').click(); await w(); await expect(page.locator('.acc-head').first()).toContainText('pierde $1.000');
+  await page.locator('.prod-plegar').click(); await w(); await expect(page.locator('.acc-head').first()).toContainText('Pierde $1.000');
 });
 
 test('N47 — "Igual que" elige anfitrión con los nombres y "atrás" vuelve; en Pagar, el círculo de otro se queda en su sitio', async ({ page }) => {
@@ -370,4 +370,20 @@ test('N47 — "Igual que" elige anfitrión con los nombres y "atrás" vuelve; en
   await page.goBack(); await expect(tit).toHaveText(/^Igual que /); await expect(page.locator('.wz-anf')).toContainText('Elegir'); await w();
   await page.click('[data-act="wz-elegir"]'); await w(); const n = page.locator('[data-act="wz-anfitrion"]').first(), nom = await n.textContent(); await n.click(); await w();
   await expect(page.locator('.wz-anf')).toContainText(nom); await expect(page.locator('#overlay select')).toHaveCount(0);
+});
+
+test('N48 — Un renglón por primada y por consumo, y la cuenta de otro igual desde Por cobrar y desde la primada', async ({ page }) => {
+  await abrirApp(page); const { p } = await sembrar(page); const w = () => page.waitForTimeout(450);
+  const ver = ui => ev(page, ui => { Object.assign(window.Controller._ui, ui); window.View.render(window.Store.select.state(), window.Controller._ui); }, ui);
+  await ev(page, p => { window.Store.actions.setFecha(p, new Date(Date.now() - 40 * 864e5).toISOString().slice(0, 10)); window.Store.actions.seleccionarPrimada(p); }, p);
+  const pid = await ev(page, p => { const x = window.Store.select.state().primadas.find(q => q.id === p); return x.asistencias.find(a => window.Store.select.saldoDe(x, a) > 0).personaId; }, p);
+  await ver({ view: 'primadas', overlay: null }); await w();
+  for (const s of ['.hist-fila.una .hist-sub']) expect(await page.locator(s).first().evaluate(x => { const n = x.parentNode.querySelector('.hist-name').getClientRects(), r = x.getClientRects()[0]; return Math.abs(r.bottom - n[n.length - 1].bottom); })).toBeLessThan(6);
+  await expect(page.locator('.hist-fila.una').first()).not.toContainText('persona');
+  await ev(page, p => { window.Store.select.state().primadas.find(q => q.id === p).pago.breB = '@prueba'; }, p);
+  await ver({ view: 'detalle', overlay: 'ultimo' }); await w();
+  for (const b of await page.locator('.ult-fila').evaluateAll(l => l.map(x => x.getBoundingClientRect().height))) expect(b).toBeLessThan(76);
+  const lee = async ui => { await ver(ui); await w(); return ev(page, () => ['.sheet-title', '.pagar-amount', '.pagar-to', '.pagar-desglose', '.cuenta-pay'].map(s => (document.querySelector('#overlay ' + s) || {}).textContent)); };
+  expect(await lee({ view: 'home', overlay: 'cuenta', cuentaPid: pid, cuentaLink: null, cuentaFijo: null })).toEqual(await lee({ view: 'detalle', overlay: 'pagar', pagarPid: pid }));
+  expect(await ev(page, () => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

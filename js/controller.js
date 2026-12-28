@@ -1312,7 +1312,7 @@
     switch (ch) {
       // INVARIANTE #2: setRol('principal') lanza si el snapshot no es ahorrador → atrapamos y avisamos.
       case 'rol':            tryAction(() => A.setRol(prm, pid, v)); break;
-      case 'rename-persona': A.renombrarPersona(pid, v); break;
+      case 'rename-persona': A.renombrarPersona(pid, v); View.tituloPersona((Store.select.persona(pid) || {}).nombre || ''); break;
       case 'rename-primada': A.renombrarPrimada(id, v); break;   // nombre editable (commitQuiet, sin re-render)
       case 'mes-primada':    A.setMesContable(id, v); break;     // mes (ancla) editable; mueve el día si lo hay
       case 'dia-primada':    if (!A.setDiaPrimada(id, v)) { View.toast('Ese mes no tiene ese día', 'err');   // sin redibujar: se comía el toque siguiente

@@ -281,7 +281,7 @@ El JS vive en módulos separados. **Respetar la separación es la regla #1.**
     la entrega al Tesorero · la próxima · la última. Sale de las FECHAS (`enVivo`, `proxima`, `ultima`, `porHacer`), no de cuál se abrió última.
   - **Primada en curso + elegiste quién sos** → la tarjeta abre tu ficha (`mostrarFicha`). El anfitrión ve la lista.
   - **Fichas:** Primadas (la próxima y, con un toque, todas) → pantalla **Primadas** · La rifa → su hoja · Tus ganancias → su hoja · Por cobrar → hoja con los círculos.
-- **PRIMADAS (`ui.view='primadas'`)**: todas, por año, con estadísticas y recap de cada año. Una primada abierta desde ahí vuelve ahí
+- **PRIMADAS (`ui.view='primadas'`)**: todas, por año, con estadísticas y recap de cada año; una primada, un renglón, sin cuánta gente fue (28 dic 2026). Una primada abierta desde ahí vuelve ahí
   (`ui.desdePrimadas`; "atrás" también: `nivelUi`). Cada pantalla conserva su scroll.
   - **Topbar del home:** **"+" Nueva primada** (ÚNICO punto de creación → wizard) · **tus iniciales = Perfil** (sin entrar, lleva a entrar). Nada más arriba.
   - **Sin "···" en las filas (Juan, 27 dic 2026):** Reabrir vive al pie del Balance; **Eliminar**, en Configurar › Nombre y fecha ("Fecha y lugar" si no ha pasado; solo admins, con confirmación). ⚠️ Nada que borre en la lista ni en la primera pantalla.
@@ -519,7 +519,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   página se dibuja en menos ancho, nunca menos de 320px. Mira la ventana (pantalla partida) y de lado vuelve a la normal. No tocar tamaños uno por uno ni usar `zoom`. No se ofrece en pantallas de menos de 350px ni en la app de Android (su WebView ignora ese ancho y
   ya sigue la letra del teléfono). La cuenta que se comparte y el recap no cambian.
 - **LO ÚLTIMO APUNTADO (26 dic 2026, `ultimoSheet`):** con celulares y relojes a la vez algo se apunta dos veces. Hoja con todos los consumos de la primada y
-  una flecha teal para deshacer cada uno (`undo-2`; `redo-2` lo devuelve; `quitarConsumo`, por id: no el más reciente). **Reemplaza al ⓘ por persona**; no volver a ponerlo. Lista FIJA mientras se ve (`ui.ultFijo`).
+  una flecha teal para deshacer cada uno (`undo-2`; `redo-2` lo devuelve; `quitarConsumo`, por id: no el más reciente). **Reemplaza al ⓘ por persona**; no volver a ponerlo. Un renglón por consumo: nombre, emoji y hora (28 dic 2026). Lista FIJA mientras se ve (`ui.ultFijo`).
 - **CONFIRMACIÓN IMPLÍCITA al apuntar:** `View.flashConsumo(pid, prodId)` — destello corto (`transform`, no
   toca layout) sobre la cifra que cambió y sobre el total de la persona. Apuntar **no avisaba NADA** (ni toast
   ni animación) y un consumo fantasma quedaba con aspecto de dato legítimo. Es **quirúrgico** (la Vista dibuja
@@ -738,7 +738,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   sesión, `reanudarIntento()` **re-dispara el click real**. Solo se repiten las **frecuentes y de un toque**
   (`item-plus`, `item-minus`, `toggle-pagado`, `add-asistencia`): las **destructivas NO** se repiten solas.
 - **¿QUIÉN VA A LA PRÓXIMA? (dic 2026).** `select.porVenir(p)`: abierta, sin consumos y su día no ha llegado (sin día: solo un mes futuro).
-  **Solo pregunta si tiene DÍA** (`preguntaVas`; Juan, 22 dic 2026): con el mes solo es una tentativa → "Sin día" en el inicio y "Poné el día…" en el detalle.
+  **Solo pregunta si tiene DÍA** (`preguntaVas`; Juan, 22 dic 2026): con el mes solo es una tentativa → "Sin día" en el inicio (en Primadas, su mes) y "Poné el día…" en el detalle.
   Su detalle NO tiene Balance ni "Enviar cuenta" (mostraba "Por cobrar" de algo que no pasó): pregunta "Felo, ¿vas el 23 ene?" → Voy / No
   voy, y listas Van / Sin responder / No van. **"Voy" = asistencia normal**, así la lista ya está armada esa noche. "Sin responder" = ahorradores
   + quienes fueron a una de las dos últimas. Quien organiza o ya pagó no se quita solo. "Preguntar en el grupo" comparte `?primada=<id>`.
@@ -832,7 +832,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   otro celular sostiene el círculo del medio y, si algo se corrió, no acepta pagos por 700 ms (`sostenerCirculos`). Cerrar el login sin entrar
   olvida el toque pendiente.
   **Para quien PAGA** (dic 2026: es su cuenta o llegó por el link, `ui.cuentaLink`): "Hola, X", llave + "Ya pagué" grande primero y el
-  detalle debajo, sin "Enviar cuenta de cobro". Si la mira otro, "Ya pagó" es el mismo círculo de Por cobrar (28 dic 2026; `ui.cuentaFijo`: lo marcado queda en su sitio y se deshace con otro toque): nadie habla por quien debe. La hoja Pagar, igual: "Cuenta de Eddie", "Bre-B de Caro" y el mismo círculo (`marcar-pagado`), sin cerrarse.
+  detalle debajo, sin "Enviar cuenta de cobro". Si la mira otro, "Ya pagó" es el mismo círculo de Por cobrar (28 dic 2026; `ui.cuentaFijo`: lo marcado queda en su sitio y se deshace con otro toque): nadie habla por quien debe. La hoja Pagar, igual: "Cuenta de Eddie", "Bre-B de Caro" y el mismo círculo (`marcar-pagado`), sin cerrarse. ⚠️ La cuenta de otro es LA MISMA hoja desde Por cobrar que desde la primada (N48): si cambia una, cambia la otra.
   ⚠️ El nombre se EDITA con el + ("Ana + Caro"): a Juan le gusta mucho más así; no reproponer cambiarlo por "y".
 - **CUATRO MEJORAS DE COBRO (22 dic 2026, pedidas por Juan tras ver el antes/después).**
   - **"Te deben":** quien organizó lo ve en la tarjeta grande (total y personas) y al tocarla, la hoja con los círculos: lo suyo arriba, lo "De otras
