@@ -530,3 +530,29 @@ for (const an of [320, 390]) test(`N56 — ${an}: precios a todo el ancho, la qu
   const c = await ev(page, () => { const b = [...document.querySelectorAll('.cita-acc .add-link')].map(x => x.getBoundingClientRect()), f = document.querySelector('.cita-acc').getBoundingClientRect(); return { n: b.length, junta: b.length === 2 && b[0].top === b[1].top, dentro: b.every(x => x.left >= f.left - 9 && x.right <= f.right + 9), alto: Math.min(...b.map(x => x.height)) }; });
   expect(c.n).toBe(2); expect(c.dentro).toBe(true); expect(c.alto).toBeGreaterThanOrEqual(36); if (an === 390) expect(c.junta).toBe(true);
 });
+for (const an of [320, 390]) test(`N57 — ${an}: Ahorrador e Invitado centrados, "Código" normal, el acta con borde y "Nada" por cobrar`, async ({ page }) => {
+  await page.route(/supabase/i, r => r.abort()); await page.setViewportSize({ width: an, height: 844 }); await abrirApp(page); const { p, ids } = await sembrar(page); const w = () => page.waitForTimeout(450);
+  const ver = ui => ev(page, ui => { Object.assign(window.Controller._ui, ui); window.View.render(window.Store.select.state(), window.Controller._ui); }, ui);
+  await ver({ view: 'home', admin: true, overlay: 'ajustes', perfilSec: 'personas', editPersonaId: ids[1] }); await w();
+  expect(await ev(page, () => [...document.querySelectorAll('.estado-chips .chip')].map(b => { const r = document.createRange(); r.selectNodeContents(b); const t = r.getBoundingClientRect(), c = b.getBoundingClientRect(); return Math.abs((t.left + t.right) - (c.left + c.right)) < 3; }))).toEqual([true, true]);
+  await ver({ overlay: 'login', loginEstado: 'sent', loginEmail: 'a@b.co' }); await w();
+  const sep = () => page.locator('#login-codigo').evaluate(x => getComputedStyle(x).letterSpacing);
+  expect(await sep()).toBe('normal'); await page.fill('#login-codigo', '1234'); expect(await sep()).not.toBe('normal');
+  await ev(page, p => { const S = window.Store; S.actions.seleccionarPrimada(p); const x = S.select.activePrimada(); x.asistencias.forEach(a => { a.pagado = true; }); x.estado = 'cerrada'; }, p);
+  await ver({ overlay: null, view: 'detalle', balanceOpen: true }); await w();
+  const cta = page.locator('[data-act="compartir-informe"]'); await expect(cta).toHaveText('Compartir acta'); expect(await cta.evaluate(b => getComputedStyle(b).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
+  await ver({ view: 'home' }); await w(); const f = page.locator('[data-act="open-cobrar"]'); await expect(f).toContainText('Nada'); await expect(f).not.toContainText('$0');
+});
+test('N58 — el acta: nada cortado, dos renglones iguales por persona y las cifras en la misma línea', async ({ page }) => {
+  await page.route(/supabase/i, r => r.abort()); await page.setViewportSize({ width: 390, height: 844 }); await abrirApp(page); const { p } = await sembrar(page);
+  const m = await ev(page, p => {
+    const S = window.Store; S.actions.seleccionarPrimada(p); const x = S.select.activePrimada(); x.asistencias.forEach(a => { a.pagado = true; });
+    const pinta = () => { const h = document.createElement('div'); h.className = 'informe-host'; h.innerHTML = window.View.informeTemplateHTML(x); document.body.appendChild(h); return h; };
+    const alto = v => Math.round(v.getBoundingClientRect().height / parseFloat(getComputedStyle(v).lineHeight));
+    const ab = pinta(), abierta = [...ab.querySelectorAll('.informe-cell-v')].map(alto), eraActa = !!ab.querySelector('.acta'); ab.remove();
+    x.estado = 'cerrada'; const h = pinta(), c = h.querySelector('.informe-card').getBoundingClientRect(), r = q => [...h.querySelectorAll(q)].map(n => n.getBoundingClientRect());
+    return { abierta, eraActa, celdas: [...h.querySelectorAll('.informe-cell-v')].map(alto), der: [...new Set(r('.acta-l b').map(b => Math.round(b.right - c.left)))].sort((a, b) => a - b), altos: new Set(r('.acta-p').map(b => Math.round(b.height))).size,
+      veces: h.textContent.split('Todos pagaron').length - 1, sale: [...h.querySelectorAll('.informe-card *')].some(n => n.getBoundingClientRect().right > c.right + 1), gan: h.querySelector('.informe-cell-v').textContent === window.Util.peso(S.select.ganancia(x)) };
+  }, p);
+  expect(m.eraActa).toBe(false); expect(m.abierta.every(n => n === 1)).toBe(true); expect(m.celdas).toEqual([1, 1]); expect([450, 852]).toEqual(expect.arrayContaining(m.der)); expect(m.altos).toBe(1); expect(m.veces).toBe(1); expect(m.sale).toBe(false); expect(m.gan).toBe(true);
+});

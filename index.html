@@ -46,7 +46,7 @@
 <meta name="apple-mobile-web-app-title" content="Primadapp">
 <!-- build de ESTE HTML (sellado por scripts/stamp-sw.js). Verdad de tierra de qué versión corre:
      el check de versión compara version.json contra ESTO (no contra localStorage, que podía mentir). -->
-<meta name="build" content="20261228-153524-b1b9ee0">
+<meta name="build" content="20261228-160807-f44d87b">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -497,7 +497,7 @@
   .avisos-txt{margin:0 0 var(--space-5);color:var(--ink-soft);font-size:16px;line-height:1.45}
   .avisos-txt~.btn{width:100%}
   .login-sent p{font-size:14px;line-height:1.5}
-  .login-code{font-size:24px;letter-spacing:.2em;font-variant-numeric:tabular-nums}
+  .login-code{font-size:24px;letter-spacing:.2em;font-variant-numeric:tabular-nums}.login-code:placeholder-shown{letter-spacing:normal}
   /* Enlace legal (Política de Privacidad) al pie de la hoja de login — requisito de tienda. */
   .login-legal{margin-top:var(--space-4)}
   .login-legal a{color:var(--accent);text-decoration:none}
@@ -673,6 +673,8 @@
   .informe-cell{min-width:0;display:flex;flex-direction:column;gap:12px}
   .informe-cell-k{display:flex;align-items:center;gap:10px;font-size:22px;font-weight:600;line-height:1.15;color:var(--ink-soft);overflow-wrap:anywhere}
   .informe-cell-v{font-size:32px;font-weight:700;line-height:1;color:var(--ink);word-break:break-all;margin-top:auto}
+  .informe-top>.informe-cell:only-child{grid-column:1/-1}
+  .informe-cell-v:not(.llave){word-break:normal;white-space:nowrap}
   .informe-cell-v.xl{font-size:56px;font-weight:800;letter-spacing:-.02em}
   .informe-cell-v.pend{color:var(--amber)}
   .informe-cell-v.acc{color:var(--accent)}
@@ -697,7 +699,7 @@
   .informe-asis.dos .informe-cons{order:9;flex:0 0 100%;flex-wrap:wrap;row-gap:4px}
   .informe-asis.dos .informe-nombre{flex:1 1 0}
   .informe-ck{flex:none;display:flex;align-items:center}
-  .informe-total{flex:0 0 104px;text-align:right;font-size:25px;font-weight:500;line-height:1.2;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .informe-total{flex:0 0 104px;text-align:right;font-size:25px;font-weight:500;line-height:1.2;white-space:nowrap}   /* sin tabular-nums: html2canvas mide con ellas y dibuja sin ellas → el borde derecho quedaba dentado */
   .informe-total.pend{color:var(--amber)}
   .informe-total.ok{color:var(--accent)}
   .informe-total.cero{color:var(--ink-soft)}
@@ -709,6 +711,24 @@
   .informe-lin b{font-size:25px;font-weight:600;color:var(--ink);white-space:nowrap}
   .informe-ops>.informe-lin:first-child{margin-top:-11px}
   .informe-comp{margin-top:12px;white-space:nowrap;font-size:22px;line-height:28px;color:var(--ink-soft)}
+  /* El acta: cada persona, dos renglones de alto fijo; lo mismo empieza y termina en la misma línea en las dos columnas. */
+  .acta .informe-grid{row-gap:24px}
+  .acta-p{min-width:0}
+  .acta-l{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;font-size:25px;font-weight:500;line-height:32px;color:var(--ink)}
+  .acta-l b{font-weight:500;white-space:nowrap}
+  .acta-s{display:flex;flex-wrap:wrap;align-items:center;column-gap:16px;min-height:32px;font-size:22px;line-height:32px;color:var(--ink-soft)}
+  .acta-ok{margin-left:auto;display:flex;align-items:center;gap:10px;color:var(--accent)}
+  .acta .informe-leyenda{margin-top:32px}
+  .acta-cuenta{display:grid;grid-template-columns:362px 362px;column-gap:40px;margin-top:40px;padding:20px 32px}
+  /* La cuenta de UNA persona: más angosta (es un recibo), misma retícula: márgenes 72, dos columnas de 308 con medianil de 40. */
+  .informe-card.una{width:800px;padding:48px 72px}
+  .una .informe-top{grid-template-columns:308px 308px}
+  .una .informe-cell:only-child{grid-column:1/-1}
+  .informe-una{margin-top:32px}
+  .una .informe-lin{height:auto;min-height:48px;align-items:center;font-size:25px}
+  .una .informe-lin.prm{font-weight:700;color:var(--ink)}.una .informe-lin.prm small{font-size:22px;font-weight:500;color:var(--ink-soft);margin-left:8px}
+  .una .informe-lin.prm b{font-weight:700;color:var(--amber)}.una .informe-lin b.acc{color:var(--accent)}
+  .una .informe-period.pie{margin-top:32px}.una .pie .informe-nota{margin-left:0}
   /* Vista previa del informe (Android sin compartir nativo / gesto vencido) */
   .informe-prev{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.78);display:flex;align-items:center;justify-content:center;padding:var(--sp-4,16px)}
   .informe-prev-box{max-width:var(--content-max);width:100%;max-height:100%;display:flex;flex-direction:column;gap:12px}
@@ -939,6 +959,7 @@
      acción principal. Queda justo debajo de "Por cobrar $X": se decide con la deuda a la vista. */
   /* Enviar la cuenta: botón PRIMARIO bajo el chip de Balance, visible con el panel colapsado. */
   .cobro-cta{display:flex;align-items:center;justify-content:center;gap:var(--space-2);width:100%;min-height:var(--tap-btn);margin-top:var(--space-2);border:none;border-radius:var(--radius-md);background:var(--accent);color:var(--accent-ink);font-family:inherit;font-weight:700;font-size:15px;cursor:pointer}
+  .cobro-cta.acta{background:transparent;color:var(--accent);border:2px solid var(--line)}   /* ya no falta nada: manda la ganancia */
   .cobro-cta:active{transform:scale(.98)}
   .cobro-cta .icon{width:18px;height:18px}
   /* Cerrar / reabrir: separado por AIRE (DESIGN.md §1, sin líneas) y explicado. */
@@ -985,7 +1006,7 @@
   .wz-van{margin-bottom:var(--space-4)}.wz-van-t{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 var(--space-3);margin:var(--space-4) 0 var(--space-2)}.wz-van-t .sub{margin:0}
   .wz-chips.wz-gente{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));margin-top:var(--space-3)}.wz-gente .chip{border:0;border-radius:var(--radius-md);background:var(--paper-2);justify-content:flex-start;text-align:left;padding:var(--space-1) var(--space-2)}
   .prow-new .estado-chips{width:100%}
-  .wz-chips.estado-chips{grid-template-columns:1fr 1fr;margin-top:0}
+  .wz-chips.estado-chips{grid-template-columns:1fr 1fr;margin-top:0}.wz-chips.estado-chips .chip{justify-content:center;text-align:center}
   .wz-gente .chip.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)!important}
   @keyframes pop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
   .wz-chips{display:flex;flex-wrap:wrap;gap:var(--space-2)}
@@ -1165,23 +1186,23 @@
 
   <!-- SDK de Supabase (UMD → window.supabase): copia fija DENTRO del repo. Por CDN, si no cargaba, el celular quedaba
        sin nube y sin avisar (27 dic 2026). -->
-  <script src="js/supabase-2.121.0.js?v=20261228-153524-b1b9ee0"></script>
+  <script src="js/supabase-2.121.0.js?v=20261228-160807-f44d87b"></script>
 
   <!-- Orden de carga: config → util → api → auth → store → recap → view → controller -->
   <!-- ?v=__BUILD__ lo estampa scripts/stamp-sw.js (hook pre-commit), sincronizado con CACHE_VERSION.
        En iOS WKWebView el HTML recarga fresco pero el .js puede servirse del HTTP cache si la URL no
        cambia; el ?v= fuerza una URL distinta por build → cada deploy trae el código nuevo. -->
-  <script src="js/config.js?v=20261228-153524-b1b9ee0"></script>
-  <script src="js/util.js?v=20261228-153524-b1b9ee0"></script>
-  <script src="js/emojis.js?v=20261228-153524-b1b9ee0"></script>
-  <script src="js/api.js?v=20261228-153524-b1b9ee0"></script>
-  <script src="js/auth.js?v=20261228-153524-b1b9ee0"></script>
-  <script src="js/store.js?v=20261228-153524-b1b9ee0"></script>
-  <script src="js/avisos.js?v=20261228-153524-b1b9ee0"></script>
-  <script src="js/recap.js?v=20261228-153524-b1b9ee0"></script>
-  <script src="js/reloj-puente.js?v=20261228-153524-b1b9ee0"></script>
-  <script src="js/view.js?v=20261228-153524-b1b9ee0"></script>
-  <script src="js/controller.js?v=20261228-153524-b1b9ee0"></script>
+  <script src="js/config.js?v=20261228-160807-f44d87b"></script>
+  <script src="js/util.js?v=20261228-160807-f44d87b"></script>
+  <script src="js/emojis.js?v=20261228-160807-f44d87b"></script>
+  <script src="js/api.js?v=20261228-160807-f44d87b"></script>
+  <script src="js/auth.js?v=20261228-160807-f44d87b"></script>
+  <script src="js/store.js?v=20261228-160807-f44d87b"></script>
+  <script src="js/avisos.js?v=20261228-160807-f44d87b"></script>
+  <script src="js/recap.js?v=20261228-160807-f44d87b"></script>
+  <script src="js/reloj-puente.js?v=20261228-160807-f44d87b"></script>
+  <script src="js/view.js?v=20261228-160807-f44d87b"></script>
+  <script src="js/controller.js?v=20261228-160807-f44d87b"></script>
 
   <!-- PWA + propagación de versión (modelo de Otrofestiv) — fuerza la versión nueva en iOS SIN
        depender solo del SW (WKWebView lo termina entre sesiones, su controllerchange es flaky).

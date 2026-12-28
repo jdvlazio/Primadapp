@@ -450,7 +450,9 @@ Orden: título + fecha (a la derecha "Corte: {momento}", solo abierta) → panel
 **"Pagale a {Anfitrión} · Bre-B"** (sin deuda: "Todos pagaron") → grupos **Ahorradores** ("Cada uno recibe $X")
 / **Invitados**, una línea por persona (nombre · emoji×N · ✓ si pagó · monto) → leyenda única → panel de la
 cuenta: izquierda **Total recogido (o Total de la cuenta si falta plata) · Reembolso anfitrión · Queda en el fondo** (si > 0), derecha **Ganancia al
-Tesorero** + "Cover $X · Margen $Y". Copy revisado por redactor UX. Ahorradores/Invitados innegociable; emoji
+Tesorero** + "Cover $X · Margen $Y". **El ACTA (cerrada y todos pagaron; Juan, 28 dic 2026) es otra plantilla** (`actaTemplateHTML`): arriba **Ganancia al Tesorero | Cada ahorrador recibe**, "Todos pagaron" una
+sola vez junto a la fecha, dos renglones fijos por persona (nombre y monto; qué llevó) y al pie Total recogido − Reembolso | Cover + Margen.
+Copy revisado por redactor UX. Ahorradores/Invitados innegociable; emoji
 único por primada (sin emoji real → nombre); "sin cover" nunca en el anfitrión; nombres no se truncan ni se tapan (si a alguien no le cabe
 el consumo al lado, baja a un segundo renglón en TODAS las filas: `acomodarInforme`, medido antes de rasterizar); marca
 intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy-bank`, `user`, `hand-coins`, `key-round`, `ticket-x`, `check`) con color en atributo
@@ -823,8 +825,8 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
 - **LO QUE YA PAGASTE (Juan, 26 dic 2026; `select.pagadasDe`):** "Al día" en el saludo es un botón que abre tu cuenta con lo pagado en cada primada; tocar una muestra el detalle. No suma nada al inicio.
 - **LA CUENTA DE CADA PERSONA (oct 2026).** "Por cobrar" del home es la lista **por persona**
   (`deudoresPorPersona`) → hoja `cuenta` (`cuentaDe`): lo que debe en cada primada, la llave Bre-B del anfitrión de
-  CADA una, "Ya pagué" por primada y "Enviar cuenta de cobro" con un link `?cuenta=<id>` que abre esa hoja (el
-  parámetro se limpia al aplicarlo). Mismo universo que `deudasPendientes` (solo las que están en cobro) → la fila y la
+  CADA una, "Ya pagué" por primada y "Enviar cuenta de cobro", que manda una IMAGEN de esa cuenta como la del informe (`shareCuenta`, `cuentaTemplateHTML`; Juan,
+  28 dic 2026: antes era un texto con el link de la app). Los links `?cuenta=<id>` ya enviados siguen abriendo la hoja. Mismo universo que `deudasPendientes` (solo las que están en cobro) → la fila y la
   hoja dicen la misma cifra, y no se ofrece "Ya pagué" sobre una cuenta que sigue creciendo. Autosirve al deudor.
   **CÍRCULOS EN "POR COBRAR" (22 dic 2026, pedido de Juan):** cada fila de la hoja marca el pago (`cobrar-pagado`, sobre la primada de ESA fila);
   el nombre sigue abriendo la cuenta. Quien debe en varias lleva un círculo por primada (cada una se le paga a otro anfitrión). ⚠️ La lista

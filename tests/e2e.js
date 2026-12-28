@@ -862,7 +862,7 @@ check('Cerrada: el pie del Balance ofrece "Reabrir la cuenta"',
   Store.actions.setPagado(pid0, beto.id, true);           // restaurar: sin deuda
   check('Hoja: al saldar la última, la fila sigue con ✓ y dice "Todo cobrado"', /Todo cobrado/.test(q('.cobrar-tot').textContent) && !!q('.cobrar-pay.on'));
   click('[data-act="close-overlay"]');
-  check('Inicio: sin deuda, la ficha dice "Todo cobrado"', /\$\s?0Todo cobrado/.test(ficha()));
+  check('Inicio: sin deuda, la ficha dice "Todo cobrado"', /NadaTodo cobrado/.test(ficha()));
   irPrimadas();
   Store.actions.setPagado(pid0, beto.id, false);
   check('Primadas: la fila dice cuánto falta', /^faltan \$[\d.]+$/.test(q(`.hist-fila[data-id="${pid0}"] .hist-gan`).textContent.replace(/\s/g, ' ').replace('$ ', '$')));
@@ -1429,6 +1429,15 @@ section('Wizard › Como {la anterior} · Home › Por persona › cuenta');
   click(`[data-act="open-cuenta"][data-pid="${be}"]`);
   check('La cuenta muestra la llave del anfitrión de esa primada', /ana@bre-b/.test(q('#overlay').textContent));
   check('Y el botón Enviar cuenta de cobro', !!q('[data-act="enviar-cuenta"]'));
+  {
+    const h = window.document.createElement('div'); h.innerHTML = window.View.cuentaTemplateHTML(be);
+    const filas = Store.select.cuentaDe(be), total = filas.reduce((t, x) => t + x.saldo, 0), n = t => Number(t.replace(/\D/g, ''));
+    check('La imagen de su cuenta: su nombre, lo que debe, la llave del anfitrión y ningún link', h.querySelector('.informe-title').textContent === 'Cuenta de ' + Store.select.persona(be).nombre && n(h.querySelector('.pend').textContent) === total && /ana@bre-b/.test(h.textContent) && !/http|github/i.test(h.innerHTML));
+    check('…y las partidas suman lo que debe', [...h.querySelectorAll('.informe-partidas b')].reduce((t, b) => t + n(b.textContent), 0) === total);
+    const real = window.View.shareCuenta; let pedida = null; window.View.shareCuenta = x => { pedida = x; };
+    click('[data-act="enviar-cuenta"]'); window.View.shareCuenta = real;
+    check('Enviar cuenta de cobro manda esa imagen', pedida === be);
+  }
   check('En la cuenta de otra persona dice "Ya pagó"', q(`[data-act="cuenta-pagado"][data-id="${p1}"]`).textContent.trim() === 'Ya pagó');
   {
     const c = () => q(`.cuenta-pay[data-id="${p1}"]`), pag = () => Store.select.state().primadas.find(x => x.id === p1).asistencias.find(x => x.personaId === be).pagado;

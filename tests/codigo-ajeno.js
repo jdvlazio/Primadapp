@@ -25,6 +25,7 @@ w.addEventListener('load', async () => {
     for (const paso of [1, 2, 3, 'rev', 'anf']) { w.View.render(S.select.state(), { ...uiBase, view: 'home', wizard: { paso: paso === 'anf' ? 'rev' : paso, eligiendo: paso === 'anf', principalId: 'p1', coorg: [], productos: [{ nombre: B('w'), emoji: B('w'), costoNeto: 1, precioVenta: 2, abierto: true, precioDe: B('w') }], fecha: '', mesContable: mes, invitar: [], candidatos: ['p1', 'p2'] } }); mira('asistente · paso ' + paso); }
     w.View.render(S.select.state(), { ...uiBase, view: 'detalle', overlay: 'config-primada', pregunta: { t: B('x'), txt: B('x'), si: B('x') } }); mira('una pregunta');
     w.View.render(S.select.state(), { ...uiBase, view: 'detalle', overlay: 'add-prod', addProdPid: uiBase.personaId, prodNuevo: true }); mira('producto nuevo, con campos');
+    for (const p of S.select.state().personas) { const h = w.document.createElement('div'); h.innerHTML = w.View.cuentaTemplateHTML(p.id); ok('la cuenta en imagen', !h.querySelector('.pwn')); }
     for (const p of S.select.state().primadas) { const h = w.document.createElement('div'); h.innerHTML = w.View.informeTemplateHTML(p); ok('el informe', !h.querySelector('.pwn')); }
   }
   // Con clics de verdad: se toca cada control de cada pantalla

@@ -618,6 +618,9 @@ Cuatro señales, todas **presentación pura** (los cálculos no cambian; `saldoD
 
 ---
 
+**Un botón lleno pide algo; uno con borde solo ofrece (28 dic 2026).** "Compartir acta" (`.cobro-cta.acta`) va con borde: ya pagaron todos y manda la
+ganancia. "Enviar cuenta de cobro" sigue lleno. Ahorrador/Invitado (`.estado-chips`) lleva el texto centrado; una ficha sin plata dice "Nada", no "$0".
+
 ## 3 · Jerarquía tipográfica por roles
 
 Toda string de dato cae en un rol con **color + peso + tamaño fijos**. La jerarquía la
@@ -684,6 +687,13 @@ transitoria en avisos de sistema (`incompleta`, `Próximamente`) hasta migrarlos
 tenue / dot. **Prohibidos** en la identidad de fila (§2.1). Decisión final pendiente del PO.
 
 ---
+
+**Cifras del raster sin `tabular-nums`:** html2canvas mide el texto con ellas y lo dibuja sin ellas, y el borde derecho queda dentado. **`.acta` (28 dic 2026):**
+una cifra en teal (la ganancia), los montos en tinta; cada persona ocupa dos renglones de 32px aunque no haya consumido.
+
+**La cuenta de UNA persona (28 dic 2026, `.informe-card.una`)** es otro raster, del mismo lenguaje: 800px de ancho, márgenes de 72, dos columnas
+de 308 con medianil de 40. Arriba cuánto falta y a quién se le paga; debajo, una línea por partida. Con varias primadas, cada una lleva su
+monto en ámbar y la llave de su anfitrión.
 
 ## 6 · Densidad, safe areas y patrones (heredado)
 

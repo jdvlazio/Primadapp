@@ -1229,13 +1229,8 @@
         if (circ && View.anclarNodo(`.cuenta-pay[data-id="${id}"]`, topAntes)) bloqueoPagoHasta = Date.now() + 300;
         return;
       }
-      // Link PERSONAL: abre esta misma hoja en el teléfono de quien debe, sin buscar nada.
-      case 'enviar-cuenta': {
-        const filas = Store.select.cuentaDe(pid);
-        const total = filas.reduce((t, x) => t + x.saldo, 0);
-        compartirLink(nomDe(pid, '') + ', tu cuenta de La Primada: ' + Util.peso(total) + '. Tocá el link para ver el detalle y pagar.', '?cuenta=' + encodeURIComponent(pid));
-        return;
-      }
+      // La cuenta de esa persona, en imagen, como el informe. (El link ?cuenta=<id> que ya se mandó sigue abriendo su hoja.)
+      case 'enviar-cuenta': View.shareCuenta(pid); return;
       case 'copiar-monto':
       case 'copiar-llave': {
         const monto = b.dataset.monto, llave = monto || b.dataset.llave || '';

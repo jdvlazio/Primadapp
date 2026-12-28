@@ -188,6 +188,7 @@
   function informeTemplateHTML(p) {
     const sel = S();
     const inf = sel.informePrincipal(p);
+    if (terminadaInf(p, inf)) return actaTemplateHTML(p, inf);
     const completa = !inf.incompleta;
     const principalId = p.organizadorPrincipalId;
     const ahorr = sel.asistenciasAhorradoras(p);
@@ -283,6 +284,64 @@
         ${grupos}
         ${leyenda}
         ${cuenta}
+      </div>`;
+  }
+
+  /* EL ACTA (Juan, 28 dic 2026): cerrada y todos pagaron. Ya no hay nada que cobrar, así que arriba va lo que se logró: la ganancia y
+     cuánto recibe cada ahorrador. "Todos pagaron" se dice UNA vez (sin un ✓ por persona) y cada quien ocupa siempre dos renglones: nombre
+     y monto, y debajo qué llevó. Al pie, las dos cuentas que dan la ganancia. */
+  const terminadaInf = (p, inf) => !inf.incompleta && p.estado === 'cerrada' && inf.saldoPendiente <= 0 && (p.asistencias || []).length > 0;
+  function actaTemplateHTML(p, inf) {
+    const sel = S(), rank = sel.rankProductos(p), pos = id => (rank.has(id) ? rank.get(id) : 0), usados = new Map();
+    const conEmo = pr => String(pr.emoji || '').trim() && String(pr.emoji).trim() !== '•';
+    const celda = (ic, k, v, cls) => `<div class="informe-cell"><div class="informe-cell-k">${ic}<span>${k}</span></div><div class="informe-cell-v xl ${cls}">${v}</div></div>`;
+    const fila = a => {
+      const cons = sel.resumenConsumoDe(p, a).slice().sort((x, y) => pos(x.prod.id) - pos(y.prod.id));
+      cons.forEach(({ prod }) => usados.set(prod.id, prod));
+      const cover = sel.coverDe(p, a) > 0, rol = sel.esPrincipal(p, a) ? 'Anfitrión' : cover ? (cons.length ? '' : 'Solo cover') : coverGrupoDe(p, a) > 0 ? 'Sin cover' : '';
+      return `<div class="acta-p"><div class="acta-l"><span>${e(nombrePersona(a.personaId))}</span><b>${$peso(sel.totalAsistencia(p, a))}</b></div>
+          <div class="acta-s">${rol ? `<span>${rol}</span>` : ''}${cons.map(({ prod, cantidad }) => `<span class="informe-q">${conEmo(prod) ? `<span class="informe-emo">${e(prod.emoji)}</span>` : e(prod.nombre) + ' '}×${cantidad}</span>`).join('')}</div></div>`;
+    };
+    const grupo = (estado, titulo, ic) => {
+      const gs = p.asistencias.filter(a => a.estadoEnEseMomento === estado).sort((x, y) => sel.totalAsistencia(p, y) - sel.totalAsistencia(p, x));
+      if (!gs.length) return '';
+      const cov = gs.some(a => sel.coverDe(p, a) > 0) ? coverGrupoDe(p, gs[0]) : 0;
+      return `<div class="informe-grupo"><div class="informe-grupo-head"><div class="informe-grupo-l">${ic}<span class="informe-grupo-t">${titulo}</span><span class="informe-grupo-sub">${gs.length}</span></div>${cov ? `<span class="informe-grupo-sub">Cover ${$peso(cov)}</span>` : ''}</div>
+          <div class="informe-grid">${gs.map(fila).join('')}</div></div>`;
+    };
+    const grupos = grupo('ahorrador', 'Ahorradores', iconInf('piggy-bank', INF_ACC, 24)) + grupo('invitado', 'Invitados', iconInf('user', INF_SOFT, 24));
+    const ley = [...usados.values()].filter(conEmo).sort((x, y) => pos(x.id) - pos(y.id)).map(pr => `<span class="informe-ley-i">${e(pr.emoji)} ${e(pr.nombre)} ${$peso(pr.precioVenta)}</span>`).join('');
+    const lin = (k, v) => `<div class="informe-lin"><span>${k}</span><b>${v}</b></div>`, pi = sel.parteIgual(p);
+    return `<div class="informe-card acta">
+        <div class="informe-head"><div class="informe-title">${e(enLista(p))}</div><span class="informe-brand">Primad<span class="informe-brand-ac">app</span></span></div>
+        <div class="informe-period">${iconInf('calendar', INF_SOFT, 24)}<span>${e(p.fecha ? Util.fechaCompleta(p.fecha) : Util.monthYear(p.mesContable))}</span><span class="acta-ok">${iconInf('check', INF_ACC, 24)}<span>Todos pagaron</span></span></div>
+        <div class="informe-panel informe-top">${celda(iconInf('landmark', INF_ACC, 24), 'Ganancia al Tesorero', $peso(sel.ganancia(p)), 'acc')}${pi > 0 ? celda(iconInf('hand-coins', INF_ACC, 24), 'Cada ahorrador recibe', $peso(pi), '') : ''}</div>
+        ${grupos}
+        ${ley ? `<div class="informe-leyenda">${ley}</div>` : ''}
+        <div class="informe-panel acta-cuenta"><div>${lin('Total recogido', $peso(inf.recaudadoTeorico))}${lin('Reembolso anfitrión', '−' + $peso(sel.costoNetoTotal(p)))}</div><div>${lin('Cover', $peso(sel.coverCobrado(p)))}${lin('Margen', $peso(sel.margenTotal(p)))}</div></div>
+      </div>`;
+  }
+
+  /* CUENTA DE UNA PERSONA (Juan, 28 dic 2026): "Enviar cuenta de cobro" desde Por cobrar manda una IMAGEN, como el informe; antes
+     mandaba un texto con el link de la app. Mismo lenguaje del informe, más angosta: es un solo recibo. Con una primada, cuánto y a
+     quién arriba y el detalle debajo; con varias, cada una lleva su monto, su detalle y la llave de SU anfitrión. */
+  function cuentaTemplateHTML(pid) {
+    const filas = S().cuentaDe(pid), una = filas.length === 1, total = filas.reduce((t, x) => t + x.saldo, 0);
+    const celda = (ic, k, v, cls) => `<div class="informe-cell"><div class="informe-cell-k">${ic}<span>${k}</span></div><div class="informe-cell-v ${cls}">${v}</div></div>`;
+    const llaveK = p => `Pagale a ${e(nombrePersona(p.organizadorPrincipalId))} · Bre-B`;
+    const llave = p => { const ll = llaveDe(p); return ll ? celda(iconInf('key-round', INF_ACC, 26), llaveK(p), e(ll), 'acc llave') : ''; };
+    const fecha = p => e(p.fecha ? Util.diaMes(p.fecha) : Util.monthName(p.mesContable).toLowerCase());
+    const corte = filas.some(x => x.primada.estado !== 'cerrada') ? `<span class="informe-nota">Corte: ${e(cuentaAhora())}</span>` : '';
+    return `<div class="informe-card una">
+        <div class="informe-head"><div class="informe-title">Cuenta de ${e(nombrePersona(pid))}</div><span class="informe-brand">Primad<span class="informe-brand-ac">app</span></span></div>
+        ${una ? `<div class="informe-period">${iconInf('calendar', INF_SOFT, 24)}<span>${e(enLista(filas[0].primada))}, ${fecha(filas[0].primada)}</span></div>` : ''}
+        <div class="informe-panel informe-top">${celda(iconInf('wallet', '#e0b341', 26), 'Falta por pagar', $peso(total), 'pend xl')}${una ? llave(filas[0].primada) : ''}</div>
+        ${filas.map(({ primada: p, asistencia: a, saldo }) => `<div class="informe-una">
+          ${una ? '' : `<div class="informe-lin prm"><span>${e(enLista(p))} <small>${fecha(p)}</small></span><b>${$peso(saldo)}</b></div>`}
+          ${desgloseHTML(p, a, 'informe-lin', 'informe-partidas')}
+          ${una || !llaveDe(p) ? '' : `<div class="informe-lin"><span>${llaveK(p)}</span><b class="acc">${e(llaveDe(p))}</b></div>`}
+        </div>`).join('')}
+        ${corte ? `<div class="informe-period pie">${corte}</div>` : ''}
       </div>`;
   }
 
@@ -1223,7 +1282,7 @@
     // Si la tarjeta ya dice "Te deben", acá va solo lo de otras primadas; y si no hay, no sale.
     const deudas = sel.deudasPendientes().filter(x => grande !== 'teDeben' || x.primada.organizadorPrincipalId !== pid), t = deudas.reduce((n, x) => n + x.saldo, 0);
     const n = new Set(deudas.flatMap(x => x.deudores.map(d => d.personaId))).size;
-    if (t > 0 || grande !== 'teDeben') out.push(ficha('data-act="open-cobrar"', grande === 'teDeben' ? 'Por cobrar de otras' : 'Por cobrar', $peso(t), t > 0 ? `${n} ${n === 1 ? 'persona' : 'personas'}` : grande === 'vivo' ? 'De las anteriores' : 'Todo cobrado'));
+    if (t > 0 || grande !== 'teDeben') out.push(ficha('data-act="open-cobrar"', grande === 'teDeben' ? 'Por cobrar de otras' : 'Por cobrar', t > 0 ? $peso(t) : 'Nada', t > 0 ? `${n} ${n === 1 ? 'persona' : 'personas'}` : grande === 'vivo' ? 'De las anteriores' : 'Todo cobrado'));
     return `<div class="fichas">${out.join('')}</div>`;
   }
 
@@ -1505,7 +1564,7 @@
       const sa = debe ? S().sinApuntar(activa) : ui.pagoReciente && (activa.estado === 'abierta' || String(ui.autoCerrada || '').startsWith(activa.id + '|')) ? { todos: S().sinApuntar({ ...activa, estado: 'abierta' }).todos, faltan: [] } : { todos: [], faltan: [] }, nom = l => l.map(id => `<b>${e(nombrePersona(id))}</b>`).join(', ').replace(/, (?=[^,]*$)/, ' y ');
       const falta = sa.faltan.length ? `<div class="sin-ap"><span aria-hidden="true">Sin nada apuntado: ${nom(sa.todos)}</span><span>Sin nada apuntado: ${nom(sa.faltan)}</span></div>`
         : sa.todos.length ? `<div class="sin-ap"><span aria-hidden="true">Sin nada apuntado: ${nom(sa.todos)}</span></div>` : '';
-      enviar = `${falta}<button class="cobro-cta" data-act="compartir-informe">${icon('share-2')}${lbl}</button>`;
+      enviar = `${falta}<button class="cobro-cta${lbl === 'Compartir acta' ? ' acta' : ''}" data-act="compartir-informe">${icon('share-2')}${lbl}</button>`;
     }
     // CERRAR (o REABRIR) la cuenta, al pie del Balance, SOLO y explicado: es otra cosa que enviar la cuenta.
     // Cerrar congela los consumos pero SIGUE aceptando pagos (INV#4), así que no hace falta que todos hayan
@@ -2083,7 +2142,7 @@
     try { await document.fonts.ready; } catch (e) {}
   }
 
-  // p = primada activa. Construye el template oculto, lo rasteriza y dispara el share sheet (o descarga).
+  // Construye el template oculto (el informe o la cuenta de una persona), lo rasteriza y abre el menú de compartir (o descarga).
   // Con 3–4 productos por persona los emojis TAPABAN el nombre (dic 2026). Se mide ya maquetado: si a alguien no le cabe
   // todo en una línea, el consumo baja a un renglón propio en todas las filas. El nombre no se toca.
   function acomodarInforme(host) {
@@ -2091,8 +2150,10 @@
     const noCabe = f => { const n = f.querySelector('.informe-nombre'); return n.scrollWidth > n.clientWidth || f.scrollWidth > f.clientWidth; };
     if (filas.some(noCabe)) filas.forEach(f => f.classList.add('dos'));   // todos igual: mezclar una y dos líneas desordena la retícula
   }
-  async function shareInforme(p) {
-    if (!p) return;
+  const shareInforme = p => p && compartirImagen(informeTemplateHTML(p), p.nombre, 'primada-' + (aSlug(p.nombre) || 'primada'));
+  const shareCuenta = pid => compartirImagen(cuentaTemplateHTML(pid), nombrePersona(pid), 'cuenta-' + (aSlug(nombrePersona(pid)) || 'primada'));
+  const aSlug = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/gi, '-').replace(/^-+|-+$/g, '').toLowerCase();
+  async function compartirImagen(html, titulo, archivo) {
     if (_generando) return;              // doble toque mientras se genera → ignorar
     _generando = true;
     let host = null;
@@ -2101,7 +2162,7 @@
       const h2c = await loadHtml2Canvas();
       host = document.createElement('div');
       host.className = 'informe-host';
-      host.innerHTML = informeTemplateHTML(p);
+      host.innerHTML = html;
       document.body.appendChild(host);
       await esperarFuentes();
       acomodarInforme(host);
@@ -2109,12 +2170,11 @@
       const canvas = await h2c(node, { scale: Math.max(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1), backgroundColor: '#0b1412', useCORS: true, logging: false });
       const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
       if (!blob) throw new Error('No se pudo generar la imagen');
-      const slug = (p.nombre || 'primada').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/gi, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'primada';
-      const file = new File([blob], `primada-${slug}.png`, { type: 'image/png' });
-      await entregarInforme(blob, file, p.nombre);
+      const file = new File([blob], `${archivo}.png`, { type: 'image/png' });
+      await entregarInforme(blob, file, titulo);
     } catch (err) {
       if (err && err.name === 'AbortError') return;   // el usuario cerró el share sheet → no es error
-      toast(err && err.message ? err.message : 'No se pudo compartir el informe');
+      toast(err && err.message ? err.message : 'No se pudo compartir la imagen');
     } finally {
       _generando = false;
       if (host) host.remove();
@@ -2343,6 +2403,6 @@
     return Math.round(n.getBoundingClientRect().top - topAntes);
   }
 
-  root.View = { tituloPersona, arrastrar, devolverHoja, subiendo, rueda, margenNota, margenCorta, primadaDe, textoAviso, ordenBalance, cobrarFilas, esMia, enVivoDe, gananciaAbierta, anclarNodo, cache, render, showAppChrome, renderSync, onSyncLento, balanceAbierto, asisAbierto, toast, shareInforme, informeTemplateHTML, acomodarInforme, flashConsumo, anclarFila, subirFicha, mostrarFicha, llaveDe };
+  root.View = { tituloPersona, arrastrar, devolverHoja, subiendo, rueda, margenNota, margenCorta, primadaDe, textoAviso, ordenBalance, cobrarFilas, esMia, enVivoDe, gananciaAbierta, anclarNodo, cache, render, showAppChrome, renderSync, onSyncLento, balanceAbierto, asisAbierto, toast, shareInforme, shareCuenta, cuentaTemplateHTML, informeTemplateHTML, acomodarInforme, flashConsumo, anclarFila, subirFicha, mostrarFicha, llaveDe };
   if (typeof module !== 'undefined' && module.exports) module.exports = { View: root.View };
 })(typeof window !== 'undefined' ? window : globalThis);
