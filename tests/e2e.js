@@ -1080,11 +1080,11 @@ setVal('[data-wz="emoji"][data-i="0"]', '🍹');
 setVal('[data-wz="costoNeto"][data-i="0"]', '4000');
 setVal('[data-wz="precioVenta"][data-i="0"]', '12000');
 click('[data-act="wz-siguiente"]');                         // → paso 3
-check('Avanzó al paso 3 (Fecha: mes + día opcional)', /¿Cuándo es\?/.test(q('#overlay').innerHTML) && !!q('.cal') && /sin día todavía/.test(q('.cal-pie').textContent));
+check('Avanzó al paso 3 (Fecha: mes + día opcional)', /¿Cuándo es\?/.test(q('#overlay').innerHTML) && !!q('.cal') && /sin día/.test(q('.cal-mes').textContent));
 irMes('2026-06');
 eq('Junio de 2026 empieza en lunes: el 1 va en la primera columna', q('.cal-d').style.gridColumnStart, '1');
-click('[data-act="wz-dia"][data-id="2026-06-15"]'); check('El calendario dice el día elegido', /Lunes 15 de junio/.test(q('.cal-pie').textContent));
-click('[data-act="wz-dia"][data-id="2026-06-15"]'); check('Tocarlo otra vez lo quita', /sin día todavía/.test(q('.cal-pie').textContent));
+click('[data-act="wz-dia"][data-id="2026-06-15"]'); check('El calendario dice el día elegido', /Junio 2026 lunes 15/.test(q('.cal-mes').textContent));
+click('[data-act="wz-dia"][data-id="2026-06-15"]'); check('Tocarlo otra vez lo quita', /sin día/.test(q('.cal-mes').textContent));
 click('[data-act="wz-dia"][data-id="2026-06-15"]'); click('[data-act="wz-mes"][data-id="1"]'); check('Pasar de mes suelta el día', !wz().fecha && wz().mesContable === '2026-07');
 click('[data-act="wz-mes"][data-id="-1"]'); click('[data-act="wz-dia"][data-id="2026-06-15"]');
 click('[data-act="wz-crear"]');                             // crear
@@ -1735,7 +1735,7 @@ section('La ficha Primadas dice de quién es la próxima, no solo el mes');
   Object.assign(ui, { yo: '-', recapVisto: '9999' }); irHome(); A.seleccionarPrimada(propias[0]);
   const f = fic(), p = Store.select.proxima();
   check('En grande va el nombre', !!p && !/^(ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)[a-z]*$|\d/i.test(f.querySelector('.ficha-v').textContent.trim()));
-  check('La fecha va abajo', !!p && f.querySelector('.ficha-s').textContent.startsWith('Próxima: ' + (p.fecha ? U.diaMes(p.fecha) : U.monthName(p.mesContable)).toLowerCase()));
+  check('La fecha va abajo', !!p && f.querySelector('.ficha-s').textContent.toLowerCase().startsWith((p.fecha ? U.diaMes(p.fecha) : U.monthName(p.mesContable)).toLowerCase()));
   check('Y abre todas las primadas', !!f && f.dataset.act === 'open-primadas' && !qa('.ficha-t').some(x => /^(La próxima|La última|Todas las primadas)$/.test(x.textContent)));
   propias.forEach(A.borrarPrimada); Object.assign(ui, antes); if (act) A.seleccionarPrimada(act);
 }

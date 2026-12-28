@@ -826,7 +826,7 @@
     return `<div class="cita"><div class="cita-dia">${e(conHora(rifaDiaLargo(p.fecha).replace(/^./, x => x.toUpperCase()), p))}</div>
       ${dir ? `<div class="cita-dir">${e(dir)}</div>` : verLugar(p, ui)}
       ${falta && a && a.rol !== 'asistente' ? `<button class="add-link al-ras" data-act="poner-cita">${icon('map-pin')}Poné ${falta}</button>` : ''}
-      ${dir || agenda ? `<div class="cita-acc">${dir ? `<a class="mini" data-act="mapa" href="${e(mapaDe(dir))}" target="_blank" rel="noopener">Cómo llegar</a>` : ''}${agenda ? `<button class="mini" data-act="al-calendario" data-id="${e(p.id)}">Agendar</button>` : ''}</div>` : ''}</div>`;
+      ${dir || agenda ? `<div class="cita-acc">${dir ? `<a class="add-link al-ras" data-act="mapa" href="${e(mapaDe(dir))}" target="_blank" rel="noopener">${icon('map-pin')}Cómo llegar</a>` : ''}${agenda ? `<button class="add-link al-ras" data-act="al-calendario" data-id="${e(p.id)}">${icon('calendar')}Agendar</button>` : ''}</div>` : ''}</div>`;
   }
   // El mismo día: la dirección, o ponerla. "Hoy" y la hora los dice el título. Si la línea llega o se va desde otro celular, `render` compensa el scroll.
   function citaHoy(p, ui) {
@@ -1203,7 +1203,7 @@
     const cuantas = sel.state().primadas.length, out = [];
     if (prox && grande !== 'proxima') {
       const r = pid && sel.preguntaVas(prox) ? sel.respuestaDe(prox, pid) : undefined, nom = /^(primada)?$/i.test(enLista(prox).trim()) ? 'Sin anfitrión' : enLista(prox);
-      out.push(ficha('data-act="open-primadas"', 'Primadas', e(nom).replace(/ (&amp;|y) /g, ' $1\u00a0'), `Próxima: ${e(cuandoDe(prox).toLowerCase())}${!prox.fecha ? ', sin día' : r === undefined ? '' : ' · ' + (r === 'va' ? 'Vas' : r === 'no' ? 'No vas' : '<b>¿Vas?</b>')}`, 'ficha-n'));
+      out.push(ficha('data-act="open-primadas"', 'Primadas', e(nom).replace(/ (&amp;|y) /g, ' $1\u00a0'), `${e(cuandoDe(prox).replace(/^./, x => x.toUpperCase()))}${!prox.fecha ? ', sin día' : r === undefined ? '' : ' · ' + (r === 'va' ? 'Vas' : r === 'no' ? 'No vas' : '<b>¿Vas?</b>')}`, 'ficha-n'));
     } else out.push(ficha('data-act="open-primadas"', 'Primadas', cuantas, 'Ver todas'));
     const rf = sel.rifa(pid);
     if (rf && grande !== 'rifa') {
@@ -1496,7 +1496,8 @@
       const lbl = debe ? 'Enviar cuenta de cobro'
         : activa.estado === 'cerrada' ? 'Compartir acta'
         : 'Compartir cuenta';
-      const sa = debe ? S().sinApuntar(activa) : { todos: [], faltan: [] }, nom = l => l.map(id => `<b>${e(nombrePersona(id))}</b>`).join(', ').replace(/, (?=[^,]*$)/, ' y ');
+      // Tras el último pago (que puede cerrar la cuenta) la línea ya no se ve, pero guarda su alto: la lista no se corre bajo el dedo.
+      const sa = debe ? S().sinApuntar(activa) : ui.pagoReciente && (activa.estado === 'abierta' || String(ui.autoCerrada || '').startsWith(activa.id + '|')) ? { todos: S().sinApuntar({ ...activa, estado: 'abierta' }).todos, faltan: [] } : { todos: [], faltan: [] }, nom = l => l.map(id => `<b>${e(nombrePersona(id))}</b>`).join(', ').replace(/, (?=[^,]*$)/, ' y ');
       const falta = sa.faltan.length ? `<div class="sin-ap"><span aria-hidden="true">Sin nada apuntado: ${nom(sa.todos)}</span><span>Sin nada apuntado: ${nom(sa.faltan)}</span></div>`
         : sa.todos.length ? `<div class="sin-ap"><span aria-hidden="true">Sin nada apuntado: ${nom(sa.todos)}</span></div>` : '';
       enviar = `${falta}<button class="cobro-cta" data-act="compartir-informe">${icon('share-2')}${lbl}</button>`;
@@ -1581,10 +1582,9 @@
       const debe = inf.saldoPendiente > 0, hueco = !!(ui && ui.pagoReciente) && terceros.length > 0;   // solo tras marcar acá; al volver a entrar ya no hace falta
       const head = `<div class="bal-hero${terceros.length ? '' : ' solo'}">
           ${debe
-            ? `<div class="bal-label">Por cobrar</div><div class="bal-amount por-cobrar">${$peso(inf.saldoPendiente)}</div>`
+            ? `<div class="bal-label">Por cobrar<span>${pagaron} de ${terceros.length} ya ${pagaron === 1 ? 'pagó' : 'pagaron'}</span></div><div class="bal-amount por-cobrar">${$peso(inf.saldoPendiente)}</div>`
             : `<div class="bal-cobro-ok">${icon('check')}Todo cobrado</div>`}
           ${ent ? entregaFila(ent, inf) : ''}
-          ${terceros.length && (debe || (hueco && !ent)) ? `<div class="bal-note${debe ? '' : ' hueco" aria-hidden="true'}">${pagaron} de ${terceros.length} ya ${pagaron === 1 ? 'pagó' : 'pagaron'}</div>` : ''}
         </div>`;
       // Al cobrar al último la llave deja de verse, pero su alto se RESERVA: si no, la lista subía y el dedo quedaba
       // sobre otra persona (pasaba en la cerrada, sin scroll para compensar).
@@ -1735,8 +1735,7 @@
     // ATAJO "Como {la anterior}": casi toda primada repite la gente y los productos de la última.
     const ant = S().primadaAnterior();
     const como = ant && (ant.productos || []).length ? `<button class="wz-como" data-act="wz-como">
-        <span class="wz-prod-id"><span class="wz-prod-n">Igual que ${e(primadaDe(ant, true))}</span>
-          <span class="wz-prod-m">${(ant.asistencias || []).length} asistentes · ${ant.productos.length} productos</span></span>${icon('chevron-right', 'sm')}</button>` : '';
+        <span class="wz-prod-id"><span class="wz-prod-n">Igual que ${e(primadaDe(ant, true))}</span></span>${icon('chevron-right', 'sm')}</button>` : '';
     return `<div class="wz-step">
       ${como}
       <div class="muted small wz-hint" aria-live="polite">${anf ? `${e(anf.nombre)} recibe los pagos` : 'Tocá primero a quien recibe los pagos'}</div>
@@ -1776,8 +1775,8 @@
     const mes = String(w.mesContable).slice(0, 7), [y, m] = mes.split('-').map(Number), n = new Date(y, m, 0).getDate(), hueco = (new Date(y, m - 1, 1).getDay() + 6) % 7, hoy = Util.diaDeFiesta();
     const dias = Array.from({ length: n }, (_, k) => { const f = mes + '-' + String(k + 1).padStart(2, '0'), on = f === w.fecha;
       return `<button class="cal-d${on ? ' on' : ''}${f === hoy ? ' hoy' : ''}"${k ? '' : ` style="grid-column-start:${hueco + 1}"`} data-act="wz-dia" data-id="${f}" aria-pressed="${on}" aria-label="${e(largo(f))}"><span>${k + 1}</span></button>`; }).join('');
-    return `<div class="cal" id="wz-cal"><div class="cal-pie" aria-live="polite">${w.fecha ? e(largo(w.fecha)) : e(Util.monthName(mes)) + ', sin día todavía'}</div>
-      <div class="cal-top"><span class="cal-mes" aria-live="polite">${e(Util.monthYear(mes))}</span>
+    return `<div class="cal" id="wz-cal">
+      <div class="cal-top"><span class="cal-mes" aria-live="polite">${e(Util.monthYear(mes))} <span class="cal-dia">${w.fecha ? e(largo(w.fecha).split(' de ')[0].toLowerCase()) : 'sin día'}</span></span>
         <button class="cal-f" data-act="wz-mes" data-id="-1" aria-label="Mes anterior">${icon('chevron-left')}</button><button class="cal-f" data-act="wz-mes" data-id="1" aria-label="Mes siguiente">${icon('chevron-right')}</button></div>
       <div class="cal-g cal-s" aria-hidden="true">${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(x => `<span>${x}</span>`).join('')}</div>
       <div class="cal-g cal-dias">${dias}</div></div>`;
@@ -1821,14 +1820,14 @@
         <div class="sheet-head">${volverBtn('data-act="wz-atras"', 'Nueva primada')}<div class="sheet-title">${ant ? 'Igual que ' + e(primadaDe(ant, true)) : 'Nueva primada'}</div>
           <button class="gear" data-act="wz-cancelar" aria-label="Cerrar">${icon('x')}</button></div>
         <div class="sheet-body">${wizardRevisar(state, w)}</div>
-        <div class="wz-nav"><button class="btn" data-act="wz-crear">${icon('plus-circle')}Crear</button></div>
+        <div class="wz-nav"><button class="btn" data-act="wz-crear">Crear</button></div>
       </div>`;
     }
     const titulos = ['¿Quién organiza?', '¿Qué se vende?', '¿Cuándo es?'];
     const cuerpo = w.paso === 1 ? wizardPaso1(state, w) : (w.paso === 2 ? wizardPaso2(state, w) : `<div class="wz-step">${calendario(w)}</div>`);
     const adelante = w.paso < 3
       ? `<button class="btn" data-act="wz-siguiente">Siguiente</button>`
-      : `<button class="btn" data-act="wz-crear">${icon('plus-circle')}Crear</button>`;
+      : `<button class="btn" data-act="wz-crear">Crear</button>`;
     return `<div class="sheet full wz${w.paso === 2 ? ' alto' : ''}">
       <div class="sheet-head">
         ${w.paso > 1 ? volverBtn('data-act="wz-atras"', 'paso anterior').replace('Volver a', 'Volver al') : ''}<div class="sheet-title">${titulos[w.paso - 1]}</div>

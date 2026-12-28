@@ -61,10 +61,10 @@ for (const [an, al] of [[320, 568], [390, 844]]) test(`N3c — ${an}: el calenda
   await page.click(SEL.nuevaPrimada); await page.locator(SEL.wzPrincipal).first().click(); await w(); await sig(); await sig();
   await ev(page, () => { window.Controller._ui.wizard.mesContable = '2019-03'; window.View.render(window.Store.select.state(), window.Controller._ui); }); await w();
   const antes = page.locator('[data-act="wz-mes"][data-id="-1"]'), y = (await antes.boundingBox()).y;
-  await page.click('[data-id="2019-03-31"]'); await expect(page.locator('.cal-pie')).toHaveText('Domingo 31 de marzo');
+  await page.click('[data-id="2019-03-31"]'); await expect(page.locator('.cal-mes')).toHaveText('Marzo 2019 domingo 31');
   await page.click('[data-act="wz-atras"]'); await w(); await sig(); await expect(page.locator('.cal-d.on')).toHaveText('31');
   for (let k = 0; k < 3; k++) { await antes.click(); expect(Math.abs((await antes.boundingBox()).y - y)).toBeLessThan(1); }
-  await expect(page.locator('.cal-mes')).toHaveText('Diciembre 2018'); await expect(page.locator('.cal-d.on')).toHaveCount(0);
+  await expect(page.locator('.cal-mes')).toHaveText('Diciembre 2018 sin día'); await expect(page.locator('.cal-d.on')).toHaveCount(0);
   const m = await page.locator('.cal-d').evaluateAll(l => ({ alto: Math.min(...l.map(b => b.getBoundingClientRect().height)), der: Math.max(...l.map(b => b.getBoundingClientRect().right)) })); expect(m.alto).toBeGreaterThanOrEqual(44); expect(m.der).toBeLessThan(an - 12);
   await page.click('[data-act="wz-mes"][data-id="1"]'); await page.click('[data-act="wz-mes"][data-id="1"]'); await page.click('[data-id="2019-02-28"]'); await w(); await page.click(SEL.wzCrear); await w(); expect((await prim(page)).fecha).toBe('2019-02-28');
 });
@@ -401,5 +401,25 @@ test('N49 — La llave se copia desde el Balance sin marcar a nadie, cobrar al �
   await ver({ pagoReciente: true }); await ev(page, p => { const x = window.Store.select.state().primadas.find(q => q.id === p); x.asistencias.forEach(a => { a.pagado = true; }); }, p); await ver({});
   await expect(page.locator('.bal-breb.hueco')).toHaveCount(1); expect(await page.locator('.bal-breb').evaluate(x => x.getBoundingClientRect().height)).toBe(alto);
   await ev(page, p => window.Store.actions.cerrarPrimada(p), p); await ver({ asisOpen: true }); await expect(page.locator('[data-act="open-ultimo"], .asis-ronda')).toHaveCount(0);
+  expect(await ev(page, () => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+for (const an of [320, 390]) test(`N50 — ${an}: cobrar al último no mueve la lista, el calendario dice el mes una vez y "Agendar" es un enlace de buen tamaño`, async ({ page }) => {
+  await page.setViewportSize({ width: an, height: 844 }); await abrirApp(page); const { p } = await sembrar(page); const w = () => page.waitForTimeout(450);
+  const ver = ui => ev(page, ui => { Object.assign(window.Controller._ui, ui); window.View.render(window.Store.select.state(), window.Controller._ui); }, ui);
+  await ev(page, p => { const A = window.Store.actions, x = window.Store.select.state().primadas.find(q => q.id === p); A.setFecha(p, new Date(Date.now() - 40 * 864e5).toISOString().slice(0, 10)); A.seleccionarPrimada(p); x.pago.breB = '@prueba'; A.addAsistencia(p, A.addPersona({ nombre: 'Rosa', estado: 'invitado' })); x.productos.forEach(q => { q.precioVenta += 150000; }); }, p);
+  await ver({ view: 'detalle', overlay: null, asisOpen: false, balanceOpen: true }); await w();
+  await expect(page.locator('.bal-label span')).toHaveText(/^\d+ de \d+ ya pag/);
+  const sitio = () => page.locator('.bal-lista').evaluate(x => { const r = x.closest('.balance-panel').getBoundingClientRect(); return x.getBoundingClientRect().top - r.top; }), antes = await sitio();
+  await expect(page.locator('.sin-ap')).toHaveCount(1);
+  const deben = () => page.locator('.bal-pay[data-estado="debe"]').count();
+  for (let k = 0; k < 5 && await deben(); k++) { await page.locator('.bal-pay[data-estado="debe"]').first().click(); await w(); }
+  await expect(page.locator('.bal-hero')).toContainText('Todo cobrado');
+  expect(Math.abs(await sitio() - antes)).toBeLessThan(1);
+  await expect(page.locator('.bal-entrega b')).toHaveText(/^\$\d{3}\.\d{3}$/);
+  await ev(page, () => { const f = new Date(Date.now() + 20 * 864e5).toISOString().slice(0, 10), A = window.Store.actions, S = window.Store.select; A.seleccionarPrimada(A.createPrimada({ principalId: S.state().personas.find(x => x.estado === 'ahorrador').id, fecha: f, mesContable: f.slice(0, 7) })); });
+  await ver({ view: 'detalle' }); await w();
+  const c = await page.locator('[data-act="al-calendario"]').boundingBox(); expect(Math.min(c.width, c.height)).toBeGreaterThanOrEqual(44);
+  await expect(page.locator('.cita .mini')).toHaveCount(0);
   expect(await ev(page, () => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

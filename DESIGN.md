@@ -453,7 +453,7 @@ en ámbar, **Pagar**. 3. **teDeben**: monto, **Ver quiénes** (y **Poner mi llav
 (solo quien entró a un reparto) · Por cobrar. Si quedan impares, la última ocupa el renglón.
 En Primadas lo grande es **de quién es la próxima** (sin próxima, o si ya es la tarjeta: cuántas hay, "Ver todas"); al entrar rifa, La próxima y Todas las primadas se volvieron una.
 Lo grande va (`.ficha-n`, 19px; 16 en 320; un solo tamaño para todos, nunca se corta) y abajo la fecha:
-"Próxima: enero, sin día" · "Próxima: 23 ene · ¿Vas?" (Juan, 22 dic 2026: con el mes en grande la ficha decía "Enero", "Febrero"… y nada más). Lo que dice la tarjeta no se repite.
+"Enero, sin día" · "23 ene · ¿Vas?", en un renglón (Juan, 22 dic 2026: con el mes en grande la ficha decía "Enero", "Febrero"… y nada más). Lo que dice la tarjeta no se repite.
 
 **La rifa:** ficha con el número propio en acento (`.ficha-r`, 34px); sin número, la fecha; después, quién ganó. Su día y el siguiente ocupa la tarjeta grande (número a 88px,
 `.rifa-mi`; resultado a 64px con las dos cifras que cuentan en acento, `.rifa-salio`) y su ficha no se repite. Hoja `rifaSheet`: rejilla de 4 columnas, el propio primero, el ganador relleno.
@@ -506,7 +506,7 @@ la topbar del detalle → el panel **no repite cabecera**.
    vacío `--ink-soft`; quien pagó, atenuado con ✓ teal. Lo mismo en Asistentes, "Tu cuenta" y "Por cobrar" del inicio.
 0. **Subtexto y entrega (`.bal-aviso`, 13px `--ink-soft`):** "Avisó que pagó · 20 dic" bajo el nombre. Con todo cobrado, la fila
    `.bal-entrega` ("Entregar al Tesorero $X" + círculo) ocupa el alto que ya reservaba el titular: la lista no se mueve.
-1. **TITULAR** `.bal-hero`: "Por cobrar" + `.bal-amount.por-cobrar` (ámbar) + `.bal-note` "5 de 15 ya pagaron"; sin deuda,
+1. **TITULAR** `.bal-hero`: "Por cobrar" + `.bal-amount.por-cobrar` (ámbar) con "5 de 15 ya pagaron" a la derecha, en el mismo renglón; sin deuda,
    `.bal-cobro-ok` "Todo cobrado" (teal).
 2. **Enviar cuenta** (`.cobro-cta`): dentro del panel cuando está abierto, bajo el chip cuando está plegado. Siempre UNO.
 3. **Llave Bre-B** (`.bal-breb`), en un renglón con su ícono de copiar, visible solo con deuda y llave cargada; sin deuda su alto queda reservado (`.hueco`) para que la
@@ -537,7 +537,7 @@ Arriba, si ya hubo una en esa primada, **"Otra igual"** (`.ronda-otra`: `.btn.gh
 fila. La lista queda fija mientras se ve: lo deshecho se tacha y ofrece "Rehacer"; lo que llega de otro celular se ofrece arriba ("Ver 2 nuevos").
 
 ### 2.11.3 · La próxima y Tus ganancias (✅ CANÓNICO · dic 2026)
-**Cuándo y dónde** (`.cita`): el día y la hora a 17px/700, la dirección debajo a 15px `--ink-soft`, y "Cómo llegar" / "Agendar" como `.mini` de media columna. Va una sola vez:
+**Cuándo y dónde** (`.cita`): el día y la hora a 17px/700, la dirección debajo a 15px `--ink-soft`, y "Cómo llegar" / "Agendar" como enlaces con ícono (`.add-link`), sin caja: el botón fuerte es "Voy". Va una sola vez:
 la pregunta "¿vas?" no repite el día. El mismo día, "Hoy" y la hora van en el subtítulo y la dirección en UNA línea (`.cita-hoy`, `--tap-input`) que se recorta con "…"; sin dirección no hay renglón. El mapa recibe la dirección completa.
 - **Pregunta:** `.yo-card` con dos botones iguales de ancho ("Voy" primario, "No voy" secundario). Respondida, se pliega a UNA línea con la
   opción contraria a la derecha. Grupos con `.grp-head`; la gente sin responder va como texto corrido, no como filas. Sin montos.
@@ -605,7 +605,7 @@ Cuatro señales, todas **presentación pura** (los cálculos no cambian; `saldoD
 - **Ya los vendimos (dic 2026):** `.ya-chip`, dos columnas parejas, 44px, fondo `--paper-2` sin borde; encendido en `--accent`. Van ARRIBA del formulario (6; 8 en el asistente) y no se corren al tocarlos (en Configurar y en la ficha, el primer toque abre los campos). El rótulo solo va en Configurar: en las otras dos el título ya pregunta.
 - **Elegir entre nombres o productos es siempre el mismo botón (27 dic 2026):** sin borde, `--paper-2`, `--radius-md`, y lleno de acento al elegirlo: Nueva primada, Anfitrión (`.wz-gente`),
   Ya los vendimos (`.ya-chip`) y Apuntar una ronda. Las ayudas de una hoja caben en un renglón. En la primada que viene, "Ahorrador" no se dice: solo Anfitrión e Invitado.
-- **Crear primada (27 dic 2026):** la pregunta de cada paso es el título de la hoja; gente en columnas parejas (`.wz-gente`, mínimo 96px, sin borde, como `.ya-chip`); "Igual que {anterior}" es una fila de 56px con flecha;
+- **Crear primada (27 dic 2026):** la pregunta de cada paso es el título de la hoja; gente en columnas parejas (`.wz-gente`, mínimo 96px, sin borde, como `.ya-chip`); "Igual que {anterior}" es una fila de 48px con flecha, sin subtexto; el mes se lee una vez ("Febrero 2027 sin día" / "sábado 20");
   cada producto, una línea (`.wz-prod`: nombre 16·500, "Cada uno deja" 14, venta a la derecha), con un solo producto abierto a la vez. **Calendario** (`.cal`): días de 44px, el elegido
   en círculo `--accent`, hoy en letra `--accent`, el día en palabras bajo el título.
 - **Precio de la última vez (dic 2026):** junto con el emoji se llenan costo y venta (`Store.select.precioAnterior`) y sale `.prod-prev`:

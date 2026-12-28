@@ -46,7 +46,7 @@
 <meta name="apple-mobile-web-app-title" content="Primadapp">
 <!-- build de ESTE HTML (sellado por scripts/stamp-sw.js). Verdad de tierra de qué versión corre:
      el check de versión compara version.json contra ESTO (no contra localStorage, que podía mentir). -->
-<meta name="build" content="20261228-090608-10b33e9">
+<meta name="build" content="20261228-095548-8ba30c7">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -241,7 +241,7 @@
   .cuenta-ok{display:flex;align-items:center;gap:var(--space-2);color:var(--accent);font-weight:700;padding:var(--space-4) 0}
   /* Wizard › "Como {la anterior}" */
   .wz-como,.wz-prod{display:flex;align-items:center;gap:var(--space-2);width:100%;min-height:56px;padding:0;border:0;background:none;font-family:inherit;text-align:left;color:var(--ink-soft);cursor:pointer}
-  .wz-como{margin-bottom:var(--space-4)}.wz-como:active,.wz-prod:active{opacity:.6}
+  .wz-como{min-height:var(--tap-row);margin-bottom:var(--space-4)}.wz-como:active,.wz-prod:active{opacity:.6}
   .wz-prod-id{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;overflow-wrap:break-word}.wz-prod-n,.wz-prod-v{font-size:16px;font-weight:500;color:var(--ink)}.wz-prod-m{font-size:14px}.wz-prod-v{font-variant-numeric:tabular-nums}
   .wz-prods-l:not(:empty){margin-top:var(--space-4)}
   .cal-top{display:flex;align-items:center}.cal-mes{flex:1;font-size:16px;font-weight:500;color:var(--ink)}
@@ -249,7 +249,7 @@
   .cal-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center}.cal-s{font-size:14px;line-height:32px;color:var(--ink-soft)}.cal-dias{height:264px;grid-auto-rows:1fr}   /* siempre el mismo alto (6 × 44): un mes corto reparte el aire entre sus semanas, sin hueco al final */
   .cal-d{display:flex;align-items:center;justify-content:center;padding:0;border:0;background:none;color:var(--ink);font-family:inherit;font-size:16px;font-weight:500;font-variant-numeric:tabular-nums;cursor:pointer}
   .cal-d span{width:36px;height:36px;line-height:36px;border-radius:50%}.cal-d.hoy{color:var(--accent)}.cal-d.on span{background:var(--accent);color:var(--accent-ink);font-weight:700}
-  .cal-pie{font-size:14px;color:var(--ink-soft);margin-bottom:var(--space-2)}
+  .cal-dia{font-size:14px;font-weight:400;color:var(--ink-soft);white-space:nowrap}
   .ficha-pie{display:flex;align-items:center;justify-content:space-between;min-height:var(--tap-input);margin-top:var(--space-2)}.ficha-pie .add-prod{margin-top:0}.pagar-l{margin-left:auto;padding-right:0}.pagar-l .icon{margin-right:-4px}
   .wz-hint{margin-bottom:var(--space-2)}
   .wz-prods{line-height:1.6;margin-top:var(--space-4)}
@@ -379,7 +379,7 @@
   .cobrar-entrega{padding:8px 0;color:var(--accent);font-weight:700;font-size:14px}
   .falta-llave-ir{flex:none;color:var(--accent);font-weight:700;font-size:14px}
   .bal-aviso{display:block;font-size:14px;font-weight:400;color:var(--ink-soft)}
-  .bal-entrega .bal-row{cursor:default}
+  .bal-entrega .bal-row{cursor:default}.bal-entrega.bal-linea{letter-spacing:-.015em}.bal-entrega.bal-linea>.bal-row{gap:var(--space-1)}.bal-entrega.bal-linea>.bal-row>b{min-width:0}
   .cobrar-linea{display:flex;align-items:center;gap:var(--space-2)}
   .cobrar-linea>.cobrar-fila{flex:1;min-width:0}
   .cobrar-linea .asis-pay{justify-content:flex-end}   /* como en el Balance: el círculo cierra la columna derecha */
@@ -439,8 +439,7 @@
   .cita{margin-bottom:var(--space-4)}
   .cita-dia{font-size:17px;font-weight:700;letter-spacing:-.01em}
   .cita-dir{font-size:15px;color:var(--ink-soft);line-height:1.4;margin-top:2px;overflow-wrap:anywhere}
-  .cita-acc{display:flex;gap:var(--space-3);margin-top:var(--space-3)}
-  .cita-acc .mini{flex:0 0 calc(50% - var(--space-3)/2);min-height:var(--tap-input);text-decoration:none}
+  .cita-acc{display:flex;gap:var(--space-4)}.cita-acc a{text-decoration:none}
   .cita .add-link,.cita-hoy{display:flex}
   .cita-hoy{text-decoration:none;font-weight:700;height:var(--tap-input);max-width:100%}
   .cita-hoy span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -576,12 +575,13 @@
   /* Balance — bloque HÉROE: el número protagonista (Ganancia) arriba de la card. Reusa tokens
      existentes (sin tokens nuevos); 48px/700, la cifra más grande de la app. */
   /* Alto mínimo fijo: al cobrar al último, "Por cobrar $X" pasa a "Todo cobrado" y la lista no debe subir. */
-  .bal-hero{padding:var(--space-1) 0 0;min-height:108px}
+  .bal-hero{padding:var(--space-1) 0 0;min-height:84px}
   .bal-hero.solo{min-height:0}   /* nadie más que el anfitrión: no hay lista que cuidar */
   /* La card de Estadísticas (home) sí lleva caja: conserva su relleno. */
   .bal-card{padding:0;overflow:hidden}
   .bal-card .bal-hero{padding:var(--space-4) var(--space-4) var(--space-3);min-height:0}
   .bal-card .bal-group{padding:var(--space-3) var(--space-4) var(--space-4)}
+  .bal-label span{margin-left:auto;font-weight:400}
   .bal-label{font-size:14px;font-weight:700;color:var(--ink-soft);display:flex;align-items:center}
   .bal-amount{font-family:"Instrument Sans",sans-serif;font-weight:700;font-size:48px;line-height:1;letter-spacing:-.035em;margin-top:var(--space-2)}
   .bal-card .bal-amount{font-size:40px;letter-spacing:-.03em}   /* estadísticas: dentro de su tarjeta */
@@ -634,7 +634,7 @@
   .bal-desglose .q{opacity:.65}
   .bal-cobro-ok{display:inline-flex;align-items:center;gap:var(--space-1);color:var(--accent);font-weight:700;font-size:20px}
   /* Llave 🔑 Bre-B para los deudores (cómo pagan): etiqueta tenue + VALOR en teal (.breb-val). Solo si hay deuda. */
-  .bal-breb.hueco,.bal-note.hueco{visibility:hidden}   /* sin deuda no se muestra, pero su alto queda: la lista no sube bajo el dedo */
+  .bal-breb.hueco{visibility:hidden}   /* sin deuda no se muestra, pero su alto queda: la lista no sube bajo el dedo */
   .bal-breb{min-height:var(--tap-input);font-size:14px;color:var(--ink-soft);display:flex;align-items:center;gap:var(--space-2);word-break:break-all}.bal-breb .copiar{margin-left:auto}
 
   /* ---------- INFORME COMPARTIBLE (PNG vía html2canvas) ----------
@@ -1165,23 +1165,23 @@
 
   <!-- SDK de Supabase (UMD → window.supabase): copia fija DENTRO del repo. Por CDN, si no cargaba, el celular quedaba
        sin nube y sin avisar (27 dic 2026). -->
-  <script src="js/supabase-2.121.0.js?v=20261228-090608-10b33e9"></script>
+  <script src="js/supabase-2.121.0.js?v=20261228-095548-8ba30c7"></script>
 
   <!-- Orden de carga: config → util → api → auth → store → recap → view → controller -->
   <!-- ?v=__BUILD__ lo estampa scripts/stamp-sw.js (hook pre-commit), sincronizado con CACHE_VERSION.
        En iOS WKWebView el HTML recarga fresco pero el .js puede servirse del HTTP cache si la URL no
        cambia; el ?v= fuerza una URL distinta por build → cada deploy trae el código nuevo. -->
-  <script src="js/config.js?v=20261228-090608-10b33e9"></script>
-  <script src="js/util.js?v=20261228-090608-10b33e9"></script>
-  <script src="js/emojis.js?v=20261228-090608-10b33e9"></script>
-  <script src="js/api.js?v=20261228-090608-10b33e9"></script>
-  <script src="js/auth.js?v=20261228-090608-10b33e9"></script>
-  <script src="js/store.js?v=20261228-090608-10b33e9"></script>
-  <script src="js/avisos.js?v=20261228-090608-10b33e9"></script>
-  <script src="js/recap.js?v=20261228-090608-10b33e9"></script>
-  <script src="js/reloj-puente.js?v=20261228-090608-10b33e9"></script>
-  <script src="js/view.js?v=20261228-090608-10b33e9"></script>
-  <script src="js/controller.js?v=20261228-090608-10b33e9"></script>
+  <script src="js/config.js?v=20261228-095548-8ba30c7"></script>
+  <script src="js/util.js?v=20261228-095548-8ba30c7"></script>
+  <script src="js/emojis.js?v=20261228-095548-8ba30c7"></script>
+  <script src="js/api.js?v=20261228-095548-8ba30c7"></script>
+  <script src="js/auth.js?v=20261228-095548-8ba30c7"></script>
+  <script src="js/store.js?v=20261228-095548-8ba30c7"></script>
+  <script src="js/avisos.js?v=20261228-095548-8ba30c7"></script>
+  <script src="js/recap.js?v=20261228-095548-8ba30c7"></script>
+  <script src="js/reloj-puente.js?v=20261228-095548-8ba30c7"></script>
+  <script src="js/view.js?v=20261228-095548-8ba30c7"></script>
+  <script src="js/controller.js?v=20261228-095548-8ba30c7"></script>
 
   <!-- PWA + propagación de versión (modelo de Otrofestiv) — fuerza la versión nueva en iOS SIN
        depender solo del SW (WKWebView lo termina entre sesiones, su controllerchange es flaky).
