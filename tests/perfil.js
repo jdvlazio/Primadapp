@@ -43,13 +43,15 @@ async function abrir(uid, disco, o) {
   const cel = Object.assign({ uid: uid || null, rpc: [], preguntas: [], si: true }, o);
   const dom = new JSDOM(html, { runScripts: 'dangerously', pretendToBeVisual: true, url: 'http://localhost/' }), w = dom.window;
   await new Promise(r => w.document.readyState === 'complete' ? r() : w.addEventListener('load', r));
-  Object.entries(disco || {}).forEach(([k, v]) => w.localStorage.setItem(k, v)); w.confirm = m => { cel.preguntas.push(m); return cel.si; }; w.getComputedStyle = () => ({ height: '0px', getPropertyValue: () => '' });
+  Object.entries(disco || {}).forEach(([k, v]) => w.localStorage.setItem(k, v)); w.getComputedStyle = () => ({ height: '0px', getPropertyValue: () => '' });
   w.supabase = { createClient: () => cliente(cel) };
   ['config', 'util', 'emojis', 'api', 'auth', 'store', 'avisos', 'recap', 'reloj-puente', 'view', 'controller'].forEach(f => { const s = w.document.createElement('script'); s.textContent = fs.readFileSync(path.join(ROOT, 'js', f + '.js'), 'utf8'); w.document.body.appendChild(s); });
   for (let i = 0; i < 300 && !w.__appReady; i++) await espera(10); await espera(60);
   const q = s => w.document.querySelector(s), ui = w.Controller._ui;
-  return Object.assign(cel, { w, q, ui, disco: k => w.localStorage.getItem(k), txt: s => (q(s) || {}).textContent || '', cerrar: () => w.close(),
-    toca: async s => { const b = q(s); if (!b) throw new Error('no está ' + s); b.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true })); await espera(60); },
+  const txt = s => (q(s) || {}).textContent || '';
+  return Object.assign(cel, { w, q, ui, disco: k => w.localStorage.getItem(k), txt, cerrar: () => w.close(),
+    toca: async s => { const b = q(s); if (!b) throw new Error('no está ' + s); b.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true })); await espera(60);
+      const si = q('[data-act="pregunta-si"]'); if (si) { cel.preguntas.push(txt('.sheet-title')); (cel.si ? si : q('[data-act="pregunta-no"]')).click(); await espera(60); } },
     entrar: async u => { cel.uid = u; cel.cambia('SIGNED_IN', { user: { id: u, email: correo[u] } }); await espera(900); } });
 }
 const d0 = new Date(Date.now() - 6 * 3600e3), hoy = [d0.getFullYear(), String(d0.getMonth() + 1).padStart(2, '0'), String(d0.getDate()).padStart(2, '0')].join('-');

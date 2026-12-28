@@ -688,7 +688,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
 - **Reembolso al anfitrión = todo el costo de los productos** (`costoNetoTotal`), igual en el Balance y en el informe.
 - **`coverExonerado`** existe como override manual (cortesía/niños), además del cover-free por rol. **La cortesía se
   edita desde "+ Exonerar cover"** al pie de Configurar › Asistentes (junto a "+ Agregar asistente"): abre una hoja
-  (`exonerarSheet`) con los asistentes que PAGAN cover; tap = exonerar/cobrar (toggle, `toggle-exonerado`, check teal).
+  (`exonerarSheet`) con los asistentes que PAGAN cover, en los botones de nombres del Anfitrión (`.wz-gente`); tap = exonerar/cobrar (toggle, `toggle-exonerado`).
   **Ya NO se decide al agregar** (el doble botón "Agregar / Sin cover" era confuso) **ni hay toggle por fila** (metía
   "Sin cover" en cada asistente). En la lista de Configurar, **solo el exonerado** lleva un tag tenue `sin cover`
   ("muestra la excepción, no la regla").
@@ -809,6 +809,8 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
     pagaron lo dice SOLO el Balance; un solo nombre, "Cerrar la cuenta", y un solo botón a la vez (al pie del
     Balance; arriba solo si está plegado y todos pagaron, así marcar el último pago no mueve la lista); la cuenta de una sola deuda no repite el monto. **Mi consumo en vivo** (`View.enVivoDe`/`miConsumo`) sale en la tarjeta de
     la primada en curso y por eso el inicio se suscribe a los consumos (`sincronizarVivo`) mientras se muestra.
+  - **LAS PREGUNTAS SON DE LA APP (27 dic 2026; `preguntar` en el controller, `preguntaSheet` en la Vista):** nada de `confirm()`, que salía gris y con "Cancel" y "Ok". Una hoja con la pregunta, una línea con lo que pasa y un
+    botón que dice la acción ("Quitar a Eddie", en `--alert` si algo se pierde). Vive en `ui.pregunta`, encima de la hoja abierta: "Cancelar" y "atrás" vuelven a ella donde estaba. Lo que sigue va en la función que recibe, nunca después.
   - **Configurar sin riesgo:** lista de filas; nada destructivo en la primera pantalla (`config-sub`, `config-persona`). Los nombres viven en su fila **Asistentes** (27 dic 2026), con Agregar y Exonerar.
   - **GUARDIÁN DE DOBLE TOQUE (`toqueCaidoEnOtro`, controller):** descarta un toque en el MISMO punto (<24px, <350 ms) si el
     control ya es OTRO (hoja que se cerró o cambió bajo el dedo). Medido sin él: el segundo toque de "Apuntar" cambiaba el pago
@@ -830,7 +832,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   otro celular sostiene el círculo del medio y, si algo se corrió, no acepta pagos por 700 ms (`sostenerCirculos`). Cerrar el login sin entrar
   olvida el toque pendiente.
   **Para quien PAGA** (dic 2026: es su cuenta o llegó por el link, `ui.cuentaLink`): "Hola, X", llave + "Ya pagué" grande primero y el
-  detalle debajo, sin "Enviar cuenta de cobro". Si la mira otro, el botón dice "Ya pagó" (27 dic 2026): nadie habla por quien debe.
+  detalle debajo, sin "Enviar cuenta de cobro". Si la mira otro, el botón dice "Ya pagó" (27 dic 2026): nadie habla por quien debe. La hoja Pagar, igual: "Cuenta de Eddie", "Se le paga a Caro".
   ⚠️ El nombre se EDITA con el + ("Ana + Caro"): a Juan le gusta mucho más así; no reproponer cambiarlo por "y".
 - **CUATRO MEJORAS DE COBRO (22 dic 2026, pedidas por Juan tras ver el antes/después).**
   - **"Te deben":** quien organizó lo ve en la tarjeta grande (total y personas) y al tocarla, la hoja con los círculos: lo suyo arriba, lo "De otras

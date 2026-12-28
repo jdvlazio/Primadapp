@@ -20,9 +20,9 @@ const abrirPersona = async (page, pid) => { if (await page.locator('[data-sub="a
 async function seccion(page, texto) { await page.locator('[data-act="config-sub"]', { hasText: texto }).click(); await page.waitForTimeout(400); }
 
 test('N1 — cambiar de anfitrión dice qué pasa con el anterior, y "Ya no organiza" lo deshace', async ({ page }) => {
-  await abrirApp(page); const { p, ids } = await sembrar(page); const dichos = []; page.on('dialog', d => { dichos.push(d.message()); d.accept(); });
+  await abrirApp(page); const { p, ids } = await sembrar(page);
   await configurar(page); await seccion(page, 'Anfitrión'); await page.click(`[data-act="hacer-principal"][data-pid="${ids[1]}"]`); await page.waitForTimeout(400);
-  expect(dichos.join()).toContain('Ana sigue organizando');
+  await expect(page.locator('#overlay')).toContainText('Ana sigue organizando'); await page.click('[data-act="pregunta-si"]'); await page.waitForTimeout(400);
   await ev(page, ([p, a]) => window.Store.actions.setRol(p, a, 'principal'), [p, ids[0]]);   // fue un error: vuelve Ana
   await page.goBack(); await page.waitForTimeout(400); if (!await page.locator('[data-sub="asistentes"]').count()) await configurar(page);
   await abrirPersona(page, ids[1]); await page.waitForTimeout(400);
@@ -31,9 +31,15 @@ test('N1 — cambiar de anfitrión dice qué pasa con el anterior, y "Ya no orga
 });
 
 test('N2 — quitar a quien ya pagó avisa que se borra ese pago', async ({ page }) => {
-  await abrirApp(page); const { ids } = await sembrar(page); let msg = ''; page.on('dialog', d => { msg = d.message(); d.dismiss(); });
+  await abrirApp(page); const { ids } = await sembrar(page);
   await configurar(page); await abrirPersona(page, ids[1]); await page.waitForTimeout(400); await page.click('[data-act="remove-asistencia"]');
-  expect(msg).toMatch(/Ya pagó \$[\d.]+: ese pago también se borra/);
+  await expect(page.locator('.preg-txt')).toHaveText(/Ya pagó \$[\d.]+: ese pago también se borra/); await page.waitForTimeout(400);
+  // "Atrás" del teléfono = Cancelar: vuelve a la persona, sin quitarla. "Cancelar", igual.
+  await page.goBack(); await page.waitForTimeout(400); await expect(page.locator('.preg-txt')).toHaveCount(0); await expect(page.locator('[data-act="remove-asistencia"]')).toBeVisible();
+  await page.click('[data-act="remove-asistencia"]'); await page.waitForTimeout(400); await page.click('[data-act="pregunta-no"]'); await page.waitForTimeout(400);
+  await expect(page.locator('[data-act="remove-asistencia"]')).toBeVisible(); expect((await prim(page)).asistencias.some(a => a.personaId === ids[1])).toBe(true);
+  await page.click('[data-act="remove-asistencia"]'); await page.waitForTimeout(400); await page.click('[data-act="pregunta-si"]'); await page.waitForTimeout(400);
+  expect((await prim(page)).asistencias.some(a => a.personaId === ids[1])).toBe(false); await expect(page.locator('#overlay .sheet-title')).toContainText('Asistentes');
 });
 
 test('N3 — un día que no existe no borra la fecha, y avisa', async ({ page }) => {
@@ -228,11 +234,10 @@ test('N20 — el último pago cierra la cuenta y otro toque lo deshace; la fila 
 });
 
 test('N20b — cerrada a mano: desmarcar a otra persona no la reabre', async ({ page }) => {
-  page.on('dialog', d => d.accept());
   await abrirApp(page); const { p, ids } = await sembrar(page); await entrarDetalle(page, p); await page.waitForTimeout(500);
   await page.click(`.bal-pay[data-pid="${ids[2]}"]`); await page.waitForTimeout(500);
   await page.click('.cerrar-link'); await page.waitForTimeout(500); expect((await prim(page)).estado).toBe('abierta');
-  await page.locator('[data-act="cerrar-primada"]').first().click(); await page.waitForTimeout(500);
+  await page.locator('[data-act="cerrar-primada"]').first().click(); await page.waitForTimeout(400); await page.click('[data-act="pregunta-si"]'); await page.waitForTimeout(500);
   await expect(page.locator('.bal-lista')).toHaveCount(0); await page.click('[data-act="toggle-pagos"]'); await page.waitForTimeout(500);   // terminada: los pagos van plegados
   const c = await page.locator(`.bal-pay[data-pid="${ids[1]}"]`).boundingBox(), x = c.x + c.width / 2, y = c.y + c.height / 2, debe = async () => (await prim(page)).asistencias.filter(a => !a.pagado && a.rol !== 'principal').map(a => a.personaId).join();
   await page.mouse.click(x, y); await page.mouse.click(x, y); expect(await debe()).toBe(ids[1]);   // al volver la deuda cambia lo de arriba: el segundo toque seguido no marca nada

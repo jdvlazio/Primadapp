@@ -46,7 +46,7 @@
 <meta name="apple-mobile-web-app-title" content="Primadapp">
 <!-- build de ESTE HTML (sellado por scripts/stamp-sw.js). Verdad de tierra de qué versión corre:
      el check de versión compara version.json contra ESTO (no contra localStorage, que podía mentir). -->
-<meta name="build" content="20261227-160755-412f02a">
+<meta name="build" content="20261227-220347-f1f54ee">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -463,6 +463,7 @@
   .menu-item{display:flex;align-items:center;gap:var(--space-2);width:100%;min-height:var(--tap-row);background:transparent;border:none;cursor:pointer;color:var(--ink);font-family:inherit;font-weight:700;font-size:15px;text-align:left;padding:var(--space-3);border-radius:var(--radius-md)}
   .menu-item:active{background:var(--paper-2)}
   .menu-item.danger{color:var(--alert)}
+  .menu-item.prod-quitar{padding-left:0;padding-right:0}
   .menu-item .icon{width:18px;height:18px;margin:0}
 
   .toast{position:fixed;left:50%;bottom:calc(var(--space-5) + max(env(safe-area-inset-bottom), 20px));transform:translateX(-50%) translateY(20px);background:var(--paper-2);color:var(--ink);padding:var(--space-3) var(--space-4);border-radius:var(--radius-xl);font-size:12px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .2s, transform .2s;z-index:1200;box-shadow:0 10px 30px -12px rgba(0,0,0,.5);width:max-content;max-width:calc(100vw - 32px);text-align:center}   /* con left:50% el ancho se encogía a media pantalla: un aviso con nombre largo salía en 3 líneas */
@@ -488,6 +489,7 @@
   .login-form,.login-sent{display:flex;flex-direction:column;gap:var(--space-3)}
   .login-form .ti{font-size:16px}
   .login-mas{display:flex;justify-content:space-between}.login-mas .add-link:first-child{padding-left:0}.login-mas .add-link:last-child{padding-right:0}
+  .preg-txt{margin:0 0 var(--space-4);color:var(--ink-soft);font-size:14px;line-height:1.45}.preg .btn{width:100%}.preg .btn+.btn{margin-top:var(--space-3)}.btn.peligro{color:var(--alert)}
   .avisos-txt{margin:0 0 var(--space-5);color:var(--ink-soft);font-size:16px;line-height:1.45}
   .avisos-txt~.btn{width:100%}.avisos-txt~.btn+.btn{margin-top:var(--space-3)}
   .login-sent p{font-size:14px;line-height:1.5}
@@ -604,6 +606,7 @@
   .bal-row{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-3);font-size:14px}
   .bal-row span{color:var(--ink-soft)}
   .bal-row b{font-weight:700;color:var(--ink)}
+  .bal-gan-det .bal-row b{font-weight:500}
   .bal-row.dim span,.bal-row.dim b{color:var(--ink-soft);font-weight:400}
   /* MINI RECIBO en el cobro del Balance: nombre + total como cabecera, partidas indentadas debajo. */
   .bal-row b{font-variant-numeric:tabular-nums}
@@ -874,7 +877,7 @@
   @media (prefers-reduced-motion:reduce){.rc *{transition:none!important}.rc .up,.rc .ry span{animation:none}.rc .an i{animation-duration:1ms}}
   /* Hoja "Pagar": monto grande + a quién + llave Bre-B (copiable) + "Ya pagué". */
   .sheet-body.pagar{display:flex;flex-direction:column;gap:var(--space-3);align-items:stretch;text-align:center}
-  .pagar-amount{font-weight:700;font-size:40px;letter-spacing:-.03em;color:var(--ink);line-height:1.1;font-variant-numeric:tabular-nums}
+  .pagar-amount{font-weight:700;font-size:40px;letter-spacing:-.03em;color:var(--amber);line-height:1.1;font-variant-numeric:tabular-nums}
   .pagar-desglose{display:flex;flex-direction:column;gap:3px;margin:var(--space-2) 0;text-align:left}   /* mini recibo bajo el monto */
   .pagar-desglose .bal-row{font-size:14px}
   .pagar-desglose .bal-row b{font-weight:500;color:var(--ink-soft)}
@@ -1021,15 +1024,6 @@
   .prow:last-child{border-bottom:none}
   .prow .acc-body{display:flex;flex-direction:column;gap:var(--space-3);padding:0 var(--space-3) var(--space-3)}
   .prow-foot{margin-top:var(--space-4);display:flex;flex-wrap:wrap;gap:var(--space-3)}
-  /* Hoja "Exonerar cover": filas tappables (toggle). ON = exonerado (acento + check). */
-  .exon-list{display:flex;flex-direction:column;margin-top:var(--space-3)}
-  .exon-row{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);width:100%;min-height:var(--tap-row);background:transparent;border:none;cursor:pointer;color:var(--ink);font-family:inherit;text-align:left;padding:var(--space-2) var(--space-1)}
-  .exon-row:last-child{border-bottom:none}
-  .exon-row:active{background:var(--paper-2)}
-  .exon-id{min-width:0;font-size:16px;overflow-wrap:anywhere}   /* el nombre de una persona no se corta */
-  .exon-id b{font-weight:500}
-  .exon-row.on .exon-id b{color:var(--accent)}
-  .exon-check{flex:none;display:flex;align-items:center;color:var(--accent)}
   .prow-new{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center}
   .prow-new .ti{flex:1;min-width:120px}
 
@@ -1178,23 +1172,23 @@
 
   <!-- SDK de Supabase (UMD → window.supabase): copia fija DENTRO del repo. Por CDN, si no cargaba, el celular quedaba
        sin nube y sin avisar (27 dic 2026). -->
-  <script src="js/supabase-2.121.0.js?v=20261227-160755-412f02a"></script>
+  <script src="js/supabase-2.121.0.js?v=20261227-220347-f1f54ee"></script>
 
   <!-- Orden de carga: config → util → api → auth → store → recap → view → controller -->
   <!-- ?v=__BUILD__ lo estampa scripts/stamp-sw.js (hook pre-commit), sincronizado con CACHE_VERSION.
        En iOS WKWebView el HTML recarga fresco pero el .js puede servirse del HTTP cache si la URL no
        cambia; el ?v= fuerza una URL distinta por build → cada deploy trae el código nuevo. -->
-  <script src="js/config.js?v=20261227-160755-412f02a"></script>
-  <script src="js/util.js?v=20261227-160755-412f02a"></script>
-  <script src="js/emojis.js?v=20261227-160755-412f02a"></script>
-  <script src="js/api.js?v=20261227-160755-412f02a"></script>
-  <script src="js/auth.js?v=20261227-160755-412f02a"></script>
-  <script src="js/store.js?v=20261227-160755-412f02a"></script>
-  <script src="js/avisos.js?v=20261227-160755-412f02a"></script>
-  <script src="js/recap.js?v=20261227-160755-412f02a"></script>
-  <script src="js/reloj-puente.js?v=20261227-160755-412f02a"></script>
-  <script src="js/view.js?v=20261227-160755-412f02a"></script>
-  <script src="js/controller.js?v=20261227-160755-412f02a"></script>
+  <script src="js/config.js?v=20261227-220347-f1f54ee"></script>
+  <script src="js/util.js?v=20261227-220347-f1f54ee"></script>
+  <script src="js/emojis.js?v=20261227-220347-f1f54ee"></script>
+  <script src="js/api.js?v=20261227-220347-f1f54ee"></script>
+  <script src="js/auth.js?v=20261227-220347-f1f54ee"></script>
+  <script src="js/store.js?v=20261227-220347-f1f54ee"></script>
+  <script src="js/avisos.js?v=20261227-220347-f1f54ee"></script>
+  <script src="js/recap.js?v=20261227-220347-f1f54ee"></script>
+  <script src="js/reloj-puente.js?v=20261227-220347-f1f54ee"></script>
+  <script src="js/view.js?v=20261227-220347-f1f54ee"></script>
+  <script src="js/controller.js?v=20261227-220347-f1f54ee"></script>
 
   <!-- PWA + propagación de versión (modelo de Otrofestiv) — fuerza la versión nueva en iOS SIN
        depender solo del SW (WKWebView lo termina entre sesiones, su controllerchange es flaky).

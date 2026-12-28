@@ -337,10 +337,12 @@
     if (r.rol === 'admin') { cargarEliminadas(); cargarCorreos(); }
   }
   async function cargarCorreos() { const m = await root.Api.correos(); if (m && ui.rol === 'admin') { ui.correos = m; if (ui.editPersonaId) rerender({ remoto: true }); } }
+  /* Las preguntas ("¿Quitar a Eddie?") son una hoja de la app, no la ventana del teléfono, que salía con "Cancel" y "Ok".
+     Se dibuja encima de lo que haya: al cancelar, la hoja de abajo sigue igual. El botón dice lo que va a pasar. */
+  function preguntar(q, seguir) { ui.pregunta = Object.assign({}, q, { seguir }); rerender(); }
   // Une la cuenta con el nombre elegido. Queda para siempre: se confirma con el nombre.
   async function elegirYo(pid, b) {
     if (backendOn()) {
-      if (!b.closest('.yo-card') && root.confirm && !root.confirm(`¿Sos ${nomDe(pid, 'esta persona')}? Queda con tu correo.`)) return;
       const uid = ultimoUid; b.disabled = true; turnoPerfil++;
       try { const q = await root.Api.soyPersona(pid); if (uid !== ultimoUid) return; turnoPerfil++; guardarYo(q, uid); }
       catch (e) {
@@ -402,7 +404,7 @@
   let preguntaEnEspera = false;   // entró desde una hoja que sigue abierta: se pregunta al cerrarla
   function siguientePregunta(trasEntrar) {
     preguntaEnEspera = !!(trasEntrar && ui.overlay);
-    if (!yaCargo || ui.overlay || ui.wizard || ui.recap || cuentaDelLink || llaveDelLink || recapDelLink || primadaDelLink) return;
+    if (!yaCargo || ui.pregunta || ui.overlay || ui.wizard || ui.recap || cuentaDelLink || llaveDelLink || recapDelLink || primadaDelLink) return;
     if (trasEntrar && sesionActiva && !ui.yo && !ui.yoEspera && !ui.yoPropuesto && Store.select.state().personas.length) { ui.overlay = 'yo'; rerender(); return; }
     ofrecerAvisos(ui.yo);
   }
@@ -456,7 +458,7 @@
     const an = recapDelLink; if (!an) return true;
     const listo = Store.select.recapListo(an);
     if (!listo && !seguro) return false;
-    if (listo && (ui.overlay || ui.view === 'detalle')) return false;
+    if (listo && (ui.pregunta || ui.overlay || ui.view === 'detalle')) return false;
     recapDelLink = null;
     try { history.replaceState(history.state, '', location.pathname); } catch (_) {}
     if (listo) pedirRecap(an); else View.toast('Ese resumen todavía no está listo');
@@ -472,7 +474,7 @@
     const base = ui.view === 'primadas' ? 1 : ui.view === 'detalle' && Store.select.activePrimada() ? (ui.desdePrimadas ? 2 : 1) : 0;
     if (ui.recap) return base + 1;                     // "atrás" lo cierra
     if (ui.wizard) return base + (ui.wizard.paso === 'rev' ? 2 : ui.wizard.paso);   // el asistente: un paso por nivel
-    return base + (ui.overlay ? 1 : 0) + (ui.overlay === 'config-primada' && ui.configSub ? (ui.configSub === 'persona' ? 2 : 1) : 0) + (ui.cuentaDesde && (ui.overlay === 'cuenta' || (ui.overlay === 'login' && ui.overlayPrevio === 'cuenta')) ? 1 : 0) + (tras() ? 1 : 0) + (ui.overlay === 'yo' && ui.yoDesde ? 1 : 0) + (tieneAtras() ? 2 : 0) + (ui.overlay === 'ajustes' ? (ui.perfilSec ? 1 : 0) + (ui.editPersonaId ? 1 : 0) : 0);
+    return base + (ui.pregunta ? 1 : 0) + (ui.overlay ? 1 : 0) + (ui.overlay === 'config-primada' && ui.configSub ? (ui.configSub === 'persona' ? 2 : 1) : 0) + (ui.cuentaDesde && (ui.overlay === 'cuenta' || (ui.overlay === 'login' && ui.overlayPrevio === 'cuenta')) ? 1 : 0) + (tras() ? 1 : 0) + (ui.overlay === 'yo' && ui.yoDesde ? 1 : 0) + (tieneAtras() ? 2 : 0) + (ui.overlay === 'ajustes' ? (ui.perfilSec ? 1 : 0) + (ui.editPersonaId ? 1 : 0) : 0);
   }
   // La hoja que quedó debajo: cerrar el login o la llave abiertos desde "Por cobrar" (o desde una cuenta) vuelve ahí.
   const tras = () => (ui.overlay === 'login' || (ui.overlay === 'llave' && ui.llaveId)) && ['cobrar', 'cuenta', 'ultimo'].includes(ui.overlayPrevio) ? ui.overlayPrevio : null;
@@ -506,6 +508,7 @@
     nivelNav = (ev && ev.state && Number(ev.state.lp)) || 0;
     while (nivelUi() > nivelNav) {
       if (ui.recap) { ui.recap = null; root.Recap.cerrar(); }
+      else if (ui.pregunta) ui.pregunta = null;   // "atrás" = Cancelar
       else if (ui.wizard) { if (ui.wizard.paso === 1) ui.wizard = null; else wzAtras(); }
       else if (ui.overlay === 'config-primada' && ui.configSub) ui.configSub = ui.configSub === 'persona' ? 'asistentes' : null;
       else if (ui.overlay === 'ajustes' && ui.editPersonaId) ui.editPersonaId = null;
@@ -676,25 +679,19 @@
       // (primadas/consumos) se CONSERVA. RPC delete_own_account. Tras el éxito, signOut → el onChange
       // del gate recarga en modo LECTURA. Distinto de "Cerrar primada" (saldar) y de "Cerrar cuenta".
       case 'borrar-mi-cuenta': {
-        if (root.confirm && !root.confirm('¿Borrar tu cuenta? Se elimina tu acceso; las cuentas de las primadas se conservan. No se puede deshacer.')) return;
-        b.disabled = true;
-        Promise.resolve(root.Api && root.Api.deleteOwnAccount && root.Api.deleteOwnAccount())
+        preguntar({ t: '¿Borrar tu cuenta?', txt: 'Se elimina tu acceso. Las cuentas de las primadas se conservan. No se puede deshacer.', si: 'Borrar mi cuenta', peligro: true }, () => Promise.resolve(root.Api && root.Api.deleteOwnAccount && root.Api.deleteOwnAccount())
           .then(() => { guardarYo(null); View.toast('Cuenta borrada'); if (Auth && Auth.signOut) Auth.signOut(); })
-          .catch((err) => { b.disabled = false; View.toast(err && err.message ? err.message : 'No se pudo borrar la cuenta'); });
+          .catch((err) => View.toast(err && err.message ? err.message : 'No se pudo borrar la cuenta', 'err')));
         return;
       }
 
       case 'cerrar-sesion':
-        if (root.confirm && !root.confirm('¿Cerrar sesión?')) return;
-        b.disabled = true;
-        Auth.signOut().then(ok => { if (!ok) { b.disabled = false; View.toast('No se pudo cerrar. Revisá la señal y probá de nuevo.', 'err'); return; }
-          guardarYo(null); ui.overlay = null; View.toast('Sesión cerrada'); rerender(); });
+        preguntar({ t: '¿Cerrar sesión?', txt: 'Para volver a apuntar, entrás de nuevo con tu correo.', si: 'Cerrar sesión' }, () => Auth.signOut().then(ok => { if (!ok) { View.toast('No se pudo cerrar. Revisá la señal y probá de nuevo.', 'err'); return; }
+          guardarYo(null); ui.overlay = null; View.toast('Sesión cerrada'); rerender(); }));
         return;
       case 'soltar-persona':
-        if (root.confirm && !root.confirm(`¿Ese correo no es de ${nomDe(pid, 'esta persona')}? La app le vuelve a preguntar quién es.`)) return;
-        b.disabled = true;
-        root.Api.soltarPersona(pid).then(() => { if (ui.correos) delete ui.correos[pid]; if (ui.yo === pid) guardarYo(null); View.toast(nomDe(pid, 'Esta persona') + ' ya no está con ese correo', 'ok'); rerender(); cargarPerfil(); })
-          .catch(() => { b.disabled = false; View.toast('No se pudo. Probá de nuevo en un momento.', 'err'); });
+        preguntar({ t: `¿Ese correo no es de ${nomDe(pid, 'esta persona')}?`, txt: 'La app le vuelve a preguntar quién es.', si: 'No es suyo' }, () => root.Api.soltarPersona(pid).then(() => { if (ui.correos) delete ui.correos[pid]; if (ui.yo === pid) guardarYo(null); View.toast(nomDe(pid, 'Esta persona') + ' ya no está con ese correo', 'ok'); rerender(); cargarPerfil(); })
+          .catch(() => View.toast('No se pudo. Probá de nuevo en un momento.', 'err')));
         return;
 
       // ----- navegación list→detalle (IA Tricount) -----
@@ -904,22 +901,19 @@
         // debe saber con qué está cerrando. Sin deuda, la pregunta corta de siempre.
         const pC = (Store.select.state().primadas || []).find(x => x.id === id);
         const pend = pC ? Store.select.informePrincipal(pC).saldoPendiente : 0;
-        const msg = pend > 0
-          ? '¿Cerrar la cuenta? Quedan ' + Util.peso(pend) + ' por cobrar — los pagos se siguen registrando.'
-          : '¿Cerrar la cuenta?';
-        if (!root.confirm || root.confirm(msg)) {
+        preguntar({ t: '¿Cerrar la cuenta?', txt: pend > 0 ? 'Quedan ' + Util.peso(pend) + ' por cobrar. Los pagos se siguen marcando.' : 'Ya no se puede apuntar nada más.', si: 'Cerrar la cuenta' }, () => {
           ui.autoCerrada = null; A.cerrarPrimada(id); resetBalancePanel(); ui.overlay = null; View.toast('Cuenta cerrada'); rerender();
-        }
+        });
         return;
       }
       case 'reabrir-primada':  ui.autoCerrada = null; A.reabrirPrimada(id); resetBalancePanel(); ui.overlay = null; View.toast('Cuenta reabierta'); rerender(); return;
       case 'borrar-primada':
         const pB = (Store.select.state().primadas || []).find(x => x.id === id);
         const nB = pB ? String(pB.nombre || '').replace(/^primada\s+/i, '').trim() : '';
-        if (!root.confirm || root.confirm((nB ? '¿Eliminar «' + nB + '»?' : '¿Eliminar esta primada?') + (backendOn() ? ' Se puede recuperar durante 30 días, al final de Primadas.' : ' Se pierden sus consumos y pagos. No se puede deshacer.'))) {
-          A.borrarPrimada(id); subir(); if (!Store.select.state().primadas.length) ui.view = 'home'; ui.overlay = null; ui.configSub = null; View.toast('Primada eliminada'); rerender(); cargarEliminadas(); return;
-        }
-        break;
+        preguntar({ t: nB ? '¿Eliminar «' + nB + '»?' : '¿Eliminar esta primada?', txt: backendOn() ? 'Se puede recuperar durante 30 días, al final de Primadas.' : 'Se pierden sus consumos y pagos. No se puede deshacer.', si: 'Eliminar la primada', peligro: true }, () => {
+          A.borrarPrimada(id); subir(); if (!Store.select.state().primadas.length) ui.view = 'home'; ui.overlay = null; ui.configSub = null; View.toast('Primada eliminada'); rerender(); cargarEliminadas();
+        });
+        return;
       case 'recuperar-primada': {
         b.disabled = true;
         const x = (ui.eliminadas || []).find(y => String(y.id) === id);
@@ -971,10 +965,14 @@
       case 'hacer-principal':
         { // Reemplazar a un anfitrión mueve la llave y el reembolso: se confirma con los dos nombres.
           const ph = Store.select.activePrimada(), antes = ph && ph.organizadorPrincipalId;
-          if (antes && root.confirm && !root.confirm('¿Cambiar el anfitrión de ' + nomDe(antes, 'esta persona') + ' a ' + nomDe(pid, 'esta persona') + '? ' + nomDe(pid, 'Esta persona') + ' va a recibir los pagos y el reembolso de lo que puso ' + nomDe(antes, 'quien estaba') + '. ' + nomDe(antes, 'Quien estaba') + ' sigue organizando, sin pagar cover.')) return;
+          const cambiar = () => {
+            ui.configSub = null;   // antes de mutar: el commit ya re-renderiza
+            tryAction(() => { A.setRol(prm, pid, 'principal'); View.toast(nomDe(pid, 'Esa persona') + ' recibe los pagos', 'ok'); }); rerender();
+          };
+          if (!antes) { cambiar(); return; }
+          preguntar({ t: '¿Cambiar el anfitrión de ' + nomDe(antes, 'esta persona') + ' a ' + nomDe(pid, 'esta persona') + '?', txt: nomDe(pid, 'Esta persona') + ' va a recibir los pagos y el reembolso de lo que puso ' + nomDe(antes, 'quien estaba') + '. ' + nomDe(antes, 'Quien estaba') + ' sigue organizando, sin pagar cover.', si: 'Cambiar a ' + nomDe(pid, 'esta persona') }, cambiar);
+          return;
         }
-        ui.configSub = null;   // antes de mutar: el commit ya re-renderiza
-        tryAction(() => { A.setRol(prm, pid, 'principal'); View.toast(nomDe(pid, 'Esa persona') + ' recibe los pagos', 'ok'); }); break;
       // Deshace un anfitrión puesto por error (o un co-organizador): vuelve a ser un asistente y paga su cover.
       case 'ya-no-organiza': {
         A.setRol(prm, pid, 'asistente');
@@ -990,8 +988,9 @@
         const apQ = Store.select.activePrimada();
         const tieneCons = !!(apQ && (apQ.consumos || []).some(x => x.personaId === pid));
         const aQ = apQ && apQ.asistencias.find(x => x.personaId === pid), pagoQ = aQ && aQ.pagado && aQ.rol !== 'principal' ? Store.select.totalAsistencia(apQ, aQ) : 0;
-        if (!root.confirm || root.confirm('¿Quitar a ' + nomDe(pid, 'esta persona') + ' de esta primada?' + (pagoQ ? ' Ya pagó ' + Util.peso(pagoQ) + ': ese pago también se borra.' : '') + (tieneCons ? ' Se borran sus consumos.' : ''))) { ui.configSub = 'asistentes'; A.removeAsistencia(prm, pid); if (ui.activaPid === pid) ui.activaPid = null; }
-        break;
+        preguntar({ t: '¿Quitar a ' + nomDe(pid, 'esta persona') + '?', txt: 'Sale de esta primada' + (tieneCons ? ' y se borran sus consumos' : '') + '.' + (pagoQ ? ' Ya pagó ' + Util.peso(pagoQ) + ': ese pago también se borra.' : ''), si: 'Quitar a ' + nomDe(pid, 'esta persona'), peligro: true },
+          () => { ui.configSub = 'asistentes'; A.removeAsistencia(prm, pid); if (ui.activaPid === pid) ui.activaPid = null; rerender(); });
+        return;
       // MODELO 3 — Lista viva: el chip (consumido o disponible) usa item-plus/minus directo (changeItem).
       // El disponible 0→1 también es item-plus (ya no hay "add-item" ni picker aparte).
       // El destello va DESPUÉS de la acción: changeItem commitea y el commit ya re-renderizó, así que los
@@ -1078,8 +1077,10 @@
       case 'remove-producto': {
         const p = Store.select.activePrimada(), pr = p && p.productos.find(x => x.id === id); if (!pr) return;
         const n = p.consumos.filter(c => c.productoId === id).reduce((s, c) => s + c.cantidad, 0);
-        if (n && root.confirm && !root.confirm(`¿Quitar ${pr.nombre}? Se ${n === 1 ? 'borra 1 consumo ya apuntado' : 'borran ' + n + ' consumos ya apuntados'}: ${Util.peso(n * pr.precioVenta)} menos en la cuenta.`)) return;
-        A.removeProducto(prm, id); break;
+        const quitar = () => { A.removeProducto(prm, id); rerender(); };
+        if (!n) { quitar(); return; }
+        preguntar({ t: `¿Quitar ${pr.nombre}?`, txt: `Se ${n === 1 ? 'borra 1 consumo ya apuntado' : 'borran ' + n + ' consumos ya apuntados'}: ${Util.peso(n * pr.precioVenta)} menos en la cuenta.`, si: 'Quitar ' + pr.nombre, peligro: true }, quitar);
+        return;
       }
       case 'add-producto': {
         // Sugerido (no puesto a mano) → lo decide el Store al guardar, con lo que haya en ESE momento: nunca choca.
@@ -1186,7 +1187,9 @@
       case 'open-rifa': ui.overlay = 'rifa'; ui.rifaMes = null; ui.rifaReglas = false; rerender(); return;
       case 'open-ganancias': ui.overlay = 'ganancias'; rerender(); return;
       case 'open-yo':       if (backendOn() && !sesionActiva) { pedirLogin(b, act); return; } ui.yoDesde = ui.overlay === 'ajustes'; ui.overlay = 'yo'; rerender(); return;
-      case 'set-yo':        { const an = ui.recapTras; if (an) { ui.overlay = null; abrirRecap(an, pid); } else elegirYo(pid, b); return; }   // el recap se mira sin cuenta: ahí no se une nada
+      case 'set-yo':        { const an = ui.recapTras; if (an) { ui.overlay = null; abrirRecap(an, pid); }
+        else if (backendOn() && !b.closest('.yo-card')) preguntar({ t: `¿Sos ${nomDe(pid, 'esta persona')}?`, txt: 'Tu correo queda con ese nombre.', si: 'Sí, soy ' + nomDe(pid, 'esta persona') }, () => elegirYo(pid, b));
+        else elegirYo(pid, b); return; }   // el recap se mira sin cuenta: ahí no se une nada
       case 'yo-saltar':     ui.cobrarFijo = null; guardarYo('-', sesionActiva ? ultimoUid : null); ui.overlay = null; rerender(); return;
       case 'open-cobrar':   ui.overlay = 'cobrar'; rerender(); return;
       case 'open-cuenta':   ui.cuentaDesde = ui.overlay === 'cobrar' ? 'cobrar' : null; ui.overlay = 'cuenta'; ui.cuentaPid = pid; ui.cuentaLink = null; ui.cuentaAbierta = null; rerender(); return;
@@ -1245,6 +1248,8 @@
       case 'perfil-sec':     ui.perfilSec = b.dataset.sec || null; ui.editPersonaId = null; ui.nuevaPersona = false; rerender(); return;
       // Acordeón de Ajustes (Ahorradores/Invitados/Cover/Legal/Versión): (v) despliega/colapsa.
       case 'toggle-ajustes-sec': { const k = b.dataset.sec; if (ui.ajustesSec.has(k)) ui.ajustesSec.delete(k); else ui.ajustesSec.add(k); rerender(); return; }
+      case 'pregunta-no': ui.pregunta = null; rerender(); return;
+      case 'pregunta-si': { const q = ui.pregunta; ui.pregunta = null; if (q) q.seguir(); rerender(); return; }
       case 'close-overlay':  cerrarHoja(); if (preguntaEnEspera && !ui.overlay) siguientePregunta(true); rerender(); return;
       // Personas (lista compacta → editar ENFOCADO): tap fila = drill-in al detalle; back = volver a la lista.
       case 'editar-persona':       ui.editPersonaId = pid; ui.nuevaPersona = false; rerender(); return;
@@ -1468,7 +1473,7 @@
     if (recapDelLink && !abrirRecapDelLink(false)) {
       Store.refrescar().then(ok => { if (!ok) View.toast('No pudimos abrir el resumen: revisá la señal', 'err'); abrirRecapDelLink(ok); });
     }
-    if (rifaDelAviso) { if (!ui.overlay) { ui.overlay = 'rifa'; ui.rifaMes = rifaDelAviso; } rifaDelAviso = null; }
+    if (rifaDelAviso) { if (!ui.overlay && !ui.pregunta) { ui.overlay = 'rifa'; ui.rifaMes = rifaDelAviso; } rifaDelAviso = null; }
     rerender();
     if (ui.view === 'home' && !Store.select.enVivo()) siguientePregunta();   // quien ya eligió su nombre: la próxima vez que abre (nunca en plena fiesta)
     if (root.Api && root.Api.mode() === 'supabase') siFalloLeer(root.Api.leyoNube());
@@ -1513,7 +1518,7 @@
     const id = primadaDelLink; if (!id) return true;
     const esta = Store.select.state().primadas.some(p => p.id === id);
     if (!esta && !seguro) return false;
-    if (esta && (ui.overlay || ui.view === 'detalle')) return false;   // está en otra cosa: no se la quitamos de las manos
+    if (esta && (ui.pregunta || ui.overlay || ui.view === 'detalle')) return false;   // está en otra cosa: no se la quitamos de las manos
     primadaDelLink = null;
     try { history.replaceState(history.state, '', location.pathname); } catch (_) {}
     if (esta) entrarDetalle(id); else View.toast('Esa primada ya no está');
@@ -1575,6 +1580,7 @@
         sesionActiva = !!session; if (!sesionActiva && yaCargo) Store.olvidarLugares();
         ui._apuntadoresCargados = false; ui.apuntadores = {}; ui.miUid = uid;   // otra cuenta: "Vos" es otra persona
         const perfilListo = cargarPerfil(); cargarMiEmail();
+        if (!sesionActiva) ui.pregunta = null;
         if (!sesionActiva && ui.overlay === 'ajustes') { ui.overlay = null; ui.perfilSec = null; ui.editPersonaId = null; }
         if (ui.overlay === 'login' && sesionActiva) ui.overlay = ui.overlayPrevio === 'cuenta' || ui.overlayPrevio === 'config-primada' || ui.overlayPrevio === 'cobrar' || ui.overlayPrevio === 'ultimo' || (ui.overlayPrevio === 'llave' && ui.llaveId) || (ui.overlayPrevio === 'ronda' && ui.ronda) ? ui.overlayPrevio : null;   // cerrar la hoja al iniciar sesión
         appIniciada = false;

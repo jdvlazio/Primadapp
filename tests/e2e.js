@@ -43,7 +43,7 @@ function ready() {
 
 ready().then(async () => {
   window.localStorage.clear();   // arrancar de cero (defaultState)
-  // jsdom no implementa window.confirm; las acciones destructivas (cerrar/borrar) lo usan.
+  // La app pregunta con una hoja propia; `click` la responde con lo que diga este stub.
   // Stub que confirma siempre (simula que el usuario acepta el diálogo).
   window.confirm = () => true;
   // Orden real de carga (incluye el adaptador): config → util → api → store → view → controller.
@@ -71,6 +71,9 @@ function click(elOrSel) {
   const el = typeof elOrSel === 'string' ? q(elOrSel) : elOrSel;
   if (!el) throw new Error('click: no existe ' + elOrSel);
   el.dispatchEvent(new window.Event('click', { bubbles: true }));
+  // Las preguntas son una hoja de la app: `window.confirm` del test dice qué responder y recibe el texto.
+  const si = q('[data-act="pregunta-si"]');
+  if (si && el.isConnected === false) { const o = q('#overlay'); (window.confirm(o.querySelector('.sheet-title').textContent + ' ' + o.querySelector('.preg-txt').textContent) ? si : q('[data-act="pregunta-no"]')).dispatchEvent(new window.Event('click', { bubbles: true })); }
 }
 function setVal(elOrSel, value) {
   const el = typeof elOrSel === 'string' ? q(elOrSel) : elOrSel;
@@ -395,7 +398,7 @@ check('Con DEUDA: "Cerrar la cuenta" SÍ está, al pie del Balance',
   window.confirm = origConfirm;
   check('Cerrar con deuda: la confirmación dice cuánto queda por cobrar',
     !!visto && visto.includes(window.Util.peso(pendAhora)) && /por cobrar/.test(visto)
-    && /se siguen registrando/.test(visto));
+    && /se siguen marcando/.test(visto));
   eq('Cerrar con deuda: al cancelar, la primada sigue abierta', prm().estado, 'abierta');
 }
 check('Sobrante = 0 → NO se muestra (podado)', !/Sobrante/.test(q('#screen').innerHTML));
@@ -448,7 +451,7 @@ check('Ganancia y reparto: resumen "1 ahorrador · $X c/u" y Ana marcada Anfitri
   && q('.bal-rep-list').textContent.split(',')[0] === ana.nombre && q('.bal-rep-list').children.length === 1);
 check('Composición: Cover · Margen · Reembolso a Ana $5.000 atenuado (.bal-row.dim)',
   /<span>Cover<\/span>/.test(cuerpo) && /<span>Margen<\/span>/.test(cuerpo)
-  && /class="bal-row dim"><span>Reembolso a Ana <span class="bal-rep-anf">Anfitrión<\/span><\/span><b>\$5\.000/.test(cuerpo));
+  && /class="bal-row"><span>Reembolso a Ana<\/span><b>\$5\.000/.test(cuerpo));
 // "Ganancia" NO se repite como línea (solo el héroe); sin la plomería del auto-abono ni el reparto repetido.
 check('Resumen sin "Ganancia" repetida, sin "Recaudo teórico/de terceros/del principal"',
   !/<span>Ganancia<\/span>/.test(cuerpo) && !/Recaudo teórico/.test(cuerpo)
@@ -715,7 +718,7 @@ click(chkBeto());
 eq('Otro toque lo deshace: Beto vuelve a deber', betoAsis().pagado, false);
 activar(beto.id);                                          // la UI de pago vive en el reveal de la persona activa
 click(`[data-act="open-pagar"][data-pid="${beto.id}"]`);   // abre la hoja "Pagar"
-check('Hoja Pagar abierta (aún cerrada la primada)', !q('#overlay').hidden && /sheet-title">Pagar a/.test(q('#overlay').innerHTML));
+check('Hoja Pagar abierta (aún cerrada la primada): la abre otro, dice de quién es', !q('#overlay').hidden && /sheet-title">Cuenta de Beto/.test(q('#overlay').innerHTML));
 // La hoja Pagar dice QUÉ está pagando (desglose bajo el monto): es el momento en que más importa saberlo.
 // Beto está exonerado → SIN "Cover"; sus 2 cervezas = $7.000 = el total.
 // La hoja Pagar trae el MINI RECIBO bajo el monto: filas con nombre de producto, ×N y subtotal. Beto está
@@ -1519,6 +1522,7 @@ section('Apuntar una ronda: un producto para varios');
   A.setPagado(id, be, true); click('[data-act="open-ronda"]');
   click(`[data-act="ronda-prod"][data-prod="${pr}"]`); click(`[data-act="ronda-quien"][data-pid="${be}"]`); click('[data-act="apuntar-ronda"]');
   check('Ronda a quien ya pagó: el aviso lo nombra', /Ya había pagado: Beto/.test(q('#toast').textContent));
+  check('Ninguna pregunta usa la ventana del teléfono', !/\bconfirm\(/.test(['controller', 'view', 'store', 'avisos', 'recap'].map(f => fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8')).join('').replace(/`confirm\(\)`/g, '')));
   // Cambiar de anfitrión confirma con los dos nombres; cancelar no toca nada.
   { const orig = window.confirm; let txt = ''; window.confirm = m => { txt = m; return false; };
     abrirConfig('anfitrion'); click(`[data-act="hacer-principal"][data-pid="${ca}"]`); window.confirm = orig;

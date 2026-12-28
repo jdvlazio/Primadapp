@@ -308,7 +308,7 @@ El input **sí** lleva borde: es la affordance del control, no una caja decorati
 |---|---|---|
 | **Primario** (sólido teal, único/pantalla) | `.btn` | `background:var(--accent); color:var(--accent-ink); min-height:var(--tap-btn); border:none; border-radius:var(--radius-md); font-weight:700; width:100%`. Hover → `--red-deep` |
 | **Secundario** (texto o borde sutil) | `.btn.ghost` · `.mini` · `.add-link` · `.icon-btn` | `.btn.ghost`: `background:var(--paper-2); border:2px solid var(--line); color:var(--ink)`. `.mini`: chico, `border:2px solid var(--line)`. `.add-link`/`.icon-btn`: texto/ícono sin caja |
-| **Destructivo** (rojo, escondido + confirmación) | `.mini.danger` · `.xmini` | `color:var(--alert)`; ícono `trash-2`. **Siempre** tras confirmación (`¿Borrar la primada?`). No es nunca el botón primario de la pantalla |
+| **Destructivo** (rojo, escondido + confirmación) | `.mini.danger` · `.xmini` | `color:var(--alert)`; ícono `trash-2`. **Siempre** tras confirmación, en la hoja de la app (`preguntaSheet`: pregunta 22·700, una línea 14 suave, botón con la acción en `.btn.ghost.peligro` y "Cancelar"); nunca `confirm()`. No es nunca el botón primario de la pantalla |
 
 ### 2.5 · Overlay / sheet (✅ CANÓNICO)
 
@@ -419,7 +419,7 @@ sumar varios. **Agregar es UN solo gesto** — la cortesía NO se decide aquí.
 | pie | enlace **"¿Falta alguien? Agregar en Personas"** (`.link-inline`) → overlay Personas. **"Nueva persona" NO vive aquí** |
 
 > **Cortesía (exonerar cover) = "+ Exonerar cover"** (pie de Configurar › Asistentes, junto a "+ Agregar"):
-> abre `exonerarSheet` con los asistentes que **pagan** cover; tap = exonerar/cobrar (toggle, check teal).
+> abre `exonerarSheet` con los asistentes que **pagan** cover, en los botones de nombres (`.wz-gente`); marcado = no paga.
 > En la lista de Configurar, **solo el exonerado** lleva un tag tenue `sin cover` (muestra la excepción, no la regla).
 > Ya NO se decide al agregar (era confuso) ni hay toggle por fila.
 

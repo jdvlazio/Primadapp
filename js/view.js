@@ -460,25 +460,20 @@
     return `<div class="prow-foot"><button class="add-link al-ras" data-act="open-add-asis">${icon('plus-circle')}Agregar asistente</button>${exonerar}</div>`;
   }
 
-  // Hoja "Exonerar cover" (cortesía): lista de asistentes que PAGAN cover; tap = exonerar/cobrar (toggle).
-  // Reemplaza al toggle por-fila (que metía "Sin cover" en cada asistente). El exonerado lleva check teal.
+  // Hoja "Exonerar cover" (cortesía): los que PAGAN cover, en los mismos botones de nombres del Anfitrión; tap = exonerar/cobrar.
   function exonerarSheet(state, ui) {
     const p = S().activePrimada();
     const head = `<div class="sheet-head"><div class="sheet-title">Exonerar cover</div>
       <button class="gear" data-act="close-overlay" aria-label="Cerrar">${icon('x')}</button></div>`;
-    if (!p) return `<div class="sheet full">${head}<div class="empty-soft">Sin primada</div></div>`;
+    if (!p) return `<div class="sheet">${head}<div class="empty-soft">Sin primada</div></div>`;
     const cands = (p.asistencias || []).filter(a => a.rol === 'asistente'
-      && S().coverDe(p, { estadoEnEseMomento: a.estadoEnEseMomento, rol: 'asistente', coverExonerado: false }) > 0);
+      && S().coverDe(p, { estadoEnEseMomento: a.estadoEnEseMomento, rol: 'asistente', coverExonerado: false }) > 0).sort(porNombre);
     const filas = cands.length
-      ? cands.map(a => `<button class="exon-row ${a.coverExonerado ? 'on' : ''}" data-act="toggle-exonerado" data-pid="${e(a.personaId)}" aria-pressed="${a.coverExonerado ? 'true' : 'false'}">
-          <span class="exon-id"><b>${e(nombrePersona(a.personaId))}</b> ${rolTag(a.estadoEnEseMomento)}</span>
-          <span class="exon-check">${a.coverExonerado ? icon('check') : ''}</span>
-        </button>`).join('')
+      ? `<div class="cfg-hint">Los marcados no pagan cover.</div><div class="wz-chips wz-gente">${cands.map(a => `<button class="chip${a.coverExonerado ? ' on' : ''}" data-act="toggle-exonerado" data-pid="${e(a.personaId)}" aria-pressed="${a.coverExonerado ? 'true' : 'false'}">${e(nombrePersona(a.personaId))}</button>`).join('')}</div>`
       : '<div class="empty-soft">Nadie paga cover en esta primada.</div>';
-    return `<div class="sheet full">${head}
+    return `<div class="sheet">${head}
       <div class="sheet-body">
-        <div class="muted small">Tocá a quien no paga cover. Con otro toque, vuelve a pagar.</div>
-        <div class="exon-list">${filas}</div>
+        ${filas}
       </div></div>`;
   }
 
@@ -631,13 +626,14 @@
          </div>`
       : sinLlaveHTML(p, ui);
     const desg = desgloseHTML(p, a, 'bal-row', 'pagar-desglose');   // qué está pagando: debajo de lo que hay que hacer, como en "Tu cuenta"
+    const mia = yoId(ui) === a.personaId;   // si la abre otro, la cuenta dice de quién es y nadie habla por quien debe
     const cuerpo = `
       <div class="monto-fila"><div class="pagar-amount">${$peso(total)}</div>${copiarMonto(total)}</div>
-      ${llave ? '<div class="pagar-to">Por Bre-B</div>' : ''}
+      ${llave ? `<div class="pagar-to">${mia ? 'Por Bre-B' : `Se le paga a <b>${e(nombrePrin)}</b> por Bre-B`}</div>` : ''}
       ${llaveBlock}
-      <button class="btn${llave ? '' : ' ghost'}" data-act="marcar-pagado" data-pid="${e(a.personaId)}">${icon('check')}Ya pagué</button>
+      <button class="btn${llave && mia ? '' : ' ghost'}" data-act="marcar-pagado" data-pid="${e(a.personaId)}">${icon('check')}${mia ? 'Ya pagué' : 'Ya pagó'}</button>
       ${desg}`;
-    return `<div class="sheet">${head('Pagar a ' + e(nombrePrin))}<div class="sheet-body pagar">${cuerpo}</div></div>`;
+    return `<div class="sheet">${head(mia ? 'Pagar a ' + e(nombrePrin) : 'Cuenta de ' + e(nombrePersona(a.personaId)))}<div class="sheet-body pagar">${cuerpo}</div></div>`;
   }
 
   // "+ Agregar" en operación = acción simple: abre una HOJA con el directorio (addAsisSheet).
@@ -1012,7 +1008,7 @@
           <label class="fld"><span>Venta</span>
             <input class="ti" type="text" data-plata autocomplete="off" inputmode="numeric" value="${$peso(prod.precioVenta)}" data-ch="venta-producto" data-id="${e(prod.id)}" ${ro}></label>
         </div>
-        <button class="mini danger" data-act="remove-producto" data-id="${e(prod.id)}" ${ro}>${icon('trash-2', 'sm')}Quitar</button>
+        <button class="menu-item danger prod-quitar" data-act="remove-producto" data-id="${e(prod.id)}" ${ro}>${icon('trash-2')}Quitar de esta primada</button>
       </div>
     </div>`;
   }
@@ -1359,6 +1355,14 @@
     return que ? 'Lo tuyo: ' + que : S().totalAsistencia(p, a) > 0 ? 'Solo cover' : 'Nada apuntado';
   }
   // Una sola vez y antes del permiso del teléfono, que solo se puede pedir una vez: dice cuántos avisos son y cuáles.
+  // Antes de algo que no se deshace: el botón dice lo que va a pasar (lo arma `preguntar` en el controller).
+  function preguntaSheet(ui) {
+    const q = ui.pregunta;
+    return `<div class="sheet"><div class="sheet-head"><div class="sheet-title">${e(q.t)}</div></div>
+      <div class="sheet-body preg"><p class="preg-txt">${e(q.txt)}</p>
+        <button class="btn${q.peligro ? ' ghost peligro' : ''}" data-act="pregunta-si">${e(q.si)}</button>
+        <button class="btn ghost" data-act="pregunta-no">Cancelar</button></div></div>`;
+  }
   function avisosSheet(state, ui) {
     const yo = yoId(ui) && S().persona(yoId(ui)), rifa = yo && yo.estado === 'ahorrador';
     return `<div class="sheet"><div class="sheet-head"><div class="sheet-title">¿Te avisamos de las primadas?</div></div>
@@ -1622,7 +1626,7 @@
           <div class="bal-group">
             <div class="bal-row"><span>Cover</span><b>${$peso(sel.coverCobrado(p))}</b></div>
             <div class="bal-row"><span>Margen</span><b>${$peso(sel.margenTotal(p))}</b></div>
-            ${!inf.incompleta ? `<div class="bal-row dim"><span>Reembolso a ${e(nombrePersona(prinId))} <span class="bal-rep-anf">Anfitrión</span></span><b>${$peso(sel.costoNetoTotal(p))}</b></div>` : ''}
+            ${!inf.incompleta ? `<div class="bal-row"><span>Reembolso a ${e(nombrePersona(prinId))}</span><b>${$peso(sel.costoNetoTotal(p))}</b></div>` : ''}
             ${sob > 0 ? `<div class="bal-row"><span>Sobrante al fondo</span><b>${$peso(sob)}</b></div>` : ''}
           </div>
           ${nombres ? `<div class="bal-label">Reciben</div><div class="bal-rep-list">${nombres}</div>` : ''}
@@ -1881,6 +1885,7 @@
      ============================================================ */
   const LISTA_PER = 'ajustes:personas:'; let scrollPer = 0;
   let lastOverlayKey = null;   // overlay del último render (para preservar el scroll del .sheet entre re-renders)
+  let bajoPregunta = { k: null, y: 0 };   // la hoja que quedó debajo de una pregunta: vuelve donde estaba
   // ¿Alguien está llenando la hoja abierta? (campo con foco, o algo escrito sin guardar)
   function hojaEnUso() {
     const f = document.activeElement;
@@ -1978,9 +1983,10 @@
     // El re-render reescribe els.overlay.innerHTML → recrea el .sheet (el scroll vive ahí, overflow:auto) y
     // saltaría al TOPE en cada toggle interno (p.ej. desplegar una persona). PRESERVAMOS el scrollTop del
     // .sheet cuando seguimos en el MISMO overlay (mismo overlayKey); al cambiar de overlay/tab, arranca arriba.
-    const overlayKey = ui.wizard ? 'wizard:' + ui.wizard.paso : (ui.overlay ? ui.overlay + (ui.overlay === 'config-primada' ? ':' + (ui.configSub || '') : ui.overlay === 'ajustes' ? ':' + (ui.perfilSec || '') + ':' + (ui.editPersonaId || '') : '') : null);
+    const overlayKey = ui.pregunta ? 'pregunta' : ui.wizard ? 'wizard:' + ui.wizard.paso : (ui.overlay ? ui.overlay + (ui.overlay === 'config-primada' ? ':' + (ui.configSub || '') : ui.overlay === 'ajustes' ? ':' + (ui.perfilSec || '') + ':' + (ui.editPersonaId || '') : '') : null);
     const prevSheet = rueda(), hojaAntes = els.overlay.querySelector('.sheet');
-    const keepScroll = (prevSheet && overlayKey && overlayKey === lastOverlayKey) ? prevSheet.scrollTop : overlayKey === LISTA_PER && String(lastOverlayKey).startsWith(LISTA_PER) ? scrollPer : 0;
+    const keepScroll = (prevSheet && overlayKey && overlayKey === lastOverlayKey) ? prevSheet.scrollTop : lastOverlayKey === 'pregunta' && overlayKey && overlayKey === bajoPregunta.k ? bajoPregunta.y : overlayKey === LISTA_PER && String(lastOverlayKey).startsWith(LISTA_PER) ? scrollPer : 0;
+    if (overlayKey === 'pregunta' && lastOverlayKey !== 'pregunta') bajoPregunta = { k: lastOverlayKey, y: prevSheet ? prevSheet.scrollTop : 0 };
     if (prevSheet && lastOverlayKey === LISTA_PER) scrollPer = prevSheet.scrollTop;   // al volver de una persona, la lista sigue donde estaba
 
     if (opts && opts.remoto && overlayKey && overlayKey === lastOverlayKey && hojaEnUso()) return;
@@ -1991,7 +1997,8 @@
     if (overlayKey !== lastOverlayKey) els.overlay.style.backgroundColor = '';
     if (overlayKey && !lastOverlayKey && !(opts && opts.quieto) && seMueve()) subeDesde = ahora(); else if (!overlayKey) subeDesde = -1e9;
 
-    if (ui.wizard)                                              els.overlay.innerHTML = wizardSheet(state, ui);
+    if (ui.pregunta)                                           els.overlay.innerHTML = preguntaSheet(ui);
+    else if (ui.wizard)                                         els.overlay.innerHTML = wizardSheet(state, ui);
     else if (ui.overlay === 'login')                           els.overlay.innerHTML = loginSheet(state, ui);
     else if (ui.overlay === 'pagar')                           els.overlay.innerHTML = pagarSheet(state, ui);
     else if (ui.overlay === 'ultimo')                          els.overlay.innerHTML = ultimoSheet(state, ui);
@@ -2014,7 +2021,7 @@
     if (keepScroll) { const ns = rueda(); if (ns) ns.scrollTop = keepScroll; }
     if (sigueY) els.overlay.querySelector('.sheet').style.transform = sigueY;   // se redibujó con el dedo puesto
     lastOverlayKey = overlayKey;
-    els.overlay.hidden = !(ui.wizard || ui.overlay);
+    els.overlay.hidden = !(ui.pregunta || ui.wizard || ui.overlay);
     if (seVa) bajarHoja(seVa.capa, seVa.y, seVa.scroll);
     if (overlayKey) subirHoja();
     if (els.toast.classList.contains('show')) els.toast.classList.toggle('over-sheet', !els.overlay.hidden);   // un aviso que sigue a la vista no tapa el botón de la hoja recién abierta

@@ -308,7 +308,6 @@ test.describe('Ajustes: productos en Configurar + tabbar fija', () => {
   });
 
   test('E6 — quitar asistente desde Configurar (con confirmación)', async ({ page }) => {
-    page.on('dialog', d => d.accept());            // confirmar el "¿Quitar al asistente?"
     await appConPrimadaAbierta(page);              // Ana principal (1 asistente)
     // sumar al resto del directorio como asistentes para tener varios
     await page.evaluate(() => {
@@ -322,6 +321,7 @@ test.describe('Ajustes: productos en Configurar + tabbar fija', () => {
     expect(before).toBeGreaterThan(1);
     await rows.last().click();                                      // la persona, un toque adentro
     await page.locator('.overlay [data-act="remove-asistencia"]').click();
+    await page.waitForTimeout(400); await page.click('[data-act="pregunta-si"]');
     await expect(rows).toHaveCount(before - 1);
   });
 
@@ -530,7 +530,6 @@ test.describe('Pagar (binario) + llave Bre-B', () => {
 // ─────────────────────────────────────────────────────────────────────────────
 test.describe('Reabrir y eliminar, desde adentro de la primada', () => {
   test('H1 — sin "···" en la lista: Reabrir en el Balance, Eliminar en Configurar › Nombre y fecha', async ({ page }) => {
-    page.on('dialog', d => d.accept());
     await abrirApp(page);
     await sembrarPersonas(page, [{ nombre: 'Ana', estado: 'ahorrador' }]);
     await crearPrimada(page, 'Ana');
@@ -547,6 +546,7 @@ test.describe('Reabrir y eliminar, desde adentro de la primada', () => {
     await page.click('#overlay [data-sub="nombre"]');
     await page.waitForTimeout(360);
     await page.click(`#overlay [data-act="borrar-primada"][data-id="${id}"]`);
+    await page.waitForTimeout(400); await page.click('[data-act="pregunta-si"]');
     await expect(page.locator('#overlay')).toBeHidden();
     expect(await page.evaluate(() => [window.Store.select.state().primadas.length, window.Controller._ui.view])).toEqual([0, 'home']);
   });
