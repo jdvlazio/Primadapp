@@ -1938,6 +1938,7 @@
       ${per ? fila('llave', 'Llave Bre-B', per.breB ? `<span>${e(per.breB)}</span>` : '<span>Ponerla</span>') : ''}
       ${ui.avisos && per ? sw('toggle-avisos', 'Avisos', ui.avisos === 'si') : ''}
       ${ui.letra ? sw('toggle-letra', 'Letra más grande', ui.letra === 'grande') : ''}
+      ${ui.admin ? `<div class="pf-s">Administración</div><a class="cfg-fila" href="fondo.html" style="text-decoration:none;width:100%">Ahorro y rifa<span class="cfg-v" style="margin-left:auto">Prueba${icon('chevron-right', 'sm')}</span></a>` : ''}
       ${ui.editor ? `<div class="pf-s">La Primada</div>${fila('personas', 'Personas', `<span>${state.personas.filter(x => !x.oculta).length}</span>`)}${fila('cover', 'Cover', `<span>${$peso(c.ahorrador)} · ${$peso(c.invitado)}</span>`)}` : ''}
       ${ui.sesion ? `<div class="pf-salida"><button class="pf-f pf-salir" data-act="cerrar-sesion">Cerrar sesión</button>${ui.miEmail ? `<span class="pf-c">${e(ui.miEmail)}</span>` : ''}</div>` : ''}
       <div class="pf-pie"><a href="privacy.html" target="_blank" rel="noopener">Privacidad</a>${ui.sesion ? '<button data-act="borrar-mi-cuenta">Borrar mi cuenta</button>' : ''}<span class="pf-ver">Versión ${e(versionLegible(build))}</span></div>`);
