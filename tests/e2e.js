@@ -1812,7 +1812,7 @@ section('La próxima: Voy / No voy, sin Balance hasta el día');
   A.setDiaPrimada(pr, 9); ui.view = 'detalle'; A.seleccionarPrimada(pr);
   let mandado = null; window.navigator.share = o => { mandado = o; return Promise.resolve(); };
   click('[data-act="preguntar-grupo"]');
-  check('"Preguntar en el grupo" manda la pregunta con el link', !!mandado && /¿Vas\?/.test(mandado.text) && mandado.url.includes('?primada=' + pr));
+  check('"Preguntar en el grupo" manda la pregunta con el link', !!mandado && /¿Vas\?/.test(mandado.text) && mandado.url === 'https://primada.app/' && /en Primadapp:$/.test(mandado.text));
   check('Antes del día no se puede apuntar ni pagar', !q('.por-venir [data-act="activar-asis"]'));
   const px = Store.select.proxima; Store.select.proxima = () => P2(pr); ui.view = 'home'; A.seleccionarPrimada(antes);
   const mm = Store.select.momento; Store.select.momento = () => ({ tipo: 'proxima', primada: P2(pr) }); A.seleccionarPrimada(antes);

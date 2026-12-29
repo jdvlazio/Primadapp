@@ -121,9 +121,9 @@
   // (auditoría de producto, sep 2026). Ahora la hoja dice a qué venía y el toque se reanuda solo.
   // Nombre visible de una persona; un nombre de puros espacios no puede dejar un aviso "✓    pagó".
   function nomDe(pid, resp) { return String(((Store.select.persona(pid) || {}).nombre) || '').trim() || resp; }
-  // Comparte un texto con su link (menú del teléfono; si no hay, al portapapeles).
+  // Comparte un texto con su link (menú del teléfono; si no hay, al portapapeles). Sin `query` lleva a la página para instalar la app, no a la app.
   function compartirLink(text, query) {
-    const url = location.origin + location.pathname + query;
+    const url = query ? location.origin + location.pathname + query : CONFIG.sitio;
     const copiar = () => {
       try { navigator.clipboard.writeText(text + '\n' + url).then(() => View.toast('Link copiado', 'ok')).catch(() => View.toast(url)); }
       catch (_) { View.toast(url); }
@@ -807,7 +807,7 @@
       }
       case 'pedir-llave': {
         const pl = Store.select.state().primadas.find(x => x.id === id); if (!pl) return;
-        compartirLink(nomDe(pl.organizadorPrincipalId, 'Hola') + ', para pagarte la primada ' + (pl.fecha ? 'del ' + Util.diaMes(pl.fecha) : 'de ' + Util.monthName(pl.mesContable).toLowerCase()) + ' necesito tu llave Bre-B. Ponela acá:', '?llave=' + encodeURIComponent(id)); return;
+        compartirLink(nomDe(pl.organizadorPrincipalId, 'Hola') + ', para pagarte la primada ' + (pl.fecha ? 'del ' + Util.diaMes(pl.fecha) : 'de ' + Util.monthName(pl.mesContable).toLowerCase()) + ' necesito tu llave Bre-B. Ponela en Primadapp:'); return;
       }
       case 'enviar-sin-llave': { ui.overlay = null; rerender(); View.shareInforme(Store.select.activePrimada()); return; }
 
@@ -1188,7 +1188,7 @@
       case 'preguntar-grupo': {
         const q = Store.select.activePrimada(); if (!q) return;
         const dir = Store.select.direccionDe(q);
-        compartirLink((View.primadaDe(q) + (q.fecha ? ', el ' + Util.diaMes(q.fecha) + (q.hora ? ' ' + Util.aLas(q.hora) : '') + (dir ? ', en ' + dir : '') : ', en ' + Util.monthName(q.mesContable).toLowerCase())).replace(/\.$/, '') + '. ¿Vas? Respondé acá:', '?primada=' + encodeURIComponent(q.id)); return;
+        compartirLink((View.primadaDe(q) + (q.fecha ? ', el ' + Util.diaMes(q.fecha) + (q.hora ? ' ' + Util.aLas(q.hora) : '') + (dir ? ', en ' + dir : '') : ', en ' + Util.monthName(q.mesContable).toLowerCase())).replace(/\.$/, '') + '. ¿Vas? Respondé en Primadapp:'); return;
       }
       case 'al-calendario': {
         const q = Store.select.state().primadas.find(x => x.id === id); if (!q) return;

@@ -9,6 +9,8 @@
     storageKey: 'laPrimada',
     schemaVersion: 13,
     locale: 'es-CO',
+    // Lo que se comparte lleva acá: qué es Primadapp y cómo instalarla (repo primada.app). La app NO vive ahí.
+    sitio: 'https://primada.app/',
 
     // Backend Supabase. URL + anon key son PÚBLICAS por diseño (van en el bundle, como las fuentes):
     // RLS es la frontera real de seguridad. NUNCA poner aquí la service_role key.

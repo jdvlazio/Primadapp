@@ -17,6 +17,9 @@ si una PWA quedó instalada desde `/la-primada/`, reinstalarla desde `/Primadapp
 > Hoy define **solo tipografía** (Instrument Sans); paleta, espaciado, componentes y patrones se sumarán en pasadas
 > futuras. Toda decisión visual sale de ahí — **nada de fuentes/estilos hardcodeados sueltos** en el código.
 
+> 🌐 **primada.app (Juan, 29 dic 2026)** es SOLO la página para instalar (repo `primada.app`, `CONFIG.sitio`): lo que se comparte lleva ahí, no a la app.
+> La app sigue en `/Primadapp/`, que es lo que abren las instaladas: no ponerle dominio propio a este repo. El recap se comparte como video. Los links `?primada=`, `?llave=` y `?cuenta=` ya enviados siguen abriendo.
+
 ## Dominio
 **Personas (directorio en la raíz, persisten para siempre).**
 - `personas[]` con `estado: 'ahorrador' | 'invitado'` (estado **vigente**, puede cambiar con el tiempo).
@@ -757,7 +760,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   **Solo pregunta si tiene DÍA** (`preguntaVas`; Juan, 22 dic 2026): con el mes solo es una tentativa → "Sin día" en el inicio (en Primadas, su mes) y "Poné el día…" en el detalle.
   Su detalle NO tiene Balance ni "Enviar cuenta" (mostraba "Por cobrar" de algo que no pasó): pregunta "Felo, ¿vas el 23 ene?" → Voy / No
   voy, y listas Van / Sin responder / No van. **"Voy" = asistencia normal**, así la lista ya está armada esa noche. "Sin responder" = ahorradores
-  + quienes fueron a una de las dos últimas. Quien organiza o ya pagó no se quita solo. "Preguntar en el grupo" comparte `?primada=<id>`.
+  + quienes fueron a una de las dos últimas. Quien organiza o ya pagó no se quita solo. "Preguntar en el grupo" comparte primada.app.
   El primer consumo o la llegada del día la vuelven una primada normal. Responder pide login (escribe).
   Las filas no se abren (nada que apuntar ni pagar). **Vale la última respuesta** entre celulares, pero un "No voy" que llega tarde no quita a
   quien ya pagó u organiza, ni a nadie si la primada ya empezó (`resolverNoVan`). La de este mes SIN día no pregunta: ofrece "Poné el día…"
@@ -855,7 +858,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   - **"Te deben":** quien organizó lo ve en la tarjeta grande (total y personas) y al tocarla, la hoja con los círculos: lo suyo arriba, lo "De otras
     primadas" debajo (`filasCobrar(ui, mias)`); nadie sale dos veces. La lista queda fija mientras se ve, también con todo cobrado.
   - **Llave que falta:** quien organiza ve "Falta tu llave Bre-B · Ponerla" (`open-mi-llave`: guarda en todas sus primadas en cobro sin llave y
-    en su ficha, sin enviar nada). A quien debe se le ofrece "Pedirle la llave" (link `?llave=<primada>`, que abre esa hoja) y "Ya pagué" pasa a secundario.
+    en su ficha, sin enviar nada). A quien debe se le ofrece "Pedirle la llave" (comparte primada.app) y "Ya pagué" pasa a secundario.
   - **"Avisó que pagó · 20 dic"** bajo el nombre en el Balance si el pago lo marcó quien debía (`esPropio`: es su celular o su link).
     Los círculos marcados por otro no lo ponen. Solo informa: sigue siendo todo o nada.
   - **Entrega al Tesorero (`select.entregaDe`, `setEntrega`):** con todo cobrado, fila con círculo en el Balance y recordatorio en el inicio de quien
