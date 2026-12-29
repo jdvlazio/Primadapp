@@ -792,6 +792,10 @@ Persona · Producto · **Tesorero** (único término para quien recibe la gananc
 - **Tarjeta del link:** `icons/tarjeta.png` (1200×630) y las etiquetas `og:` del `<head>`. Una sola para todos los links, sin nombres ni cifras.
 - **Vibración** (`vibrar` en el controller): solo al apuntar, quitar un consumo o cambiar un pago. En nada más, o deja de significar algo.
 
+## 7.0.b · Las pestañas del inicio (`.adm-t`, 28 dic 2026)
+Solo las ve quien administra. Tira de `--paper-2` con 4px de aire y radio 14; dos mitades de 44px, 14·700; la activa, fondo teal y tinta oscura. Va a 20px del saludo y **mide y cae igual** en el inicio y en
+`fondo.html`: al pasar de una a otra nada salta (lo mide N60).
+
 ## 7.1 · El recap del año (`.rc`, `js/recap.js`)
 
 Única pantalla que no sigue la columna de la app: escenario fijo de 390×844 que se escala entero. Paleta de la app (más `#0f4640`), solo

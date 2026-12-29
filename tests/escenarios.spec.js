@@ -580,3 +580,20 @@ for (const an of [320, 390]) test(`N59 — ${an}: al cobrar al último, quien or
   await ev(page, yo => { window.Controller._ui.yo = yo; window.View.render(window.Store.select.state(), window.Controller._ui); }, ids[2]);
   await expect(page.locator('#screen .cierre')).toContainText('Ana le entrega al Tesorero'); await expect(page.locator('#screen .cierre [data-act="toggle-entrega"]')).toHaveCount(0);
 });
+for (const an of [320, 390]) test(`N60 — ${an}: Administración es una pestaña solo para quien administra; ir y volver no mueve nada de sitio`, async ({ page }) => {
+  await page.route(/supabase/i, r => r.abort());
+  await page.addInitScript(() => { window.__nube = { auth: { getSession: async () => ({ data: { session: {} } }) }, from: () => ({ select: () => ({ eq: () => ({ single: async () => ({ data: { rev: 0, datos: null } }) }) }) }), rpc: async f => ({ data: f === 'is_admin' ? window.name !== 'otro' : null }) }; });
+  await page.setViewportSize({ width: an, height: 844 }); await abrirApp(page); await sembrar(page);
+  const pintar = x => ev(page, x => { const u = window.Controller._ui; Object.assign(u, { view: 'home', overlay: null }, x); window.View.render(window.Store.select.state(), u); }, x);
+  await pintar({ admin: false, editor: true, sesion: true }); await expect(page.locator('.adm-t')).toHaveCount(0);
+  await pintar({ admin: true, sesion: false }); await expect(page.locator('.adm-t')).toHaveCount(0);
+  await pintar({ admin: true, sesion: true }); const t = page.locator('.adm-t'); await expect(t).toHaveCount(1); await expect(t.locator('[aria-current]')).toHaveText('Primadas');
+  const a = await t.boundingBox(); expect(await ev(page, () => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.adm-t a')].every(x => x.getBoundingClientRect().height >= 44))).toBe(true);
+  await t.getByText('Administración').click(); await page.waitForURL(/fondo\.html/); await expect(page.locator('#cuerpo .adm-t [aria-current]')).toHaveText('Administración');
+  const b = await page.locator('.adm-t').boundingBox(); for (const k of ['x', 'y', 'width', 'height']) expect(Math.abs(a[k] - b[k])).toBeLessThan(1.5);
+  await expect(page.locator('body')).not.toContainText(/prueba|ejemplo|Verlo como/i);
+  await page.locator('.adm-t').getByText('Primadas').click(); await page.waitForURL(u => !/fondo/.test(u.href)); await page.waitForFunction(() => window.__appReady === true);
+  // Sin ser de la administración no se ve nada, aunque se tenga el link.
+  await page.goto('fondo.html'); await page.evaluate(() => { window.name = 'otro'; }); await page.reload();
+  await expect(page.locator('#suyo')).toContainText('quien administra'); await expect(page.locator('#cuerpo')).toBeHidden();
+});

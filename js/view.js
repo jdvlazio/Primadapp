@@ -1172,15 +1172,17 @@
 
   /* EL INICIO (dic 2026): un saludo, UNA tarjeta grande que cambia con el momento (Store.select.momento) y fichas fijas con
      un solo dato cada una; al tocarlas se abre lo demás. Antes cada cosa nueva sumaba un renglón y era una lista de renglones. */
+  // Las dos pestañas del inicio, solo para quien administra (la misma tira está en fondo.html). Nadie más las ve.
+  const pestanas = ui => ui && ui.admin && ui.sesion ? '<nav class="adm-t" aria-label="Secciones"><a aria-current="page">Primadas</a><a href="fondo.html">Administración</a></nav>' : '';
   function homeBody(state, ui) {
     if (!state.primadas.length) {
-      return `<div class="empty-soft big primada-vacia">
+      return `${pestanas(ui)}<div class="empty-soft big primada-vacia">
         <div class="ph-title">Tu primera primada</div>
         <div>Tocá <b>+</b> arriba para crear la primera.</div>
       </div>`;
     }
     const m = S().momento(yoId(ui), ui && ui.recapVisto);
-    return `<div class="home">${yoPregunta(state, ui)}${saludo(ui, m)}${m ? momentoCard(m, ui) : ''}${fichas(m, ui)}</div>`;
+    return `${pestanas(ui)}<div class="home">${yoPregunta(state, ui)}${saludo(ui, m)}${m ? momentoCard(m, ui) : ''}${fichas(m, ui)}</div>`;
   }
   function saludo(ui, m) {
     const pid = yoId(ui); if (!pid) return '';
@@ -1964,7 +1966,6 @@
       ${per ? fila('llave', 'Llave Bre-B', per.breB ? `<span>${e(per.breB)}</span>` : '<span>Ponerla</span>') : ''}
       ${ui.avisos && per ? sw('toggle-avisos', 'Avisos', ui.avisos === 'si') : ''}
       ${ui.letra ? sw('toggle-letra', 'Letra más grande', ui.letra === 'grande') : ''}
-      ${ui.admin ? `<div class="pf-s">Administración</div><a class="cfg-fila" href="fondo.html" style="text-decoration:none;width:100%">Ahorro y rifa<span class="cfg-v" style="margin-left:auto">Prueba${icon('chevron-right', 'sm')}</span></a>` : ''}
       ${ui.editor ? `<div class="pf-s">La Primada</div>${fila('personas', 'Personas', `<span>${state.personas.filter(x => !x.oculta).length}</span>`)}${fila('cover', 'Cover', `<span>${$peso(c.ahorrador)} · ${$peso(c.invitado)}</span>`)}` : ''}
       ${ui.sesion ? `<div class="pf-salida"><button class="pf-f pf-salir" data-act="cerrar-sesion">Cerrar sesión</button>${ui.miEmail ? `<span class="pf-c">${e(ui.miEmail)}</span>` : ''}</div>` : ''}
       <div class="pf-pie"><a href="privacy.html" target="_blank" rel="noopener">Privacidad</a>${ui.sesion ? '<button data-act="borrar-mi-cuenta">Borrar mi cuenta</button>' : ''}<span class="pf-ver">Versión ${e(versionLegible(build))}</span></div>`);

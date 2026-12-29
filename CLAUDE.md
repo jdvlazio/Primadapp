@@ -322,7 +322,9 @@ El JS vive en módulos separados. **Respetar la separación es la regla #1.**
 - **PERFIL (Juan, 26 dic 2026; `ajustesSheet`, `ui.perfilSec`)** = la única puerta a lo propio y a lo del grupo: el título es tu nombre (sin elegirlo, "Perfil"; el correo va al lado de "Cerrar sesión"); Llave Bre-B, Avisos y Letra más
   grande (interruptores), Cerrar sesión. **"La Primada" (Personas · Cover) solo la ven admins y editores.** Al pie, chico: Privacidad, Borrar mi cuenta (Apple lo exige) y la versión, dicha como fecha ("del 28 dic, 6:36 a. m.", `versionLegible`).
   ⚠️ No sumar cosas sueltas acá: una fila por cosa, y lo que tiene detalle vive un toque adentro (con su "atrás"). Reemplazó Ajustes, el engranaje y el botón de salir.
-- **Fondo** (tesorería futura) ya NO es un tab: se reubicará en una pasada futura (placeholder pendiente).
+- **ADMINISTRACIÓN (Juan, 28 dic 2026; `pestanas` en la Vista, `fondo.html`).** Pestañas **Primadas | Administración** bajo la cabecera del inicio, **solo para admins con sesión**; para los demás el inicio es el de siempre.
+  `fondo.html` es una página aparte que se basta sola (sus módulos van adentro) y repite la misma tira en el mismo sitio. Sin sesión de admin no muestra nada. Lo anotado vive en `fondo_prueba` (solo admins), se guarda también en el celular y se junta
+  si los dos anotan a la vez. ⚠️ Cifras reales y nombres de quien debe, nunca en el código: el repo es público. Cada persona todavía no ve lo suyo.
 - **Identidad de la primada (TODO editable en Configurar, commitQuiet):** **Nombre** (por defecto = suma de TODOS
   los organizadores `nombreSugerido`, `renombrarPrimada`) · **Mes** (`mesContable`, el ancla; `setMesContable` —
   si tiene día, lo MUEVE al nuevo mes) · **Día OPCIONAL** (`setDiaPrimada` — vacío = "sin día"; 1–31 = fecha completa).
