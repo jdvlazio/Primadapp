@@ -34,7 +34,7 @@ class Mundo {
     const RLS = err('42501', 'new row violates row-level security policy for table "' + q.t + '"');
     if (q.t === 'lugares' && !ses) return err('42501', 'permission denied for table lugares');
     if (q.op === 'select') { let v = [...S.values()].filter(pasa); if (q.ord) v.sort((a, b) => a.id < b.id ? -1 : 1); return { data: cp(v.slice(0, Math.min(q.lim || 1000, 1000))), error: null }; }
-    if (q.op === 'rpc') { if (!ses) return err('42501', 'permission denied for function'); const p = this.T.personas.get(q.a.p_id); if (p) p.breb = (q.a.p_breb || '').trim() || null; return { data: null, error: null }; }
+    if (q.op === 'rpc') { if (!ses) return err('42501', 'permission denied for function'); if (q.fn === 'mi_rifa') return { data: null, error: null }; const p = this.T.personas.get(q.a.p_id); if (p) p.breb = (q.a.p_breb || '').trim() || null; return { data: null, error: null }; }
     if (q.op === 'insert' || q.op === 'upsert') { const r = cp(q.row), hay = S.has(r.id);
       if (!ses || (q.t === 'settings' && !ses.admin)) return RLS;
       if (q.t === 'consumos' && (this.T.primadas.get(r.primada_id) || {}).estado === 'cerrada') return RLS;
@@ -75,7 +75,7 @@ class Cel {
       m.at(m.lat(), () => { const s = yo.ses, r = m.exec(q, s); m.log.push([yo.nombre, q.op, q.t, r.error && r.error.code]); m.at(m.lat(), () => viva(() => res(f === 'perdida' || yo.red === 'off' ? FF : r))); });
     }).then(ok, mal); } }; }
   cliente(gen) { const yo = this; const mk = q => { const b = { eq(c, v) { q.f.push(['eq', c, v]); return b; }, is(c, v) { q.f.push(['is', c, v]); return b; }, gt(c, v) { q.f.push(['gt', c, v]); return b; }, order() { q.ord = 1; return b; }, limit(n) { q.lim = n; return b; }, select() { return b; }, then(a, z) { return yo.pedir(q, gen).then(a, z); } }; return b; };
-    return { auth: { getSession: async () => ({ data: { session: yo.ses } }) }, rpc: (fn, a) => yo.pedir({ op: 'rpc', t: 'personas', a }, gen),
+    return { auth: { getSession: async () => ({ data: { session: yo.ses } }) }, rpc: (fn, a) => yo.pedir({ op: 'rpc', t: 'personas', fn, a }, gen),
       from: t => ({ select: () => mk({ op: 'select', t, f: [] }), insert: row => mk({ op: 'insert', t, f: [], row: cp(row) }), upsert: row => mk({ op: 'upsert', t, f: [], row: cp(row) }), update: row => mk({ op: 'update', t, f: [], row: cp(row) }), delete: () => mk({ op: 'delete', t, f: [] }) }),
       channel(n) { const ch = { n, pg: null, bc: null, on(t, c, f) { (t === 'postgres_changes' ? (ch.pg = ch.pg || []) : (ch.bc = ch.bc || [])).push(f); return ch; }, subscribe(f) { ch.st = f; if (yo.red === 'ok') yo.m.at(80, () => { if (yo.gen === gen) { ch.on_ = 1; f('SUBSCRIBED'); } }); return ch; },
           send() { if (yo.red !== 'ok') return; yo.m.cels.forEach(c => { if (c !== yo) c.canales.forEach(h => { if (h.n === n && h.bc && h.on_) yo.m.at(60, () => { if (c.vivo && c.red === 'ok') h.bc.forEach(f => f({})); }); }); }); } }; yo.canales.push(ch); return ch; },

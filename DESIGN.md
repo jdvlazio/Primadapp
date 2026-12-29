@@ -457,6 +457,7 @@ Lo grande va (`.ficha-n`, 19px; 16 en 320; un solo tamaño para todos, nunca se 
 
 **La rifa:** ficha con el número propio en acento (`.ficha-r`, 34px); sin número, la fecha; después, quién ganó. Su día y el siguiente ocupa la tarjeta grande (número a 88px,
 `.rifa-mi`; resultado a 64px con las dos cifras que cuentan en acento, `.rifa-salio`) y su ficha no se repite. Hoja `rifaSheet`: rejilla de 4 columnas sin título; el propio NO se repite ahí (ya está en grande), salvo que haya ganado; el ganador relleno.
+Bajo la fecha, "Acumulado: $X" en el mismo tono; bajo la rejilla, una línea: qué hay que tener ahorrado, o qué le falta a quien mira. Sin ganador no se resalta a nadie.
 
 **Por cobrar** (hoja `cobrarSheet`): total a 40px y una fila por persona con el **mismo círculo del Balance** (`.cobrar-pay`, 48px); el nombre (con `›`) abre su
 cuenta y al cerrarla se vuelve a la lista. Con deuda en varias primadas, un renglón por primada (`.cobrar-parte`). Quien pagó se atenúa con ✓ hasta cerrar la hoja.

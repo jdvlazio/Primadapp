@@ -7,7 +7,7 @@
 
   const CONFIG = {
     storageKey: 'laPrimada',
-    schemaVersion: 12,
+    schemaVersion: 13,
     locale: 'es-CO',
 
     // Backend Supabase. URL + anon key son PÚBLICAS por diseño (van en el bundle, como las fuentes):

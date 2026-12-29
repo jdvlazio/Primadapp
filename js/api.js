@@ -179,14 +179,15 @@
           opts.sinConsumos ? null : leerConsumos(function (q) { return q; }),
           leerRifas(),
           leerLugares(),
+          leerMiRifa(),
         ]);
-        const [pe, pr, se, co, ri, lu] = await (hayCopia ? aTiempo(leer, ABRIR_MS) : leer);
+        const [pe, pr, se, co, ri, lu, mr] = await (hayCopia ? aTiempo(leer, ABRIR_MS) : leer);
         leidoDeNube = true;
         if (opts.antes) opts.antes();
         const filas = reaplicar({ personas: pe.data || [], primadas: pr.data || [], settings: se.data || [], consumos: co, lugares: lu }, desde);
         if (lu && lu.sinSesion) filas.lugares = [];   // ni la que espera en la cola
         const app = fromRows(filas);
-        app.rifas = ri;
+        app.rifas = ri; app.miRifa = mr;
         app.lugares = filas.lugares && filas.lugares.reduce(function (o, r) { o[r.id] = r.direccion; return o; }, {});
         if (opts.sinConsumos) app.primadas.forEach(function (p) { p.consumos = null; });
         return app;
@@ -195,7 +196,7 @@
         // Resiliencia de LECTURA: si la red/Supabase falla, cae al espejo local (caché solo-lectura,
         // CLAUDE.md). No deja la app en blanco por un parpadeo de red. La escritura sigue siendo nube.
         const cache = opts.sinCache ? null : cacheRead();
-        if (cache && cache.lugares && client.auth && client.auth.getSession && !(sesionGuardada() || (!client.auth.storageKey && await sesionViva()))) cache.lugares = {};
+        if (cache && (cache.lugares || cache.miRifa) && client.auth && client.auth.getSession && !(sesionGuardada() || (!client.auth.storageKey && await sesionViva()))) { cache.lugares = {}; cache.miRifa = null; }
         if (cache) return cache;
         throw e;
       } finally { cerrarLectura(); }
@@ -208,6 +209,13 @@
     try {
       const r = await run(client.from('rifas').select('*').order('id', { ascending: false }).limit(3), 'load.rifas');
       return Array.isArray(r && r.data) ? r.data : null;
+    } catch (e) { return null; }
+  }
+  // Lo suyo de la rifa: solo se le entrega a quien entró. Sin sesión, nada (false); si falla, null = "no se sabe".
+  async function leerMiRifa() {
+    try {
+      if (!client.auth || !client.auth.getSession || !(await conTope(client.auth.getSession(), 'sesion')).data.session) return false;
+      return (await run(client.rpc('mi_rifa'), 'load.miRifa')).data || false;
     } catch (e) { return null; }
   }
   const ABRIR_MS = 7000;
@@ -646,11 +654,17 @@
     try { return (await run(client.rpc('soy_persona', { p_id: pid }), 'soy')).data; }
     catch (e) { throw new Error(/duplicate|unique/i.test(e.message) ? 'tomado' : e.message); }
   }
-  // Solo quien administra: con qué correo entra cada persona, y soltar un nombre mal elegido (la app le vuelve a preguntar).
+  // Solo quien administra: con qué correo entra cada persona, si ya se confirmó que es suyo (`ok`; sin ese dato, no se pregunta), y soltar un nombre mal elegido (la app le vuelve a preguntar).
   async function correos() {
-    try { const m = {}; ((await run(client.from('profiles').select('email,persona_id'), 'correos')).data || []).forEach(function (r) { if (r.persona_id) m[r.persona_id] = r.email || ''; }); return m; }
-    catch (e) { return null; }
+    const pedir = function (c) { return run(client.from('profiles').select(c), 'correos'); };
+    try {
+      const m = {}, ok = {}, r = await pedir('email,persona_id,persona_ok').catch(function () { return pedir('email,persona_id'); });
+      (r.data || []).forEach(function (x) { if (!x.persona_id) return; m[x.persona_id] = x.email || ''; if (typeof x.persona_ok === 'boolean') ok[x.persona_id] = x.persona_ok; });
+      return { correos: m, ok: ok };
+    } catch (e) { return null; }
   }
+  // Confirma que ese correo es de esa persona. Se pide con el correo que se vio: si en medio cambió de dueño, no confirma a otro.
+  async function confirmarPersona(pid, correo) { return ((await run(client.from('profiles').update({ persona_ok: true }).eq('persona_id', pid).eq('email', correo).select('user_id'), 'confirmar')).data || []).length; }
   async function soltarPersona(pid) { return ((await run(client.from('profiles').update({ persona_id: null }).eq('persona_id', pid).select('user_id'), 'soltar')).data || []).length; }
   // Primadas eliminadas en los últimos 30 días (solo quien administra). null = no se pudo leer.
   async function eliminadas() {
@@ -724,7 +738,7 @@
   }
 
   const Api = {
-    init, load, commit, fetchConsumos, fetchApuntadores, perfil, quienEntro, soyPersona, correos, soltarPersona, eliminadas, recuperar, deleteOwnAccount, subscribeConsumos, subscribePresence,
+    init, load, commit, fetchConsumos, fetchApuntadores, perfil, quienEntro, soyPersona, correos, confirmarPersona, soltarPersona, eliminadas, recuperar, deleteOwnAccount, subscribeConsumos, subscribePresence,
     subscribeCambios, sombrear, usarNormalizador: function (fn) { normalizar = fn; }, usarSello: function (fn) { sello = fn; },
     onQueueChange, onRechazo, flush, queueState: function () { return { pendientes: cola.length, error: colaError, tipo: colaTipo }; },
     mode: function () { return mode; },

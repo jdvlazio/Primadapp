@@ -12,7 +12,7 @@ const T = { personas: [], primadas: [], settings: [{ id: 'singleton', data: { co
 T.primadas.push({ id: 'q1', nombre: 'Ana', fecha: '2020-01-10', mes_contable: '2020-01', estado: 'cerrada', organizador_principal_id: 'p1', data: { fecha: '2020-01-10', cover: { ahorrador: 0, invitado: 0 }, productos: [], asistencias: [{ personaId: 'p1', estadoEnEseMomento: 'ahorrador', rol: 'principal', pagado: true }], pago: {} } });
 const correo = { u1: 'juan@x.co', u2: 'beto@x.co', u3: 'edi@x.co' };
 for (const [id, nombre] of [['p1', 'Ana'], ['p2', 'Beto'], ['p3', 'Juan Pablo'], ['p4', 'Eva']]) T.personas.push({ id, nombre, estado: 'ahorrador', breb: null, oculta: false });
-for (const [u, role] of [['u1', 'admin'], ['u2', 'miembro'], ['u3', 'editor']]) T.profiles.push({ user_id: u, email: correo[u], role, persona_id: null });
+for (const [u, role] of [['u1', 'admin'], ['u2', 'miembro'], ['u3', 'editor']]) T.profiles.push({ user_id: u, email: correo[u], role, persona_id: null, persona_ok: false });
 
 function cliente(cel) {
   const yo = () => T.profiles.find(p => cel.uid === p.user_id), rol = () => (yo() || {}).role, err = (code, message) => ({ data: null, error: { code, message } });
@@ -26,7 +26,7 @@ function cliente(cel) {
       if (op === 'select') return { data: cp(l), error: null };
       if (op === 'insert' || op === 'upsert') { const h = T[t].find(r => r.id === fila.id); if (!puede(t, h ? 'update' : 'insert')) return err('42501', 'new row violates row-level security policy'); if (h) Object.assign(h, fila); else T[t].push(cp(fila)); return { data: null, error: null }; }
       if (!puede(t, op)) return { data: [], error: null };
-      l.forEach(r => Object.assign(r, fila)); return { data: cp(l), error: null };
+      l.forEach(r => { if ('persona_id' in fila && fila.persona_id !== r.persona_id) r.persona_ok = false; Object.assign(r, fila); }); return { data: cp(l), error: null };
     }).then(ok, mal); } }; return b; };
   return { from: t => ({ select: () => mk(t, 'select'), insert: r => mk(t, 'insert', r), upsert: r => mk(t, 'upsert', r), update: r => mk(t, 'update', r), delete: () => mk(t, 'delete') }),
     rpc: async (fn, a) => { cel.rpc.push(fn); if (cel.sinRed) return err('', 'TypeError: Failed to fetch'); if (!yo()) return err('42501', 'permission denied');
@@ -105,7 +105,7 @@ const dueño = u => T.profiles.find(p => p.user_id === u).persona_id, INI = '#au
   const n = c.q('[data-ch="rename-persona"]'); n.value = 'Eva María'; n.dispatchEvent(new c.w.Event('change', { bubbles: true })); await espera(700); check('y el de un nombre', T.personas[3].nombre === 'Eva María', T.personas[3]);
   check('no ve correos', !/@x\.co/.test(c.txt(OV))); c.cerrar();
   c = await abrir('u1'); await c.toca(INI); await c.toca('[data-sec="personas"]'); await c.toca('[data-act="toggle-ajustes-sec"][data-sec="per-ahorrador"]'); await c.toca('[data-act="editar-persona"][data-pid="p2"]');
-  check('quien administra ve con qué correo entra cada uno', /beto@x\.co/.test(c.txt(OV)), c.txt(OV)); await c.toca('[data-act="soltar-persona"]'); check('"No es suyo" lo suelta', !dueño('u2') && !/beto@x\.co/.test(c.txt(OV)), dueño('u2'));
+  check('quien administra ve con qué correo entra cada uno', /beto@x\.co/.test(c.txt(OV)), c.txt(OV)); check('pide confirmar el correo', !!c.q('[data-act="confirmar-persona"]')); await c.toca('[data-act="confirmar-persona"]'); check('confirmado una vez, ya no lo pide', T.profiles.find(p => p.user_id === 'u2').persona_ok === true && !c.q('[data-act="confirmar-persona"]'), T.profiles); await c.toca('[data-act="soltar-persona"]'); check('"No es suyo" lo suelta', !dueño('u2') && !/beto@x\.co/.test(c.txt(OV)), dueño('u2'));
   c.w.history.back(); await espera(150); check('"atrás" vuelve a la lista de personas', c.ui.overlay === 'ajustes' && c.ui.perfilSec === 'personas' && !c.ui.editPersonaId, [c.ui.overlay, c.ui.perfilSec, c.ui.editPersonaId]);
   c.w.history.back(); await espera(150); check('…después al Perfil', c.ui.overlay === 'ajustes' && !c.ui.perfilSec); c.w.history.back(); await espera(150); check('…y al inicio', !c.ui.overlay && c.ui.view === 'home'); c.cerrar();
   c = await abrir('u2', { laPrimada_yo: 'p2', laPrimada_yoDe: 'u2' }); check('a esa cuenta la app le vuelve a preguntar', !c.ui.yo && !!c.q('#screen [data-act="open-yo"]'), c.ui.yo); c.cerrar();

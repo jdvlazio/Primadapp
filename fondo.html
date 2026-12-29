@@ -1434,8 +1434,18 @@ button.f-fila{cursor:pointer}button.f-fila:active{opacity:.7}
       if (que) no(m, que); return !que; }) };
   }
 
+  // QUIÉN JUEGA LA RIFA de un mes (la misma regla que rifa_faltan en supabase/rifa_requisito.sql): quien tenga ahorrado hasta el mes anterior,
+  // contando lo entregado hasta el día del sorteo. El mes de la rifa no se exige. Devuelve los meses que le faltan; vacío = juega.
+  function faltanPara(id, mes, dia, movs, hasta, inicio) {
+    const mas = (k, n) => masMeses(k + '-01', n).slice(0, 7), ult = mas(mes, -1), cub = new Set(movs.filter(m => m.tipo === 'aporte' && m.personaId === id && m.monto > 0 && m.fecha <= dia).map(mesDe));
+    const h = (hasta || {})[id] || (inicio && inicio.mes && movs.some(m => m.tipo === 'inicial' && m.personaId === id) ? mas(inicio.mes, -1) : null), l = [];
+    let k = h ? mas(h, 1) : [...cub].sort()[0]; if (!k || k > ult) return h ? [] : [ult];
+    for (; k <= ult; k = mas(k, 1)) if (!cub.has(k)) l.push(k); return l;
+  }
+
+  // `juega(mes, persona)` dice quién juega: ese pone la cuota de la rifa de ese mes, aunque ahorre tarde; los demás, solo administración (Juan, 29 dic 2026).
   // `ganadores` = { mes: personaId } según el número que salió: su premio queda apartado aunque no se haya entregado, y no se le suma a la rifa siguiente.
-  function calcular(movs, reglas, ganadores, hasta) {
+  function calcular(movs, reglas, ganadores, hasta, juega) {
     const v = validar(movs), avisos = v.malos.map(x => ({ que: 'malo', porque: x.que, mov: x.mov })), base = f => vigente(reglas, f.slice(0, 7)).base;
     // Mismo día: primero lo que entra y al final lo que sale.
     const orden = { inicial: 0, aporte: 0, abono: 1, pago: 1, rendimiento: 1, cierre: 1.5, primada: 1, banco: 1, rifa: 2, gasto: 2, inversion: 3, prestamo: 3, retiro: 4 };
@@ -1444,11 +1454,11 @@ button.f-fila{cursor:pointer}button.f-fila:active{opacity:.7}
     // Ahorro de cada uno en el tiempo: [{dia, delta}]
     const pagos = {}, meses = {}, lineas = {};   // meses[mes][persona] = { entrego, gasto, rifa, ahorro }
     const linea = (p, f, d) => { (lineas[p] = lineas[p] || []).push({ dia: dia(f), d }); };
-    L.forEach(m => {   // un mes pagado tarde pone solo la administración: esa rifa ya no la juega (Juan, 28 dic 2026)
+    L.forEach(m => {   // sin `juega`, un mes pagado tarde pone solo la administración
       if (m.tipo === 'inicial') { if (m.personaId) linea(m.personaId, '1900-01-01', m.monto); }
       else if (m.tipo === 'aporte') {
         const mes = mesDe(m), R = hasta && hasta[m.personaId] >= mes ? { gasto: 0, cuotaRifa: 0 } : vigente(reglas, mes), r = meses[mes] = meses[mes] || {}, y = r[m.personaId] = r[m.personaId] || { entrego: 0, gasto: 0, rifa: 0, ahorro: 0 };
-        const gasto = Math.min(m.monto, Math.max(0, R.gasto - y.gasto)), cuota = m.fecha.slice(0, 7) > mes ? 0 : Math.min(m.monto - gasto, Math.max(0, R.cuotaRifa - y.rifa)), neto = m.monto - gasto - cuota;
+        const gasto = Math.min(m.monto, Math.max(0, R.gasto - y.gasto)), cuota = !(juega ? juega(mes, m.personaId) : m.fecha.slice(0, 7) <= mes) ? 0 : Math.min(m.monto - gasto, Math.max(0, R.cuotaRifa - y.rifa)), neto = m.monto - gasto - cuota;
         y.entrego += m.monto; y.gasto += gasto; y.rifa += cuota; y.ahorro += neto;
         const x = pagos[mes] = pagos[mes] || {}; x[m.personaId] = (x[m.personaId] || 0) + m.monto;
         linea(m.personaId, m.fecha, neto);
@@ -1530,7 +1540,7 @@ button.f-fila{cursor:pointer}button.f-fila:active{opacity:.7}
       parteDe: p => totalAhorro > 0 ? (ahorro[p] || 0) / totalAhorro : 0,
       premiosDe: p => suma(L.filter(m => m.tipo === 'rifa' && m.personaId === p), m => m.monto) };
   }
-  root.Fondo = { efecto, SALE, alDia, plan, masMeses, mesesEntre, calcular, validar, vigente, repartir, REGLAS, TIPOS };
+  root.Fondo = { faltanPara, efecto, SALE, alDia, plan, masMeses, mesesEntre, calcular, validar, vigente, repartir, REGLAS, TIPOS };
   if (typeof module !== 'undefined' && module.exports) module.exports = { Fondo: root.Fondo };
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -1811,13 +1821,20 @@ button.f-fila{cursor:pointer}button.f-fila:active{opacity:.7}
   function crear(o) {
     // inicio = { mes, fecha }: desde cuándo se anota acá; lo anterior ya está en los saldos iniciales. arranque = { hechos:[] } mientras se prepara el fondo; null = ya funciona.
     const st = { personas: o.personas, movs: (o.movs || []).slice(), inicio: o.inicio || null, arranque: o.arranque || null, reglas: (o.reglas || [Object.assign({ desde: '2000-01' }, Fondo.REGLAS, o.arranque ? { gasto: 0, cuotaRifa: 0, tasa: 0 } : { gasto: 4000, cuotaRifa: 3000 })]).slice(), alias: Object.assign({}, o.alias), hoy: o.hoy,
-      numeros: Object.assign({}, o.numeros), sorteos: Object.assign({}, o.sorteos), calendario: o.calendario || [], cuadre: o.cuadre || null, bases: Object.assign({}, o.bases), hasta: Object.assign({}, o.hasta),
+      numeros: Object.assign({}, o.numeros), sorteos: Object.assign({}, o.sorteos), calendario: o.calendario || [], cuadre: o.cuadre || null, bases: Object.assign({}, o.bases), hasta: Object.assign({}, o.hasta), rifas: o.rifas || null,   // rifas[mes] = { fecha, segura, numeros, sorteo, juegan? } de la nube: la sortea y la juega la base sola. null = sin nube (pruebas)
       historial: Object.assign({}, o.historial) };   // historial[año][persona] = lo que ganó antes de empezar acá. Solo para mostrar: ya está dentro de los saldos y ninguna cuenta lo lee.
     // hasta[persona] = último mes que ya tenía ahorrado al empezar acá
     const oyen = []; let memo = null, n = 0; const nuevoId = o.nuevoId || (() => 'fm' + Date.now().toString(36) + (++n) + Math.random().toString(36).slice(2, 6));
     // Todo cambio pasa por acá: se aplica, se guarda y se avisa. Si guardar falla, queda como estaba y el error sale a la vista.
     const cambio = (parche, c) => { const antes = Object.assign({}, st); Object.assign(st, parche); memo = null; try { if (o.guardar) o.guardar(c, st); } catch (e) { Object.assign(st, antes); memo = null; throw e; } oyen.forEach(f => f()); };
-    const ganadores = () => { const o = {}; Object.keys(st.sorteos).forEach(m => { const g = Rifa.ganador(st.numeros[m] || {}, st.sorteos[m].numero); if (g) o[m] = g; }); return o; }, calc = (l, r) => Fondo.calcular(l, r || st.reglas, ganadores(), st.hasta);
+    // La rifa de un mes, venga de la nube o de lo anotado acá.
+    const deRifa = m => { const x = st.rifas ? st.rifas[m] || {} : { numeros: st.numeros[m], sorteo: st.sorteos[m] }, d = Rifa.cuando(m, st.calendario), s = x.sorteo || null; return { fecha: s ? s.fecha : x.fecha || d.fecha, segura: !!s || (x.fecha ? !!x.segura : d.segura), numeros: x.numeros || {}, sorteo: s, juegan: x.juegan || null }; };
+    // Quién juega: la lista que la base guardó a las 11 p. m. del sorteo; mientras no exista, la regla con lo anotado hasta hoy.
+    const faltanRifa = (m, id, l) => { const x = deRifa(m); return x.juegan ? (x.juegan.includes(id) ? [] : [sumaMes(m, -1)]) : Fondo.faltanPara(id, m, x.fecha, l || st.movs, st.hasta, st.inicio); };
+    // La regla corre desde que el fondo tiene su punto de partida (qué mes tenía ahorrado cada uno). Sin él no hay contra qué comparar: null.
+    const quienJuega = l => { if (!st.rifas && !st.inicio && !Object.keys(st.hasta || {}).length) return null; const ya = {}; return (m, id) => { const k = m + id; return k in ya ? ya[k] : ya[k] = !faltanRifa(m, id, l).length; }; };
+    const ganaDe = m => { const x = deRifa(m), s = x.sorteo; if (!s) return null; if ('ganador' in s) return s.ganador; const g = Rifa.ganador(x.numeros, s.numero); return g && (!quienJuega(st.movs) || !faltanRifa(m, g).length) ? g : null; };
+    const ganadores = () => { const o = {}; Object.keys(st.rifas || st.sorteos).forEach(m => { const g = ganaDe(m); if (g) o[m] = g; }); return o; }, calc = (l, r) => Fondo.calcular(l, r || st.reglas, ganadores(), st.hasta, quienJuega(l));
     const cuentas = () => memo || (memo = calc(st.movs)), mesHoy = () => st.hoy.slice(0, 7), mesDe = m => m.mes || m.fecha.slice(0, 7), sumaMes = (h, k) => Fondo.masMeses(h + '-01', k).slice(0, 7), sigue = h => sumaMes(h, 1);
     // El mes que se está recibiendo: el de hoy, o el primero si se decidió empezar el mes que viene. Un ahorro sin mes va a ese.
     const mesAhorro = () => st.inicio && st.inicio.mes > mesHoy() ? st.inicio.mes : mesHoy();
@@ -1906,20 +1923,22 @@ button.f-fila{cursor:pointer}button.f-fila:active{opacity:.7}
     }
     // El primer mes que se le espera a alguien: su primer ahorro, o el mes en que se empezó si ya venía ahorrando.
     const desde = id => { if ((st.hasta || {})[id]) return sigue(st.hasta[id]); const l = st.movs.filter(m => m.tipo === 'aporte' && m.personaId === id).map(mesDe); if (st.inicio && cuentas().inicial[id]) l.push(st.inicio.mes); return l.sort()[0]; };
-    // Una entrega llena los meses vacíos: de cada mes atrasado sale solo la administración que falte y el resto es ahorro del último mes marcado (Juan, 28 dic 2026).
+    // Una entrega llena los meses vacíos: de cada mes salen la administración y, si jugó esa rifa, su cuota; el resto es ahorro del último mes marcado.
     const vacios = id => { const h = mesHoy(), pg = cuentas().pagos, l = []; let k = desde(id); if (st.inicio && !(st.hasta || {})[id] && k < st.inicio.mes && !(pg[k] || {})[id]) k = st.inicio.mes; for (; k && k < h; k = sigue(k)) if (!(pg[k] || {})[id]) l.push(k); return l; };
-    const cubrir = (m, meses) => { let queda = m.monto || 0; const l = meses.slice().sort(), h = m.fecha.slice(0, 7); return l.map((k, i) => { const ya = ((cuentas().meses[k] || {})[m.personaId] || { gasto: 0, rifa: 0 }), R = (st.hasta || {})[m.personaId] >= k ? { gasto: 0, cuotaRifa: 0 } : Fondo.vigente(st.reglas, k), v = i === l.length - 1 ? queda : Math.min(queda, Math.max(0, R.gasto - ya.gasto) + (k < h ? 0 : Math.max(0, R.cuotaRifa - ya.rifa))); queda -= v; return Object.assign({}, m, { monto: v }, k !== h ? { mes: k } : {}, k > mesHoy() ? { adelanto: true } : {}); }).filter(x => x.monto > 0); };
+    const cubrir = (m, meses) => { let queda = m.monto || 0; const l = meses.slice().sort(), h = m.fecha.slice(0, 7), jg = quienJuega(st.movs.concat(l.map(k => ({ tipo: 'aporte', personaId: m.personaId, fecha: m.fecha, mes: k, monto: 1 })))); return l.map((k, i) => { const ya = ((cuentas().meses[k] || {})[m.personaId] || { gasto: 0, rifa: 0 }), R = (st.hasta || {})[m.personaId] >= k ? { gasto: 0, cuotaRifa: 0 } : Fondo.vigente(st.reglas, k), v = i === l.length - 1 ? queda : Math.min(queda, Math.max(0, R.gasto - ya.gasto) + ((jg ? jg(k, m.personaId) : k >= h) ? Math.max(0, R.cuotaRifa - ya.rifa) : 0)); queda -= v; return Object.assign({}, m, { monto: v }, k !== h ? { mes: k } : {}, k > mesHoy() ? { adelanto: true } : {}); }).filter(x => x.monto > 0); };
     const partido = (m, v) => v.meses.map(mes => Object.assign({}, m, { monto: v.cada, mes }, mes > mesHoy() ? { adelanto: true } : {}));
     // Lo que cambió en la caja desde la última vez que cuadró con el banco: lo nuevo, lo corregido y lo que se quitó.
     const foto = () => Object.fromEntries(cuentas().movs.map(m => [m.id, Fondo.efecto(m)]));
-    // La rifa de un mes: cuándo juega, quién tiene qué número y qué salió. `ganador` sale del número, no lo escribe nadie.
+    // La rifa de un mes: cuándo juega, quién tiene qué número y qué salió. `ganador` sale del número y de quién juega, no lo escribe nadie.
     function rifa(mes) {
-      const d = Rifa.cuando(mes, st.calendario), nums = st.numeros[mes] || {}, s = st.sorteos[mes] || null, ant = cuentas().rifas.filter(x => x.mes < mes).pop(), c = cuentas().rifas.find(x => x.mes === mes) || { bote: ant ? ant.queda : 0, recogido: 0, jugada: false, premio: 0, ganador: null };
-      return { mes, fecha: s ? s.fecha : d.fecha, segura: !!s || d.segura, numeros: nums, hay: Object.keys(nums).length > 0, faltan: st.personas.filter(p => !nums[p.id]), sorteo: s, salio: s ? Rifa.cifras(s.numero) : null, ganador: s ? Rifa.ganador(nums, s.numero) : null,
-        bote: c.bote, recogido: c.recogido, pagada: c.jugada, premio: c.premio, gano: c.ganador, puso: s ? !!((cuentas().pagos[mes] || {})[Rifa.ganador(nums, s.numero)]) : null };
+      const d = deRifa(mes), nums = d.numeros, s = d.sorteo, van = quienJuega(st.movs) || (() => true), ant = cuentas().rifas.filter(x => x.mes < mes).pop(), c = cuentas().rifas.find(x => x.mes === mes) || { bote: ant ? ant.queda : 0, recogido: 0, jugada: false, premio: 0, ganador: null };
+      return { mes, fecha: d.fecha, segura: d.segura, numeros: nums, juegan: st.personas.filter(p => nums[p.id] && van(mes, p.id)), noJuegan: st.personas.filter(p => nums[p.id] && !van(mes, p.id)), exige: sumaMes(mes, -1), soloEse: st.personas.every(p => !nums[p.id] || van(mes, p.id) || faltanRifa(mes, p.id).includes(sumaMes(mes, -1))), hay: Object.keys(nums).length > 0, faltan: st.personas.filter(p => !nums[p.id]), sorteo: s, salio: s ? Rifa.cifras(s.numero) : null, ganador: ganaDe(mes),
+        bote: c.bote, recogido: c.recogido, pagada: c.jugada, premio: c.premio, gano: c.ganador };
     }
     const select = {
-      rifa, lugar,
+      rifa, lugar, rifaSola: () => !!st.rifas,   // la nube la sortea, la juega y dice quién ganó
+      // Lo único que se le muestra a la familia sin ser de nadie: el premio acumulado de la rifa que sigue.
+      paraTodos: () => { const l = Object.keys(st.rifas || {}).sort().filter(m => !st.rifas[m].sorteo && m >= mesHoy()), mes = l[0] || mesHoy(); return { rifa: { mes, monto: Math.max(0, rifa(mes).bote) } }; },
       cuentas, mesHoy, mesAhorro, arranque: () => st.arranque, admin: () => o.admin || '', inicio: () => st.inicio, personas: () => st.personas, hoy: () => st.hoy, reglas: () => Fondo.vigente(st.reglas, mesHoy()),
       rigeDesde: () => { const h = mesHoy(), u = st.movs.filter(m => m.tipo === 'aporte').map(mesDe).sort().pop(); return u && u >= h ? sigue(u) : h; },   // después del último mes que alguien ya pagó
       // Administración y rifa se deciden en la primera primada del año y rigen desde enero, aunque alguien ya haya entregado ese mes.
@@ -1940,7 +1959,7 @@ button.f-fila{cursor:pointer}button.f-fila:active{opacity:.7}
       // Los meses que alguien debe, del más nuevo al más viejo, con sus nombres; y cuántas personas deben de un mes que ya terminó.
       quienesFaltan: () => { const t = {}; st.personas.forEach(p => select.debe(p.id).forEach(k => (t[k] = t[k] || []).push(p))); return Object.keys(t).sort().reverse().map(mes => ({ mes, faltan: t[mes] })); },
       conAtraso: () => { const h = mesHoy(); return st.personas.filter(p => select.debe(p.id).some(k => k < h)).length; },
-      previaCubre: (m, meses, id) => { if (!m.monto || !m.fecha || !m.personaId || !meses.length) return null; if (id) return sinEsos(ids(grupo(id)), () => select.previaCubre(m, meses)); const a = cuentas(), b = calc(st.movs.concat(cubrir(m, meses).map((x, i) => Object.assign(x, { id: 'previa' + i })))), t = { gasto: 0, rifa: 0, ahorro: 0 }; meses.forEach(k => { const v = c => (c.meses[k] || {})[m.personaId] || { gasto: 0, rifa: 0, ahorro: 0 }, p = v(a), q = v(b); Object.keys(t).forEach(z => { t[z] += q[z] - p[z]; }); }); return t; },
+      previaCubre: (m, meses, id) => { if (!m.monto || !m.fecha || !m.personaId || !meses.length) return null; if (id) return sinEsos(ids(grupo(id)), () => select.previaCubre(m, meses)); const a = cuentas(), b = calc(st.movs.concat(cubrir(m, meses).map((x, i) => Object.assign(x, { id: 'previa' + i })))), t = { gasto: 0, rifa: 0, ahorro: 0 }; Object.keys(b.meses).forEach(k => { const v = c => (c.meses[k] || {})[m.personaId] || { gasto: 0, rifa: 0, ahorro: 0 }, p = v(a), q = v(b); Object.keys(t).forEach(z => { t[z] += q[z] - p[z]; }); }); return t; },
       recibidoEn: mes => { const t = {}; st.movs.forEach(m => { if (m.tipo === 'aporte' && m.fecha.slice(0, 7) === mes) t[m.personaId] = (t[m.personaId] || 0) + m.monto; }); return t; },
       aportesDe: (id, mes) => st.movs.filter(m => m.tipo === 'aporte' && m.personaId === id && mesDe(m) === mes),
       varios: m => varios(conMes(m)), previaVarios: z => { const m = conMes(z), v = varios(m); if (!v) return null; const l = partido(m, v).map((x, i) => Object.assign(x, { id: 'previa' + i })), a = cuentas(), b = calc(st.movs.concat(l)), t = { gasto: 0, rifa: 0, ahorro: 0 };
@@ -1989,10 +2008,10 @@ button.f-fila{cursor:pointer}button.f-fila:active{opacity:.7}
         select.prestamos().filter(p => p.cuota && p.cuota.total > 0 && p.cuota.fecha <= pronto).sort((a, b) => a.cuota.fecha.localeCompare(b.cuota.fecha)).forEach(p => l.push({ que: 'cuota', id: p.id, personaId: p.personaId, deudor: p.deudor, cuota: p.cuota }));
         r.inversiones.filter(i => !i.cierre && i.vence && i.vence <= h).forEach(i => l.push({ que: 'vencida', id: i.id, nota: i.nota, fecha: i.vence }));
         const f = select.faltan(mesAhorro()); // Con números: se espera el resultado; después se entrega el premio. Sin números (meses viejos): se anota a mano.
-        r.rifas.filter(x => !x.jugada && x.mes <= mes && x.bote > 0).forEach(x => { const y = rifa(x.mes), otra = r.rifas.some(z => z.mes > x.mes && z.jugada); if (y.sorteo) { if (y.ganador) l.push({ que: 'premio', id: x.mes, personaId: y.ganador, monto: x.bote, espera: h > new Date(Date.parse(y.fecha) + 7 * 864e5).toISOString().slice(0, 10) }); } else if (otra) return; else if (y.hay) { if (h > y.fecha) l.push({ que: 'resultado', id: x.mes, fecha: y.fecha }); } else if (x.mes < mes) l.push({ que: 'rifa', id: x.mes, monto: x.bote }); });
+        r.rifas.filter(x => !x.jugada && x.mes <= mes && x.bote > 0).forEach(x => { const y = rifa(x.mes), otra = r.rifas.some(z => z.mes > x.mes && z.jugada); if (y.sorteo) { if (y.ganador) l.push({ que: 'premio', id: x.mes, personaId: y.ganador, monto: x.bote, espera: h > new Date(Date.parse(y.fecha) + 7 * 864e5).toISOString().slice(0, 10) }); } else if (otra || st.rifas) return; else if (y.hay) { if (h > y.fecha) l.push({ que: 'resultado', id: x.mes, fecha: y.fecha }); } else if (x.mes < mes) l.push({ que: 'rifa', id: x.mes, monto: x.bote }); });
         if (f.length) l.push({ que: 'ahorro', cuantos: f.length, de: st.personas.length }); return l; },
       // La rifa vista por la familia: los números son públicos (así nadie duda del sorteo); la plata de cada uno, no.
-      miRifa: id => { const con = Object.keys(st.numeros).sort().filter(m => m <= mesHoy()).pop(), r = rifa(con || mesHoy());
+      miRifa: id => { const con = Object.keys(st.rifas || st.numeros).sort().filter(m => m <= mesHoy() && Object.keys(deRifa(m).numeros).length).pop(), r = rifa(con || mesHoy());
         return { mes: r.mes, fecha: r.fecha, segura: r.segura, esHoy: st.hoy === r.fecha, yaPaso: st.hoy > r.fecha, numero: r.numeros[id] || null, sorteo: r.sorteo, salio: r.salio, ganaste: !!id && r.ganador === id, ganador: r.ganador ? select.nombre(r.ganador) : null, todos: st.personas.filter(p => r.numeros[p.id]).map(p => ({ nombre: p.nombre, numero: r.numeros[p.id], tuyo: p.id === id, gano: p.id === r.ganador })) }; },
       // Lo que UN ahorrador puede ver: solo lo suyo. Al integrarlo, es lo único que le llega a su teléfono.
       resumen: id => { const r = cuentas(), g = r.ganado[id] || { primada: 0, inversion: 0, interes: 0, total: 0 };
@@ -2011,7 +2030,7 @@ button.f-fila{cursor:pointer}button.f-fila:active{opacity:.7}
       ahorroDe: id => { const u = [(st.hasta || {})[id]].concat(st.movs.filter(m => m.tipo === 'aporte' && m.personaId === id).map(mesDe)).filter(Boolean).sort().pop(); return { ultimo: u || null, faltan: vacios(id).length }; },
       // Cómo quedaría, sin guardar: con la misma cuenta que después se guarda.
       previa: (m, id) => { let x; try { x = revisar(conMes(con(m, id)), id); } catch (e) { return null; } const a = cuentasSin(id), b = calc(menos(id).concat(x));
-        if (x.tipo === 'aporte') { const v = c => (c.meses[mesDe(x)] || {})[x.personaId] || { gasto: 0, rifa: 0, ahorro: 0 }, p = v(a), q = v(b); return { gasto: q.gasto - p.gasto, rifa: q.rifa - p.rifa, ahorro: q.ahorro - p.ahorro }; }
+        if (x.tipo === 'aporte') { const t = { gasto: 0, rifa: 0, ahorro: 0 }; Object.keys(b.meses).forEach(k => Object.keys(t).forEach(z => { const v = c => ((c.meses[k] || {})[x.personaId] || {})[z] || 0; t[z] += v(b) - v(a); })); return t; }
         if (x.tipo === 'rifa') return { bote: b.rifas.find(y => y.mes === mesDe(x)).bote - x.monto };
         if (x.tipo === 'prestamo') return { plan: Fondo.plan(x), meses: x.meses, sale: x.impuesto ? x.monto + x.impuesto : 0 };
         if (x.tipo === 'pago') { const p = b.prestamos.find(y => y.id === x.ref); return { pago: p.pagos.find(y => y.id === x.id), debe: p.debe + p.impPend, faltan: p.interesPend }; }
@@ -2019,13 +2038,14 @@ button.f-fila{cursor:pointer}button.f-fila:active{opacity:.7}
         const r = b.repartos.find(y => y.mov === x.id); return r ? { reparto: r } : null; }
     };
     // La rifa del mes tiene números sin que nadie los pida, y quien entra a mitad de mes recibe el suyo.
-    const solo = () => { const r = rifa(mesHoy()); if (!r.sorteo && !r.pagada && r.faltan.length && st.hoy <= r.fecha) try { actions.sortear(r.mes); } catch (e) { /* sin señal: se reparten la próxima vez que se abra */ } };
+    const solo = () => { if (st.rifas) return; const r = rifa(mesHoy()); if (!r.sorteo && !r.pagada && r.faltan.length && st.hoy <= r.fecha) try { actions.sortear(r.mes); } catch (e) { /* sin señal: se reparten la próxima vez que se abra */ } };
     const marcada = (l, e) => { if (l.length > 1) { const k = e || nuevoId(); l.forEach(x => { x.entrega = k; }); } else l.forEach(x => { delete x.entrega; }); return l; };
     const actions = {
+      ponerRifas(x) { if (JSON.stringify(x) === JSON.stringify(st.rifas)) return; st.rifas = x; memo = null; oyen.forEach(g => g()); },   // lo que dice la nube: no se guarda con lo anotado
       traer(x) { Object.assign(st, x); memo = null; oyen.forEach(g => g()); },   // lo que llegó de otro celular, ya junto con lo de acá: no se vuelve a guardar
       hoyEs(f) { st.hoy = f; memo = null; oyen.forEach(g => g()); solo(); },   // pasar de día no es un cambio: no se guarda
       // Los números se sacan UNA vez: volver a tocar solo le da número a quien no tenía. Nadie puede repetir el sorteo hasta que le guste.
-      sortear(mes) { const r = rifa(mes); if (r.sorteo || st.hoy > r.fecha) falla('tarde'); const [y, m] = mes.split('-').map(Number), ant = m === 1 ? (y - 1) + '-12' : y + '-' + String(m - 1).padStart(2, '0');
+      sortear(mes) { const r = rifa(mes); if (st.rifas || r.sorteo || st.hoy > r.fecha) falla('tarde'); const [y, m] = mes.split('-').map(Number), ant = m === 1 ? (y - 1) + '-12' : y + '-' + String(m - 1).padStart(2, '0');
         const numeros = Rifa.numeros(st.personas.map(p => p.id), r.numeros, st.numeros[ant]); cambio({ numeros: Object.assign({}, st.numeros, { [mes]: numeros }) }, { numeros: { mes, numeros } }); },
       resultado(mes, s) { if (!/^\d{4}$/.test(s.numero || '')) falla('cuatro'); if (!s.fecha || s.fecha > st.hoy) falla('futuro'); if (!Rifa.sirve(mes, s)) falla('otra-rifa'); if (rifa(mes).pagada) falla('jugada'); cambio({ sorteos: Object.assign({}, st.sorteos, { [mes]: s }) }, { sorteo: { mes, s } }); },
       // ---- preparar el fondo, una sola vez ----
@@ -2180,11 +2200,11 @@ button.f-fila{cursor:pointer}button.f-fila:active{opacity:.7}
       const uno = m => m.tipo === 'inicial' ? fila('Saldos iniciales', 'Al ' + dm(m.fecha), $(S.saldos().total) + ic('ir'), '', abrir('saldos')) : movFila(S, m);
       return top('Movimientos', 'fondo') + l.slice(0, n).map(m => { const k = m.fecha.slice(0, 7), t = k !== ant ? `<div class="f-sub">${Util.monthYear(k)}</div>` : ''; ant = k; return t + uno(m); }).join('') + (l.length > n ? '<button class="btn ghost f-aire" data-f="mas">Ver más</button>' : '');
     },
-    rifa(S) { const r = S.cuentas(), x = S.rifa(S.mesHoy()), l = S.miRifa(null).mes === x.mes ? S.miRifa(null).todos : [];
+    rifa(S) { const r = S.cuentas(), x = S.rifa(S.mesHoy()), l = S.miRifa(null).mes === x.mes ? S.miRifa(null).todos : [], de = P => l.filter(y => P.some(p => p.nombre === y.nombre));
       return top('Rifa', 'fondo') + `<div class="f-lab">${x.sorteo ? Util.monthYear(x.mes) : 'Premio acumulado'}</div>${x.sorteo ? salio(x, x.ganador && S.nombre(x.ganador)) : `<div class="f-num">${$(x.bote)}</div><p class="f-prueba f-junto">Juega el ${dia(x)} con la Lotería de Medellín, 11 p. m.${x.segura ? '' : ' Es festivo: el día puede cambiar.'}</p>`}
-        ${x.sorteo && x.ganador && !x.puso ? `<p class="f-aviso">${e(S.nombre(x.ganador))} no ha entregado el ahorro de ${mn(x.mes)}.</p>` : ''}${x.sorteo && x.ganador && !x.pagada ? `<div class="f-acc"><button class="btn" ${abrir('premio', x.mes)}>Entregar premio</button></div>` : ''}${!x.sorteo && x.hay && S.hoy() >= x.fecha ? `<div class="f-acc"><button class="btn ghost" ${abrir('resultado', x.mes)}>Escribir el resultado</button></div>` : ''}${bolas(l)}
-        <p class="f-prueba f-aire">Del ahorro mensual de cada uno salen ${$(S.reglas().cuotaRifa)}. Si nadie tiene el número, se acumula.</p>` + (l => l.length ? '<div class="f-sub">Premios</div>' + l.join('') : '')(r.rifas.filter(x => x.mes <= S.mesHoy()).reverse().map((x, i, L) => { const y = S.rifa(x.mes), t = Util.monthName(x.mes);
-          return x.jugada ? fila(t, 'Ganó ' + e(S.nombre(x.ganador)), $(x.premio), 'ac') : y.ganador ? fila(t, `Falta entregarlo a ${e(S.nombre(y.ganador))}`, $(x.bote), 'am', abrir('premio', x.mes)) : y.sorteo || !(x.bote > 0) ? '' : y.hay ? (S.hoy() > y.fecha ? fila(t, 'Falta el resultado', 'Escribir', 'ac', abrir('resultado', x.mes)) : '') : L.slice(0, i).some(z => z.jugada) ? '' : fila(t, 'Sin ganador anotado', $(x.bote), 'soft', abrir('premio', x.mes)); }).filter(Boolean)); },
+        ${x.sorteo && x.ganador && !x.pagada ? `<div class="f-acc"><button class="btn" ${abrir('premio', x.mes)}>Entregar premio</button></div>` : ''}${!x.sorteo && x.hay && S.hoy() >= x.fecha && !S.rifaSola() ? `<div class="f-acc"><button class="btn ghost" ${abrir('resultado', x.mes)}>Escribir el resultado</button></div>` : ''}${x.sorteo || !x.hay ? bolas(l) : bolas(de(x.juegan), 'Juegan') + bolas(de(x.noJuegan), x.soloEse ? 'Les falta ' + mn(x.exige) : 'Les falta ahorro')}
+        <p class="f-prueba f-aire">Juega quien tenga ${mn(x.exige)} ahorrado antes del sorteo.</p>` + (l => l.length ? '<div class="f-sub">Premios</div>' + l.join('') : '')(r.rifas.filter(x => x.mes <= S.mesHoy()).reverse().map((x, i, L) => { const y = S.rifa(x.mes), t = Util.monthName(x.mes);
+          return x.jugada ? fila(t, 'Ganó ' + e(S.nombre(x.ganador)), $(x.premio), 'ac') : y.ganador ? fila(t, `Falta entregarlo a ${e(S.nombre(y.ganador))}`, $(x.bote), 'am', abrir('premio', x.mes)) : y.sorteo || !(x.bote > 0) ? '' : y.hay ? (S.hoy() > y.fecha ? fila(t, 'Falta el resultado', 'Escribir', 'ac', abrir('resultado', x.mes)) : '') : S.rifaSola() || L.slice(0, i).some(z => z.jugada) ? '' : fila(t, 'Sin ganador anotado', $(x.bote), 'soft', abrir('premio', x.mes)); }).filter(Boolean)); },
   };
   const FORMA = { saldo: 'Según lo ahorrado ese día', dias: 'Según lo ahorrado y los días' };
   // Preparar el fondo: cinco pasos, uno a la vez. Lo hecho se puede tocar para corregirlo; lo que sigue se ve, pero espera.
@@ -2222,11 +2242,11 @@ button.f-fila{cursor:pointer}button.f-fila:active{opacity:.7}
   const menos = v => (v ? '−' : '') + $(v), dia = x => new Date(x.fecha + 'T12:00:00Z').toLocaleDateString('es-CO', { weekday: 'long', timeZone: 'UTC' }) + ' ' + Number(x.fecha.slice(8));
   const rifaTxt = (S, x) => x.pagada ? 'Ganó ' + e(S.nombre(x.gano)) : x.sorteo ? (x.ganador ? 'Ganó ' + e(S.nombre(x.ganador)) : 'Sin ganador') : x.hay ? 'Juega el ' + dia(x) : 'Sin números';
   // El número de la lotería con las dos cifras que cuentan encendidas.
-  const salio = (x, quien) => `<div class="f-salio" aria-label="Salió el ${x.sorteo.numero}"><span>${x.sorteo.numero.slice(0, 2)}</span><b>${x.salio}</b></div><p class="f-prueba f-junto">${quien ? `Ganó ${e(quien)}` : `Nadie tenía el ${x.salio}`} · Lotería de Medellín, ${dm(x.sorteo.fecha)}</p>`;
-  const bolas = l => l.length ? `<div class="f-sub">Los números</div><div class="f-bolas">${l.map(x => `<div class="f-bola ${x.gano ? 'gano' : ''}"><b>${x.numero}</b><span>${x.tuyo ? 'Vos' : e(x.nombre)}</span></div>`).join('')}</div>` : '';
+  const salio = (x, quien) => `<div class="f-salio" aria-label="Salió el ${x.sorteo.numero}"><span>${x.sorteo.numero.slice(0, 2)}</span><b>${x.salio}</b></div><p class="f-prueba f-junto">${quien ? `Ganó ${e(quien)}` : 'Sin ganador: se acumula'} · Lotería de Medellín, ${dm(x.sorteo.fecha)}</p>`;
+  const bolas = (l, t) => l.length ? `<div class="f-sub">${t || 'Los números'}</div><div class="f-bolas">${l.map(x => `<div class="f-bola ${x.gano ? 'gano' : ''}"><b>${x.numero}</b><span>${x.tuyo ? 'Vos' : e(x.nombre)}</span></div>`).join('')}</div>` : '';
   // La tarjeta de cada ahorrador. El día de la rifa va de primera; el resto del mes, debajo de su ahorro.
   const suRifa = x => !x.numero && !x.sorteo ? '' : `<button class="mom f-rifa" ${abrir('numeros')}><span class="mom-rot">${x.sorteo ? (x.ganaste ? '¡Ganaste la rifa!' : `Rifa de ${mn(x.mes)}`) : x.esHoy ? 'Hoy juega la rifa' : 'Tu número de la rifa'}</span>
-    ${x.sorteo ? `<div class="f-salio"><span>${x.sorteo.numero.slice(0, 2)}</span><b>${x.salio}</b></div>` : `<span class="f-mi">${x.numero}</span>`}<span class="hero-mes">${x.sorteo ? (x.ganaste ? 'Salió tu número' : `${x.ganador ? 'Ganó ' + e(x.ganador) : 'Nadie lo tenía'}${x.numero ? ' · tenías el ' + x.numero : ''}`) : x.esHoy ? 'Lotería de Medellín, 11 p. m.' : x.yaPaso ? 'Esperando el resultado' : `Juega el ${dia(x)} con la Lotería de Medellín`}</span></button>`;
+    ${x.sorteo ? `<div class="f-salio"><span>${x.sorteo.numero.slice(0, 2)}</span><b>${x.salio}</b></div>` : `<span class="f-mi">${x.numero}</span>`}<span class="hero-mes">${x.sorteo ? (x.ganaste ? 'Salió tu número' : `${x.ganador ? 'Ganó ' + e(x.ganador) : 'Sin ganador: se acumula'}${x.numero ? ' · tenías el ' + x.numero : ''}`) : x.esHoy ? 'Lotería de Medellín, 11 p. m.' : x.yaPaso ? 'Esperando el resultado' : `Juega el ${dia(x)} con la Lotería de Medellín`}</span></button>`;
   const tasaTxt = p => p.tasa ? `${p.tasa.toLocaleString('es-CO')} % al mes` : 'Sin interés';
   const cuotaTxt = c => c.cuantas > 1 ? `${c.cuantas} cuotas atrasadas` : c.atrasada ? `${c.capital ? 'Cuota atrasada' : 'Intereses atrasados'} desde el ${dm(c.fecha)}` : c.capital ? `Cuota del ${dm(c.fecha)}` : `Intereses al ${dm(c.fecha)}`;
   // Los meses que debe, en un renglón.
@@ -2344,7 +2364,7 @@ button.f-fila{cursor:pointer}button.f-fila:active{opacity:.7}
     numeros: (S, s) => { const x = S.miRifa(s.yo); return hoja('Rifa de ' + mn(x.mes), `<div>${x.sorteo ? salio(x, x.ganador) : `<div class="f-lab">Juega el ${dia(x)}, 11 p. m.</div>`}${bolas(x.todos)}</div><p class="cfg-hint">Gana quien tenga las dos últimas cifras del premio mayor de la Lotería de Medellín.</p>`); },
     resultado: (S, s) => hoja('¿Qué número salió?', '<p class="cfg-hint">Premio mayor de la Lotería de Medellín, sin la serie. Llega solo; escribilo acá si no llegó.</p>' + dos(inp('Número', 'numero', ''), inp('Qué día', 'fecha', S.rifa(s.id).fecha, 'date')) + B('Guardar')),
     delmes: (S, s) => hoja(`${e(S.nombre(s.id))}, ${mn(s.mes)}`, `<div>${S.aportesDe(s.id, s.mes).map(m => fila('Ahorro mensual', m.sinDia ? 'sin día' : dm(m.fecha), $(m.monto), '', `data-f="corregir" data-id="${e(m.id)}"`)).join('')}</div>`),
-    anotar: S => { const rf = S.cuentas().rifas.find(x => { const y = S.rifa(x.mes); return x.mes <= S.mesHoy() && !x.jugada && x.bote > 0 && (!y.hay || y.ganador); });
+    anotar: S => { const rf = S.cuentas().rifas.find(x => { const y = S.rifa(x.mes); return x.mes <= S.mesHoy() && !x.jugada && x.bote > 0 && (y.ganador || (!y.hay && !S.rifaSola())); });
       const P = S.prestamos().filter(p => p.total > 0), I = S.cuentas().inversiones.filter(i => !i.cierre), cual = (l, h) => l.length === 1 ? abrir(h, l[0].id) : abrir('cual', h);
       return hoja('Anotar', `<div><div class="f-sub f-pri">Entra</div>${opc('ahorro', 'Ahorro', '', abrir('recibir'))}${P.length ? opc('prestar', 'Pago de préstamo', '', cual(P, 'pago')) : ''}${I.length ? opc('invertir', 'Fin de una inversión', '', cual(I, 'ganancia')) : ''}<div class="f-sub">Sale</div>${opc('prestar', 'Préstamo', '', abrir('prestar'))}${opc('invertir', 'Inversión', '', abrir('invertir'))}${opc('retiro', 'Retiro', '', abrir('retiro'))}${rf ? opc('premio', 'Premio de la rifa', '', abrir('premio', rf.mes)) : ''}${opc('gasto', 'Gasto administrativo', '', abrir('gasto'))}</div>`); },
     // Hay más de uno activo: se elige cuál.
@@ -2555,8 +2575,15 @@ button.f-fila{cursor:pointer}button.f-fila:active{opacity:.7}
       $id('toast').className = 'toast'; $id('overlay').innerHTML = `<div class="sheet"><div class="sheet-head"><div class="sheet-title">Extracto de ${Util.esc(nombre)}</div><button class="gear" data-f="cerrar" aria-label="Cerrar"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div><div class="sheet-body"><div class="f-form"><img class="g-foto" src="${url}" alt="Extracto de ${Util.esc(nombre)}"><button class="btn" id="compartir">Compartir</button></div></div></div>`; $id('overlay').hidden = false;
       $id('compartir').onclick = () => { if (navigator.canShare && navigator.canShare({ files: [arch] })) navigator.share({ files: [arch] }).catch(() => {}); else { const a = document.createElement('a'); a.href = url; a.download = arch.name; a.click(); } };
     } catch (e) { toast(e.message); } finally { d.remove(); } };
+  // La rifa vive en la nube y juega sola; acá solo se lee. Queda una copia para ver la última sin señal.
+  const RIFAS = CLAVE + 'Rifas', rifasDe = () => { try { const x = JSON.parse(localStorage.getItem(RIFAS)); return x && typeof x === 'object' ? x : {}; } catch (e) { return {}; } };
+  const leerRifas = async () => { try { const [a, b] = await Promise.all([nube.from('rifas').select('id,fecha,segura,numeros,sorteo'), nube.from('rifas_juegan').select('mes,dia,personas')]); if (!a || a.error || !Array.isArray(a.data)) return;
+      const o = {}, ok = l => Array.isArray(l) && l.every(i => typeof i === 'string'), j = b && !b.error && Array.isArray(b.data) ? b.data.slice().sort((x, y) => x.dia < y.dia ? -1 : 1) : [];
+      a.data.filter(r => /^\d{4}-\d\d$/.test(r.id) && /^\d{4}-\d\d-\d\d$/.test(r.fecha)).forEach(r => { const nums = {}; Object.keys(r.numeros || {}).forEach(k => { if (/^[A-Za-z0-9_.-]{1,80}$/.test(k) && /^\d\d$/.test(r.numeros[k])) nums[k] = r.numeros[k]; });
+        const s = r.sorteo && /^\d{4}$/.test(r.sorteo.numero) && /^\d{4}-\d\d-\d\d$/.test(r.sorteo.fecha) ? r.sorteo : null, f = s ? s.fecha : r.fecha, l = j.filter(x => x.mes === r.id && x.dia <= f && ok(x.personas)).pop(); o[r.id] = Object.assign({ fecha: r.fecha, segura: !!r.segura, numeros: nums, sorteo: s }, l ? { juegan: l.personas } : {}); });
+      localStorage.setItem(RIFAS, JSON.stringify(o)); if (libre()) store.actions.ponerRifas(o); } catch (e) { /* sin señal o sin la tabla: vale la copia */ } };
   // Empezar otra vez con otros datos: elementos nuevos, para que no queden escuchando los de antes.
-  const nuevo = () => { ['cuerpo', 'overlay'].forEach(x => { const v = $id(x), n = v.cloneNode(false); v.replaceWith(n); }); $id('overlay').hidden = true; store = window.__fondo = FondoStore.crear(Object.assign({ admin: quien() }, VACIO, leer() ? conGente(leer()) : {}, { guardar }));
+  const nuevo = () => { ['cuerpo', 'overlay'].forEach(x => { const v = $id(x), n = v.cloneNode(false); v.replaceWith(n); }); $id('overlay').hidden = true; store = window.__fondo = FondoStore.crear(Object.assign({ admin: quien() }, VACIO, leer() ? conGente(leer()) : {}, { guardar, rifas: rifasDe() }));
   FondoController.iniciar({ store, enviar, cuerpo: $id('cuerpo'), overlay: $id('overlay'), toast, arriba }); ver(); };
   // La copia: un archivo con todo lo anotado, para tener respaldo o pasarlo al otro celular.
   const enviarCopia = async () => { const x = localStorage.getItem(CLAVE); if (!x) return toast('Todavía no hay nada anotado');
@@ -2585,17 +2612,21 @@ button.f-fila{cursor:pointer}button.f-fila:active{opacity:.7}
   const decir = () => { const x = $id('donde'); if (x) x.textContent = donde(); };
   const donde = () => acceso !== 'si' ? '' : fallo ? 'No se pudo leer el grupo. Revisá la señal y volvé a abrir.' : !senal ? 'Sin señal: queda en este celular y sube solo.' : '';
   const libre = () => $id('overlay').hidden;
+  // El acumulado de la rifa va aparte de lo anotado: es lo único que después puede leer la familia. Si solo cambió eso, se sube una vez.
+  let dicho = ''; const publico = () => { try { return store.select.arranque() ? null : store.select.paraTodos(); } catch (e) { return null; } };
   async function sincronizar() {
     if (!nube || permiso !== 'si') return; if (corre) { otra = true; return; } corre = true;
     try { for (let i = 0; i < 6; i++) { otra = false;
         const base = B0(), q = await nube.from('fondo_prueba').select('rev').eq('id', 1).single(); if (q.error) throw q.error; senal = true;
         const mio = leer(), sucio = !!mio && !(base.datos && CAMPOS.every(k => k === 'personas' || igual(base.datos[k], mio[k])));
-        if (q.data.rev === base.rev && !sucio) break;
+        const P = publico(), nuevoP = !!P && !!base.datos && !igual(base.datos.publico, P) && dicho !== JSON.stringify(P);
+        if (q.data.rev === base.rev && !sucio && !nuevoP) break;
         let ajeno = base; if (q.data.rev !== base.rev) { const z = await nube.from('fondo_prueba').select('rev,datos').eq('id', 1).single(); if (z.error) throw z.error; ajeno = z.data; if (ajeno.datos && !sano(ajeno.datos)) throw new Error('datos'); }
         if (ajeno.rev !== base.rev && ajeno.datos && !libre()) break;                       // llegó algo y hay una hoja abierta: al cerrarla
         const ahora = leer(), todo = ajeno.datos && ahora ? juntar(base.datos, ahora, ajeno.datos) : ajeno.datos || ahora; if (!todo) break;
         if (ajeno.rev !== base.rev && ajeno.datos) { localStorage.setItem(CLAVE, JSON.stringify(todo)); localStorage.setItem(BASE, JSON.stringify(ajeno)); const g = conGente(todo), y = {}; CAMPOS.forEach(k => { y[k] = g[k] === undefined ? null : g[k]; }); store.actions.traer(y); ver(); }
-        if (ajeno.datos && CAMPOS.every(k => k === 'personas' || igual(ajeno.datos[k], todo[k]))) { if (!otra) break; continue; }
+        if (ajeno.datos && CAMPOS.every(k => k === 'personas' || igual(ajeno.datos[k], todo[k])) && !(nuevoP && ajeno.rev === base.rev)) { if (!otra) break; continue; }
+        const Q = publico(); if (Q) { todo.publico = Q; dicho = JSON.stringify(Q); } else if (ajeno.datos && ajeno.datos.publico) todo.publico = ajeno.datos.publico;
         const s = await nube.rpc('fondo_prueba_guardar', { p_rev: ajeno.rev, p_datos: todo }); if (s.error) throw s.error;
         if (s.data) { localStorage.setItem(BASE, JSON.stringify({ rev: s.data, datos: todo })); if (!otra) break; }
       } } catch (e) { senal = false; if (!ultimo) { ultimo = e; console.warn('fondo', e.message || e); } } finally { corre = false; decir(); }
@@ -2604,9 +2635,9 @@ button.f-fila{cursor:pointer}button.f-fila:active{opacity:.7}
       const s = await nube.auth.getSession(); if (s.error) throw s.error;
       if (!s.data.session) { permiso = 'no'; acceso = 'entrar'; soy(false); senal = true; return ver(); }
       const a = await nube.rpc('is_admin'); if (a.error) throw a.error;
-      senal = true; permiso = a.data === true ? 'si' : 'no'; soy(permiso === 'si'); acceso = permiso; ver(); await sincronizar();
+      senal = true; permiso = a.data === true ? 'si' : 'no'; soy(permiso === 'si'); acceso = permiso; ver(); if (permiso === 'si') await leerRifas(); await sincronizar();
     } catch (e) { senal = false; if (acceso !== 'si') acceso = 'senal'; ver(); } };
-  setInterval(() => { if (!document.hidden) { if (permiso === 'si') sincronizar(); else if (!senal) conectar(); } }, 3000); document.addEventListener('visibilitychange', () => { if (!document.hidden) sincronizar(); });
+  setInterval(() => { if (!document.hidden) { if (permiso === 'si') sincronizar(); else if (!senal) conectar(); } }, 3000); setInterval(() => { if (!document.hidden && permiso === 'si') leerRifas(); }, 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (permiso === 'si') leerRifas(); sincronizar(); } });
   document.addEventListener('click', ev => { if (ev.target.closest('[data-f="abrir"],[data-f="corregir"],[data-f="ir"]')) $id('toast').className = 'toast'; }, true);   // el aviso no tapa la hoja que se abre
   nuevo(); conectar();
 })();

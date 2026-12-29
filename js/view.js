@@ -942,6 +942,7 @@
   }
   // Texto de cada aviso del celular (Store.select.avisosDe dice cuáles). La primada va de título: sirve con cualquier nombre.
   function textoAviso(a) {
+    if (a.tipo === 'rifaFalta') return { titulo: 'Mañana juega la rifa', cuerpo: `Todavía estás a tiempo: si te falta ahorrar ${mesMin(rifaExige(a.rifa.id))}, hacelo hoy y jugás.` };
     if (a.rifa) return { titulo: 'La rifa', cuerpo: a.tipo === 'rifaNumeros' ? `Ya salieron los números de ${Util.monthName(a.rifa.id).toLowerCase()}. Mirá el tuyo.` : `Hoy juega. ${a.numero ? 'Tu número es el ' + a.numero : 'Mirá tu número'}.` };
     const cuerpo = a.tipo === 'vas' ? `Es el ${Util.diaMes(a.primada.fecha)}. ¿Vas?`
       : a.tipo === 'hoy' ? (a.primada.hora ? `Es hoy ${Util.aLas(a.primada.hora)}` : 'Es hoy.')
@@ -1242,12 +1243,14 @@
   }
   // LA RIFA. `rifaSalio`: el número de la lotería con las dos cifras que cuentan encendidas.
   const rifaSalio = r => `<span class="rifa-salio" aria-label="Salió el ${r.sorteo.numero}">${r.sorteo.numero.slice(0, 2)}<b>${r.sorteo.numero.slice(2)}</b></span>`;
-  const rifaGano = r => r.gane ? 'Salió tu número' : r.ganador ? 'Ganó ' + e(nombrePersona(r.ganador)) : `Nadie tenía el ${r.sorteo.numero.slice(2)}: se acumula`;
+  const rifaGano = r => r.gane ? 'Salió tu número' : r.ganador ? 'Ganó ' + e(nombrePersona(r.ganador)) : 'Sin ganador: se acumula';
   const rifaTenias = r => (r.numero && r.ganador && !r.gane ? ' · tenías el ' + r.numero : '');
   const enFecha = (f, o) => new Date(f + 'T12:00:00Z').toLocaleDateString('es-CO', Object.assign({ timeZone: 'UTC' }, o)).replace(/[.,]/g, '');
   const rifaDia = f => `${enFecha(f, { weekday: 'short' })} ${+f.slice(8)} ${enFecha(f, { month: 'short' })}`;           // "vie 29 ene"
   const rifaDiaLargo = f => `${enFecha(f, { weekday: 'long' })} ${+f.slice(8)} de ${enFecha(f, { month: 'long' })}`;   // "viernes 29 de enero"
   const mesMin = ym => e(Util.monthName(ym).toLowerCase());
+  // Para jugar la rifa de un mes hay que tener ahorrado el anterior; el mismo mes no se exige (Juan, 29 dic 2026).
+  const rifaExige = ym => new Date(Date.parse(ym + '-01T12:00:00Z') - 20 * 864e5).toISOString().slice(0, 7);
   function rifaSheet(state, ui) {
     const pid = yoId(ui), r = S().rifa(pid, ui && ui.rifaMes), cab = t => `<div class="sheet"><div class="sheet-head"><div class="sheet-title">${t}</div>
         <button class="gear" data-act="close-overlay" aria-label="Cerrar">${icon('x')}</button></div>`;
@@ -1260,7 +1263,9 @@
     const ahorra = pid && (S().persona(pid) || {}).estado === 'ahorrador', ab = !!(ui && ui.rifaReglas);
     const dato = !Object.keys(r.numeros).length && !r.sorteo ? `<p class="hero-mes rifa-dato">${ahorra ? 'Tu número sale' : 'Los números salen'} el 1 de ${mesMin(r.mes)}.</p>` : r.proxima ? `<p class="hero-mes rifa-dato">La próxima es el ${rifaDiaLargo(r.proxima)}.</p>` : '';
     const reglas = `Con las dos últimas cifras de la Lotería de Medellín. Si nadie las tiene, se acumula.${r.sorteo && r.sorteo.sorteo ? ` Este fue el sorteo ${r.sorteo.sorteo}, ${rifaDia(r.sorteo.fecha)}.` : ''}`;
-    return cab('Rifa de ' + mesMin(r.mes)) + `<div class="rifa-top">${top}</div>${nums}${dato}<button class="cfg-fila rifa-como" data-act="toggle-rifa-reglas" aria-expanded="${ab ? 'true' : 'false'}"><span>Cómo se gana</span>${icon(ab ? 'chevron-down' : 'chevron-right', 'sm')}</button>${ab ? `<p class="cfg-hint">${reglas}</p>` : ''}</div>`;
+    const bote = r.bote ? `<span class="hero-mes">Acumulado: ${$peso(r.bote)}</span>` : '', m = r.faltan.map(mesMin), y = m.length < 2 ? m[0] : m.slice(0, -1).join(', ') + ' y ' + m[m.length - 1];
+    const juega = r.sorteo || r.paso ? '' : `<p class="hero-mes rifa-dato">${m.length ? `Te falta ahorrar ${y}. Si lo hacés a más tardar el ${+r.fecha.slice(8)}, jugás.` : `Juega quien tenga ${mesMin(rifaExige(r.mes))} ahorrado.`}</p>`;
+    return cab('Rifa de ' + mesMin(r.mes)) + `<div class="rifa-top">${top}${bote}</div>${nums}${juega}${dato}<button class="cfg-fila rifa-como" data-act="toggle-rifa-reglas" aria-expanded="${ab ? 'true' : 'false'}"><span>Cómo se gana</span>${icon(ab ? 'chevron-down' : 'chevron-right', 'sm')}</button>${ab ? `<p class="cfg-hint">${reglas}</p>` : ''}</div>`;
   }
   // LAS FICHAS: un dato y a dónde lleva. Lo que ya dice la tarjeta grande no se repite.
   function fichas(m, ui) {
@@ -1772,7 +1777,7 @@
     const grupo = (estado, titulo) => {
       const filas = personas.filter(p => estado === 'oculta' ? p.oculta : !p.oculta && p.estado === estado);
       const body = filas.length
-        ? `<div class="persona-list">${filas.map(personaFilaCompacta).join('')}</div>`
+        ? `<div class="persona-list">${filas.map(p => personaFilaCompacta(p, ui)).join('')}</div>`
         : '<div class="empty-soft">Ninguno todavía</div>';
       return accAjustes('per-' + estado, titulo, String(filas.length), ajustesSecAbierta(ui, 'per-' + estado), body);
     };
@@ -1787,10 +1792,11 @@
       : `<button class="add-link al-ras" data-act="open-nueva-persona">${icon('plus-circle')}Agregar persona</button>`;
     return `${lista}<div class="prow-foot">${alta}</div>`;
   }
+  const porConfirmar = (per, ui) => !!(ui && ui.correos && ui.correos[per.id] && ui.correosOk && ui.correosOk[per.id] === false);
   // Fila compacta de persona (drill-in): nombre + nº primadas; tap = editar enfocado.
-  function personaFilaCompacta(per) {
+  function personaFilaCompacta(per, ui) {
     const ap = S().aparicionesDe(per.id);
-    const meta = ap ? (ap + ' primada' + (ap > 1 ? 's' : '')) : 'Sin primadas';
+    const meta = porConfirmar(per, ui) ? 'Falta confirmar su correo' : ap ? (ap + ' primada' + (ap > 1 ? 's' : '')) : 'Sin primadas';
     return `<button class="persona-fila" data-act="editar-persona" data-pid="${e(per.id)}">
       <span class="persona-fila-id"><b>${e(per.nombre)}</b> <span class="persona-fila-meta">${meta}</span></span>
       <span class="persona-fila-caret">${icon('chevron-right')}</span>
@@ -1805,7 +1811,7 @@
         ${estadoChips('set-estado-persona', per.estado, per.id)}
         <label class="fld"><span>Llave Bre-B</span>
           <input class="ti breb" data-ch="breb-persona" data-pid="${e(per.id)}" value="${per.breB ? e(per.breB) : ''}" placeholder="Sin llave" aria-label="Llave Bre-B"></label>
-        ${ui && ui.correos && ui.correos[per.id] ? `<div class="fld"><span>Entra con</span><div class="pf-f"><span class="pf-c">${e(ui.correos[per.id])}</span><button class="mini" data-act="soltar-persona" data-pid="${e(per.id)}">No es suyo</button></div></div>` : ''}
+        ${ui && ui.correos && ui.correos[per.id] ? `<div class="fld"><span>Entra con</span><div class="pf-f"><span class="pf-c">${e(ui.correos[per.id])}</span><button class="mini" data-act="soltar-persona" data-pid="${e(per.id)}">No es suyo</button></div>${porConfirmar(per, ui) ? `<button class="btn" data-act="confirmar-persona" data-pid="${e(per.id)}">Sí, es su correo</button>` : ''}</div>` : ''}
         <button class="menu-item cfg-noorg quieta" data-act="ocultar-persona" data-pid="${e(per.id)}">${per.oculta ? 'Vuelve a participar' : 'Ya no participa'}</button>
       </div>`;
   }

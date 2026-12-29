@@ -42,7 +42,7 @@ const CONFIG = require(JS('config.js')).CONFIG;
 
 /* ---------- Forma v4 ---------- */
 function assertFormaV4(name, s) {
-  eq(name + ': schemaVersion 12', s.schemaVersion, 12);
+  eq(name + ': schemaVersion 13', s.schemaVersion, 13);
   check(name + ': personas[]', Array.isArray(s.personas));
   check(name + ': primadas[]', Array.isArray(s.primadas));
   check(name + ': sin natilleras', !('natilleras' in s));
@@ -512,8 +512,8 @@ section("Migración: 'programada' (histórica) → 'abierta' con autosana");
 /* ============================================================ 8. Robustez */
 section('Robustez');
 {
-  const a = migrate(null); check('null → defaultState v12', a.schemaVersion === 12 && a.primadas.length === 0 && a.personas.length === 0);
-  const b = migrate(42); check('basura → defaultState v12', b.schemaVersion === 12 && Array.isArray(b.primadas));
+  const a = migrate(null); check('null → defaultState v13', a.schemaVersion === 13 && a.primadas.length === 0 && a.personas.length === 0);
+  const b = migrate(42); check('basura → defaultState v13', b.schemaVersion === 13 && Array.isArray(b.primadas));
   const d = defaultState(); check('defaultState forma v6', 'personas' in d && 'primadas' in d && 'settings' in d && !('ahorrosMensuales' in d));
   eq('defaultState cover sugerido 15000/10000', d.settings.cover.ahorrador + '/' + d.settings.cover.invitado, '15000/10000');
 }
@@ -604,7 +604,7 @@ section('Migración v5 → v6 (items{} → consumos[] filas)');
   };
   const s = migrate(v5);
   const p = s.primadas[0];
-  eq('v5→v6: schemaVersion 12', s.schemaVersion, 12);
+  eq('v5→v6: schemaVersion 13', s.schemaVersion, 13);
   eq('v5→v6: 3 filas de consumo (2 de Ana + 1 de Beto)', p.consumos.length, 3);
   check('v5→v6: asistencias sin items', p.asistencias.every(a => !('items' in a)));
   eq('v5→v6: Ana 2 cz', p.consumos.filter(c => c.personaId === 'per_a' && c.productoId === 'cz').length, 2);
@@ -726,7 +726,7 @@ section('Registro histórico: cover propio de la primada + estadoEnEseMomento po
       pago: { breB: null }, cover: { ahorrador: 8000, invitado: 12000 }, productos: [], asistencias: [], consumos: [], estado: 'cerrada' }],
     activePrimadaId: 'pm' };
   const mig = migrate(v6);
-  eq('Migración: schemaVersion = 12', mig.schemaVersion, 12);
+  eq('Migración: schemaVersion = 13', mig.schemaVersion, 13);
   eq('Migración v6→v7: coverPropio default false (tolerante)', mig.primadas[0].coverPropio, false);
   eq('Migración: cover histórico preservado', mig.primadas[0].cover.invitado, 12000);
 
@@ -1242,7 +1242,7 @@ section('deudoresPorPersona / cuentaDe / primadaAnterior / createPrimada({asiste
   check('La que viene no es molde de "Igual que"', !sel.porVenir(sel.primadaAnterior()));
   eq('En una que ya pasó no se responde', A.responderAsistencia(vieja, a, true), false);
   const m = Store.migrate({ schemaVersion: 7, personas: [], primadas: [{ id: 'z', nombre: 'Z', mesContable: '2020-01', asistencias: [] }] });
-  check('v7 → v8: sube con noVan vacío', m.schemaVersion === 12 && m.primadas[0].noVan.length === 0);
+  check('v7 → v8: sube con noVan vacío', m.schemaVersion === 13 && m.primadas[0].noVan.length === 0);
 }
 
 /* ---------- Resumen ---------- */
@@ -1440,6 +1440,16 @@ section('Recap: quiénes se juntaron');
   const con = (hoy, rifas) => { Util.diaDeFiesta = () => hoy; A.replaceState({ schemaVersion: 11, personas: [], primadas: [], rifas }); return S.rifa('a'); };
   const E = { id: '2027-01', fecha: '2027-01-29', numeros: { a: '47', b: '05' } }, F = { id: '2027-02', fecha: '2027-02-26', numeros: {} }, so = n => Object.assign({}, E, { sorteo: { numero: n, fecha: E.fecha } });
   eq('Sin rifas: nada', con('2027-01-10', []), null);
+  { // v13: quién ganó lo dice la base, y lo propio de cada quien
+    const R = { id: '2027-01', fecha: '2027-01-29', segura: true, numeros: { a: '47', b: '05' } }, so = x => Object.assign({ numero: '1247', fecha: '2027-01-29' }, x), sale = (x, yo) => { Util.diaDeFiesta = () => '2027-01-30'; A.replaceState({ schemaVersion: 13, personas: [], primadas: [], rifas: [Object.assign({ sorteo: so(x) }, R)] }); return S.rifa(yo || 'a'); };
+    eq('El número salió pero no estaba al día: sin ganador', [sale({ ganador: null }).ganador, sale({ ganador: null }).gane].join(), ',false'); eq('Gana quien dice la base', sale({ ganador: 'a' }).gane, true); eq('Una rifa vieja, sin ese dato: quien tenga el número', sale({}).ganador, 'a'); eq('Un ganador que no tenía número no vale', sale({ ganador: 'zz' }).ganador, null);
+    const mia = v => { Util.diaDeFiesta = () => '2027-01-10'; A.replaceState({ schemaVersion: 13, personas: [{ id: 'a', nombre: 'Ana', estado: 'ahorrador' }], primadas: [], rifas: [R], miRifa: v }); return S.rifa('a'); };
+    eq('Acumulado y lo que le falta', JSON.stringify([mia({ mes: '2027-01', bote: 774000, faltan: ['2026-12', 'xx'] }).bote, S.rifa('a').faltan]), '[774000,["2026-12"]]'); eq('De otro mes no se muestra', mia({ mes: '2027-02', bote: 5, faltan: ['2027-01'] }).bote, null); eq('Dato raro: nada', JSON.stringify([mia({ mes: 'x' }).bote, mia({ mes: '2027-01', bote: '<b>' }).bote, mia('hola').faltan]), '[null,null,[]]');
+    eq('Lo viejo sube sin eso', Store.migrate({ schemaVersion: 12, personas: [], primadas: [] }).miRifa, null); { const m = Store.migrate({ schemaVersion: 13, personas: [], primadas: [], miRifa: { mes: '2027-01', bote: 1, faltan: null } }); eq('Idempotente', JSON.stringify(Store.migrate(JSON.parse(JSON.stringify(m)))), JSON.stringify(m)); }
+    const va = (v, seg) => { mia(v); S.state().rifas[0].segura = seg !== false; return S.avisosDe('a', new Date(2027, 0, 10, 9)).filter(x => x.rifa).map(x => x.tipo + ' ' + new Date(x.cuando).getDate() + ' ' + new Date(x.cuando).getHours()).join(); };
+    eq('Le falta diciembre: aviso el día antes, a las 11', va({ mes: '2027-01', faltan: ['2026-12'] }), 'rifaFalta 28 11'); eq('Al día: solo el día que juega', va({ mes: '2027-01', faltan: [] }), 'rifa 29 11'); eq('No se sabe (correo sin confirmar): como siempre', va({ mes: '2027-01', faltan: null }), 'rifa 29 11'); eq('Fecha sin confirmar: nada', va({ mes: '2027-01', faltan: ['2026-12'] }, false), '');
+    Store.olvidarLugares(); eq('Al cerrar la sesión se olvida', S.state().miRifa, null);
+  }
   let r = con('2027-01-29', [E]); check('El día: juega hoy con mi número', r.esHoy && r.numero === '47' && (S.momento('a', null) || {}).tipo === 'rifa' && (S.momento('z', null) || {}).tipo !== 'rifa');
   r = con('2027-01-30', [so('8347'), F]); check('Gané, y dice la próxima', r.gane && r.ganador === 'a' && r.proxima === '2027-02-26' && (S.momento('z', null) || {}).tipo === 'rifa');
   r = con('2027-01-30', [so('0105')]); check('Ganó otro', !r.gane && r.ganador === 'b'); r = con('2027-01-30', [so('4799')]); check('Las primeras dos cifras no cuentan', r.ganador === null);

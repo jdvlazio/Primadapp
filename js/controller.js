@@ -327,7 +327,7 @@
   const elegidoAntes = () => { try { const v = !yoDe() && localStorage.getItem(YO_KEY); return v && v !== '-' ? v : null; } catch (_) { return null; } };   // de cuando se elegía por celular
   async function cargarPerfil() {
     const uid = ultimoUid, turno = ++turnoPerfil; ui.tomadas = null; ui.yoPropuesto = null;
-    if (!sesionActiva) { ui.rol = undefined; ui.eliminadas = null; ui.correos = null; ui.yoEspera = false; if (ui.yo && ui.yo !== '-' && !yoDe()) ui.yo = null; return; }
+    if (!sesionActiva) { ui.rol = undefined; ui.eliminadas = null; ui.correos = null; ui.correosOk = null; ui.yoEspera = false; if (ui.yo && ui.yo !== '-' && !yoDe()) ui.yo = null; return; }
     if (yoDe() && yoDe() !== uid) guardarYo(null);          // entró otra cuenta en este celular
     ui.yoEspera = !ui.yo || !yoDe();                         // todavía no se sabe: no se pregunta de más
     const r = await root.Api.perfil(); if (!r || turno !== turnoPerfil || uid !== ultimoUid || r.uid !== uid) return;
@@ -340,7 +340,7 @@
     rerender({ remoto: true });
     if (r.rol === 'admin') { cargarEliminadas(); cargarCorreos(); }
   }
-  async function cargarCorreos() { const m = await root.Api.correos(); if (m && ui.rol === 'admin') { ui.correos = m; if (ui.editPersonaId) rerender({ remoto: true }); } }
+  async function cargarCorreos() { const m = await root.Api.correos(); if (m && ui.rol === 'admin') { ui.correos = m.correos; ui.correosOk = m.ok; if (ui.editPersonaId || (ui.overlay === 'ajustes' && ui.perfilSec === 'personas')) rerender({ remoto: true }); } }
   /* Las preguntas ("¿Quitar a Eddie?") son una hoja de la app, no la ventana del teléfono, que salía con "Cancel" y "Ok".
      Se dibuja encima de lo que haya: al cancelar, la hoja de abajo sigue igual. El botón dice lo que va a pasar. */
   function preguntar(q, seguir) { ui.pregunta = Object.assign({}, q, { seguir }); rerender(); }
@@ -348,7 +348,7 @@
   async function elegirYo(pid, b) {
     if (backendOn()) {
       const uid = ultimoUid; b.disabled = true; turnoPerfil++;
-      try { const q = await root.Api.soyPersona(pid); if (uid !== ultimoUid) return; turnoPerfil++; guardarYo(q, uid); }
+      try { const q = await root.Api.soyPersona(pid); if (uid !== ultimoUid) return; turnoPerfil++; guardarYo(q, uid); Store.refrescar({ sinConsumos: true }); }
       catch (e) {
         if (uid !== ultimoUid) return; b.disabled = false;
         if (e.message === 'tomado') { ui.yoPropuesto = null; ui.tomadas = (ui.tomadas || []).concat(pid); View.toast('Ese nombre ya está con otro correo', 'err'); rerender(); }
@@ -695,6 +695,13 @@
         preguntar({ t: '¿Cerrar sesión?', txt: 'Para volver a apuntar, entrás de nuevo con tu correo.', si: 'Cerrar sesión' }, () => Auth.signOut().then(ok => { if (!ok) { View.toast('No se pudo cerrar. Revisá la señal y probá de nuevo.', 'err'); return; }
           guardarYo(null); ui.overlay = null; View.toast('Sesión cerrada'); rerender(); }));
         return;
+      // Una sola vez por correo: sin esto, la app no le muestra a nadie nada de su ahorro.
+      case 'confirmar-persona': {
+        const c = (ui.correos || {})[pid];
+        root.Api.confirmarPersona(pid, c).then(n => { if (!n) { View.toast('Ese correo cambió. Miralo de nuevo.', 'err'); cargarCorreos(); return; }
+          if (ui.correosOk) ui.correosOk[pid] = true; View.toast('✓ Es el correo de ' + nomDe(pid, 'esta persona'), 'ok'); rerender(); }).catch(() => View.toast('No se pudo. Probá de nuevo en un momento.', 'err'));
+        return;
+      }
       case 'soltar-persona':
         preguntar({ t: `¿Ese correo no es de ${nomDe(pid, 'esta persona')}?`, txt: 'La app le vuelve a preguntar quién es.', si: 'No es suyo' }, () => root.Api.soltarPersona(pid).then(() => { if (ui.correos) delete ui.correos[pid]; if (ui.yo === pid) guardarYo(null); View.toast(nomDe(pid, 'Esta persona') + ' ya no está con ese correo', 'ok'); rerender(); cargarPerfil(); })
           .catch(() => View.toast('No se pudo. Probá de nuevo en un momento.', 'err')));

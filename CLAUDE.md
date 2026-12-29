@@ -342,11 +342,11 @@ El JS vive en módulos separados. **Respetar la separación es la regla #1.**
   (el modelo lo soporta vía `createPrimada`/acciones; el editor simple los mueve juntos).
 - Toda feature nueva debe caber en esta IA (home ↔ detalle). Si no cabe → **pausar y consultar**.
 
-## Modelo de datos (esquema v12 — DEFINITIVO)
+## Modelo de datos (esquema v13 — DEFINITIVO)
 ```
-AppState  { schemaVersion:12, settings{cover{ahorrador,invitado}, defaultProducts[]},
-            personas[], primadas[], rifas[], lugares{primadaId:dirección}, activePrimadaId }
-Rifa      { id:'YYYY-MM', fecha, segura:bool, numeros:{personaId:'47'}, sorteo:{numero,fecha}|null }   // solo lectura: la escribe la base
+AppState  { schemaVersion:13, settings{cover{ahorrador,invitado}, defaultProducts[]},
+            personas[], primadas[], rifas[], lugares{primadaId:dirección}, miRifa:{mes,bote,faltan}|null, activePrimadaId }
+Rifa      { id:'YYYY-MM', fecha, segura:bool, numeros:{personaId:'47'}, sorteo:{numero,fecha,ganador?}|null }   // solo lectura: la escribe la base
 Persona   { id, nombre, estado:'ahorrador'|'invitado', breB:string|null, oculta:bool }   // oculta (v10): ya no participa
 Primada   { id, nombre, fecha:'YYYY-MM-DD', mesContable:'YYYY-MM',
             organizadorPrincipalId:personaId|null, pago{ breB:string|null },
@@ -418,6 +418,7 @@ Consumo   { id, personaId, productoId, cantidad:1, apuntadoPor, createdAt }   //
 
 ### Migración v1 → … → v7 (implementada)
 `migrate()` detecta la versión y converge a la actual (normalizador tolerante).
+- **Salto v12 → v13 (quién juega la rifa):** se agrega `miRifa` (default `null`; lo entrega `mi_rifa()` de `supabase/rifa_requisito.sql` a quien entró). Si no existe o falla, la app sigue igual.
 - **Salto v11 → v12 (hora y lugar):** se agregan `Primada.hora`, `Primada.conLugar` y `lugares{}` (tabla aparte, `supabase/lugares.sql`, va ANTES que el código).
 - **Salto v10 → v11 (rifa):** se agrega `rifas` (default `[]`; tabla en `supabase/rifa.sql`). Si la tabla no existe o no responde, la app sigue igual.
 - **Salto v9 → v10 (ya no participa):** se agrega `Persona.oculta` (default `false`; columna en `supabase/persona_oculta.sql`, va ANTES que el código).
@@ -818,6 +819,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
     solo un admin lo suelta (Personas › "Entra con … · No es suyo") y la app le vuelve a preguntar. A quien ya había elegido en su celular se le propone ese nombre ("¿Sos X?"); nunca se une solo: pudo ser el recap de otra persona. Sin entrar no hay saludo ni cuenta
     propia (los links de cobro y el recap siguen abriendo). `ui.yo` / `laPrimada_yo` es solo la copia del celular (para saludar sin señal) y `laPrimada_yoDe` dice de qué cuenta es.
     Decide el saludo y la tarjeta grande; los permisos van en el rol, nunca en la persona.
+    **Se confirma una vez (29 dic 2026; `profiles.persona_ok`, `confirmar-persona`):** Juan o Paulis dicen "Sí, es su correo" en Personas. Sin eso no se le muestra a nadie nada de su ahorro. Si la cuenta cambia de persona, se confirma de nuevo (lo impone la base).
   - **NADA SE DICE DOS VECES (auditoría de duplicados, dic 2026):** la tarjeta de la primada no repite lo que se debe; todos
     pagaron lo dice SOLO el Balance; un solo nombre, "Cerrar la cuenta", y un solo botón a la vez (al pie del
     Balance; arriba solo si está plegado y todos pagaron, así marcar el último pago no mueve la lista); la cuenta de una sola deuda no repite el monto. **Mi consumo en vivo** (`View.enVivoDe`/`miConsumo`) sale en la tarjeta de
@@ -863,7 +865,12 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   nadie puede cambiar un número desde un celular. **Cinco fuentes** (la oficial y otras cuatro): vale la oficial si otra coincide —sola, desde las 8 a. m. del
   día siguiente— o, sin la oficial, dos que coincidan y ninguna que contradiga. Si no hay certeza no adivina: se anota desde el panel con `rifa_anotar`. **Candado** (`rifa_candado`): un número dado
   o un resultado anotado no se cambia ni desde el panel. El keep-alive de GitHub la vigila (`scripts/vigilar-rifa.sh`; solo del 1 al 3 y del 21 en adelante) y queda en rojo si faltan números o resultado. Empieza en enero de 2027.
-  Si nadie tenía el número, **se acumula** para el mes siguiente (Juan, 23 dic 2026): "Nadie tenía el 83: se acumula". La app no dice cuánta plata es. El simulador de la base no está en `npm test`.
+  Si nadie tenía el número, **se acumula** para el mes siguiente (Juan, 23 dic 2026): "Sin ganador: se acumula". A quien entró se le dice el acumulado. El simulador de la base no está en `npm test`.
+  **Quién juega (Juan, 29 dic 2026; `supabase/rifa_requisito.sql`, se corre DESPUÉS de `rifa.sql`, y otra vez si `rifa.sql` se vuelve a correr).** Para jugar la de un mes hay que tener ahorrado el ANTERIOR a más
+  tardar el día del sorteo; el propio mes no se exige. Los números se dan igual, a todos los ahorradores. La base guarda sola a las 11 p. m. quiénes estaban al día (`rifas_juegan`) y con eso decide `sorteo.ganador`:
+  lo que se anote después no cuenta. Si el número era de alguien que no estaba al día, **"Sin ganador: se acumula"**, sin nombrar a nadie. Quien jugó paga la rifa de ese mes aunque ahorre tarde; quien no, solo la
+  administración. Lo que le falta a cada quien (`miRifa.faltan`) solo se le entrega a esa persona y con su correo confirmado. Prueba de la base: `tests/rifa-base.mjs` (fuera de `npm test`).
+  **El día antes**, a las 11 a. m., el aviso `rifaFalta` a quien le falte ("Mañana juega la rifa"); a esa persona no se le manda el del día, porque el celular no sabe si ya se puso al día.
 - **EL RELOJ (24 dic 2026, Apple Watch y Wear OS).** Persona → producto, para apuntar consumos. Las apps viven en `~/Developer/Primadapp-native/reloj` (fuera de este repo); acá está lo que usan de la
   nube: `reloj_enviar` (`supabase/reloj.sql`: cada envío entra entero o no entra, y repetirlo no duplica) y la función `watch-auth`, que le da al reloj un pase de un solo uso
   para la cuenta que está abierta en el teléfono. **Nunca se comparte la sesión del teléfono.** En Wear OS se entra solo desde el teléfono (Google prohíbe pedir el usuario en el reloj).

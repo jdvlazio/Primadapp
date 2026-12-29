@@ -715,3 +715,16 @@ for (const an of [320, 390]) test(`N64 — ${an}: una entrega es un renglón, se
   const antes = await movs(); await fila.click(); await w(); await sh.getByText('Quitar este ahorro').click(); await expect(page.locator('.toast')).toContainText('Quitaste el ahorro de Ana'); await expect(fila).toHaveCount(0); await w(); await ancho();
   const d = page.locator('.toast button'); expect((await d.boundingBox()).height).toBeGreaterThanOrEqual(44); await d.click(); await expect(fila).toHaveCount(1); expect(await movs()).toBe(antes);
 });
+
+for (const an of [320, 390]) test(`N65 — ${an}: la rifa dice el acumulado y qué falta para jugar, y quien administra confirma un correo`, async ({ page }) => {
+  await page.setViewportSize({ width: an, height: 844 }); await abrirApp(page); await sembrar(page); const w = () => page.waitForTimeout(450);
+  const ver = ui => ev(page, ui => { Object.assign(window.Controller._ui, ui); window.View.render(window.Store.select.state(), window.Controller._ui); }, ui), cabe = async () => expect(await ev(page, () => { const s = document.querySelector('#overlay .sheet'); return s.scrollWidth <= s.clientWidth + 1; })).toBe(true);
+  const id = await ev(page, () => { const st = window.Store.select.state(), a = st.personas.filter(x => x.estado === 'ahorrador').slice(0, 2); st.rifas = [{ id: '2099-01', fecha: '2099-01-30', segura: true, numeros: { [a[0].id]: '31', [a[1].id]: '07' }, sorteo: null }]; st.miRifa = { mes: '2099-01', bote: 774000, faltan: null }; return window.Controller._ui.yo = a[0].id; });
+  const hoja = page.locator('#overlay .sheet');
+  await ver({ view: 'home', overlay: 'rifa', rifaMes: null }); await w(); await expect(hoja).toContainText(/Acumulado: \$\s?774\.000/); await expect(hoja).toContainText('Juega quien tenga diciembre ahorrado.'); await cabe();
+  await ev(page, () => { window.Store.select.state().miRifa.faltan = ['2098-11', '2098-12']; }); await ver({}); await expect(hoja).toContainText('Te falta ahorrar noviembre y diciembre. Si lo hacés a más tardar el 30, jugás.'); await expect(hoja).not.toContainText('Juega quien tenga'); await cabe();
+  await ev(page, () => { const r = window.Store.select.state().rifas[0]; r.sorteo = { numero: '4431', fecha: '2099-01-30', sorteo: null, ganador: null }; }); await ver({}); await expect(hoja).toContainText('Sin ganador: se acumula'); await expect(page.locator('.rifa-n.gano')).toHaveCount(0); await expect(hoja).not.toContainText('Acumulado:'); await cabe();
+  await ver({ overlay: 'ajustes', perfilSec: 'personas', editPersonaId: id, admin: true, editor: true, correos: { [id]: 'un.correo.bastante.largo@example.com' }, correosOk: { [id]: false } }); await w();
+  const b = page.locator('[data-act="confirmar-persona"]'); await expect(b).toBeVisible(); expect((await b.boundingBox()).height).toBeGreaterThanOrEqual(44); await cabe();
+  await ver({ correosOk: { [id]: true } }); await expect(b).toHaveCount(0);
+});

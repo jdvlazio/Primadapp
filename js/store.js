@@ -2,7 +2,7 @@
    MODELO — Store (único dueño del estado) · esquema v4 DEFINITIVO
    Se carga tras CONFIG y Util.
    ------------------------------------------------------------
-   AppState  { schemaVersion:12, settings{cover,defaultProducts}, personas[], primadas[], rifas[], lugares{}, activePrimadaId }
+   AppState  { schemaVersion:13, settings{cover,defaultProducts}, personas[], primadas[], rifas[], lugares{}, miRifa, activePrimadaId }
    Persona   { id, nombre, estado:'ahorrador'|'invitado', breB }
    Primada   { id, nombre, fecha:'YYYY-MM-DD', mesContable:'YYYY-MM', organizadorPrincipalId,
                pago{breB}, cover{ahorrador,invitado}, coverPropio:bool, productos[], asistencias[], consumos[], estado }
@@ -42,6 +42,7 @@
       primadas: [],
       rifas: [],
       lugares: {},
+      miRifa: null,
       activePrimadaId: null,
     };
   }
@@ -176,8 +177,15 @@
     return (Array.isArray(v) ? v : []).filter(r => r && /^\d{4}-\d{2}$/.test(r.id) && dia(r.fecha)).map(r => ({
       id: r.id, fecha: dia(r.fecha), segura: !!r.segura,
       numeros: Object.fromEntries(Object.entries(r.numeros || {}).filter(([, n]) => /^\d{2}$/.test(n))),
-      sorteo: r.sorteo && /^\d{4}$/.test(r.sorteo.numero) ? { numero: r.sorteo.numero, fecha: dia(r.sorteo.fecha), sorteo: /^\d{4}$/.test(r.sorteo.sorteo) ? r.sorteo.sorteo : null } : null,
+      sorteo: r.sorteo && /^\d{4}$/.test(r.sorteo.numero) ? { numero: r.sorteo.numero, fecha: dia(r.sorteo.fecha), sorteo: /^\d{4}$/.test(r.sorteo.sorteo) ? r.sorteo.sorteo : null, ...('ganador' in r.sorteo ? { ganador: r.sorteo.ganador || null } : {}) } : null,
     })).sort((a, b) => (a.id < b.id ? -1 : 1));
+  }
+  // v13: lo de la rifa que solo se le dice a quien entró (supabase/rifa_requisito.sql): cuánto hay acumulado y qué meses de ahorro le faltan
+  // para jugar. `faltan` null = no se sabe (su correo sin confirmar, o no ahorra); vacío = está al día.
+  function normMiRifa(v) {
+    const mes = x => /^\d{4}-(0[1-9]|1[0-2])$/.test(x);
+    if (!v || typeof v !== 'object' || !mes(v.mes)) return null;
+    return { mes: v.mes, bote: Number.isSafeInteger(v.bote) && v.bote > 0 ? v.bote : null, faltan: Array.isArray(v.faltan) ? v.faltan.filter(mes).sort() : null };
   }
   // Timestamp ISO para acciones en runtime. (En migrate() NO se usa: la historia queda con createdAt null.)
   function nowIso() { try { return new Date().toISOString(); } catch (e) { return null; } }
@@ -342,7 +350,7 @@
       oculta: !!p.oculta,   // v10: ya no participa (no sale en las listas; su historia queda)
     }));
 
-    s.rifas = normRifas(raw.rifas);
+    s.rifas = normRifas(raw.rifas); s.miRifa = normMiRifa(raw.miRifa);
     s.primadas = (raw.primadas || []).map(p => {
       const estadoP = normEstadoPrimada(p.estado);   // 'programada' histórica → 'abierta' (tolerancia)
       // Productos: los propios o, si faltan (p.ej. una 'programada' migrada que nunca tuvo), los defaults
@@ -450,10 +458,11 @@
   async function load() {
     try {
       const raw = Api ? await Api.load({ antes: flushQuiet }) : null;
-      if (raw && (raw.rifas === null || raw.lugares === null)) {   // null = no se pudo leer: vale lo que había en el celular
+      if (raw && (raw.rifas === null || raw.lugares === null || raw.miRifa === null)) {   // null = no se pudo leer: vale lo que había en el celular
         const c = (Api._cacheRead && Api._cacheRead()) || {};
         if (raw.rifas === null) raw.rifas = c.rifas;
         if (raw.lugares === null) raw.lugares = c.lugares;
+        if (raw.miRifa === null) raw.miRifa = c.miRifa;
       }
       state = migrate(raw);
       if (Api && Api.sombrear) Api.sombrear(state.primadas, state.personas);
@@ -478,6 +487,7 @@
     raw.primadas.forEach(p => { if (p.consumos == null) { const q = findPrimada(p.id); p.consumos = q ? q.consumos : []; } });
     if (!raw.rifas) raw.rifas = state.rifas;
     if (!raw.lugares) raw.lugares = state.lugares;
+    if (raw.miRifa == null) raw.miRifa = state.miRifa;
     const activa = state.activePrimadaId, antes = JSON.stringify(state);
     state = migrate(raw);
     if (state.primadas.some(p => p.id === activa)) state.activePrimadaId = activa;
@@ -492,8 +502,8 @@
 
   // Refresca el espejo local (caché de lectura) sin tocar la red. Para cambios LOCALES
   // (p.ej. activePrimadaId) que igual deben sobrevivir a un refresh en este dispositivo.
-  // Cerró la sesión: la dirección se va de la pantalla y de la copia del celular en ese momento, sin esperar otra lectura.
-  function olvidarLugares() { if (state && Object.keys(state.lugares || {}).length) { state.lugares = {}; mirrorLocal(); notify(); } }
+  // Cerró la sesión: la dirección y lo suyo de la rifa se van de la pantalla y de la copia del celular en ese momento, sin esperar otra lectura.
+  function olvidarLugares() { if (state && (state.miRifa || Object.keys(state.lugares || {}).length)) { state.lugares = {}; state.miRifa = null; mirrorLocal(); notify(); } }
   function mirrorLocal() { if (Api && Api._cacheWrite) Api._cacheWrite(state); }
 
   // commit(target): render inmediato (optimista) + upsert async en background.
@@ -832,7 +842,10 @@
         const poner = (tipo, dia) => { const [y, m, d] = dia.split('-').map(Number), c = new Date(y, m - 1, d, 11).getTime(); if (c > t) sale.push({ tipo, rifa: r, numero: r.numeros[personaId] || null, cuando: c }); };
         const hay = Object.keys(r.numeros).length > 0;
         if (!hay) poner('rifaNumeros', r.id + '-01');
-        if (r.segura && !r.sorteo && (!hay || r.numeros[personaId])) poner('rifa', r.fecha);
+        if (!r.segura || r.sorteo || (hay && !r.numeros[personaId])) return;
+        // A quien le falta ahorrar, el día antes: todavía puede jugar. No se le dice "Hoy juega": este celular no sabe si ya se puso al día.
+        const falta = state.miRifa && state.miRifa.mes === r.id && (state.miRifa.faltan || []).length;
+        if (falta) poner('rifaFalta', new Date(Date.parse(r.fecha) - 864e5).toISOString().slice(0, 10)); else poner('rifa', r.fecha);
       });
       return sale.sort((x, y) => x.cuando - y.cuando);
     },
@@ -877,9 +890,11 @@
       // La que jugó ayer manda aunque ya haya números nuevos: si juega el último día del mes, el resultado se ve igual.
       const r = (mes && l.find(x => x.id === mes)) || con.find(x => x.fecha === ayer) || con[con.length - 1] || l[l.length - 1];
       if (!r) return null;
-      const sig = l.find(x => x.id > r.id), quien = r.sorteo && Object.keys(r.numeros).find(i => r.numeros[i] === r.sorteo.numero.slice(-2));
+      const sig = l.find(x => x.id > r.id), mia = state.miRifa && state.miRifa.mes === r.id ? state.miRifa : null;
+      // Quién ganó lo dice la base, que sabe quién estaba al día. Las rifas de antes no lo traen: ahí es quien tenga el número.
+      const quien = r.sorteo && ('ganador' in r.sorteo ? (r.numeros[r.sorteo.ganador] ? r.sorteo.ganador : null) : Object.keys(r.numeros).find(i => r.numeros[i] === r.sorteo.numero.slice(-2)));
       return { mes: r.id, fecha: r.fecha, segura: r.segura, numeros: r.numeros, sorteo: r.sorteo, numero: r.numeros[personaId] || null, ganador: quien || null, gane: !!quien && quien === personaId,
-        esHoy: hoy === r.fecha, paso: hoy > r.fecha, reciente: r.fecha === hoy || r.fecha === ayer, proxima: sig ? sig.fecha : null };
+        esHoy: hoy === r.fecha, paso: hoy > r.fecha, reciente: r.fecha === hoy || r.fecha === ayer, proxima: sig ? sig.fecha : null, bote: mia && !r.sorteo ? mia.bote : null, faltan: mia && !r.sorteo && mia.faltan || [] };
     },
     momento(personaId, recapVisto) {
       const viva = select.enVivo(); if (viva) return { tipo: 'vivo', primada: viva };
