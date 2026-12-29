@@ -1964,7 +1964,9 @@ button.f-fila{cursor:pointer}button.f-fila:active{opacity:.7}
     const select = {
       rifa, lugar, rifaSola: () => !!st.rifas,   // la nube la sortea, la juega y dice quién ganó
       // Lo único que se le muestra a la familia sin ser de nadie: el premio acumulado de la rifa que sigue.
-      paraTodos: () => { const l = Object.keys(st.rifas || {}).sort().filter(m => !st.rifas[m].sorteo && m >= mesHoy()), mes = l[0] || mesHoy(); return { rifa: { mes, monto: Math.max(0, rifa(mes).bote) } }; },
+      paraTodos: () => { const l = Object.keys(st.rifas || {}).sort().filter(m => !st.rifas[m].sorteo && m >= mesHoy()), mes = l[0] || mesHoy(); const recap = {};   // lo que cada quien ahorró y ganó cada año: la base entrega el total y, a cada persona, solo lo suyo (supabase/mi_recap.sql)
+        st.personas.forEach(p => { const de = y => (recap[y] = recap[y] || {})[p.id] = recap[y][p.id] || [0, 0, 0, 0, 0]; select.ahorros(p.id).forEach(x => { de(x.anio)[0] = x.total; }); select.gananciasDe(p.id).forEach(x => { const v = de(x.anio); ['inversion', 'primada', 'interes', 'calendarios'].forEach((k, i) => { v[i + 1] = x.de[k] || 0; }); }); });
+        return { rifa: { mes, monto: Math.max(0, rifa(mes).bote) }, recap }; },
       cuentas, mesHoy, mesAhorro, arranque: () => st.arranque, admin: () => o.admin || '', inicio: () => st.inicio, personas: () => st.personas, hoy: () => st.hoy, reglas: () => Fondo.vigente(st.reglas, mesHoy()),
       rigeDesde: () => { const h = mesHoy(), u = st.movs.filter(m => m.tipo === 'aporte').map(mesDe).sort().pop(); return u && u >= h ? sigue(u) : h; },   // después del último mes que alguien ya pagó
       // Administración y rifa se deciden en la primera primada del año y rigen desde enero, aunque alguien ya haya entregado ese mes.

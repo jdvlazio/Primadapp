@@ -123,7 +123,7 @@
   function nomDe(pid, resp) { return String(((Store.select.persona(pid) || {}).nombre) || '').trim() || resp; }
   // El video del año: el de quien lo comparte (con quiénes se vio) o el de todos. Sin link: se ve ahí mismo en el chat.
   function compartirRecap(anio, pid, nombre) {
-    const datos = Store.select.recap(anio, pid || null); if (!datos) return;
+    const datos = Store.select.recap(anio, pid || null); if (!datos) return; datos.fondo = fondoDelRecap(anio, null);
     View.compartirVideo(datos, nombre, pid ? 'El ' + anio + ' de ' + nomDe(pid, 'la primada') : 'Nuestro ' + anio + ' en primadas');
   }
   // Comparte un texto con su link (menú del teléfono; si no hay, al portapapeles). Sin `query` lleva a la página para instalar la app, no a la app.
@@ -330,15 +330,25 @@
   // Quién es esta cuenta y qué puede. Admin: todo. Editor: personas y cover. Sin nube, el celular es de uno solo.
   let turnoPerfil = 0;   // solo vale la última lectura, y ninguna que haya empezado antes de elegir nombre
   const elegidoAntes = () => { try { const v = !yoDe() && localStorage.getItem(YO_KEY); return v && v !== '-' ? v : null; } catch (_) { return null; } };   // de cuando se elegía por celular
+  // La plata del recap: queda en la memoria mientras la app está abierta, nunca guardada en el celular. undefined = todavía no se sabe.
+  let sembrado, sembrando = null;
+  function cargarSembrado(uid) { const p = sembrando = Promise.resolve(root.Api.miRecap ? root.Api.miRecap() : null).then(r => { if (p === sembrando && uid === ultimoUid) sembrado = r; }, () => { if (p === sembrando) sembrado = null; }); }
+  function fondoDelRecap(anio, pid) {
+    const x = sesionActiva && sembrado && sembrado[anio]; if (!x || !Array.isArray(x.personas)) return null;
+    const ids = x.personas.filter(id => Store.select.persona(id)); if (ids.length < 2 || !(x.ahorrado > 0) || !(x.gano > 0)) return null;
+    const yo = x.yo && x.yo.id === pid ? { id: pid, ahorrado: x.yo.ahorrado, de: [['', x.yo.gano]] } : null;
+    return { ahorrado: x.ahorrado, de: [['', x.gano]], personas: ids, yo };
+  }
   async function cargarPerfil() {
     const uid = ultimoUid, turno = ++turnoPerfil; ui.tomadas = null; ui.yoPropuesto = null;
+    sembrado = undefined; sembrando = null;
     if (!sesionActiva) { ui.rol = undefined; ui.eliminadas = null; ui.correos = null; ui.correosOk = null; ui.yoEspera = false; if (ui.yo && ui.yo !== '-' && !yoDe()) ui.yo = null; return; }
     if (yoDe() && yoDe() !== uid) guardarYo(null);          // entró otra cuenta en este celular
     ui.yoEspera = !ui.yo || !yoDe();                         // todavía no se sabe: no se pregunta de más
     const r = await root.Api.perfil(); if (!r || turno !== turnoPerfil || uid !== ultimoUid || r.uid !== uid) return;
     ui.rol = r.rol; ui.yoEspera = false; ui.tomadas = r.tomadas;
     const viejo = elegidoAntes();
-    if (r.persona) guardarYo(r.persona, uid);
+    if (r.persona) { guardarYo(r.persona, uid); cargarSembrado(uid); }
     // Había un nombre elegido en este celular, pero pudo ser el recap de otra persona: se propone, no se une solo.
     else if (viejo && !r.tomadas.includes(viejo)) { ui.yo = null; ui.yoPropuesto = viejo; }
     else if (!(ui.yo === '-' && yoDe() === uid)) guardarYo(null);
@@ -448,8 +458,12 @@
     if (yo) { abrirRecap(anio, ui.yo); return; }
     ui.overlay = 'yo'; ui.recapTras = anio; rerender();   // rerender conserva recapTras mientras la hoja sea 'yo'
   }
-  function abrirRecap(anio, pid) {
+  function abrirRecap(anio, pid, ya) {
     const datos = Store.select.recap(anio, pid); if (!datos) return;
+    if (!ya && sembrando && sesionActiva && sembrado === undefined) {   // la plata viene en camino: se espera un poco y, si no llega, abre sin el árbol
+      const p = sembrando; Promise.race([p, new Promise(r => setTimeout(r, 2000))]).then(() => { if (p === sembrando && !ui.recap && !ui.overlay && !ui.pregunta && !ui.wizard && ui.view !== 'detalle') abrirRecap(anio, pid, true); }); return;
+    }
+    datos.fondo = fondoDelRecap(anio, pid);
     if ((pid || ui.yo === '-') && String(anio) > String(ui.recapVisto || '')) { ui.recapVisto = String(anio); try { localStorage.setItem(VISTO_KEY, ui.recapVisto); } catch (_) {} }
     ui.recap = anio; if (ui.view !== 'primadas') ui.view = 'home'; rerender();
     const nombre = id => { const n = nomDe(id, 'Alguien'); return n.length > 16 ? Store.select.nombreDistinto(id) : n; };   // un nombre muy largo va corto, nunca cortado

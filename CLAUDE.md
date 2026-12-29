@@ -882,7 +882,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   para la cuenta que está abierta en el teléfono. **Nunca se comparte la sesión del teléfono.** En Wear OS se entra solo desde el teléfono (Google prohíbe pedir el usuario en el reloj).
   Las reglas de "cuál es la primada en curso" están repetidas en los relojes: si cambian acá, cambian allá (casos en `reloj/casos`).
 - **RECAP DEL AÑO (dic 2026, `js/recap.js`).** Pantalla completa, para celebrar habernos juntado: sin rankings, sin comparar, sin culpa por faltar,
-  la plata en UNA sola pantalla. Se dice "alguien nos reunió" / "organizó", nunca "puso la casa": hubo una en un escape room (Juan, 22 dic 2026). `select.recap(anio, personaId)` lo calcula todo; `recapListo` = todas las del año ya pasaron (`enCobro`), nadie tiene que
+  la plata en UNA sola pantalla, más el árbol (abajo). Se dice "alguien nos reunió" / "organizó", nunca "puso la casa": hubo una en un escape room (Juan, 22 dic 2026). `select.recap(anio, personaId)` lo calcula todo; `recapListo` = todas las del año ya pasaron (`enCobro`), nadie tiene que
   cerrar. Entrada: la tarjeta grande desde el día siguiente a la primada de diciembre hasta el 31 de enero, o hasta el día de la primera del año nuevo
   (`recapDeHoy`). Ya visto (`laPrimada_recapVisto`, del celular) SIGUE en la tarjeta (Juan, 22 dic 2026: escondido parecía que faltaba) y cede solo a la
   entrega al Tesorero o a la próxima con día ("¿Vas?"). Queda siempre en Primadas, en su año (`recapGuardado`). Nunca se abre solo. **Se comparte como VIDEO (Juan, 28 dic 2026; `js/recap-video.js`, `View.compartirVideo`):**
@@ -890,6 +890,9 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   No hay segunda versión: es la misma pantalla con otro reloj (`op.reloj`). El link `?recap=<año>` ya enviado sigue abriendo: sin cuenta y
   sin instalar; pregunta quién sos y "No estoy en la lista" abre el general. `casaDe` incluye a quien nombra el título de la primada aunque no figure
   como organizador ("Ana + Caro"), sin cambiarle el rol. "Atrás" lo cierra (`ui.recap`) y no se recarga la app mientras está abierto.
+- **EL ÁRBOL DEL RECAP (Juan, 29 dic 2026; `supabase/mi_recap.sql`, `fondoDelRecap`).** "Lo que sembramos juntos creció": lo que ahorró y ganó el grupo y, en otra pantalla, lo propio. Solo lo recibe quien entró con un
+  correo que un admin confirmó: sin entrar o sin confirmar, el recap sale sin árbol. La base entrega el total, quiénes ahorraron y las cifras de quien pregunta, nunca las de otro. No se guarda en el celular y el video nunca lleva lo personal.
+  Las cifras las deja la Administración al guardar (`paraTodos().recap`); si faltan, no hay árbol. El dibujo es definitivo: no rediseñarlo.
 - **PIDIÓ DESPUÉS DE PAGAR (dic 2026).** La línea del pago pasa a "Ya había pagado · Vuelve a deber" (`ui.pagadoCon`: con cuánto
   vio pagada la cuenta este celular; no es dato y se olvida al recargar). No cambia el pago sola ni mueve nada; tocarla devuelve la cuenta ENTERA a deuda (todo o nada).
 - **ESTADÍSTICAS DICEN QUÉ FALTA (`select.sinCerrar(anio)`, dic 2026):** solo suman las cerradas; una línea ("Sin contar Ana y Caro, 19 dic") nombra la que ya pasó,

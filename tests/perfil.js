@@ -33,6 +33,7 @@ function cliente(cel) {
       if (fn === 'personas_con_cuenta') return { data: T.profiles.filter(p => p.persona_id).map(p => p.persona_id), error: null };
       if (fn === 'soy_persona') { if (yo().persona_id) return { data: yo().persona_id, error: null }; if (T.profiles.some(p => p.persona_id === a.p_id)) return err('23505', 'duplicate key value violates unique constraint "profiles_persona"'); yo().persona_id = a.p_id; return { data: a.p_id, error: null }; }
       if (fn === 'set_llave_persona') { T.personas.find(p => p.id === a.p_id).breb = a.p_breb; }
+      if (fn === 'mi_recap') { if (cel.lento) await espera(cel.lento); const y = yo(); return { data: y.persona_id && y.persona_ok ? { 2020: { ahorrado: 400, gano: 75, personas: ['p1', 'p2', 'px'], yo: y.persona_id === 'p4' ? null : { id: y.persona_id, ahorrado: 100, gano: 35 } } } : null, error: null }; }
       return { data: null, error: null }; },
     auth: { getSession: async () => ({ data: { session: cel.uid ? { user: { id: cel.uid, email: correo[cel.uid] } } : null } }), onAuthStateChange: cb => { cel.cambia = cb; return { data: { subscription: { unsubscribe() {} } } }; },
       signOut: async () => { if (cel.sinRed) return { error: { message: 'Failed to fetch' } }; cel.uid = null; cel.cambia('SIGNED_OUT', null); return { error: null }; } },
@@ -115,6 +116,21 @@ const dueño = u => T.profiles.find(p => p.user_id === u).persona_id, INI = '#au
   await c.entrar('u1'); check('entra otro: ya es el otro', c.ui.yo === 'p3' && c.disco('laPrimada_yoDe') === 'u1', c.ui.yo); c.cerrar();
 
   c = await abrir('u2'); await c.toca(INI); c.uid = null; c.cambia('SIGNED_OUT', null); await espera(300); check('si la sesión se cae con el Perfil abierto, se cierra', !c.ui.overlay, c.ui.overlay); c.cerrar();
+
+  console.log('\nEl árbol del recap: la plata, solo a quien confirmó su correo');
+  const YO = T.profiles.map(p => [p, p.persona_id, p.persona_ok]), une = (u, id, k) => { const p = T.profiles.find(x => x.user_id === u); p.persona_id = id; p.persona_ok = k; };
+  T.profiles.forEach(p => { p.persona_id = null; p.persona_ok = false; });
+  const recap = async (u, antes, o) => { const x = await abrir(u, {}, o); let R; x.w.Recap.abrir = r => { R = r; }; x.w.Store.select.recap = (an, pid) => ({ anio: an, veces: [], gente: [], yo: pid ? { id: pid } : null }); await antes(x); const v = { R, F: R && R.fondo, x }; return v; };
+  const clic = async (x, id) => { const b = x.w.document.createElement('button'); b.dataset.act = 'open-recap'; b.dataset.id = id || '2020'; x.q('.app-scroll').appendChild(b); b.click(); await espera(80); };
+  une('u2', 'p2', false); let r = await recap('u2', x => clic(x)); check('correo sin confirmar: sin árbol', r.R && !r.F, r.F); r.x.cerrar();
+  une('u2', 'p2', true); r = await recap('u2', x => clic(x)); check('confirmado: el total y lo suyo', r.F && r.F.ahorrado === 400 && r.F.de[0][1] === 75 && r.F.yo.id === 'p2' && r.F.yo.ahorrado === 100, r.F); check('solo personas que existen', r.F && r.F.personas.join() === 'p1,p2', r.F);
+  check('no queda guardado en el celular', !Object.keys(r.x.w.localStorage).some(k => /"ahorrado"|"sembrado"/.test(r.x.w.localStorage.getItem(k)))); r.x.uid = null; r.x.cambia('SIGNED_OUT', null); await espera(200); let R2; r.x.w.Recap.abrir = q => { R2 = q; }; r.x.ui.recap = null; r.x.ui.yo = 'p2'; r.x.ui.overlay = null; await clic(r.x); check('al cerrar sesión se va', R2 && !R2.fondo, R2); r.x.cerrar();
+  r = await recap('u2', x => clic(x), { lento: 1800 }); check('si viene en camino, espera', !r.R); await espera(1900); r.x.cerrar();
+  r = await recap('u2', async x => { await clic(x); await espera(900); }, { lento: 600 }); check('…y abre con el árbol', r.F && r.F.ahorrado === 400, r.F); r.x.cerrar();
+  r = await recap('u2', async x => { await clic(x); await espera(2300); }, { lento: 6000 }); check('si tarda de más, abre sin él', r.R && !r.F, r.F); r.x.cerrar();
+  r = await recap(null, async x => { x.ui.yo = 'p2'; await clic(x); }); check('sin entrar, aunque diga quién es: sin plata', r.R && !r.F && !r.x.rpc.includes('mi_recap'), r.x.rpc); r.x.cerrar();
+  une('u2', 'p4', true); r = await recap('u2', x => clic(x)); check('quien no ahorra ve el del grupo y nada propio', r.F && r.F.ahorrado === 400 && r.F.yo === null, r.F); r.x.cerrar();
+  YO.forEach(([p, a, b]) => { p.persona_id = a; p.persona_ok = b; });
 
   console.log('\nEntrar para apuntar, con mala señal');
   T.primadas.push({ id: 'q2', nombre: 'Ana', fecha: hoy, mes_contable: hoy.slice(0, 7), estado: 'abierta', organizador_principal_id: 'p1', data: { fecha: hoy, cover: { ahorrador: 0, invitado: 0 }, productos: [{ id: 'b1', nombre: 'Poker', emoji: '🍺', costoNeto: 1, precioVenta: 2 }], asistencias: [{ personaId: 'p1', estadoEnEseMomento: 'ahorrador', rol: 'principal', pagado: true }, { personaId: 'p2', estadoEnEseMomento: 'ahorrador', rol: 'asistente' }], pago: {} } });

@@ -649,6 +649,11 @@
       return { uid: s.user.id, rol: f.role, persona: f.persona_id || null, tomadas: t.map(function (x) { return typeof x === 'string' ? x : x.personas_con_cuenta; }) };
     } catch (e) { return null; }
   }
+  // Lo que ahorró y ganó el grupo cada año, y lo propio (supabase/mi_recap.sql). Solo con el correo confirmado; si no, null y el recap sale sin árbol.
+  async function miRecap() {
+    if (mode !== 'supabase' || !client || !client.rpc) return null;
+    try { const d = (await run(client.rpc('mi_recap'), 'miRecap')).data; return d && typeof d === 'object' ? d : null; } catch (e) { return null; }
+  }
   // Une esta cuenta con una persona, una sola vez. Devuelve con cuál quedó; lanza si no se pudo ('tomado' = ya es de otra cuenta).
   async function soyPersona(pid) {
     try { return (await run(client.rpc('soy_persona', { p_id: pid }), 'soy')).data; }
@@ -738,7 +743,7 @@
   }
 
   const Api = {
-    init, load, commit, fetchConsumos, fetchApuntadores, perfil, quienEntro, soyPersona, correos, confirmarPersona, soltarPersona, eliminadas, recuperar, deleteOwnAccount, subscribeConsumos, subscribePresence,
+    init, load, commit, fetchConsumos, fetchApuntadores, perfil, miRecap, quienEntro, soyPersona, correos, confirmarPersona, soltarPersona, eliminadas, recuperar, deleteOwnAccount, subscribeConsumos, subscribePresence,
     subscribeCambios, sombrear, usarNormalizador: function (fn) { normalizar = fn; }, usarSello: function (fn) { sello = fn; },
     onQueueChange, onRechazo, flush, queueState: function () { return { pendientes: cola.length, error: colaError, tipo: colaTipo }; },
     mode: function () { return mode; },
