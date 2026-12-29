@@ -597,3 +597,55 @@ for (const an of [320, 390]) test(`N60 — ${an}: Administración es una pestañ
   await page.goto('fondo.html'); await page.evaluate(() => { window.name = 'otro'; }); await page.reload();
   await expect(page.locator('#suyo')).toContainText('quien administra'); await expect(page.locator('#cuerpo')).toBeHidden();
 });
+
+for (const an of [320, 390]) test(`N61 — ${an}: las ganancias de una persona, por año y de mayor a menor; un celular viejo no borra el historial`, async ({ page }) => {
+  await page.route(/supabase\.co/i, r => /personas/.test(r.request().url()) ? r.fulfill({ json: [{ id: 'a1', nombre: 'Ana', estado: 'ahorrador', oculta: false }, { id: 'b1', nombre: 'Beto', estado: 'ahorrador', oculta: false }], headers: { 'access-control-allow-origin': '*' } }) : r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: '' }));
+  await page.addInitScript(() => {
+    const ini = (id, monto) => ({ id: 'i' + id, tipo: 'inicial', personaId: id, fecha: '2026-01-01', monto });
+    const datos = { v: 1, cuando: 'x', personas: [], movs: [ini('a1', 500000), ini('b1', 100000)], inicio: { mes: '2026-01', fecha: '2026-01-01' }, arranque: null, reglas: [{ desde: '2000-01', gasto: 0, cuotaRifa: 0, tasa: 2, base: 'saldo' }], alias: {}, numeros: {}, sorteos: {}, cuadre: null, bases: {}, hasta: {},
+      historial: { 2024: { a1: { inversion: 90000, primada: 30000, interes: 0, calendarios: 12000 } }, 2025: { a1: { inversion: -20000, primada: 5000, interes: 0, calendarios: 0 } } } };
+    const n = window.__n = { rev: 1, datos }; localStorage.setItem('laPrimada_yo', 'a1');
+    window.__nube = { auth: { getSession: async () => ({ data: { session: {} } }) }, from: () => ({ select: () => ({ eq: () => ({ single: async () => ({ data: JSON.parse(JSON.stringify(n)) }) }) }) }), rpc: async (f, x) => { if (f === 'is_admin') return { data: true }; if (x.p_rev !== n.rev) return { data: null }; n.rev++; n.datos = x.p_datos; return { data: n.rev }; } };
+  });
+  await page.setViewportSize({ width: an, height: 844 }); await page.goto('fondo.html'); await page.waitForFunction(() => window.__fondo && __fondo.select.gananciasDe('a1').length === 2);
+  const total = () => page.evaluate(() => __fondo.select.cuentas().total); expect(await total()).toBe(600000);
+  await page.click('.ficha[data-a=gente]'); await page.click('.g-lista [data-p=b1]'); await expect(page.locator('.sheet [data-a=ahorro]')).toHaveCount(0); await page.click('[data-f=cerrar]'); await page.waitForTimeout(400);
+  await page.click('.g-lista [data-p=a1]'); await page.click('.sheet [data-a=ahorro]');
+  await expect(page.locator('h1')).toHaveText('Tu ahorro'); await expect(page.locator('.gv-t')).toHaveText('Perdiste en 2025'); await expect(page.locator('.gv-r b.mal')).toHaveText('−$20.000');
+  await page.waitForTimeout(400); await page.getByRole('button', { name: '2024' }).click(); await expect(page.locator('.gv-n')).toHaveText('$132.000');
+  await expect(page.locator('.gv-r')).toHaveText([/Inversiones\s*\$90\.000/, /Primadas\s*\$30\.000/, /Calendarios\s*\$12\.000/]); await expect(page.locator('.gv-d')).toContainText('$500.000');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('#cuerpo button')].every(x => x.getBoundingClientRect().height >= 44))).toBe(true);
+  // Un celular con la versión anterior guarda sin el historial: acá no se pierde y vuelve a subir.
+  await page.evaluate(() => { const d = JSON.parse(JSON.stringify(__n.datos)); delete d.historial; d.cuando = 'y'; __n.datos = d; __n.rev++; });
+  await page.waitForFunction(() => __n.datos.historial && __n.datos.historial['2024'], null, { timeout: 9000 }); await expect(page.locator('.gv-n')).toHaveText('$132.000'); expect(await total()).toBe(600000);
+});
+
+// Lo de todos los días en Administración: recibir ahorro, un retiro y el pago de un préstamo. Gente y valores inventados; hoy se fija en el 28 de marzo de 2027.
+for (const an of [320, 390]) test(`N62 — ${an}: anotar ahorro, retiro y pago de un préstamo, cada uno en pocos toques`, async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2027-03-28T15:00:00-05:00'));
+  await page.route(/supabase\.co/i, r => /personas/.test(r.request().url()) ? r.fulfill({ json: [{ id: 'a1', nombre: 'Ana', estado: 'ahorrador', oculta: false }, { id: 'b1', nombre: 'Beto', estado: 'ahorrador', oculta: false }], headers: { 'access-control-allow-origin': '*' } }) : r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: '' }));
+  await page.addInitScript(() => {
+    const ini = (id, monto) => ({ id: 'i' + id, tipo: 'inicial', personaId: id, fecha: '2027-01-01', monto });
+    const datos = { v: 1, cuando: 'x', personas: [], movs: [ini('a1', 5000000), ini('b1', 1000000), { id: 'p1', tipo: 'prestamo', fecha: '2027-01-28', monto: 1000000, deudor: 'Vecino', tasa: 2, impuesto: 0, meses: null }], inicio: { mes: '2027-01', fecha: '2027-01-01' }, arranque: null, reglas: [{ desde: '2000-01', gasto: 4000, cuotaRifa: 6000, tasa: 2, base: 'saldo' }], alias: {}, numeros: {}, sorteos: {}, cuadre: null, bases: {}, hasta: { a1: '2027-01', b1: '2027-03' } };
+    const n = window.__n = { rev: 1, datos }; window.__nube = { auth: { getSession: async () => ({ data: { session: {} } }) }, from: () => ({ select: () => ({ eq: () => ({ single: async () => ({ data: JSON.parse(JSON.stringify(n)) }) }) }) }), rpc: async (f, x) => { if (f === 'is_admin') return { data: true }; if (x.p_rev !== n.rev) return { data: null }; n.rev++; n.datos = x.p_datos; return { data: n.rev }; } };
+  });
+  const w = () => page.waitForTimeout(450), sh = page.locator('.sheet'), movs = t => page.evaluate(t => __fondo.select.movimientos().filter(m => m.tipo === t), t), ancho = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.setViewportSize({ width: an, height: 844 }); await page.goto('fondo.html'); await page.waitForFunction(() => window.__fondo && __fondo.select.tiene('a1') > 0);
+  // Quién está al día y a quién le falta, con los meses.
+  await page.click('.ficha[data-a=gente]'); await expect(page.locator('.g-lista [data-p=a1]')).toContainText(/Faltan feb y mar/); await expect(page.locator('.g-lista [data-p=b1]')).toContainText('Al día'); await ancho(); await page.locator('.topbar-back').click(); await w();
+  // Ahorro: los meses que debe ya vienen marcados y la fecha es hoy, en un renglón.
+  await page.locator('[data-f=abrir][data-a=recibir]').first().click(); await w(); await expect(sh).toContainText('¿Quién entregó?'); await sh.locator('button', { hasText: 'Ana' }).click(); await w();
+  await expect(sh.locator('.f-chip.on')).toHaveText(['Febrero', 'Marzo']); await expect(sh.locator('[data-k=fecha]')).toBeHidden(); await ancho();
+  await sh.locator('.g-uso').click(); await expect(sh.locator('[data-k=fecha]')).toBeVisible();
+  await sh.locator('[data-k=monto]').fill('200000'); await sh.getByText('Guardar', { exact: true }).click(); await expect(page.locator('body')).toContainText('✓ Ana: $200.000, feb y mar');
+  expect((await movs('aporte')).reduce((t, m) => t + m.monto, 0)).toBe(200000); expect(await page.evaluate(() => __fondo.select.ahorroDe('a1').faltan)).toBe(0); await w();
+  await expect(sh).toContainText('¿Quién entregó?'); await expect(sh.locator('button', { hasText: 'Ana' })).toContainText('Al día'); await sh.locator('[data-f=cerrar]').click(); await w();   // vuelve a la lista, para anotar al siguiente
+  // Retiro: primero la persona, con lo que tiene.
+  await page.locator('[data-f=abrir][data-a=anotar]').first().click(); await w(); await sh.locator('[data-a=retiro]').click(); await w(); await expect(sh).toContainText('¿Quién retira?'); await ancho(); await sh.locator('button', { hasText: 'Beto' }).click(); await w();
+  await sh.locator('[data-k=monto]').fill('100000'); await sh.getByText('Guardar', { exact: true }).click(); await w(); expect((await movs('retiro')).map(m => [m.personaId, m.monto])).toEqual([['b1', 100000]]); if (await sh.count()) { await sh.locator('[data-f=cerrar]').click(); await w(); }
+  // Préstamo: el pago ya propone los intereses que se deben.
+  await page.click('.ficha[data-a=prestamos]'); await w(); await expect(page.locator('#cuerpo')).toContainText('Intereses al 28 mar'); await page.locator('#cuerpo button', { hasText: 'Vecino' }).click(); await w(); await sh.getByText('Recibir pago').click(); await w();
+  await expect(sh.locator('[data-k=monto]')).toHaveValue(/40\.000/); await expect(sh.locator('.f-chip.on')).toContainText('Intereses'); await ancho(); await sh.getByText('Guardar', { exact: true }).click(); await w();
+  expect(await page.evaluate(() => { const p = __fondo.select.prestamo('p1'); return [p.debe, p.interes]; })).toEqual([1000000, 0]);
+  await page.waitForFunction(() => __n.datos.movs.length >= 6, null, { timeout: 9000 });   // y todo quedó en la nube
+});
