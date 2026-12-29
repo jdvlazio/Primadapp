@@ -233,13 +233,14 @@ js/emojis.js       ← Emojis (qué emoji le toca a cada producto según su nomb
 js/store.js        ← Store (MODELO: estado, migraciones, selectores, acciones, invariantes, persistencia)
 js/avisos.js       ← Avisos (programa los avisos en el celular; solo en la app instalada)
 js/recap.js        ← Recap (el año en pantalla completa; recibe datos ya calculados, no lee ni escribe estado)
+js/recap-video.js  ← RecapVideo (arma en el celular el video del recap, cuadro por cuadro, con la misma pantalla de js/recap.js)
 js/reloj-puente.js ← Puente con el reloj: solo lo llama la app instalada, para pedir el pase de entrada (`watch-auth`)
 js/view.js         ← View (VISTA: render puro estado→DOM)            [PASO 1: mínimo · tabs en PASO 2]
 js/controller.js   ← Controller (eventos por delegación → Store.actions) + bootstrap [PASO 1: mínimo]
 tests/             ← run.js (modelo) · api.js · perfil.js (cuentas y personas) · celulares.js + simulador.js (varios celulares) · e2e.js · *.spec.js (Playwright)
 package.json       ← solo para npm test; jsdom como devDependency (no entra a producción)
 ```
-Orden de carga de los `<script>`: **config → util → emojis → api → auth → store → avisos → recap → reloj-puente → view → controller**.
+Orden de carga de los `<script>`: **config → util → emojis → api → auth → store → avisos → recap → recap-video → reloj-puente → view → controller**.
 
 ## Arquitectura MVC (regla central)
 El JS vive en módulos separados. **Respetar la separación es la regla #1.**
@@ -884,7 +885,9 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   la plata en UNA sola pantalla. Se dice "alguien nos reunió" / "organizó", nunca "puso la casa": hubo una en un escape room (Juan, 22 dic 2026). `select.recap(anio, personaId)` lo calcula todo; `recapListo` = todas las del año ya pasaron (`enCobro`), nadie tiene que
   cerrar. Entrada: la tarjeta grande desde el día siguiente a la primada de diciembre hasta el 31 de enero, o hasta el día de la primera del año nuevo
   (`recapDeHoy`). Ya visto (`laPrimada_recapVisto`, del celular) SIGUE en la tarjeta (Juan, 22 dic 2026: escondido parecía que faltaba) y cede solo a la
-  entrega al Tesorero o a la próxima con día ("¿Vas?"). Queda siempre en Primadas, en su año (`recapGuardado`). Nunca se abre solo. Link `?recap=<año>` para el grupo: sin cuenta y
+  entrega al Tesorero o a la próxima con día ("¿Vas?"). Queda siempre en Primadas, en su año (`recapGuardado`). Nunca se abre solo. **Se comparte como VIDEO (Juan, 28 dic 2026; `js/recap-video.js`, `View.compartirVideo`):**
+  "Compartir el mío" o "el de todos"; lo arma el celular (WebCodecs, sin servidor), sin enlace, y al final manda a primada.app. ⚠️ Nunca lleva la plata de una persona. Si el celular no sabe armar videos sale una imagen.
+  No hay segunda versión: es la misma pantalla con otro reloj (`op.reloj`). El link `?recap=<año>` ya enviado sigue abriendo: sin cuenta y
   sin instalar; pregunta quién sos y "No estoy en la lista" abre el general. `casaDe` incluye a quien nombra el título de la primada aunque no figure
   como organizador ("Ana + Caro"), sin cambiarle el rol. "Atrás" lo cierra (`ui.recap`) y no se recarga la app mientras está abierto.
 - **PIDIÓ DESPUÉS DE PAGAR (dic 2026).** La línea del pago pasa a "Ya había pagado · Vuelve a deber" (`ui.pagadoCon`: con cuánto

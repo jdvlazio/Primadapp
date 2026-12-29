@@ -2245,6 +2245,38 @@
     }
     vistaPreviaInforme(blob, file, titulo, puede);
   }
+  /* EL VIDEO DEL RECAP (js/recap-video.js): tarda más de lo que el teléfono deja pasar entre el toque y el menú de compartir, así que
+     primero se arma (con su avance y "Cancelar") y después se ve listo, con su botón. */
+  let _rv = null;
+  function cerrarVideo() { if (!_rv) return; const v = _rv; _rv = null; v.m.remove(); if (v.url) setTimeout(() => URL.revokeObjectURL(v.url), 1000); }
+  async function compartirVideo(datos, nombre, titulo) {
+    if (_rv) return;
+    const m = document.createElement('div'), yo = _rv = { m, url: null }, es = () => _rv === yo;
+    m.className = 'rv'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-label', titulo); m.tabIndex = -1;
+    m.innerHTML = '<h2>Armando el video…</h2><div class="rv-barra"><i></i></div><p>Dejá la app abierta un momento.</p><button class="add-link" data-rv="x">Cancelar</button>';
+    m.addEventListener('keydown', ev => { if (ev.key === 'Escape') { ev.stopPropagation(); cerrarVideo(); } });
+    m.addEventListener('click', ev => { ev.stopPropagation(); if (ev.target.closest('[data-rv="x"]')) cerrarVideo(); });
+    document.body.appendChild(m); m.focus({ preventScroll: true });
+    try {
+      const r = await root.RecapVideo.armar(datos, { nombre }, x => { const b = m.querySelector('.rv-barra i'); if (b) b.style.transform = `scaleX(${x})`; }, es);
+      if (!r || !es()) return;
+      const file = new File([r.blob], aSlug(titulo) + (r.video ? '.mp4' : '.png'), { type: r.blob.type }), url = yo.url = URL.createObjectURL(r.blob);
+      const cap = root.Capacitor, P = cap && cap.isNativePlatform && cap.isNativePlatform() && cap.Plugins, nativa = P && P.Share && P.Filesystem;
+      const puede = nativa || (navigator.share && navigator.canShare && navigator.canShare({ files: [file] }));
+      m.innerHTML = `${r.video ? `<video src="${url}" muted autoplay loop playsinline></video>` : `<img src="${url}" alt="${e(titulo)}">`}
+        <div class="rv-acc"><button class="btn" data-rv="va">${puede ? icon('share-2') + 'Compartir' : 'Descargar'}</button><button class="btn ghost" data-rv="x">Cerrar</button></div>`;
+      let ocupado = false;
+      m.querySelector('[data-rv="va"]').addEventListener('click', async () => {
+        if (ocupado) return; ocupado = true;
+        try {
+          if (nativa) { const w = await P.Filesystem.writeFile({ path: file.name, data: await blobABase64(r.blob), directory: 'CACHE' }); await P.Share.share({ title: titulo, files: [w.uri], dialogTitle: 'Compartir' }); }
+          else if (puede) await navigator.share({ files: [file] });
+          else { const a = document.createElement('a'); a.href = url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); }
+        } catch (err) { if (!err || (err.name !== 'AbortError' && !/cancel/i.test(err.message || ''))) toast('No se pudo compartir', 'err'); }
+        ocupado = false;
+      });
+    } catch (err) { if (es()) { cerrarVideo(); toast('No se pudo armar el video. Probá otra vez', 'err'); } }
+  }
   function vistaPreviaInforme(blob, file, titulo, puede) {
     const url = URL.createObjectURL(blob);
     const m = document.createElement('div');
@@ -2438,6 +2470,6 @@
     return Math.round(n.getBoundingClientRect().top - topAntes);
   }
 
-  root.View = { tituloPersona, arrastrar, devolverHoja, subiendo, rueda, margenNota, margenCorta, primadaDe, textoAviso, ordenBalance, cobrarFilas, esMia, enVivoDe, gananciaAbierta, anclarNodo, cache, render, showAppChrome, renderSync, onSyncLento, balanceAbierto, asisAbierto, toast, shareInforme, shareCuenta, cuentaTemplateHTML, informeTemplateHTML, acomodarInforme, flashConsumo, anclarFila, subirFicha, mostrarFicha, llaveDe };
+  root.View = { compartirVideo, cerrarVideo, tituloPersona, arrastrar, devolverHoja, subiendo, rueda, margenNota, margenCorta, primadaDe, textoAviso, ordenBalance, cobrarFilas, esMia, enVivoDe, gananciaAbierta, anclarNodo, cache, render, showAppChrome, renderSync, onSyncLento, balanceAbierto, asisAbierto, toast, shareInforme, shareCuenta, cuentaTemplateHTML, informeTemplateHTML, acomodarInforme, flashConsumo, anclarFila, subirFicha, mostrarFicha, llaveDe };
   if (typeof module !== 'undefined' && module.exports) module.exports = { View: root.View };
 })(typeof window !== 'undefined' ? window : globalThis);

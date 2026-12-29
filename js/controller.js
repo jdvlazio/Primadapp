@@ -121,6 +121,11 @@
   // (auditoría de producto, sep 2026). Ahora la hoja dice a qué venía y el toque se reanuda solo.
   // Nombre visible de una persona; un nombre de puros espacios no puede dejar un aviso "✓    pagó".
   function nomDe(pid, resp) { return String(((Store.select.persona(pid) || {}).nombre) || '').trim() || resp; }
+  // El video del año: el de quien lo comparte (con quiénes se vio) o el de todos. Sin link: se ve ahí mismo en el chat.
+  function compartirRecap(anio, pid, nombre) {
+    const datos = Store.select.recap(anio, pid || null); if (!datos) return;
+    View.compartirVideo(datos, nombre, pid ? 'El ' + anio + ' de ' + nomDe(pid, 'la primada') : 'Nuestro ' + anio + ' en primadas');
+  }
   // Comparte un texto con su link (menú del teléfono; si no hay, al portapapeles). Sin `query` lleva a la página para instalar la app, no a la app.
   function compartirLink(text, query) {
     const url = query ? location.origin + location.pathname + query : CONFIG.sitio;
@@ -416,7 +421,7 @@
   function abrirAviso(x) {
     const rifa = /^rifa/.test(x.tipo);
     if (!yaCargo) { if (rifa) rifaDelAviso = x.primada; else if (/^pago/.test(x.tipo)) cuentaDelLink = ui.yo || elegidoAntes(); else primadaDelLink = x.primada; return; }   // la app arrancó con el toque
-    if (ui.recap) { ui.recap = null; root.Recap.cerrar(); }   // tapaba lo que el aviso vino a mostrar
+    if (ui.recap) { ui.recap = null; View.cerrarVideo(); root.Recap.cerrar(); }   // tapaba lo que el aviso vino a mostrar
     if (/^pago/.test(x.tipo)) { ui.cuentaDesde = null; ui.overlay = 'cuenta'; ui.cuentaPid = ui.cuentaLink = ui.yo || elegidoAntes(); rerender(); return; }
     if (rifa) { ui.overlay = 'rifa'; ui.rifaMes = x.primada; rerender(); return; }
     ui.overlay = null;
@@ -447,14 +452,15 @@
     const datos = Store.select.recap(anio, pid); if (!datos) return;
     if ((pid || ui.yo === '-') && String(anio) > String(ui.recapVisto || '')) { ui.recapVisto = String(anio); try { localStorage.setItem(VISTO_KEY, ui.recapVisto); } catch (_) {} }
     ui.recap = anio; if (ui.view !== 'primadas') ui.view = 'home'; rerender();
+    const nombre = id => { const n = nomDe(id, 'Alguien'); return n.length > 16 ? Store.select.nombreDistinto(id) : n; };   // un nombre muy largo va corto, nunca cortado
     root.Recap.abrir(datos, {
-      nombre: id => { const n = nomDe(id, 'Alguien'); return n.length > 16 ? Store.select.nombreDistinto(id) : n; },   // un nombre muy largo va corto, nunca cortado
+      nombre,
       alSalir: ev => {
         if (ev && ev.detail) ultimoToque = { t: Date.now(), x: ev.clientX, y: ev.clientY, k: 'recap' };   // un doble toque en la X no cae en el inicio
         ui.recap = null; rerender();
         setTimeout(() => { const b = !ui.overlay && (document.querySelector('[data-act="open-recap"]') || document.querySelector('.hero-card')); if (b) b.focus({ preventScroll: true }); }, 60);   // después del "atrás", que redibuja
       },
-      alCompartir: () => compartirLink('Así fue nuestro ' + anio + ' en primadas. Mirá el tuyo:', '?recap=' + encodeURIComponent(anio)),
+      alCompartir: mio => compartirRecap(anio, mio ? pid : null, nombre),
     });
   }
   // Link ?recap=<año>, el que va al grupo: sin cuenta y sin instalar nada.
@@ -513,7 +519,7 @@
   function onPopstate(ev) {
     nivelNav = (ev && ev.state && Number(ev.state.lp)) || 0;
     while (nivelUi() > nivelNav) {
-      if (ui.recap) { ui.recap = null; root.Recap.cerrar(); }
+      if (ui.recap) { ui.recap = null; View.cerrarVideo(); root.Recap.cerrar(); }
       else if (ui.pregunta) ui.pregunta = null;   // "atrás" = Cancelar
       else if (ui.wizard) { if (ui.wizard.paso === 1) ui.wizard = null; else wzAtras(); }
       else if (ui.overlay === 'config-primada' && ui.configSub) ui.configSub = ui.configSub === 'persona' ? 'asistentes' : null;

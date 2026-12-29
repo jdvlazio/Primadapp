@@ -47,7 +47,7 @@ ready().then(async () => {
   // Stub que confirma siempre (simula que el usuario acepta el diálogo).
   window.confirm = () => true;
   // Orden real de carga (incluye el adaptador): config → util → api → store → view → controller.
-  ['js/config.js', 'js/util.js', 'js/emojis.js', 'js/api.js', 'js/auth.js', 'js/store.js', 'js/avisos.js', 'js/recap.js', 'js/reloj-puente.js', 'js/view.js', 'js/controller.js'].forEach(rel => {
+  ['js/config.js', 'js/util.js', 'js/emojis.js', 'js/api.js', 'js/auth.js', 'js/store.js', 'js/avisos.js', 'js/recap.js', 'js/recap-video.js', 'js/reloj-puente.js', 'js/view.js', 'js/controller.js'].forEach(rel => {
     const s = document.createElement('script');
     s.textContent = fs.readFileSync(path.join(ROOT, rel), 'utf8');
     document.body.appendChild(s);   // ejecuta sincrónicamente (runScripts:'dangerously')
@@ -1917,6 +1917,12 @@ section('Avisos: los programa el teléfono, pocos y solo con permiso');
   Store.select.momento = (f => (a, b) => { const m = f(a, b); return m && m.tipo === 'recap' ? m : { tipo: 'recap', anio: '2019' }; })(realMom = Store.select.momento); A.seleccionarPrimada(p2);
   click('.mom [data-act="open-recap"]');
   check('El recap abre desde el inicio con lo de esa persona', !!q('.rc') && /Tulio, este año/.test(q('.rc').textContent) && /dos veces/.test(q('.rc h1').textContent));
+  { const V = window.View, real = V.compartirVideo; let v = null; V.compartirVideo = (d, n, t) => { v = { d, t }; };
+    let b = null; for (let i = 0; i < 20 && !(b = q('.rc .s.on [data-rc="compartir"]')); i++) q('.rc').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    check('Al final ofrece compartir el suyo y el de todos', !!b && !!q('.rc [data-rc="compartir-todos"]'));
+    if (b) { b.dispatchEvent(new window.MouseEvent('click', { bubbles: true })); check('El suyo sale en video con su nombre, sin enlace', !!v && !!v.d.yo && v.t === 'El 2019 de Tulio');
+      q('.rc [data-rc="compartir-todos"]').dispatchEvent(new window.MouseEvent('click', { bubbles: true })); check('El de todos no lleva lo de nadie', !!v && !v.d.yo && v.t === 'Nuestro 2019 en primadas'); }
+    V.compartirVideo = real; }
   q('.rc .cerrar').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
   check('La X lo cierra', !q('.rc') && !window.Controller._ui.recap);
   check('Queda anotado que ya lo vio', window.Controller._ui.recapVisto === '2019' && window.localStorage.getItem('laPrimada_recapVisto') === '2019');

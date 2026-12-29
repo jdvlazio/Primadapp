@@ -46,7 +46,7 @@
 <meta name="apple-mobile-web-app-title" content="Primadapp">
 <!-- build de ESTE HTML (sellado por scripts/stamp-sw.js). Verdad de tierra de qué versión corre:
      el check de versión compara version.json contra ESTO (no contra localStorage, que podía mentir). -->
-<meta name="build" content="20261229-124104-b6d3e4c">
+<meta name="build" content="20261229-130237-c5ef54e">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -905,10 +905,21 @@
   .rc .ry{position:absolute;left:195px;top:480px;width:170px;height:22px;margin-top:-11px;transform-origin:0 50%;letter-spacing:-.02em;font-weight:500;line-height:22px;white-space:nowrap}.rc .ry span{position:absolute;left:80px;animation:rcrs .6s cubic-bezier(.2,.9,.2,1) both}.rc .ry.f span{left:auto;right:80px}.rc .ry.h span{background:var(--amber);font-weight:700;border-radius:7px;padding:0 7px;line-height:18px;top:2px}@keyframes rcrs{from{opacity:0}}
   .rc .cyo{position:absolute;left:135px;top:420px;width:120px;height:120px;border-radius:50%;display:grid;place-items:center;text-align:center;background:#0f4640;color:var(--ink);line-height:1.05;letter-spacing:-.03em;font-weight:700}
   .rc .gr{position:absolute;text-align:center;font-weight:700;color:var(--amber);z-index:3;line-height:24px;white-space:nowrap}
+  .rc .arb .gr{color:var(--ink);letter-spacing:-.02em;animation:none}.rc .arb.yo .gr{color:var(--paper)}
   .rc .an{position:absolute;left:0;right:0;top:421px;text-align:center;font-size:82px;line-height:1;font-weight:700;letter-spacing:-.045em}
   .rc .an span{display:inline-block;height:1em;overflow:hidden;vertical-align:top;text-align:left;padding-right:.07em;margin-right:-.07em}.rc .an i{display:block;font-style:normal;height:1em;animation:rcrueda .7s cubic-bezier(.6,0,.1,1) 2.7s both}@keyframes rcrueda{to{transform:translateY(-1em)}}
   .rc .bt{position:absolute;left:28px;right:28px;bottom:44px;background:var(--paper);color:var(--ink);border:0;border-radius:18px;min-height:56px;font:700 17px "Instrument Sans",sans-serif;z-index:10;cursor:pointer}
-  @media (prefers-reduced-motion:reduce){.rc *{transition:none!important}.rc .up,.rc .ry span{animation:none}.rc .an i{animation-duration:1ms}}
+  .rc .bt.con-otro{bottom:86px}
+  .rc .bt2{position:absolute;left:28px;right:28px;bottom:34px;height:44px;background:none;border:0;color:inherit;font:700 15px "Instrument Sans",sans-serif;z-index:10;cursor:pointer}
+  @media (prefers-reduced-motion:reduce){.rc:not(.rcv) *{transition:none!important}.rc:not(.rcv) .up,.rc:not(.rcv) .ry span{animation:none}.rc:not(.rcv) .an i{animation-duration:1ms}}
+  /* El que se graba para el video: montado de verdad (hay que medirlo) pero invisible, detrás de todo. */
+  .rc.rcv{inset:auto;left:0;top:0;width:390px;height:844px;padding:0;z-index:-1;opacity:0;pointer-events:none}.rcv .ap{left:0;margin:0}
+  /* Mientras se arma, y el video listo para compartir. */
+  .rv{position:fixed;inset:0;z-index:1200;background:var(--paper);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-4);padding:calc(var(--space-4) + env(safe-area-inset-top)) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom))}
+  .rv h2{font-size:22px;font-weight:700;color:var(--ink);text-align:center}.rv p{font-size:14px;color:var(--ink-soft);text-align:center}
+  .rv-barra{width:200px;height:4px;border-radius:2px;background:var(--line);overflow:hidden}.rv-barra i{display:block;height:100%;background:var(--accent);transform:scaleX(0);transform-origin:left}
+  .rv video,.rv img{flex:0 1 auto;min-height:0;max-width:100%;border-radius:18px}
+  .rv-acc{width:100%;max-width:var(--content-max);display:flex;flex-direction:column;gap:var(--space-2)}.rv-acc .btn{width:100%}
   /* Hoja "Pagar": monto grande + a quién + llave Bre-B (copiable) + "Ya pagué". */
   .sheet-body.pagar{display:flex;flex-direction:column;gap:var(--space-3);align-items:stretch;text-align:center}
   .pagar-amount{font-weight:700;font-size:40px;letter-spacing:-.03em;color:var(--amber);line-height:1.1;font-variant-numeric:tabular-nums}
@@ -1196,23 +1207,24 @@
 
   <!-- SDK de Supabase (UMD → window.supabase): copia fija DENTRO del repo. Por CDN, si no cargaba, el celular quedaba
        sin nube y sin avisar (27 dic 2026). -->
-  <script src="js/supabase-2.121.0.js?v=20261229-124104-b6d3e4c"></script>
+  <script src="js/supabase-2.121.0.js?v=20261229-130237-c5ef54e"></script>
 
   <!-- Orden de carga: config → util → api → auth → store → recap → view → controller -->
   <!-- ?v=__BUILD__ lo estampa scripts/stamp-sw.js (hook pre-commit), sincronizado con CACHE_VERSION.
        En iOS WKWebView el HTML recarga fresco pero el .js puede servirse del HTTP cache si la URL no
        cambia; el ?v= fuerza una URL distinta por build → cada deploy trae el código nuevo. -->
-  <script src="js/config.js?v=20261229-124104-b6d3e4c"></script>
-  <script src="js/util.js?v=20261229-124104-b6d3e4c"></script>
-  <script src="js/emojis.js?v=20261229-124104-b6d3e4c"></script>
-  <script src="js/api.js?v=20261229-124104-b6d3e4c"></script>
-  <script src="js/auth.js?v=20261229-124104-b6d3e4c"></script>
-  <script src="js/store.js?v=20261229-124104-b6d3e4c"></script>
-  <script src="js/avisos.js?v=20261229-124104-b6d3e4c"></script>
-  <script src="js/recap.js?v=20261229-124104-b6d3e4c"></script>
-  <script src="js/reloj-puente.js?v=20261229-124104-b6d3e4c"></script>
-  <script src="js/view.js?v=20261229-124104-b6d3e4c"></script>
-  <script src="js/controller.js?v=20261229-124104-b6d3e4c"></script>
+  <script src="js/config.js?v=20261229-130237-c5ef54e"></script>
+  <script src="js/util.js?v=20261229-130237-c5ef54e"></script>
+  <script src="js/emojis.js?v=20261229-130237-c5ef54e"></script>
+  <script src="js/api.js?v=20261229-130237-c5ef54e"></script>
+  <script src="js/auth.js?v=20261229-130237-c5ef54e"></script>
+  <script src="js/store.js?v=20261229-130237-c5ef54e"></script>
+  <script src="js/avisos.js?v=20261229-130237-c5ef54e"></script>
+  <script src="js/recap.js?v=20261229-130237-c5ef54e"></script>
+  <script src="js/recap-video.js?v=20261229-130237-c5ef54e"></script>
+  <script src="js/reloj-puente.js?v=20261229-130237-c5ef54e"></script>
+  <script src="js/view.js?v=20261229-130237-c5ef54e"></script>
+  <script src="js/controller.js?v=20261229-130237-c5ef54e"></script>
 
   <!-- PWA + propagación de versión (modelo de Otrofestiv) — fuerza la versión nueva en iOS SIN
        depender solo del SW (WKWebView lo termina entre sesiones, su controllerchange es flaky).

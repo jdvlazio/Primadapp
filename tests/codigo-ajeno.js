@@ -3,7 +3,7 @@ const fs = require('fs'), R = __dirname + '/../', { JSDOM } = require('jsdom');
 const w = new JSDOM(fs.readFileSync(R + 'index.html', 'utf8').replace(/<script src="[^"]+"><\/script>\s*/g, ''), { runScripts: 'dangerously', pretendToBeVisual: true, url: 'http://localhost/' }).window;
 let si = 0, no = 0; const ok = (t, x) => { x ? si++ : (no++, console.log('FALLA', t)); };
 w.addEventListener('load', async () => {
-  for (const f of 'config util emojis api auth store avisos recap view controller'.split(' ')) { const s = w.document.createElement('script'); s.textContent = fs.readFileSync((process.env.APP_JS || R + 'js') + '/' + f + '.js', 'utf8'); w.document.body.appendChild(s); }
+  for (const f of 'config util emojis api auth store avisos recap recap-video view controller'.split(' ')) { const s = w.document.createElement('script'); s.textContent = fs.readFileSync((process.env.APP_JS || R + 'js') + '/' + f + '.js', 'utf8'); w.document.body.appendChild(s); }
   for (let i = 0; i < 400 && !w.__appReady; i++) await new Promise(r => setTimeout(r, 10));
   const S = w.Store, B = k => `${k}"><b class=pwn>'`, U = w.Util, mes = U.currentMonth(), d = U.currentDate(), viejo = (+mes.slice(0, 4) - 1) + '-11';
   const pr = (id, fecha, estado) => ({ id, nombre: B('n'), fecha, mesContable: fecha.slice(0, 7), estado, organizadorPrincipalId: 'p1', pago: { breB: B('b') }, cover: { ahorrador: 5, invitado: 4 }, noVan: [{ personaId: 'p3' }],

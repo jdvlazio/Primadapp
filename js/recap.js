@@ -16,18 +16,22 @@
   const P = ['XXXXX.', 'XX..XX', 'XX..XX', 'XXXXX.', 'XX....', 'XX....', 'XX....', 'XX....'].flatMap((f, y) => [...f].flatMap((c, x) => c === 'X' ? [[x, y]] : []));
   const AMBAR = 'var(--amber)', NOCHE = 'var(--paper)', CLARO = 'var(--ink)', TEAL = 'var(--accent)', BOSQUE = '#0f4640';
 
-  let el = null, fin = null;
-  function cerrar() { if (!el) return; fin(); el.remove(); el = null; }
+  let vivo = null;
+  function cerrar() { if (vivo) { const v = vivo; vivo = null; v.quitar(); } }
+  function abrir(R, op) { cerrar(); vivo = montar(R, op); }
+  const RELOJ = { poner: (f, ms) => setTimeout(f, ms), quitar: i => clearTimeout(i), ahora: () => performance.now(), cuadro: f => requestAnimationFrame(f) };
 
-  function abrir(R, op) {
-    cerrar();
+  // Con `op.reloj` es el del video (js/recap-video.js): escondido, sin botones, y el tiempo lo lleva quien lo graba.
+  function montar(R, op) {
+    const video = !!op.reloj, rj = op.reloj || RELOJ;
+    let el = null, fin = () => {};
     const nom = op.nombre, gente = R.gente, C = gente.length, V = R.veces, yo = R.yo;
-    const quieto = !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const quieto = !video && !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches);
     const duenos = V.flatMap(v => v.casa), px = R.proxima && R.proxima.casa.length ? R.proxima : null;
     // Puntos: uno por persona y unos sueltos (los que completan la P, quien organizó dos veces, quien es nuevo en la próxima).
-    const total = Math.max(C, P.length) + duenos.length + (px ? px.casa.length : 0);
+    const total = Math.max(C, P.length, R.fondo ? R.fondo.personas.length + 17 : 0) + duenos.length + (px ? px.casa.length : 0);
     el = document.createElement('div');
-    el.className = 'rc'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.tabIndex = -1; el.setAttribute('aria-label', 'Nuestro ' + R.anio + ' en primadas');
+    el.className = video ? 'rc rcv' : 'rc'; if (video) { el.setAttribute('aria-hidden', 'true'); el.setAttribute('inert', ''); } else { el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); } el.tabIndex = -1; el.setAttribute('aria-label', 'Nuestro ' + R.anio + ' en primadas');
     const seccion = (html, extra) => `<section class="s">${html}${extra || ''}</section>`;
     const pie = (t, d, b) => `<p class="p up ab" style="bottom:${b || 44}px;--d:${d}">${t}</p>`;
     const cuantas = num(V.length) + (V.length === 1 ? ' primada' : ' primadas');
@@ -118,9 +122,76 @@
       const t = s.querySelector('.pl'), q = v => { t.textContent = root.Util.peso(v); };
       q(R.ganancia); cabe(t, 62, 334);
       if (quieto) return;
-      q(0); const z = performance.now() + 1000, aca = u;
-      (function f() { if (!el || u !== aca) return; const r = Math.min(1, Math.max(0, (performance.now() - z) / 1300)); q(Math.round(R.ganancia * (1 - Math.pow(1 - r, 3)))); if (r < 1) requestAnimationFrame(f); })();
+      q(0); const z = rj.ahora() + 1000, aca = u;
+      (function f() { if (!el || u !== aca) return; const r = Math.min(1, Math.max(0, (rj.ahora() - z) / 1300)); q(Math.round(R.ganancia * (1 - Math.pow(1 - r, 3)))); if (r < 1) rj.cuadro(f); })();
     });
+    /* LO QUE SEMBRAMOS (R.fondo; sin datos, el recap queda como siempre). Un árbol: la copa son los ahorradores, cada uno con su nombre; el tronco y el suelo, los demás.
+       Quien entró con su cuenta (F.yo) ve después el mismo árbol con su punto encendido. La plata va en la frase, nunca en una tabla. */
+    const F = R.fondo;
+    if (F) {
+      const plata = root.Util.peso, gA = F.personas.slice().sort((a, b) => nom(a).localeCompare(nom(b), 'es')), n = gA.length, suma = de => de.reduce((t, x) => t + x[1], 0);
+      const ix = id => { const k = gente.indexOf(id); return k < 0 ? total - 1 - gA.indexOf(id) : k; };
+      // La copa: todos lo más separados posible dentro de un círculo, en espejo, y con el hueco de abajo para el tronco. Se lee por renglones, en orden alfabético.
+      const X = 195, CY = 402, RA = 133, SUELO = 716, copa = (() => {
+        let mejor = null;
+        for (const eje of n % 2 ? [1, 3] : [0, 2]) for (let v = 0, k = (n - eje) / 2; k >= 0 && v < 14; v++) {
+          const p = []; for (let i = 0; i < k; i++) { const r = Math.sqrt((i + .7) / k), a = v * .45 + i * 2.39996; p.push([Math.abs(r * Math.cos(a)) + .05, r * Math.sin(a)]); }
+          for (let i = 0; i < eje; i++) p.push([0, eje === 1 ? -.9 + v * .13 : i * 1.6 / (eje - 1) - 1]);
+          const todos = () => p.flatMap(([x, y], i) => i < k ? [[x * RA, y * RA, i], [-x * RA, y * RA, -1]] : [[0, y * RA, i]]);
+          for (let t = 0; t < 900; t++) {
+            const g = .05 * (1 - t / 900) + .0005, q = todos();
+            const fu = p.map(([x, y], i) => { let a = 0, b = 0; const lejos = (X2, Y2, r) => { const dx = x * RA - X2, dy = y * RA - Y2, l = Math.hypot(dx, dy) || 1, w = Math.pow(r / l, 7) / l; a += dx * w; b += dy * w; }; q.forEach(z => { if (z[2] !== i) lejos(z[0], z[1], 90); }); lejos(0, RA * 1.02, 62); return [a, b]; });
+            p.forEach((z, i) => { const m = Math.hypot(...fu[i]) || 1, w = Math.min(m, 1) * g / m; z[0] = i < k ? Math.max(.02, z[0] + fu[i][0] * w) : 0; z[1] += fu[i][1] * w; const l = Math.hypot(z[0], z[1]); if (l > 1) { z[0] /= l; z[1] /= l; } });
+          }
+          const q = todos(); let sep = 1e3; q.forEach((z, i) => { for (let w = i + 1; w < q.length; w++) sep = Math.min(sep, Math.hypot(z[0] - q[w][0], z[1] - q[w][1])); });
+          const nota = Math.min(sep, 1.5 * Math.min(...q.map(z => Math.hypot(z[0], z[1] - RA * 1.02)))); if (!mejor || nota > mejor.nota) mejor = { nota, sep, q };
+        }
+        const q = mejor.q.map(z => [X + z[0], CY + z[1]]).sort((a, b) => Math.abs(a[1] - b[1]) > 4 ? a[1] - b[1] : a[0] - b[0]);
+        return { d: Math.min(74, mejor.sep - 17), q: q.map((z, i) => [gA[i], ...z]) };
+      })();
+      // La madera: el tronco se afina hacia arriba y las raíces se afinan hacia los lados.
+      const madera = []; for (let z = 28, y = SUELO - 14; y - z / 2 > CY + RA * .98 && madera.length < 9;) { madera.push([X, y, z, madera.length]); const w = Math.max(12, z * .88); y -= z / 2 + w / 2 + 4; z = w; }
+      let rx = 14; [18, 12, 8, 5].forEach((z, i) => { rx += 4 + z / 2; madera.push([X + rx, SUELO - z / 2, z, i], [X - rx, SUELO - z / 2, z, i]); rx += z / 2; });
+      const tramo = (t, a, z) => Math.min(1, Math.max(0, (t - a) / z)), sua = v => v * v * (3 - 2 * v), sale = v => 1 - Math.pow(1 - v, 3), salta = (v, k) => 1 + (k + 1) * Math.pow(v - 1, 3) + k * Math.pow(v - 1, 2), en = (a, b, v) => a + (b - a) * v;
+      // El viento: mueve más lo que está más alto, y se calma antes de cambiar de pantalla.
+      const aire = (t, dura, x, y, k) => { const f = sua(tramo(t, 3.4, 1.4)) * (1 - sua(tramo(t, dura - 1.1, 1))), a = Math.sin((t - 3.4) * 1.9), h = Math.max(0, (SUELO - y) / 450); return [f * (8 * Math.pow(h, 1.7) * a + h * 1.3 * Math.sin(t * 2.7 + k * 1.9)), f * ((x - X) * .022 * a + h * 1.1 * Math.cos(t * 2.3 + k * 2.3))]; };
+      const arbol = (s, dura, mio) => {
+        const caja = s.querySelector('.arb'), d = copa.d, nombres = copa.q.filter(([id]) => !mio || id === mio), grande = d * 1.28;
+        caja.innerHTML = nombres.map(([id, x, y]) => `<div class="gr up" style="left:${x - d / 2}px;top:${y - 12}px;width:${d}px"><span>${esc(nom(id))}</span></div>`).join('');
+        const T = [...caja.querySelectorAll('span')]; let g = mio ? 21 : 17; T.forEach(z => { cabe(z, g, mio ? grande - 14 : d - 12); g = Math.min(g, parseFloat(z.style.fontSize)); }); T.forEach(z => { z.style.fontSize = g + 'px'; });
+        const personas = copa.q.map(([id, x, y], k) => ({ i: ix(id), x, y, z: (mio ? id === mio ? grande : d * .66 : d) / 40, k, id })), usados = personas.map(p => p.i), libres = [...Array(total).keys()].filter(i => !usados.includes(i));
+        const palos = madera.map(([x, y, z, k], m) => ({ i: libres[m], x, y, z: z / 40, k, palo: true })), todos = personas.concat(palos), Yo = personas.find(p => p.id === mio);
+        const de = todos.map(p => { const st = D[p.i].style, q = (st.transform.match(/-?[\d.]+/g) || [X, SUELO, .3]).map(Number); return [q[0], q[1], q[2], +st.opacity || 0]; });
+        sueltos(0, todos.map(p => p.i));
+        todos.forEach(p => { D[p.i].style.transition = 'background .7s'; po(p.i, p.x, p.y, p.z); co(p.i, !!mio && p.id === mio); });
+        if (quieto || !D[0].animate) return;
+        const pasos = Math.round(dura * 30), mover = (el, f) => el.animate([...Array(pasos + 1).keys()].map(q => f(q === pasos ? 1e3 : q / 30)), { duration: dura * 1000, id: 'm', fill: 'backwards' });
+        const filas = [...new Set(personas.map(p => Math.round(p.y / 6)))].sort((a, b) => b - a);   // brotan por parejas, de abajo hacia arriba
+        const brota = p => p.palo ? 1.2 + p.k * .07 : 1.5 + filas.indexOf(Math.round(p.y / 6)) * .15;
+        todos.forEach((p, m) => {
+          const [x0, y0, z0, o0] = de[m], a = (m * 7 % 12) * .02, b = brota(p), dist = Yo ? Math.hypot(p.x - Yo.x, p.y - Yo.y) : 0;
+          mover(D[p.i], t => {
+            let x, y, z, o = 1; const [vx, vy] = t > 99 ? [0, 0] : aire(t, dura, p.x, p.y, p.palo ? 0 : p.k);
+            if (mio) {        // el mismo árbol: el punto de esa persona se enciende y la onda llega a los demás
+              const v = sua(tramo(t, 0, .6)), c = p.id === mio ? salta(tramo(t, .4, .9), 2.2) : salta(tramo(t, .4 + dist / 700, .7), 1.4), w = p.palo || p === Yo ? 0 : 8 * Math.sin(Math.PI * tramo(t, .5 + dist / 600, .6)) / (dist || 1);
+              const mz = p.palo ? p.z : d / 40; x = en(x0, p.x, v) + (Yo ? (p.x - Yo.x) * w : 0); y = en(y0, p.y, v) + (Yo ? (p.y - Yo.y) * w : 0); z = en(en(z0, mz, v), p.z, c); o = en(o0, 1, v);
+            } else if (t < b) {   // los puntos caen, se juntan en el suelo y quedan hechos una semilla
+              const q = tramo(t, a, .7), v = sua(tramo(t, .8, .35)); x = en(en(x0, X + (x0 - X) * .55, q), X, v); y = en(en(y0, SUELO - 4, q * q) - 16 * Math.sin(Math.PI * tramo(t, a + .7, .22)), SUELO - 14, v); z = en(en(z0, .2, sua(q)), .4, v); o = o0 ? 1 : t > 1.1 ? 1 : 0;
+            } else if (p.palo) { const v = salta(tramo(t, b, .6), 1.1); x = en(X, p.x, v); y = en(SUELO - 14, p.y, v); z = en(.4, p.z, sale(tramo(t, b, .5))); }
+            else {              // suben por el tronco y salen cada uno a su sitio
+              const v = sale(tramo(t, b, 1.05)), w = 1 - v, c = [w * w * w, 3 * w * w * v, 3 * w * v * v, v * v * v];
+              x = X * (c[0] + c[1]) + (X + (p.x - X) * .3) * c[2] + p.x * c[3]; y = (SUELO - 14) * c[0] + (CY + RA) * c[1] + ((p.y + CY + RA) / 2) * c[2] + p.y * c[3]; z = en(.26, p.z, salta(tramo(t, b + .52, .75), 1.5));
+            }
+            return { transform: `translate(${(x + vx).toFixed(2)}px,${(y + vy).toFixed(2)}px) scale(${Math.max(0, z).toFixed(4)})`, opacity: o };
+          });
+        });
+        nombres.forEach(([id], m) => { const p = personas.find(q => q.id === id), b = mio ? .75 : brota(p) + .85; mover(caja.children[m], t => { const [vx, vy] = t > 99 ? [0, 0] : aire(t, dura, p.x, p.y, p.k), v = sale(tramo(t, b, .4)); return { transform: `translate(${vx.toFixed(2)}px,${vy.toFixed(2)}px) scale(${(.6 + .4 * v).toFixed(3)})`, opacity: v }; }); });
+      };
+      if (suma(F.de) > 0) {
+        pon(TEAL, NOCHE, NOCHE, NOCHE, 8500, `<h1 class="up">Lo que<br>sembramos<br>juntos creció.</h1><div class="arb"></div>` + pie(`Ahorramos ${plata(F.ahorrado)}<br>y nos dio ${plata(suma(F.de))} más.`, 3), s => arbol(s, 8.5));
+        const f = F.yo; if (f && gA.includes(f.id) && f.ahorrado > 0) pon(BOSQUE, CLARO, TEAL, AMBAR, 7500, `<h1 class="up">${esc(nom(f.id))},<br>una parte la<br>sembraste vos.</h1><div class="arb yo"></div>` + pie(`Este año ahorraste ${plata(f.ahorrado)}` + (suma(f.de) > 0 ? `<br>y te dio ${plata(suma(f.de))} más.` : '.'), 1), s => arbol(s, 7.5, f.id));
+      }
+    }
     /* La próxima: quienes la organizan, en grande; los demás, chiquitos debajo. Estas posiciones son también el arranque del cierre. */
     const Y = 412, h = px ? px.casa.length : 0, sep = h ? Math.min(115, 334 / h) : 0, gran = h ? Math.min(2.6, (sep - 5) / 40) : 0;
     const ixPx = id => { const i = gente.indexOf(id); return i < 0 ? total - 1 - px.casa.indexOf(id) : i; };
@@ -139,7 +210,8 @@
     }
     const sig = String(+R.anio + 1), igual = [...sig].findIndex((c, i) => c !== R.anio[i]);
     pon(TEAL, NOCHE, NOCHE, NOCHE, 7500, `<h1 class="up">Por más<br>encuentros.</h1><div class="an up" style="--d:1.5" role="img" aria-label="${sig}">${sig.slice(0, igual)}${[...sig].slice(igual).map((c, i) => `<span><i>${R.anio[igual + i]}</i><i>${c}</i></span>`).join('')}</div>`
-      + pie('Gracias por este año juntos.', 3.3, 122) + '<button class="bt up" style="--d:4" data-rc="compartir">Compartir en el grupo</button>', () => {
+      + (video ? pie('Gracias por este año juntos.', 3.3, 122) + '<p class="p up ab" style="bottom:44px;--d:4.1;font-size:22px;line-height:1.2;letter-spacing:-.02em">¿Querés ver el tuyo?<br>Entrá a primada.app</p>'
+        : pie('Gracias por este año juntos.', 3.3, yo ? 158 : 122) + `<button class="bt up${yo ? ' con-otro' : ''}" style="--d:4" data-rc="compartir">Compartir ${yo ? 'el mío' : 'en el grupo'}</button>` + (yo ? '<button class="bt2 up" style="--d:4.2" data-rc="compartir-todos">Compartir el de todos</button>' : '')), () => {
       // Todos a la mesa. Al ir se cruzan: los puntos se empujan un poco y nunca se montan.
       const cx = 195, cy = 462, ids = [...new Set(gente.map((_, i) => i).concat(px ? px.casa.map(ixPx) : []))], n = ids.length, r = 150, e = Math.min(.85, (2 * Math.PI * r / n - 2) / 40);
       const de = ids.map(i => sitio[i] || [cx, cy, .3]), or = ids.map((_, i) => i).sort((a, b) => Math.atan2(de[a][1] - cy, de[a][0] - cx) - Math.atan2(de[b][1] - cy, de[b][0] - cx));
@@ -170,7 +242,7 @@
     document.body.appendChild(el);
     const ap = el.querySelector('.ap'), D = [...el.querySelectorAll('.d')], S = [...el.querySelectorAll('.s')], bars = el.querySelector('.bars');
     let u = 0, t = null, tt = [];
-    function luego(f, ms) { tt.push(setTimeout(f, ms)); }
+    function luego(f, ms) { tt.push(rj.poner(f, ms)); }
     function po(i, x, y, e, o, r) { const s = D[i].style; s.transitionDelay = (r || 0) + 's,0s,0s'; s.transform = `translate(${x}px,${y}px) scale(${e})`; s.opacity = o == null ? 1 : o; }
     function co(i, h) { D[i].style.background = E[u][h ? 3 : 2]; }
     // Los que no participan de esta pantalla se desvanecen donde están.
@@ -180,7 +252,7 @@
       while (f > 11 && (n.scrollWidth > ancho || (alto && n.offsetHeight > alto) || n.offsetWidth > ancho)) n.style.fontSize = --f + 'px';
     }
     function ir(k) {
-      u = Math.max(0, Math.min(E.length - 1, k)); clearTimeout(t); tt.forEach(clearTimeout); tt = [];
+      u = Math.max(0, Math.min(E.length - 1, k)); rj.quitar(t); tt.forEach(rj.quitar); tt = [];
       const x = E[u];
       S.forEach((s, i) => s.classList.toggle('on', i === u));
       el.style.background = x[0]; el.style.color = x[1];
@@ -191,7 +263,7 @@
       const ti = S[u].querySelector('h1'); if (u && ti && !ti.style.fontSize) { let f = 42; while (f > 28 && ti.offsetHeight > f * 1.02 * 3 + 4) ti.style.fontSize = --f + 'px'; }   // un nombre largo no empuja la pantalla
       const vo = el.querySelector('.vo'); vo.textContent = S[u].querySelector('h1').innerHTML.replace(/<br>/g, ' ').replace(/<[^>]*>/g, '');
       x[6](S[u]);
-      if (u < E.length - 1 && !quieto) t = setTimeout(() => ir(u + 1), x[4]);
+      if (u < E.length - 1 && !quieto) t = rj.poner(() => ir(u + 1), x[4]);
     }
     // Escala el escenario entero; en un teléfono con muesca se corre lo justo para no quedar debajo.
     function medir() {
@@ -200,7 +272,7 @@
       ap.style.top = arr + (hh - 844 * z) / 2 + 'px'; ap.style.transform = `scale(${z})`; ap.style.setProperty('--z', z);
     }
     const tecla = ev => { if (ev.key === 'Escape') { cerrar(); op.alSalir(); } else if (ev.key === 'ArrowRight') sigue(); else if (ev.key === 'ArrowLeft') ir(u - 1); };
-    const oculto = () => { if (document.visibilityState === 'hidden') { clearTimeout(t); tt.forEach(clearTimeout); } else ir(u); };   // al volver, la pantalla empieza de nuevo
+    const oculto = () => { if (document.visibilityState === 'hidden') { rj.quitar(t); tt.forEach(rj.quitar); } else ir(u); };   // al volver, la pantalla empieza de nuevo
     const sigue = () => { if (u < E.length - 1) ir(u + 1); }, nacio = Date.now();
     el.addEventListener('click', ev => {
       if (ev.detail && Date.now() - nacio < 350) return;   // el segundo toque de un doble toque al abrir
@@ -208,16 +280,20 @@
       if (!b) { if (ev.clientX < root.innerWidth * .3) ir(u - 1); else sigue(); return; }
       if (b.dataset.rc === 'antes') { ir(u - 1); return; }
       if (b.dataset.rc === 'luego') { sigue(); return; }
-      if (b.dataset.rc === 'compartir') { op.alCompartir(); return; }
+      if (b.dataset.rc === 'compartir' || b.dataset.rc === 'compartir-todos') { op.alCompartir(b.dataset.rc === 'compartir' && !!yo); return; }
       cerrar(); op.alSalir(ev);
     });
+    const dura = E.reduce((s, x, i) => s + (i < E.length - 1 ? x[4] : 8000), 0), foto = E.findIndex(x => x[5].includes(yo ? 'class="sol"' : 'class="nom"'));
+    const M = { el, dura, foto: Math.max(0, foto), donde: () => u, quitar() { fin(); el.remove(); el = null; } };
+    if (video) { ir(0); return M; }
     root.addEventListener('resize', medir); document.addEventListener('keydown', tecla); document.addEventListener('visibilitychange', oculto);
     const tapado = [...document.body.children].filter(n => n !== el && (n.classList.contains('app') || n.id === 'overlay')); tapado.forEach(n => n.setAttribute('inert', ''));
-    fin = () => { tapado.forEach(n => n.removeAttribute('inert')); clearTimeout(t); tt.forEach(clearTimeout); root.removeEventListener('resize', medir); document.removeEventListener('keydown', tecla); document.removeEventListener('visibilitychange', oculto); };
+    fin = () => { tapado.forEach(n => n.removeAttribute('inert')); rj.quitar(t); tt.forEach(rj.quitar); root.removeEventListener('resize', medir); document.removeEventListener('keydown', tecla); document.removeEventListener('visibilitychange', oculto); };
     medir(); el.focus({ preventScroll: true });
     ir(0);
+    return M;
   }
 
-  root.Recap = { abrir, cerrar };
+  root.Recap = { abrir, cerrar, montar };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.Recap;
 })(typeof window !== 'undefined' ? window : globalThis);
