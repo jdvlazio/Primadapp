@@ -728,3 +728,31 @@ for (const an of [320, 390]) test(`N65 — ${an}: la rifa dice el acumulado y qu
   const b = page.locator('[data-act="confirmar-persona"]'); await expect(b).toBeVisible(); expect((await b.boundingBox()).height).toBeGreaterThanOrEqual(44); await cabe();
   await ver({ correosOk: { [id]: true } }); await expect(b).toHaveCount(0);
 });
+
+for (const an of [390, 320]) test(`N66 · administración: propone cuánto, cuándo y con quién, y no guarda sola (${an})`, async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2027-01-18T10:00:00-05:00')); const G = [['a1', 'Ana'], ['b1', 'Beto'], ['c1', 'Cata'], ['d1', 'Dina']];
+  await page.route(/supabase\.co/i, r => /personas/.test(r.request().url()) ? r.fulfill({ json: G.map(([id, nombre]) => ({ id, nombre, estado: 'ahorrador', oculta: false })), headers: { 'access-control-allow-origin': '*' } }) : r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: '' }));
+  await page.addInitScript(G => {
+    const s = (d, v) => ['08', '09', '10', '11'].map(m => ['2026-' + m, `2026-${m}-${d}`, v]);
+    const datos = { v: 1, cuando: 'x', personas: [], movs: G.map(([id]) => ({ id: 'i' + id, tipo: 'inicial', personaId: id, fecha: '2027-01-01', monto: 1000000 })), inicio: { mes: '2027-01', fecha: '2027-01-01' }, arranque: null, reglas: [{ desde: '2000-01', gasto: 4000, cuotaRifa: 6000, tasa: 2, base: 'saldo' }], hasta: { a1: '2026-12', b1: '2026-11', c1: '2026-12', d1: '2026-12' }, costumbre: { a1: s('18', 90000), b1: s('04', 40000), c1: s('04', 60000) }, alias: {}, numeros: {}, sorteos: {}, cuadre: null };
+    const n = window.__n = { rev: 1, datos }; window.__nube = { auth: { getSession: async () => ({ data: { session: {} } }) }, from: () => ({ select: () => ({ eq: () => ({ single: async () => ({ data: JSON.parse(JSON.stringify(n)) }) }) }) }), rpc: async (f, x) => { if (f === 'is_admin') return { data: true }; if (x.p_rev !== n.rev) return { data: null }; n.rev++; n.datos = x.p_datos; return { data: n.rev }; } };
+  }, G);
+  const w = () => page.waitForTimeout(450), sh = page.locator('.sheet'), boton = sh.locator('[data-f=guardar]'), monto = sh.locator('[data-k=monto]'), on = l => sh.locator(l + ' .on, ' + l + '.on'), ap = () => page.evaluate(() => __fondo.select.movimientos().filter(m => m.tipo === 'aporte').map(m => [m.personaId, m.monto, m.mes || m.fecha.slice(0, 7)]));
+  const ancho = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.sheet *')].every(x => x.getBoundingClientRect().right <= innerWidth + 1))).toBe(true), meses = () => sh.locator('[data-f=cubre].on').allTextContents();
+  await page.setViewportSize({ width: an, height: 844 }); await page.goto('fondo.html'); await page.waitForFunction(() => window.__fondo && __fondo.select.tiene('a1') > 0);
+  // La tarjeta dice a quién le toca; el monto viene puesto y nada se guardó.
+  await expect(page.locator('#cuerpo')).toContainText('Ana suele entregar hoy'); await expect(page.locator('#cuerpo')).toContainText('Ahorro de enero: 0 de 4'); await page.locator('.mom-bot', { hasText: 'Anotar' }).click(); await w();
+  await expect(monto).toHaveValue('100.000'); await expect(sh).toContainText('Lo de siempre. Podés cambiarlo.'); await expect(boton).toHaveText('Recibir $100.000'); await ancho(); expect(await ap()).toEqual([]); await sh.locator('[data-f=cerrar]').click(); await w(); expect(await ap()).toEqual([]);
+  // La lista: cuánto y cuándo.
+  await page.getByRole('button', { name: 'Otra persona' }).click(); await w(); const f = n => sh.locator('.f-fila', { hasText: n }); await expect(f('Ana')).toContainText('El 18'); await expect(f('Beto')).toContainText('$50.000'); await expect(f('Beto')).toContainText('El 4'); await expect(f('Dina').locator('.g-cos')).toHaveCount(0); await ancho();
+  // Debe dos meses: el monto y los meses van juntos.
+  await f('Beto').click(); await w(); await expect(monto).toHaveValue('50.000'); expect(await meses()).toEqual(['Dic']); await expect(on('[data-f=cuantos]')).toHaveText('1 mes $50.000');
+  await sh.locator('[data-f=cuantos]').nth(1).click(); await w(); await expect(monto).toHaveValue('100.000'); expect(await meses()).toEqual(['Dic', 'Ene']); await expect(on('[data-f=cuantos]')).toHaveText('2 meses $100.000'); await ancho();
+  await sh.locator('[data-f=cubre]', { hasText: 'Ene' }).click(); await w(); await expect(monto).toHaveValue('50.000'); await expect(on('[data-f=cuantos]')).toHaveText('1 mes $50.000');
+  await sh.locator('[data-f=cuantos]').nth(1).click(); await w(); await monto.fill('52000'); expect(await meses()).toEqual(['Dic']); await monto.fill('50000');
+  // Cata entrega el mismo día: se quita y se pone; quedan las dos de una vez.
+  const cata = sh.locator('[data-f=junto]'); await expect(cata).toHaveText('Cata $70.000'); await expect(boton).toHaveText('Recibir las 2: $120.000'); await cata.click(); await expect(boton).toHaveText('Recibir $50.000'); await w(); await cata.click(); await expect(boton).toHaveText('Recibir las 2: $120.000');
+  await boton.click(); await w(); await expect(page.locator('.toast')).toContainText('Beto y Cata: $120.000'); expect((await ap()).sort()).toEqual([['b1', 50000, '2026-12'], ['c1', 70000, '2027-01']]); await page.waitForFunction(() => window.__n.datos.movs.filter(m => m.tipo === 'aporte').length === 2, null, { timeout: 6000 }); expect(await page.evaluate(() => Object.keys(window.__n.datos.costumbre))).toEqual(['a1', 'b1', 'c1']);
+  // La persona: lo que ahorró cada año.
+  if (await sh.count()) { await sh.locator('[data-f=cerrar]').click(); await w(); } await page.click('.ficha[data-a=gente]'); await w(); await page.locator('#cuerpo').getByText('Ana').first().click(); await w(); const y = page.locator('.gv').first(); await expect(y).toContainText('Ahorró en 2026'); await expect(y).toContainText('$360.000'); await expect(y).toContainText('El 18'); await ancho();
+});
