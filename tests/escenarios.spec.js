@@ -635,17 +635,17 @@ for (const an of [320, 390]) test(`N62 — ${an}: anotar ahorro, retiro y pago d
   await page.click('.ficha[data-a=gente]'); await expect(page.locator('.g-lista [data-p=a1]')).toContainText(/Faltan feb y mar/); await expect(page.locator('.g-lista [data-p=b1]')).toContainText('Al día'); await ancho(); await page.locator('.topbar-back').click(); await w();
   // Ahorro: los meses que debe ya vienen marcados y la fecha es hoy, en un renglón.
   await page.locator('[data-f=abrir][data-a=recibir]').first().click(); await w(); await expect(sh).toContainText('¿Quién entregó?'); await sh.locator('button', { hasText: 'Ana' }).click(); await w();
-  await expect(sh.locator('.f-chip.on')).toHaveText(['Febrero', 'Marzo']); await expect(sh.locator('[data-k=fecha]')).toBeHidden(); await ancho();
-  await sh.locator('.g-uso').click(); await expect(sh.locator('[data-k=fecha]')).toBeVisible();
-  await sh.locator('[data-k=monto]').fill('200000'); await sh.getByText('Guardar', { exact: true }).click(); await expect(page.locator('body')).toContainText('✓ Ana: $200.000, feb y mar');
+  await expect(sh.locator('.f-chip.on')).toHaveText(['Feb', 'Mar', 'Hoy']); await expect(sh.locator('[data-k=fecha]')).toBeHidden(); await ancho();
+  await sh.getByText('Otro día').click(); await expect(sh.locator('[data-k=fecha]')).toBeVisible();
+  await sh.locator('[data-k=monto]').fill('200000'); await sh.getByText('Recibir $200.000', { exact: true }).click(); await expect(page.locator('body')).toContainText('✓ Ana: $200.000, feb y mar');
   expect((await movs('aporte')).reduce((t, m) => t + m.monto, 0)).toBe(200000); expect(await page.evaluate(() => __fondo.select.ahorroDe('a1').faltan)).toBe(0); await w();
   await expect(sh).toContainText('¿Quién entregó?'); await expect(sh.locator('button', { hasText: 'Ana' })).toContainText('Al día'); await sh.locator('[data-f=cerrar]').click(); await w();   // vuelve a la lista, para anotar al siguiente
   // Retiro: primero la persona, con lo que tiene.
   await page.locator('[data-f=abrir][data-a=anotar]').first().click(); await w(); await sh.locator('[data-a=retiro]').click(); await w(); await expect(sh).toContainText('¿Quién retira?'); await ancho(); await sh.locator('button', { hasText: 'Beto' }).click(); await w();
-  await sh.locator('[data-k=monto]').fill('100000'); await sh.getByText('Guardar', { exact: true }).click(); await w(); expect((await movs('retiro')).map(m => [m.personaId, m.monto])).toEqual([['b1', 100000]]); if (await sh.count()) { await sh.locator('[data-f=cerrar]').click(); await w(); }
+  await sh.locator('[data-k=monto]').fill('100000'); await sh.getByText('Retirar $100.000', { exact: true }).click(); await w(); expect((await movs('retiro')).map(m => [m.personaId, m.monto])).toEqual([['b1', 100000]]); if (await sh.count()) { await sh.locator('[data-f=cerrar]').click(); await w(); }
   // Préstamo: el pago ya propone los intereses que se deben.
   await page.click('.ficha[data-a=prestamos]'); await w(); await expect(page.locator('#cuerpo')).toContainText('Intereses al 28 mar'); await page.locator('#cuerpo button', { hasText: 'Vecino' }).click(); await w(); await sh.getByText('Recibir pago').click(); await w();
-  await expect(sh.locator('[data-k=monto]')).toHaveValue(/40\.000/); await expect(sh.locator('.f-chip.on')).toContainText('Intereses'); await ancho(); await sh.getByText('Guardar', { exact: true }).click(); await w();
+  await expect(sh.locator('[data-k=monto]')).toHaveValue(/40\.000/); await expect(sh.locator('.f-chip.on').first()).toContainText('Intereses'); await ancho(); await sh.getByText('Recibir $40.000', { exact: true }).click(); await w();
   expect(await page.evaluate(() => { const p = __fondo.select.prestamo('p1'); return [p.debe, p.interes]; })).toEqual([1000000, 0]);
   await page.waitForFunction(() => __n.datos.movs.length >= 6, null, { timeout: 9000 });   // y todo quedó en la nube
 });
@@ -676,10 +676,42 @@ for (const an of [320, 390]) test(`N63 — ${an}: cada dato una vez, y el extrac
   // Por mes: con nombres, y desde ahí se anota.
   await page.getByText('Ver por mes').click(); await w(); await expect(sh).toContainText('Ahorros que faltan'); await expect(sh.locator('.f-fila').nth(0)).toContainText(/Marzo\s*Ana, Caro y Dani\s*3/); await expect(sh.locator('.f-fila').nth(1)).toContainText(/Febrero\s*Ana y Dani\s*2/); await ancho();
   await sh.locator('[data-mes="2027-02"]').click(); await w(); await expect(sh.locator('button', { hasText: 'Anotar' })).toHaveCount(2); await sh.locator('button', { hasText: 'Dani' }).click(); await w();
-  await sh.locator('[data-k=monto]').fill('50000'); await sh.getByText('Guardar', { exact: true }).click(); await w(); if (await sh.count()) { await sh.locator('[data-f=cerrar]').click(); await w(); }
+  await sh.locator('[data-k=monto]').fill('50000'); await sh.getByText('Recibir $50.000', { exact: true }).click(); await w(); if (await sh.count()) { await sh.locator('[data-f=cerrar]').click(); await w(); }
   expect(await page.evaluate(() => __fondo.select.debe('d1').includes('2027-02'))).toBe(false);
   // Movimientos: los cuatro saldos con los que se empezó son un renglón, el más viejo, y al tocarlo se corrigen.
   await page.locator('.topbar-back').click(); await w(); await page.click('.ficha[data-a=fondo]'); await w(); await page.getByText('Movimientos').click(); await w();
   await expect(page.locator('#cuerpo .f-fila', { hasText: 'Saldos iniciales' })).toHaveCount(1); await expect(page.locator('#cuerpo .f-fila').last()).toContainText('$7.000.000'); await ancho();
   await page.locator('#cuerpo .f-fila').last().click(); await w(); await expect(sh).toContainText('Saldos iniciales'); await expect(sh).toContainText('Dani');
+});
+
+// Anotar, corregir y quitar. Todo inventado; hoy es 28 de marzo de 2027.
+for (const an of [320, 390]) test(`N64 — ${an}: una entrega es un renglón, se corrige entera y quitarla se deshace tal cual`, async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2027-03-28T15:00:00-05:00'));
+  await page.route(/supabase\.co/i, r => /personas/.test(r.request().url()) ? r.fulfill({ json: [['a1', 'Ana'], ['b1', 'Beto']].map(([id, nombre]) => ({ id, nombre, estado: 'ahorrador', oculta: false })), headers: { 'access-control-allow-origin': '*' } }) : r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: '' }));
+  await page.addInitScript(() => {
+    const ini = (id, monto) => ({ id: 'i' + id, tipo: 'inicial', personaId: id, fecha: '2027-01-01', monto }), pre = (id, deudor) => ({ id, tipo: 'prestamo', fecha: '2027-01-28', monto: 500000, deudor, tasa: 2, impuesto: 0, meses: null });
+    const datos = { v: 1, cuando: 'x', personas: [], movs: [ini('a1', 5000000), ini('b1', 1000000), pre('p1', 'Vecino'), pre('p2', 'Prima')], inicio: { mes: '2027-01', fecha: '2027-01-01' }, arranque: null, reglas: [{ desde: '2000-01', gasto: 4000, cuotaRifa: 6000, tasa: 2, base: 'saldo' }], alias: {}, numeros: {}, sorteos: {}, cuadre: null };
+    const n = window.__n = { rev: 1, datos }; window.__nube = { auth: { getSession: async () => ({ data: { session: {} } }) }, from: () => ({ select: () => ({ eq: () => ({ single: async () => ({ data: JSON.parse(JSON.stringify(n)) }) }) }) }), rpc: async (f, x) => { if (f === 'is_admin') return { data: true }; if (x.p_rev !== n.rev) return { data: null }; n.rev++; n.datos = x.p_datos; return { data: n.rev }; } };
+  });
+  const w = () => page.waitForTimeout(450), sh = page.locator('.sheet'), boton = sh.locator('[data-f=guardar]'), movs = () => page.evaluate(() => JSON.stringify(__fondo.select.movimientos())), ancho = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.sheet *, .toast.show')].every(x => x.getBoundingClientRect().right <= innerWidth + 1))).toBe(true);
+  await page.setViewportSize({ width: an, height: 844 }); await page.goto('fondo.html'); await page.waitForFunction(() => window.__fondo && __fondo.select.tiene('a1') > 0);
+  const anotar = async a => { await page.locator('[data-f=abrir][data-a=anotar]').first().click(); await w(); if (a) { await sh.locator(a).click(); await w(); } }, cerrar = async () => { if (await sh.count()) { await sh.locator('[data-f=cerrar]').click(); await w(); } };
+  // Lo que entra y lo que sale; con dos préstamos, el pago pregunta de quién es.
+  await anotar(); await expect(sh.locator('.f-sub')).toHaveText(['Entra', 'Sale']); await expect(sh).not.toContainText('Fin de una inversión'); await ancho();
+  await sh.getByText('Pago de préstamo').click(); await w(); await expect(sh).toContainText('¿Quién pagó?'); await ancho(); await sh.getByText('Prima').click(); await w(); await expect(sh).toContainText('Pago de Prima'); await cerrar();
+  // Una inversión: el lugar bien escrito y el vencimiento a un toque, contado desde el día elegido.
+  await anotar('[data-a=invertir]'); await expect(boton).toHaveText('Invertir'); await sh.locator('[data-k=nota]').fill('cdt bancolombia'); await sh.locator('[data-k=monto]').fill('1000000'); await expect(sh.locator('[data-k=nota]')).toHaveValue('CDT Bancolombia');
+  await sh.getByText('3 meses').click(); await expect(sh.locator('.g-ven')).toHaveText('Vence el 28 jun.'); await sh.getByText('Ayer').click(); await expect(sh.locator('.g-ven')).toHaveText('Vence el 27 jun.'); await ancho(); await expect(boton).toHaveText('Invertir $1.000.000'); await boton.click(); await w();
+  expect(await page.evaluate(() => { const m = __fondo.select.movimientos().find(x => x.tipo === 'inversion'); return [m.nota, m.fecha, m.vence, m.monto]; })).toEqual(['CDT Bancolombia', '2027-03-27', '2027-06-27', 1000000]);
+  await anotar(); await sh.getByText('Fin de una inversión').click(); await w(); await expect(sh).toContainText('CDT Bancolombia'); await cerrar();
+  // Una entrega de tres meses: un solo renglón.
+  await anotar('[data-a=recibir]'); await sh.locator('button', { hasText: 'Ana' }).click(); await w(); await sh.locator('[data-k=monto]').fill('200000'); await expect(sh.locator('.g-queda')).toContainText('Queda ahorrado'); await boton.click(); await w(); await cerrar();
+  await page.click('.ficha[data-a=fondo]'); await w(); await page.getByText('Movimientos').click(); await w();
+  const fila = page.locator('#cuerpo .f-fila', { hasText: 'Ahorro de ene a mar' }); await expect(fila).toHaveCount(1); await expect(fila).toContainText('+$200.000'); await ancho();
+  // Se corrige entera, y se ve cuánto era.
+  await fila.click(); await w(); await expect(sh).toContainText('Ahorro de Ana'); await expect(sh.locator('.g-era')).toBeHidden(); await expect(boton).toHaveText('Guardar cambios'); await sh.locator('[data-k=monto]').fill('220000'); await expect(sh.locator('.g-era')).toHaveText('Eran $200.000.'); await ancho(); await expect(boton).toHaveText('Corregir a $220.000'); await boton.click(); await w();
+  await expect(fila).toContainText('+$220.000'); expect(await page.evaluate(() => __fondo.select.movimientos().filter(m => m.tipo === 'aporte').reduce((t, m) => t + m.monto, 0))).toBe(220000);
+  // Quitar es un toque; Deshacer la deja idéntica.
+  const antes = await movs(); await fila.click(); await w(); await sh.getByText('Quitar este ahorro').click(); await expect(page.locator('.toast')).toContainText('Quitaste el ahorro de Ana'); await expect(fila).toHaveCount(0); await w(); await ancho();
+  const d = page.locator('.toast button'); expect((await d.boundingBox()).height).toBeGreaterThanOrEqual(44); await d.click(); await expect(fila).toHaveCount(1); expect(await movs()).toBe(antes);
 });

@@ -800,6 +800,8 @@ Solo las ve quien administra. Tira de `--paper-2` con 4px de aire y radio 14; do
 El saldo manda (la cifra grande). Lo ganado es un renglón, "Ganó en 2026", con su cifra en ámbar, y debajo una línea por fuente en `--ink-soft`, de mayor a menor. Sin gráfico: cuatro cifras se leen mejor escritas (Juan descartó barras y puntos). Con una sola fuente
 se dice en una frase; una pérdida va en `--alert`; con varios años, el año se elige arriba.
 
+**Hojas de Administración (29 dic 2026):** los meses en una rejilla pareja (`.g-meses`); lo que queda ahorrado, un renglón sin caja (`.g-queda`); quitar es una línea en `--ink-soft` (`.f-quitar`), sin rojo, porque se deshace desde el aviso (`.toast.con`, botón de 44px, 6 s).
+
 ## 7.1 · El recap del año (`.rc`, `js/recap.js`)
 
 Única pantalla que no sigue la columna de la app: escenario fijo de 390×844 que se escala entero. Paleta de la app (más `#0f4640`), solo
