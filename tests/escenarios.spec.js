@@ -632,19 +632,19 @@ for (const an of [320, 390]) test(`N62 — ${an}: anotar ahorro, retiro y pago d
   const w = () => page.waitForTimeout(450), sh = page.locator('.sheet'), movs = t => page.evaluate(t => __fondo.select.movimientos().filter(m => m.tipo === t), t), ancho = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.setViewportSize({ width: an, height: 844 }); await page.goto('fondo.html'); await page.waitForFunction(() => window.__fondo && __fondo.select.tiene('a1') > 0);
   // Quién está al día y a quién le falta, con los meses.
-  await page.click('.ficha[data-a=gente]'); await expect(page.locator('.g-lista [data-p=a1]')).toContainText(/Faltan feb y mar/); await expect(page.locator('.g-lista [data-p=b1]')).toContainText('Al día'); await ancho(); await page.locator('.topbar-back').click(); await w();
+  await page.click('.ficha[data-a=gente]'); await expect(page.locator('.g-lista [data-p=a1]')).toContainText(/Faltan feb y mar/); await expect(page.locator('.g-lista [data-p=b1]')).toHaveText('Beto$1.000.000'); await ancho(); await page.locator('.topbar-back').click(); await w();
   // Ahorro: los meses que debe ya vienen marcados y la fecha es hoy, en un renglón.
   await page.locator('[data-f=abrir][data-a=recibir]').first().click(); await w(); await expect(sh).toContainText('¿Quién entregó?'); await sh.locator('button', { hasText: 'Ana' }).click(); await w();
   await expect(sh.locator('.f-chip.on')).toHaveText(['Feb', 'Mar', 'Hoy']); await expect(sh.locator('[data-k=fecha]')).toBeHidden(); await ancho();
   await sh.getByText('Otro día').click(); await expect(sh.locator('[data-k=fecha]')).toBeVisible();
   await sh.locator('[data-k=monto]').fill('200000'); await sh.getByText('Recibir $200.000', { exact: true }).click(); await expect(page.locator('body')).toContainText('✓ Ana: $200.000, feb y mar');
   expect((await movs('aporte')).reduce((t, m) => t + m.monto, 0)).toBe(200000); expect(await page.evaluate(() => __fondo.select.ahorroDe('a1').faltan)).toBe(0); await w();
-  await expect(sh).toContainText('¿Quién entregó?'); await expect(sh.locator('button', { hasText: 'Ana' })).toContainText('Al día'); await sh.locator('[data-f=cerrar]').click(); await w();   // vuelve a la lista, para anotar al siguiente
+  await expect(sh).toContainText('¿Quién entregó?'); await expect(sh.locator('button', { hasText: 'Ana' })).not.toContainText('Falta'); await expect(sh.locator('button', { hasText: 'Ana' })).toContainText('Ya entregó'); await sh.locator('[data-f=cerrar]').click(); await w();   // vuelve a la lista, para anotar al siguiente
   // Retiro: primero la persona, con lo que tiene.
   await page.locator('[data-f=abrir][data-a=anotar]').first().click(); await w(); await sh.locator('[data-a=retiro]').click(); await w(); await expect(sh).toContainText('¿Quién retira?'); await ancho(); await sh.locator('button', { hasText: 'Beto' }).click(); await w();
   await sh.locator('[data-k=monto]').fill('100000'); await sh.getByText('Retirar $100.000', { exact: true }).click(); await w(); expect((await movs('retiro')).map(m => [m.personaId, m.monto])).toEqual([['b1', 100000]]); if (await sh.count()) { await sh.locator('[data-f=cerrar]').click(); await w(); }
   // Préstamo: el pago ya propone los intereses que se deben.
-  await page.click('.ficha[data-a=prestamos]'); await w(); await expect(page.locator('#cuerpo')).toContainText('Intereses al 28 mar'); await page.locator('#cuerpo button', { hasText: 'Vecino' }).click(); await w(); await sh.getByText('Recibir pago').click(); await w();
+  await page.click('.ficha[data-a=fondo]'); await w(); await page.locator('#cuerpo .f-fila', { hasText: 'Prestado' }).click(); await w(); await expect(page.locator('.topbar-back')).toHaveText('Fondo'); await expect(page.locator('#cuerpo')).toContainText('Intereses al 28 mar'); await page.locator('#cuerpo button', { hasText: 'Vecino' }).click(); await w(); await sh.getByText('Recibir pago').click(); await w();
   await expect(sh.locator('[data-k=monto]')).toHaveValue(/40\.000/); await expect(sh.locator('.f-chip.on').first()).toContainText('Intereses'); await ancho(); await sh.getByText('Recibir $40.000', { exact: true }).click(); await w();
   expect(await page.evaluate(() => { const p = __fondo.select.prestamo('p1'); return [p.debe, p.interes]; })).toEqual([1000000, 0]);
   await page.waitForFunction(() => __n.datos.movs.length >= 6, null, { timeout: 9000 });   // y todo quedó en la nube
@@ -664,7 +664,11 @@ for (const an of [320, 390]) test(`N63 — ${an}: cada dato una vez, y el extrac
   const w = () => page.waitForTimeout(450), sh = page.locator('.sheet'), ancho = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.sheet *')].every(x => x.getBoundingClientRect().right <= innerWidth + 1))).toBe(true);
   await page.setViewportSize({ width: an, height: 844 }); await page.goto('fondo.html'); await page.waitForFunction(() => window.__fondo && __fondo.select.tiene('a1') > 0);
   // Inicio: atrasado es quien debe un mes que ya terminó (Ana y Dani deben febrero; Caro, solo marzo, que no ha terminado).
-  await expect(page.locator('.ficha[data-a=gente]')).toContainText('2 atrasados'); await expect(page.locator('.ficha[data-a=fondo]')).toContainText('Falta cuadrarlo'); await expect(page.locator('.ficha[data-a=inversiones]')).toContainText('1 en curso'); await ancho();
+  await expect(page.locator('.ficha[data-a=gente]')).toContainText('2 atrasados'); await expect(page.locator('.ficha[data-a=fondo]')).toContainText('Falta cuadrarlo'); await expect(page.locator('.ficha')).toHaveCount(2); await ancho();
+  // Fondo: dónde está la plata y de quién es; las dos listas suman el total. Lo invertido, un toque adentro.
+  await page.click('.ficha[data-a=fondo]'); await w(); await ancho();
+  const suma = q => page.locator(q).allTextContents().then(l => l.reduce((t, x) => t + Number(x.replace(/\D/g, '')), 0)), total = await suma('#cuerpo > .f-num'); expect(total).toBe(7000000); expect(await suma('.g-partes .f-v')).toBe(total); expect(await suma('.g-dequien .f-v')).toBe(total);
+  await page.locator('#cuerpo .f-fila', { hasText: 'Invertido' }).click(); await w(); await expect(page.locator('#cuerpo')).toContainText('Virtual'); await page.locator('.topbar-back').click(); await w(); await expect(page.locator('h1')).toHaveText('Fondo'); await page.locator('.topbar-back').click(); await w();
   // Una pantalla por persona.
   await page.click('.ficha[data-a=gente]'); await w(); await page.click('.g-lista [data-p=a1]'); await w();
   await expect(sh).toHaveCount(0); await expect(page.locator('h1')).toHaveText('Ana'); await expect(page.locator('#cuerpo')).toContainText('Faltan feb y mar'); await expect(page.locator('.gv-n')).toHaveText('$100.000');
@@ -743,8 +747,8 @@ for (const an of [390, 320]) test(`N66 · administración: propone cuánto, cuá
   // La tarjeta dice a quién le toca; el monto viene puesto y nada se guardó.
   await expect(page.locator('#cuerpo')).toContainText('Ana suele entregar hoy'); await expect(page.locator('#cuerpo')).toContainText('Ahorro de enero: 0 de 4'); await page.locator('.mom-bot', { hasText: 'Anotar' }).click(); await w();
   await expect(monto).toHaveValue('100.000'); await expect(sh).toContainText('Lo de siempre. Podés cambiarlo.'); await expect(boton).toHaveText('Recibir $100.000'); await ancho(); expect(await ap()).toEqual([]); await sh.locator('[data-f=cerrar]').click(); await w(); expect(await ap()).toEqual([]);
-  // La lista: cuánto y cuándo.
-  await page.getByRole('button', { name: 'Otra persona' }).click(); await w(); const f = n => sh.locator('.f-fila', { hasText: n }); await expect(f('Ana')).toContainText('El 18'); await expect(f('Beto')).toContainText('$50.000'); await expect(f('Beto')).toContainText('El 4'); await expect(f('Dina').locator('.g-cos')).toHaveCount(0); await ancho();
+  // La lista: primero quienes suelen entregar por estos días, y cuánto. Al anotar, nadie cambia de sitio.
+  await page.getByRole('button', { name: 'Otra persona' }).click(); await w(); const f = n => sh.locator('.f-fila', { hasText: n }); await expect(sh.locator('.f-sub')).toHaveText(['Por estos días', 'Los demás']); await expect(sh.locator('.f-n')).toHaveText(['Ana', 'Beto', 'Cata', 'Dina']); await expect(sh.locator('.g-lista').first().locator('.f-n')).toHaveText(['Ana']); await expect(f('Beto')).toContainText('$50.000'); await expect(f('Dina').locator('.g-cos')).toHaveCount(0); await ancho();
   // Debe dos meses: el monto y los meses van juntos.
   await f('Beto').click(); await w(); await expect(monto).toHaveValue('50.000'); expect(await meses()).toEqual(['Dic']); await expect(on('[data-f=cuantos]')).toHaveText('1 mes $50.000');
   await sh.locator('[data-f=cuantos]').nth(1).click(); await w(); await expect(monto).toHaveValue('100.000'); expect(await meses()).toEqual(['Dic', 'Ene']); await expect(on('[data-f=cuantos]')).toHaveText('2 meses $100.000'); await ancho();
@@ -754,5 +758,5 @@ for (const an of [390, 320]) test(`N66 · administración: propone cuánto, cuá
   const cata = sh.locator('[data-f=junto]'); await expect(cata).toHaveText('Cata $70.000'); await expect(boton).toHaveText('Recibir las 2: $120.000'); await cata.click(); await expect(boton).toHaveText('Recibir $50.000'); await w(); await cata.click(); await expect(boton).toHaveText('Recibir las 2: $120.000');
   await boton.click(); await w(); await expect(page.locator('.toast')).toContainText('Beto y Cata: $120.000'); expect((await ap()).sort()).toEqual([['b1', 50000, '2026-12'], ['c1', 70000, '2027-01']]); await page.waitForFunction(() => window.__n.datos.movs.filter(m => m.tipo === 'aporte').length === 2, null, { timeout: 6000 }); expect(await page.evaluate(() => Object.keys(window.__n.datos.costumbre))).toEqual(['a1', 'b1', 'c1']);
   // La persona: lo que ahorró cada año.
-  if (await sh.count()) { await sh.locator('[data-f=cerrar]').click(); await w(); } await page.click('.ficha[data-a=gente]'); await w(); await page.locator('#cuerpo').getByText('Ana').first().click(); await w(); const y = page.locator('.gv').first(); await expect(y).toContainText('Ahorró en 2026'); await expect(y).toContainText('$360.000'); await expect(y).toContainText('El 18'); await ancho();
+  if (await sh.count()) { await sh.locator('[data-f=cerrar]').click(); await w(); } await page.click('.ficha[data-a=gente]'); await w(); await page.locator('#cuerpo').getByText('Ana').first().click(); await w(); const y = page.locator('.gv').first(); await expect(y).toContainText('Ahorró en 2026'); await expect(y).toContainText('$360.000'); await expect(y).toContainText('Suele entregar $100.000 el 18'); await ancho();
 });
