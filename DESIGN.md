@@ -520,7 +520,8 @@ la topbar del detalle → el panel **no repite cabecera**.
 
 **Primada terminada** (`View.terminada`: cerrada y cobrada; 28 dic 2026, `cuentaCierre`): reemplaza a "Asistentes" y "Balance". Primero LA CUENTA DE QUIEN ORGANIZÓ: "Entregale al Tesorero" y la cifra
 a 48px en teal (`.bal-amount.entregado`); debajo **Te pagaron − Entregás = Te queda** (el resultado en `--ink`/700) y una línea chica que lo explica ("Pusiste $X en productos y consumiste $Y"). "Ya entregué" es el botón
-lleno; el acta queda de contorno. Quien no organizó lo lee en tercera persona y sin botón. Entregado, el botón se vuelve un ✓ junto al título. Al final, tres líneas de un renglón: **Pagos**, **Reparto** ("$X cada uno") y **Asistentes**.
+lleno; el acta queda de contorno. Quien no organizó lo lee en tercera persona y sin botón. Entregado, el botón se vuelve un ✓ junto al título. **Quien fue y no organizó** ve lo suyo con la misma forma: "Te tocan" y la cifra a 48px, debajo Ganancia, Entre ahorradores y Tu consumo; sin botón lleno. Para los admins, "Cuenta de {Anfitrión}" es una línea más.
+Al final, tres líneas de un renglón: **Pagos**, **Reparto** ("$X cada uno") y **Asistentes**.
 Si el Balance se abrió con deuda, la lista se queda como estaba hasta volver a entrar (`ui.balOrden.cobrando`); en el celular de quien organizó, el último pago sube esa misma cuenta en una hoja (`cierreSheet`, "Todos pagaron").
 
 Se ancla el scroll al marcar un pago (`View.anclarNodo`) y, si la fila no pudo quedar quieta, los toques de pago se
@@ -543,7 +544,8 @@ fila. La lista queda fija mientras se ve: lo deshecho se tacha y ofrece "Rehacer
 la pregunta "¿vas?" no repite el día. El mismo día, "Hoy" y la hora van en el subtítulo y la dirección en UNA línea (`.cita-hoy`, `--tap-input`) que se recorta con "…"; sin dirección no hay renglón. El mapa recibe la dirección completa.
 - **Pregunta:** `.yo-card` con dos botones iguales de ancho ("Voy" primario, "No voy" secundario). Respondida, se pliega a UNA línea con la
   opción contraria a la derecha. Grupos con `.grp-head`; la gente sin responder va como texto corrido, no como filas. Sin montos.
-- **Tus ganancias:** una ficha del inicio. En la hoja la única cifra grande es el total; cada primada, un renglón (nombre, fecha chica al lado, cifra) y la abierta dice "Al cerrar".
+- **Tus ganancias:** una ficha del inicio. En la hoja la única cifra grande es el total; cada primada, un renglón (nombre, fecha chica al lado, cifra) y la abierta dice "Al cerrar". Con el correo confirmado, cuatro renglones (Inversiones, Primadas ›, Rifa y calendarios, Préstamos) y, aparte, "Ganancia de todos"; las primadas se abren ahí mismo.
+- **Por cobrar** sin deudas dice "Todo cobrado" una sola vez, en la ficha y en la hoja; nada debajo.
 
 ### 2.12 · Pago BINARIO — "Pagar" + hoja con la llave Bre-B (✅ CANÓNICO)
 

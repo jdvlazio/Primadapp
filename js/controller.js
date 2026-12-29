@@ -332,7 +332,9 @@
   const elegidoAntes = () => { try { const v = !yoDe() && localStorage.getItem(YO_KEY); return v && v !== '-' ? v : null; } catch (_) { return null; } };   // de cuando se elegía por celular
   // La plata del recap: queda en la memoria mientras la app está abierta, nunca guardada en el celular. undefined = todavía no se sabe.
   let sembrado, sembrando = null;
-  function cargarSembrado(uid) { const p = sembrando = Promise.resolve(root.Api.miRecap ? root.Api.miRecap() : null).then(r => { if (p === sembrando && uid === ultimoUid) sembrado = r; }, () => { if (p === sembrando) sembrado = null; }); }
+  // Lo mismo, para "Tus ganancias": mientras viene se muestra …, nunca una cifra que después cambia. A los 4 s, o si no se puede leer, lo de las primadas.
+  function ponerAhorro(v) { const antes = ui.ahorroEspera || ui.ahorro; ui.ahorro = v; ui.ahorroEspera = false; if ((antes || v) && !ui.recap) rerender({ remoto: true }); }
+  function cargarSembrado(uid) { const p = sembrando = Promise.resolve(root.Api.miRecap ? root.Api.miRecap() : null).then(r => { if (p === sembrando && uid === ultimoUid) { sembrado = r; ponerAhorro(r); } }, () => { if (p === sembrando) { sembrado = null; ponerAhorro(null); } }); }
   function fondoDelRecap(anio, pid) {
     const x = sesionActiva && sembrado && sembrado[anio]; if (!x || !Array.isArray(x.personas)) return null;
     const ids = x.personas.filter(id => Store.select.persona(id)); if (ids.length < 2 || !(x.ahorrado > 0) || !(x.gano > 0)) return null;
@@ -341,16 +343,17 @@
   }
   async function cargarPerfil() {
     const uid = ultimoUid, turno = ++turnoPerfil; ui.tomadas = null; ui.yoPropuesto = null;
-    sembrado = undefined; sembrando = null;
-    if (!sesionActiva) { ui.rol = undefined; ui.eliminadas = null; ui.correos = null; ui.correosOk = null; ui.yoEspera = false; if (ui.yo && ui.yo !== '-' && !yoDe()) ui.yo = null; return; }
+    sembrado = undefined; sembrando = null; ui.ahorro = null;
+    if (!sesionActiva) { ui.ahorroEspera = false; ui.rol = undefined; ui.eliminadas = null; ui.correos = null; ui.correosOk = null; ui.yoEspera = false; if (ui.yo && ui.yo !== '-' && !yoDe()) ui.yo = null; return; }
     if (yoDe() && yoDe() !== uid) guardarYo(null);          // entró otra cuenta en este celular
+    ui.ahorroEspera = !!ui.yo && yoDe() === uid; if (ui.ahorroEspera) setTimeout(() => { if (turno === turnoPerfil && ui.ahorroEspera) ponerAhorro(null); }, 4000);
     ui.yoEspera = !ui.yo || !yoDe();                         // todavía no se sabe: no se pregunta de más
     const r = await root.Api.perfil(); if (!r || turno !== turnoPerfil || uid !== ultimoUid || r.uid !== uid) return;
     ui.rol = r.rol; ui.yoEspera = false; ui.tomadas = r.tomadas;
     const viejo = elegidoAntes();
-    if (r.persona) { guardarYo(r.persona, uid); cargarSembrado(uid); }
+    if (r.persona) { guardarYo(r.persona, uid); cargarSembrado(uid); } else ui.ahorroEspera = false;
     // Había un nombre elegido en este celular, pero pudo ser el recap de otra persona: se propone, no se une solo.
-    else if (viejo && !r.tomadas.includes(viejo)) { ui.yo = null; ui.yoPropuesto = viejo; }
+    if (r.persona) { /* ya está */ } else if (viejo && !r.tomadas.includes(viejo)) { ui.yo = null; ui.yoPropuesto = viejo; }
     else if (!(ui.yo === '-' && yoDe() === uid)) guardarYo(null);
     rerender({ remoto: true });
     if (r.rol === 'admin') { cargarEliminadas(); cargarCorreos(); }
@@ -644,7 +647,7 @@
   // El panel de Balance del detalle arranca con su DEFAULT por estado (null → la Vista deriva: cerrada =
   // abierto, abierta = colapsado). Se resetea al entrar a una primada y al cerrar/reabrir, para que el
   // cambio de estado re-derive el default (p. ej. al cerrar, el Balance se despliega solo).
-  function resetBalancePanel() { ui.balanceOpen = null; ui.asisOpen = null; ui.gananciaOpen = null; ui.pagosOpen = false; ui.balOrden = null; ui.recibos = new Set(); ui.pagoReciente = false; }   // ambos acordeones: default por estado
+  function resetBalancePanel() { ui.balanceOpen = null; ui.asisOpen = null; ui.gananciaOpen = null; ui.pagosOpen = false; ui.cuentaAnfOpen = false; ui.balOrden = null; ui.recibos = new Set(); ui.pagoReciente = false; }   // ambos acordeones: default por estado
 
   /* ---------- Clicks (delegados en document) ---------- */
   function onClick(ev) {
@@ -784,6 +787,8 @@
         ui.gananciaOpen = !View.gananciaAbierta(p, ui, Store.select.informePrincipal(p));
         rerender(); return;
       }
+      case 'toggle-cuenta-anf': ui.cuentaAnfOpen = !ui.cuentaAnfOpen; rerender(); return;
+      case 'toggle-gan-primadas': ui.ganPrimadas = !ui.ganPrimadas; rerender(); return;
       case 'toggle-pagos': ui.pagosOpen = !ui.pagosOpen; rerender(); return;
       case 'toggle-rifa-reglas': ui.rifaReglas = !ui.rifaReglas; rerender(); return;
       case 'toggle-balance-panel': ui.balanceOpen = !View.balanceAbierto(Store.select.activePrimada(), ui); rerender(); return;
@@ -1224,7 +1229,7 @@
       case 'open-recap':    pedirRecap(id); return;
       case 'recap-general': { const an = ui.recapTras; ui.overlay = null; abrirRecap(an, null); return; }
       case 'open-rifa': ui.overlay = 'rifa'; ui.rifaMes = null; ui.rifaReglas = false; rerender(); return;
-      case 'open-ganancias': ui.overlay = 'ganancias'; rerender(); return;
+      case 'open-ganancias': ui.ganPrimadas = false; ui.overlay = 'ganancias'; rerender(); return;
       case 'open-yo':       if (backendOn() && !sesionActiva) { pedirLogin(b, act); return; } ui.yoDesde = ui.overlay === 'ajustes'; ui.overlay = 'yo'; rerender(); return;
       case 'set-yo':        { const an = ui.recapTras; if (an) { ui.overlay = null; abrirRecap(an, pid); }
         else if (backendOn() && !b.closest('.yo-card')) preguntar({ t: `¿Sos ${nomDe(pid, 'esta persona')}?`, txt: 'Tu correo queda con ese nombre.', si: 'Sí, soy ' + nomDe(pid, 'esta persona') }, () => elegirYo(pid, b));

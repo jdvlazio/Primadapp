@@ -1155,12 +1155,11 @@
     const stats = `<div class="bal-group">
         <div class="bal-label">Promedio por primada</div>
         ${row('Asistencia', `${st.asistentesPromedio} ${st.asistentesPromedio === 1 ? 'persona' : 'personas'}`)}
-        ${prodRow('Más vendido', st.masVendido, st.masVendido ? '×' + st.masVendido.promedioPorPrimada : '')}
         ${st.nPrimadas ? row('Cada ahorrador recibe', $peso(st.repartoPorAhorrador)) : ''}
         ${st.nPrimadas ? row('Consumo por persona', $peso(st.consumoPorPersona)) : ''}
-      </div>${otro || st.nucleoFiel ? `<div class="bal-group">
-        ${otro ? '<div class="bal-label">Todo el año</div>' + prodRow('Más rentable', otro, $peso(otro.margen)) : ''}
-        ${st.nucleoFiel ? row(otro ? 'Fueron a todas' : 'Fueron todo el año', st.nucleoFiel.total <= 3 ? nombresLista(st.nucleoFiel.nombres) : `${st.nucleoFiel.total} personas`) : ''}
+      </div>${st.masVendido || st.nucleoFiel ? `<div class="bal-group">
+        ${st.masVendido ? '<div class="bal-label">Todo el año</div>' + prodRow('Más vendido', st.masVendido, '×' + st.masVendido.unidades) : ''}${otro ? prodRow('Más rentable', otro, $peso(otro.margen)) : ''}
+        ${st.nucleoFiel ? row(st.masVendido ? 'Fueron a todas' : 'Fueron todo el año', st.nucleoFiel.total <= 3 ? nombresLista(st.nucleoFiel.nombres) : `${st.nucleoFiel.total} personas`) : ''}
       </div>` : ''}`;
     return `<div class="card dark bal-card">${heroe}${stats}</div>`;
   }
@@ -1265,7 +1264,7 @@
     const dato = !Object.keys(r.numeros).length && !r.sorteo ? `<p class="hero-mes rifa-dato">${ahorra ? 'Tu número sale' : 'Los números salen'} el 1 de ${mesMin(r.mes)}.</p>` : r.proxima ? `<p class="hero-mes rifa-dato">La próxima es el ${rifaDiaLargo(r.proxima)}.</p>` : '';
     const reglas = `Con las dos últimas cifras de la Lotería de Medellín. Si nadie las tiene, se acumula; en diciembre, se reparte.${r.sorteo && r.sorteo.sorteo ? ` Este fue el sorteo ${r.sorteo.sorteo}, ${rifaDia(r.sorteo.fecha)}.` : ''}`;
     const bote = r.bote ? `<span class="hero-mes">Acumulado: ${$peso(r.bote)}</span>` : '', m = r.faltan.map(mesMin), y = m.length < 2 ? m[0] : m.slice(0, -1).join(', ') + ' y ' + m[m.length - 1];
-    const juega = r.sorteo || r.paso ? '' : `<p class="hero-mes rifa-dato">${m.length ? `Te falta ahorrar ${y}. Si lo hacés a más tardar el ${+r.fecha.slice(8)}, jugás.` : `Juega quien tenga ${mesMin(rifaExige(r.mes))} ahorrado.`}</p>`;
+    const juega = r.sorteo || r.paso ? '' : `<p class="hero-mes rifa-dato">${m.length ? `Te falta ahorrar ${y}. Si lo hacés a más tardar el ${+r.fecha.slice(8)}, jugás.` : r.juega ? `Ya ahorraste ${mesMin(rifaExige(r.mes))}: jugás.` : `Juega quien tenga ${mesMin(rifaExige(r.mes))} ahorrado.`}</p>`;
     return cab('Rifa de ' + mesMin(r.mes)) + `<div class="rifa-top">${top}${bote}</div>${nums}${juega}${dato}<button class="cfg-fila rifa-como" data-act="toggle-rifa-reglas" aria-expanded="${ab ? 'true' : 'false'}"><span>Cómo se gana</span>${icon(ab ? 'chevron-down' : 'chevron-right', 'sm')}</button>${ab ? `<p class="cfg-hint">${reglas}</p>` : ''}</div>`;
   }
   // LAS FICHAS: un dato y a dónde lleva. Lo que ya dice la tarjeta grande no se repite.
@@ -1287,11 +1286,11 @@
       else out.push(ficha(act, 'La rifa', rifaDia(rf.fecha).replace(/^./, x => x.toUpperCase()), rf.paso ? 'Esperando el resultado' : hay ? 'Ver los números' : 'Números el 1 de ' + mesMin(rf.mes), 'ficha-n'));
     }
     const g = pid && sel.gananciasDe(pid);
-    if (g) out.push(ficha('data-act="open-ganancias"', 'Tus ganancias', $peso(g.total), 'en ' + e(g.anio)));
+    if (g) { const x = gananTodo(g, pid, ui); out.push(ficha('data-act="open-ganancias"', 'Tus ganancias', x === '…' ? x : $peso(x ? x.total : g.total), 'en ' + e(g.anio))); }
     // Si la tarjeta ya dice "Te deben", acá va solo lo de otras primadas; y si no hay, no sale.
     const deudas = sel.deudasPendientes().filter(x => grande !== 'teDeben' || x.primada.organizadorPrincipalId !== pid), t = deudas.reduce((n, x) => n + x.saldo, 0);
     const n = new Set(deudas.flatMap(x => x.deudores.map(d => d.personaId))).size;
-    if (t > 0 || grande !== 'teDeben') out.push(ficha('data-act="open-cobrar"', grande === 'teDeben' ? 'Por cobrar de otras' : 'Por cobrar', t > 0 ? $peso(t) : 'Nada', t > 0 ? `${n} ${n === 1 ? 'persona' : 'personas'}` : grande === 'vivo' ? 'De las anteriores' : 'Todo cobrado'));
+    if (t > 0 || grande !== 'teDeben') out.push(ficha('data-act="open-cobrar"', grande === 'teDeben' ? 'Por cobrar de otras' : 'Por cobrar', t > 0 ? $peso(t) : grande === 'vivo' ? 'Nada' : 'Todo cobrado', t > 0 ? `${n} ${n === 1 ? 'persona' : 'personas'}` : grande === 'vivo' ? 'De las anteriores' : '', t > 0 || grande === 'vivo' ? '' : 'ficha-n'));
     return `<div class="fichas">${out.join('')}</div>`;
   }
 
@@ -1377,7 +1376,7 @@
       ${mias.length && otras.length ? `<div class="home-sub">De otras primadas</div>${deudoresLista(ui, false)}` : ''}</div>`;
     return `<div class="sheet"><div class="sheet-head"><div class="sheet-title">${mias.length && !otras.length ? 'Te deben' : 'Por cobrar'}</div>
         <button class="gear" data-act="close-overlay" aria-label="Cerrar">${icon('x')}</button></div>
-      <div class="sheet-body"><div class="cobrar-hero"><div class="cobrar-tot${total ? '' : ' ya'}">${total ? $peso(total) : 'Todo cobrado'}</div>${nota ? `<div class="cobrar-nota">${nota}</div>` : ''}</div>${mias.length || otras.length ? pagar : '<div class="cobrar-quien">Nadie debe nada.</div>'}</div></div>`;
+      <div class="sheet-body"><div class="cobrar-hero"><div class="cobrar-tot${total ? '' : ' ya'}">${total ? $peso(total) : 'Todo cobrado'}</div>${nota ? `<div class="cobrar-nota">${nota}</div>` : ''}</div>${mias.length || otras.length ? pagar : ''}</div></div>`;
   }
 
   /* CADA QUIEN VE LO SUYO. Cada correo es una persona (26 dic 2026, supabase/perfiles.sql): se elige UNA vez y queda fijo; '-' = no está
@@ -1397,16 +1396,30 @@
       <div class="yo-acc"><button class="mini" data-act="open-yo">${fuera ? 'Entrar' : 'Elegir mi nombre'}</button><button class="mini ghost" data-act="yo-saltar">Ahora no</button></div>
     </div>`;
   }
+  // TODO lo que ganó en el año: lo de sus primadas (lo dice la app, un solo origen) más inversiones, préstamos, rifa y calendarios (lo del ahorro, que la
+  // base entrega solo a su dueño con el correo confirmado). null = no hay más que primadas; '…' = viene en camino, para no mostrar una cifra y después otra.
+  function gananTodo(g, pid, ui) {
+    if (!ui || !ui.ahorro) return ui && ui.ahorroEspera ? '…' : null;
+    const x = ui.ahorro[g.anio], de = x && x.yo && x.yo.id === pid && x.yo.de; if (!Array.isArray(de) || de.length !== 4 || !de.every(Number.isSafeInteger)) return null;
+    const filas = [['Inversiones', de[0]], ['Primadas', g.total], ['Rifa y calendarios', de[3]], ['Préstamos', de[2]]].filter(f => f[1]);
+    return filas.some(f => f[0] !== 'Primadas') ? { total: filas.reduce((t, f) => t + f[1], 0), filas, todos: Number.isSafeInteger(x.gano) ? x.gano : null } : null;
+  }
   function gananciasSheet(state, ui) {
     const pid = yoId(ui), g = pid && S().gananciasDe(pid);
     const head = t => `<div class="sheet-head"><div class="sheet-title">${t}</div>
       <button class="gear" data-act="close-overlay" aria-label="Cerrar">${icon('x')}</button></div>`;
     if (!g) return `<div class="sheet">${head('Tus ganancias')}<div class="empty-soft">Todavía no hay primadas cerradas con tu parte</div></div>`;
     const fila = (t, sub, v, cls) => `<div class="cfg-fila gan-fila"><span class="gan-id"><span class="cfg-t">${e(t)}</span>${sub ? ` <span class="cfg-s">${e(sub)}</span>` : ''}</span><span class="cfg-v ${cls || ''}">${v}</span></div>`;
-    const st = S().estadisticas(g.anio);
+    const st = S().estadisticas(g.anio), todo = gananTodo(g, pid, ui), prims = g.faltan.map(p => fila(enLista(p), cuandoDe(p), 'Al cerrar')).join('') + g.filas.map(x => fila(enLista(x.primada), cuandoDe(x.primada), $peso(x.monto))).join('');
+    if (todo && todo !== '…') { const ab = !!ui.ganPrimadas;
+      return `<div class="sheet">${head('Tus ganancias ' + e(g.anio))}<div class="sheet-body">
+      <div class="cobrar-hero gan-tot"><div class="cobrar-tot ya">${$peso(todo.total)}</div></div>
+      <div class="cfg-lista">${todo.filas.map(([t, v]) => t !== 'Primadas' ? fila(t, '', $peso(v)) : `<button class="cfg-fila gan-fila gan-ab" data-act="toggle-gan-primadas" aria-expanded="${ab}"><span class="gan-id"><span class="cfg-t">Primadas</span>${icon(ab ? 'chevron-down' : 'chevron-right', 'sm')}</span><span class="cfg-v">${$peso(v)}</span></button>${ab ? `<div class="gan-det">${prims}</div>` : ''}`).join('')}</div>
+      ${todo.todos ? `<div class="cfg-lista gan-todos">${fila('Ganancia de todos', '', $peso(todo.todos), 'ac')}</div>` : ''}
+    </div></div>`; }
     return `<div class="sheet">${head('Tus ganancias ' + e(g.anio))}<div class="sheet-body">
       <div class="cobrar-hero gan-tot"><div class="cobrar-tot ya">${$peso(g.total)}</div><div class="cobrar-nota"><span>en ${g.filas.length} ${g.filas.length === 1 ? 'primada' : 'primadas'}</span></div></div>
-      <div class="cfg-lista">${g.faltan.map(p => fila(enLista(p), cuandoDe(p), 'Al cerrar')).join('')}${g.filas.map(x => fila(enLista(x.primada), cuandoDe(x.primada), $peso(x.monto))).join('')}</div>
+      <div class="cfg-lista">${prims}</div>
       <div class="cfg-lista gan-todos">${fila('Ganancia de todos', '', $peso(st.ganancia), 'ac')}</div>
     </div></div>`;
   }
@@ -1636,6 +1649,13 @@
         ${partes ? `<div class="cierre-nota">${partes.replace(/^./, x => x.toUpperCase())}.</div>` : ''}</div>
       ${ent && !hecha && mia ? `<button class="cobro-cta" ${act} data-estado="debe">Ya entregué</button>` : ''}${enviar || ''}</div>`;
   }
+  // LA PRIMADA TERMINADA, PARA QUIEN FUE (29 dic 2026): lo suyo. La cuenta de quien organizó la ven esa persona y, un toque adentro, los admins.
+  const fuiYo = (p, ui) => { const y = yoId(ui); return y && y !== p.organizadorPrincipalId && (p.asistencias || []).find(a => a.personaId === y) || null; };
+  function cierreMio(p, a, enviar) {
+    const gana = a.estadoEnEseMomento === 'ahorrador' && S().parteIgual(p) > 0, fila = (t, v) => `<div class="cierre-fila"><span>${t}</span><b>${v}</b></div>`, n = S().asistenciasAhorradoras(p).length;
+    return `<div class="cierre"><div class="bal-label">${gana ? 'Te tocan' : 'Ganancia'}</div><div class="bal-amount entregado">${$peso(gana ? S().parteIgual(p) : S().ganancia(p))}</div>
+      <div class="cierre-cuenta">${gana ? fila('Ganancia', $peso(S().ganancia(p))) : ''}${n ? fila('Entre ahorradores', n) : ''}${fila('Tu consumo', $peso(S().totalAsistencia(p, a)))}</div>${enviar || ''}</div>`;
+  }
   // Sube al marcar el ÚLTIMO pago en el celular de quien organizó: el paso que sigue no queda escondido, y la lista de atrás no se mueve.
   function cierreSheet(state, ui) {
     const p = state.primadas.find(x => x.id === ui.cierreId);
@@ -1702,8 +1722,8 @@
         </div>`;
       }).join('');
       if (terminada(p, ui, inf)) {
-        const ab = !!(ui && ui.pagosOpen), as = asisAbierto(p, ui);
-        return `${cuentaCierre(p, ui, enviar)}<div class="cierre-mas">${lineaPlegada('toggle-pagos', ab, 'Pagos', 'Todos pagaron')}${ab ? `<div class="bal-lista">${lista}</div>` : ''}${gananciaReparto(p, ui, inf)}
+        const ab = !!(ui && ui.pagosOpen), as = asisAbierto(p, ui), mio = fuiYo(p, ui), cu = !!(ui && ui.cuentaAnfOpen);
+        return `${mio ? cierreMio(p, mio, enviar) : cuentaCierre(p, ui, enviar)}<div class="cierre-mas">${mio && ui.admin ? lineaPlegada('toggle-cuenta-anf', cu, 'Cuenta de ' + e(nombrePersona(p.organizadorPrincipalId)), '') + (cu ? cuentaCierre(p, ui) : '') : ''}${lineaPlegada('toggle-pagos', ab, 'Pagos', 'Todos pagaron')}${ab ? `<div class="bal-lista">${lista}</div>` : ''}${gananciaReparto(p, ui, inf)}
           ${lineaPlegada('toggle-asis-panel', as, 'Asistentes', p.asistencias.length)}${as ? asisCuerpo(p, ui) : ''}</div>`;
       } else cobro = `${head}${enviar || ''}${breBLine}
         <div class="bal-lista">${lista}</div>`;
@@ -1740,7 +1760,7 @@
           ${nombres ? `<div class="bal-label">Reciben${fin ? '' : ` ${$peso(pi)} cada uno`}</div><div class="bal-rep-list">${nombres}</div>` : fin ? '' : '<div class="bal-label">Sin ahorradores aún</div>'}
         </div>`;
     }
-    if (fin) return lineaPlegada('toggle-ganancia', abierto, 'Reparto', ahorr.length ? `${$peso(pi)} cada uno` : 'Sin ahorradores') + det;
+    if (fin) return lineaPlegada('toggle-ganancia', abierto, 'Reparto', !ahorr.length ? 'Sin ahorradores' : fuiYo(p, ui) ? '' : `${$peso(pi)} cada uno`) + det;
     return `<button class="bal-gan" data-act="toggle-ganancia" aria-expanded="${abierto ? 'true' : 'false'}">
         <span class="bal-gan-id"><span class="bal-gan-t">Ganancia y reparto</span></span>
         <b class="bal-gan-v">${$peso(sel.ganancia(p))}</b><span class="acc-caret${abierto ? ' open' : ''}">${icon('chevron-down')}</span></button>${det}`;

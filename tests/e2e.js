@@ -863,7 +863,7 @@ check('Cerrada: el pie del Balance ofrece "Reabrir la cuenta"',
   Store.actions.setPagado(pid0, beto.id, true);           // restaurar: sin deuda
   check('Hoja: al saldar la última, la fila sigue con ✓ y dice "Todo cobrado"', /Todo cobrado/.test(q('.cobrar-tot').textContent) && !!q('.cobrar-pay.on'));
   click('[data-act="close-overlay"]');
-  check('Inicio: sin deuda, la ficha dice "Todo cobrado"', /NadaTodo cobrado/.test(ficha()));
+  check('Inicio: sin deuda, la ficha dice "Todo cobrado"', /Todo cobrado/.test(ficha()) && !/Nada/.test(ficha()));
   irPrimadas();
   Store.actions.setPagado(pid0, beto.id, false);
   check('Primadas: la fila dice cuánto falta', /^faltan \$[\d.]+$/.test(q(`.hist-fila[data-id="${pid0}"] .hist-gan`).textContent.replace(/\s/g, ' ').replace('$ ', '$')));
@@ -1294,9 +1294,10 @@ check('Héroe "Ganancia"; SIN "Recaudado"/"Repartido"/"familia"/"Fondo acumulado
 check('2026: promedios — Más vendido (el más rentable es el mismo: no se repite) + "Cada ahorrador recibe" + "Consumo por persona" + subtítulo único',
   /2 primadas/.test(stHTML) && /Más vendido/.test(stHTML) && !/Más rentable/.test(stHTML)
   && /Cada ahorrador recibe/.test(stHTML) && /Consumo por persona/.test(stHTML) && /Promedio por primada/.test(stHTML) && !/en prom\./.test(stHTML));
+check('2026: lo más vendido va con el total del año, no con un promedio', (() => { const m = Store.select.estadisticas('2026').masVendido; return q('.stats-panel').textContent.includes('Todo el añoMás vendido' + m.emoji + ' ' + m.nombre + ' ×' + m.unidades); })(), q('.stats-panel').textContent);
 check('2026: "Fueron a todas" (Ana); nadie señalado por consumir más',
   !/Quien más consumió/.test(stHTML) && !/Cris/.test(stHTML)
-  && /Fueron todo el año/.test(stHTML) && !/Todo el año</.test(stHTML) && /Ana/.test(stHTML)
+  && /Fueron a todas/.test(stHTML) && /Ana/.test(stHTML)
   && !/Quien más asistió/.test(stHTML) && !/Mayor consumo/.test(stHTML) && !/estrella/i.test(stHTML));
 { const real = Store.select.estadisticas;
   Store.select.estadisticas = a => ({ ...real(a), masRentable: { nombre: 'Rifa', emoji: '🎟️', margen: 90000 } });
@@ -1307,7 +1308,7 @@ click('[data-act="close-overlay"]'); click('[data-act="open-stats"][data-anio="2
 stHTML = q('.stats-panel').innerHTML;
 check('2025: 1 primada; un solo producto → "Más rentable" no repite al más vendido; sin "Fueron a todas" ni grupo vacío',
   /1 primada/.test(stHTML) && /Cada ahorrador recibe/.test(stHTML) && /Consumo por persona/.test(stHTML)
-  && /Más vendido/.test(stHTML) && !/Más rentable/.test(stHTML) && !/Fueron a todas|Fueron todo el año/.test(stHTML) && !/Todo el año/.test(stHTML));
+  && /Más vendido/.test(stHTML) && !/Más rentable/.test(stHTML) && !/Fueron a todas|Fueron todo el año/.test(stHTML));
 click('[data-act="close-overlay"]');
 { // La ganancia del año es UNA: la de Primadas y la de Estadísticas dicen lo mismo aunque haya una sin cerrar.
   const A = Store.actions, antes = st().activePrimadaId;
@@ -1736,7 +1737,33 @@ section('Tus ganancias: una ficha del inicio');
   como(g); check('Un ahorrador ve su cifra', q('[data-act="open-ganancias"]').textContent.includes(window.Util.peso(Store.select.gananciasDe(g).total)));
   click('[data-act="open-ganancias"]');
   check('Al tocarla: de dónde sale y el fondo', /Tus ganancias 2020/.test(q('#overlay').textContent) && /Ganancia de todos/.test(q('#overlay').textContent) && !/undefined|NaN/.test(q('#overlay').textContent));
-  click('[data-act="close-overlay"]'); ui.yo = '-';
+  click('[data-act="close-overlay"]');
+  // Con el correo confirmado entra lo del ahorro; lo de las primadas sigue saliendo de la app, no de lo que diga la base.
+  const P = window.Util.peso, tot = Store.select.gananciasDe(g).total, ah = (id, de) => ({ 2020: { ahorrado: 9, gano: 900000, personas: [g], yo: { id, ahorrado: 9, gano: 1, de } } }), fic = () => q('[data-act="open-ganancias"]').textContent;
+  ui.ahorroEspera = true; como(g); check('Mientras llega lo del ahorro no muestra una cifra que después cambia', fic().includes('…') && !fic().includes('$'), fic());
+  ui.ahorroEspera = false; ui.ahorro = ah(g, [100, 777, 30, 5]); como(g); check('La ficha suma todo', fic().includes(P(tot + 135)), fic());
+  click('[data-act="open-ganancias"]'); let t = q('#overlay').textContent;
+  check('La hoja: cada fuente, y la ganancia de todos del ahorro', t.includes('Inversiones' + P(100)) && t.includes('Primadas' + P(tot)) && t.includes('Rifa y calendarios' + P(5)) && t.includes('Préstamos' + P(30)) && t.includes('Ganancia de todos' + P(900000)) && !t.includes('777'), t);
+  check('Las primadas, plegadas', !q('.gan-det')); click('[data-act="toggle-gan-primadas"]'); check('…y un toque las abre', !!q('.gan-det') && q('[data-act="toggle-gan-primadas"]').getAttribute('aria-expanded') === 'true'); click('[data-act="close-overlay"]');
+  ui.ahorro = ah('otra', [100, 0, 30, 5]); como(g); check('Lo del ahorro de otra persona nunca se muestra', fic().includes(P(tot)) && !fic().includes(P(tot + 135)), fic());
+  ui.ahorro = ah(g, [0, 5, 0, 0]); como(g); check('Si solo hay primadas, todo como antes', fic().includes(P(tot)));
+  ui.ahorro = null; ui.yo = '-';
+}
+
+/* ---------- La primada terminada, para quien fue ---------- */
+section('Primada terminada: a cada quien lo suyo');
+{
+  const A = Store.actions, ui = window.Controller._ui, P = window.Util.peso, S = Store.select, adm = ui.admin;
+  const [o, h, n] = [['Orga Fin', 'ahorrador'], ['Ahorra Fin', 'ahorrador'], ['Invi Fin', 'invitado']].map(([nombre, estado]) => A.addPersona({ nombre, estado }));
+  const id = A.createPrimada({ principalId: o, mesContable: '2020-08', fecha: '2020-08-09' }); A.addAsistencia(id, h); A.addAsistencia(id, n); const p = () => st().primadas.find(x => x.id === id);
+  p().asistencias.forEach(a => A.setPagado(id, a.personaId, true)); A.cerrarPrimada(id);
+  const ver = (yo, admin) => { Object.assign(ui, { yo, overlay: null, view: 'detalle', balanceOpen: true, asisOpen: null, pagosOpen: false, gananciaOpen: null, cuentaAnfOpen: false }); A.seleccionarPrimada(id); ui.view = 'detalle'; ui.balanceOpen = true; ui.cuentaAnfOpen = false; window.View.render(st(), Object.assign({}, ui, { admin })); return q('.cierre') ? q('.cierre').textContent : ''; };
+  const parte = S.parteIgual(p()); let t = ver(h, false); check('Quien ahorra ve lo que le toca', parte > 0 && t.startsWith('Te tocan' + P(parte)) && t.includes('Ganancia' + P(S.ganancia(p()))) && t.includes('Entre ahorradores2') && t.includes('Tu consumo' + P(S.totalAsistencia(p(), S.asistencia ? p().asistencias[1] : p().asistencias[1]))), t);
+  check('…sin la cuenta de quien organizó ni el reparto otra vez', !/Entreg|Te queda|Le queda/.test(t) && !q('[data-act="toggle-cuenta-anf"]') && !/cada uno/.test(q('#screen').textContent));
+  t = ver(n, false); check('Quien fue invitado ve la ganancia, no un reparto', t.startsWith('Ganancia' + P(S.ganancia(p()))) && !/Te tocan/.test(t), t);
+  t = ver(o, false); check('Quien organizó sigue viendo su cuenta', /Te pagaron/.test(t) && !/Te tocan/.test(t), t);
+  ver(h, true); check('Un admin tiene la cuenta de quien organizó a un toque', !!q('[data-act="toggle-cuenta-anf"]') && q('[data-act="toggle-cuenta-anf"]').textContent.includes('Cuenta de Orga Fin'));
+  ui.admin = adm; Object.assign(ui, { yo: '-', view: 'home', cuentaAnfOpen: false }); A.borrarPrimada(id);
 }
 
 /* ---------- Quién va a la próxima ---------- */

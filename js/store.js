@@ -894,7 +894,8 @@
       // Quién ganó lo dice la base, que sabe quién estaba al día. Las rifas de antes no lo traen: ahí es quien tenga el número.
       const quien = r.sorteo && ('ganador' in r.sorteo ? (r.numeros[r.sorteo.ganador] ? r.sorteo.ganador : null) : Object.keys(r.numeros).find(i => r.numeros[i] === r.sorteo.numero.slice(-2)));
       return { mes: r.id, fecha: r.fecha, segura: r.segura, numeros: r.numeros, sorteo: r.sorteo, numero: r.numeros[personaId] || null, ganador: quien || null, gane: !!quien && quien === personaId,
-        esHoy: hoy === r.fecha, paso: hoy > r.fecha, reciente: r.fecha === hoy || r.fecha === ayer, proxima: sig ? sig.fecha : null, bote: mia && !r.sorteo ? mia.bote : null, faltan: mia && !r.sorteo && mia.faltan || [] };
+        esHoy: hoy === r.fecha, paso: hoy > r.fecha, reciente: r.fecha === hoy || r.fecha === ayer, proxima: sig ? sig.fecha : null, bote: mia && !r.sorteo ? mia.bote : null, faltan: mia && !r.sorteo && mia.faltan || [],
+        juega: !!mia && !r.sorteo && Array.isArray(mia.faltan) && !mia.faltan.length };   // la base ya dijo que está al día
     },
     momento(personaId, recapVisto) {
       const viva = select.enVivo(); if (viva) return { tipo: 'vivo', primada: viva };

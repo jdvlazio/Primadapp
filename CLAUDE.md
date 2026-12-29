@@ -315,6 +315,7 @@ El JS vive en módulos separados. **Respetar la separación es la regla #1.**
     **Primada terminada** (cerrada y cobrada; Juan, 28 dic 2026, a Caro no le quedó claro cuánto entregar; `cuentaCierre`, `select.cuentaAnfitrion`): **Te pagaron − Entregás = Te queda**, con lo que son plata que de verdad pasó por sus
     manos (⚠️ "Reembolso" y "Ganancia" no sumaban lo recibido: faltaba lo que consumió). Pagos, Reparto y Asistentes, plegados. Al marcar el ÚLTIMO pago en el celular de quien organizó sube esa cuenta en una hoja (`cierre`); la lista de atrás no cambia
     mientras el Balance siga abierto desde que alguien debía. En su inicio la entrega va antes que el recap sin ver.
+    **Quien fue y no organizó ve lo suyo** (`cierreMio`, 29 dic 2026): "Te tocan $X" · Ganancia · Entre ahorradores · Tu consumo; un invitado, la ganancia y su consumo. Los admins tienen "Cuenta de {Anfitrión}" a un toque.
     ⚠️ **ORDEN ESTABLE:** UNA lista por **total DESCENDENTE**, que no depende de si pagó. Agrupar por estado de pago hacía
     que tres toques en el mismo punto marcaran a TRES PERSONAS DISTINTAS. **Nunca volver a agrupar por pago.** Y mientras el Balance está ABIERTO el orden queda
     CONGELADO (`ui.balOrden`, `View.ordenBalance`): un consumo de otro celular cambia la cifra, no el sitio; al cerrarlo se reordena. Además
@@ -339,6 +340,13 @@ El JS vive en módulos separados. **Respetar la separación es la regla #1.**
     Anotar separa Entra y Sale, el botón dice la cifra (`rotulo`) y el lugar de una inversión se escribe bien solo (`lugar`: "cdt bancolombia" → "CDT Bancolombia"). Lo prueba N64.
   **Propone, nunca decide** (Juan, 29 dic 2026; `costumbre`, `leToca`, `juntoCon`): de lo que cada quien ha entregado sale cuánto (si se repite o cambia poco), qué días y con quién. La tarjeta dice a quién le toca hoy, el monto viene puesto y nada se guarda sin tocar "Recibir". A quien varía mucho no se le propone cifra. Las entregas de 2026 viven solo en `fondo_prueba` (`costumbre`), nunca en el código, y ninguna cuenta las lee.
   **Los intereses de los préstamos se reparten en partes iguales** entre quienes tenían ahorro el día en que salió la plata; las inversiones, según lo ahorrado.
+- **QUE LAS CUENTAS CUADREN SOLAS (Juan, 29 dic 2026; `supabase/fondo_guardianes.sql`).** En febrero alguien que no ahorraba quedó en el reparto porque esa cifra se copió del Excel. Desde entonces:
+  - **Un solo origen:** lo que gana cada quien en una primada lo dice la primada (`primadas_reparto`, las mismas fórmulas de `Store.select`). ⚠️ Nunca volver a escribirlo a mano en el fondo. Desde 2027 entra al marcar la entrega al Tesorero.
+  - **Cruce:** al abrir Administración se comparan (`fondo_cruce`, solo admins). Si algo difiere, un renglón dice de quién y por cuánto, y "Corregir" toma lo de las primadas. Si todo cuadra no sale nada.
+  - **Candado:** la base no guarda un cambio que deje un problema NUEVO (`no-cuadra`), venga de donde venga. Uno que ya estaba no frena el ahorro del mes.
+  - **Vigía:** el keep-alive pregunta `fondo_vigia()` (solo responde "bien" o "revisar", sin cifras) y queda en rojo si algo no cuadra.
+  - **Banco:** una vez al mes la tarjeta pregunta cuánto hay; cede el turno si ese día alguien suele entregar. "Mañana" la aplaza en ese celular.
+  Si cambian las fórmulas del reparto en `js/store.js`, cambian en `primadas_reparto` (`tests/guardianes-base.mjs` compara las dos).
 - **Identidad de la primada (TODO editable en Configurar, commitQuiet):** **Nombre** (por defecto = suma de TODOS
   los organizadores `nombreSugerido`, `renombrarPrimada`) · **Mes** (`mesContable`, el ancla; `setMesContable` —
   si tiene día, lo MUEVE al nuevo mes) · **Día OPCIONAL** (`setDiaPrimada` — vacío = "sin día"; 1–31 = fecha completa).
@@ -404,7 +412,7 @@ Consumo   { id, personaId, productoId, cantidad:1, apuntadoPor, createdAt }   //
   pasado** (Juan, 21 dic 2026: se paga en los días siguientes y casi nunca se cierra esa noche). El día termina a las
   **6 a. m.** (`Util.diaDeFiesta`): de madrugada la fiesta sigue. Sin día puesto: un mes pasado cuenta, uno futuro no, y el actual cuenta si lo primero apuntado fue otro día; nunca depende de cuál se abrió última),
   `aniosEstadisticas`, `estadisticas(anio)` (agregado ANUAL del HOME: **Ganancia** + promedio, asistencia promedio,
-  "Más vendido", "Más rentable" (solo si es OTRO producto) y "Fueron a todas" (sin "Más rentable" va sola, sin título: "Fueron todo el año"); en pantalla NO se señala a quien más consumió (PM, dic 2026) —
+  "Más vendido", "Más rentable" (solo si es OTRO producto) y "Fueron a todas", las tres bajo "Todo el año" con el total del año; en pantalla NO se señala a quien más consumió (PM, dic 2026) —
   **solo primadas CERRADAS del año**; `anio` opcional = todas;
   **sin "Recaudado"**: Σ cover+consumos incluye el reembolso → engaña, la cifra que cuenta es Ganancia), + directorio (…).
 - **`actions` (mutan + invariantes):** personas (`addPersona`, `setEstadoPersona`, `renombrarPersona`, `setBreBPersona`);
@@ -785,6 +793,8 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   Llegada real confirmada por Juan en iPhone (22 dic 2026); en Android falta.
 - **TUS GANANCIAS (dic 2026).** Ficha del inicio, solo para quien ya entró a un reparto → hoja con cada primada cerrada, las que faltan por
   cerrar y la ganancia del fondo (`select.gananciasDe`; año más reciente con algo; estado de ENTONCES).
+  **Con la sesión y el correo confirmado** (29 dic 2026; `gananTodo`, `ui.ahorro`) suma todo: Inversiones, Primadas (se abre), Rifa y calendarios, Préstamos, y la ganancia de todos. Lo da `mi_recap` (`yo.de`), solo lo propio,
+  y no se guarda en el celular. Lo de las primadas sale siempre de la app. Mientras llega dice "…"; si no llega en 4 s, solo las primadas, como a los demás.
 - **YA NO PARTICIPA (`Persona.oculta`, Juan, 23 dic 2026).** Para quien dejó de venir (exparejas de primos): nunca se borra a nadie. Sale de las listas
   para ELEGIR gente (`select.personasVigentes`: anfitrión, organizadores, asistentes, "Igual que", "¿Quién sos?") y de "Sin responder". El recap, sus
   primadas, las cuentas y las estadísticas quedan idénticos; el "¿Quién sos?" del recap sí la muestra. Se cambia en Perfil › Personas (pregunta antes); quedan en "Ya no participan".

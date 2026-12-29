@@ -68,6 +68,15 @@ jobs:
             -H "apikey: $SUPABASE_ANON" -H "Authorization: Bearer $SUPABASE_ANON" > rifas.json
           bash scripts/vigilar-rifa.sh rifas.json
 
+      # Una vez al día la base cruza el ahorro con las primadas (supabase/fondo_guardianes.sql). Contesta solo 'bien' o 'revisar':
+      # estos registros son públicos y acá no puede salir ni un nombre ni una cifra. Qué pasó se ve en Administración.
+      - name: Vigilar que las cuentas cuadren
+        run: |
+          hora=$(TZ=America/Bogota date +%-H); if [ "$hora" -lt 6 ] || [ "$hora" -gt 9 ]; then [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] || { echo "Ahora no toca"; exit 0; }; fi
+          r=$(curl -s --retry 5 -X POST "$SUPABASE_URL/rest/v1/rpc/fondo_vigia" \
+            -H "apikey: $SUPABASE_ANON" -H "Authorization: Bearer $SUPABASE_ANON" -H "Content-Type: application/json" -d '{}')
+          if [ "$r" = '"bien"' ]; then echo "Las cuentas cuadran"; else echo "::error::Las cuentas del ahorro no cuadran, o no se pudieron revisar. El detalle está en Administración."; exit 1; fi
+
       - name: Avisar que se había pausado
         if: steps.estado.outputs.reactivado == '1'
         run: |

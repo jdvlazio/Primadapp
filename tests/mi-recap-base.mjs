@@ -15,7 +15,7 @@ for (const [n, p, k] of [[1, 'a', true], [2, 'b', false], [3, null, false], [4, 
 await pon({ movs: [{ secreto: 987654 }], publico: { rifa: { monto: 1 }, recap: { 2026: { a: [100, 10, 20, 0, 5], b: [300, 30, 0, 3, 0], c: [0, 7, 0, 0, 0] } } } });
 ok('sin entrar, cerrada', /permission denied/.test(await mi(0))); ok('con el correo sin confirmar, nada', await mi(2) === null); ok('sin decir quién es, nada', await mi(3) === null);
 let x = await mi(1); ok('el total del grupo', x['2026'].ahorrado === 400 && x['2026'].gano === 75); ok('quiénes ahorraron', x['2026'].personas.join() === 'a,b');
-ok('lo propio y nada más', JSON.stringify(x['2026'].yo) === JSON.stringify({ id: 'a', gano: 35, ahorrado: 100 }) || (x['2026'].yo.id === 'a' && x['2026'].yo.gano === 35 && x['2026'].yo.ahorrado === 100));
+const y = x['2026'].yo; ok('lo propio y nada más', Object.keys(y).sort().join() === 'ahorrado,de,gano,id' && y.id === 'a' && y.gano === 35 && y.ahorrado === 100 && JSON.stringify(y.de) === '[10,20,0,5]');
 const t = JSON.stringify(x); ok('ninguna cifra de otro ni de los movimientos', !/300|33|987654|secreto|monto/.test(t) && Object.keys(x['2026']).sort().join() === 'ahorrado,gano,personas,yo');
 x = await mi(4); ok('confirmado que no ahorra: el total, sin lo suyo', x['2026'].ahorrado === 400 && x['2026'].yo === null);
 for (const malo of [{ a: [1, 2] }, { a: 'x' }, { a: ['x', 0, 0, 0, 0] }, {}, 7, null, { a: [1.5, 0, 0, 0, 0] }]) { await pon({ publico: { recap: { 2026: { a: [5, 1, 0, 0, 0] }, 2027: malo } } }); x = await mi(1); ok('un año dañado no sale: ' + JSON.stringify(malo), x && x['2026'].ahorrado === 5 && !x['2027']); }
