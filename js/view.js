@@ -1243,7 +1243,8 @@
   }
   // LA RIFA. `rifaSalio`: el número de la lotería con las dos cifras que cuentan encendidas.
   const rifaSalio = r => `<span class="rifa-salio" aria-label="Salió el ${r.sorteo.numero}">${r.sorteo.numero.slice(0, 2)}<b>${r.sorteo.numero.slice(2)}</b></span>`;
-  const rifaGano = r => r.gane ? 'Salió tu número' : r.ganador ? 'Ganó ' + e(nombrePersona(r.ganador)) : 'Sin ganador: se acumula';
+  const sinDueno = r => r.mes.slice(5) === '12' ? 'se reparte' : 'se acumula';   // en diciembre termina el año: lo que nadie ganó se reparte entre quienes pusieron
+  const rifaGano = r => r.gane ? 'Salió tu número' : r.ganador ? 'Ganó ' + e(nombrePersona(r.ganador)) : 'Sin ganador: ' + sinDueno(r);
   const rifaTenias = r => (r.numero && r.ganador && !r.gane ? ' · tenías el ' + r.numero : '');
   const enFecha = (f, o) => new Date(f + 'T12:00:00Z').toLocaleDateString('es-CO', Object.assign({ timeZone: 'UTC' }, o)).replace(/[.,]/g, '');
   const rifaDia = f => `${enFecha(f, { weekday: 'short' })} ${+f.slice(8)} ${enFecha(f, { month: 'short' })}`;           // "vie 29 ene"
@@ -1262,7 +1263,7 @@
     const nums = l.length ? `<div class="rifa-g">${l.map(x => `<div class="rifa-n${x.id === r.ganador ? ' gano' : ''}"><b>${x.n}</b><span>${x.id === pid ? 'Vos' : e(nombrePersona(x.id))}</span></div>`).join('')}</div>` : '';
     const ahorra = pid && (S().persona(pid) || {}).estado === 'ahorrador', ab = !!(ui && ui.rifaReglas);
     const dato = !Object.keys(r.numeros).length && !r.sorteo ? `<p class="hero-mes rifa-dato">${ahorra ? 'Tu número sale' : 'Los números salen'} el 1 de ${mesMin(r.mes)}.</p>` : r.proxima ? `<p class="hero-mes rifa-dato">La próxima es el ${rifaDiaLargo(r.proxima)}.</p>` : '';
-    const reglas = `Con las dos últimas cifras de la Lotería de Medellín. Si nadie las tiene, se acumula.${r.sorteo && r.sorteo.sorteo ? ` Este fue el sorteo ${r.sorteo.sorteo}, ${rifaDia(r.sorteo.fecha)}.` : ''}`;
+    const reglas = `Con las dos últimas cifras de la Lotería de Medellín. Si nadie las tiene, se acumula; en diciembre, se reparte.${r.sorteo && r.sorteo.sorteo ? ` Este fue el sorteo ${r.sorteo.sorteo}, ${rifaDia(r.sorteo.fecha)}.` : ''}`;
     const bote = r.bote ? `<span class="hero-mes">Acumulado: ${$peso(r.bote)}</span>` : '', m = r.faltan.map(mesMin), y = m.length < 2 ? m[0] : m.slice(0, -1).join(', ') + ' y ' + m[m.length - 1];
     const juega = r.sorteo || r.paso ? '' : `<p class="hero-mes rifa-dato">${m.length ? `Te falta ahorrar ${y}. Si lo hacés a más tardar el ${+r.fecha.slice(8)}, jugás.` : `Juega quien tenga ${mesMin(rifaExige(r.mes))} ahorrado.`}</p>`;
     return cab('Rifa de ' + mesMin(r.mes)) + `<div class="rifa-top">${top}${bote}</div>${nums}${juega}${dato}<button class="cfg-fila rifa-como" data-act="toggle-rifa-reglas" aria-expanded="${ab ? 'true' : 'false'}"><span>Cómo se gana</span>${icon(ab ? 'chevron-down' : 'chevron-right', 'sm')}</button>${ab ? `<p class="cfg-hint">${reglas}</p>` : ''}</div>`;
@@ -1281,7 +1282,7 @@
     const rf = sel.rifa(pid);
     if (rf && grande !== 'rifa') {
       const act = 'data-act="open-rifa"', hay = Object.keys(rf.numeros).length;
-      if (rf.sorteo) out.push(ficha(act, 'La rifa', rf.gane ? '¡Ganaste!' : rf.ganador ? 'Ganó ' + e(nombrePersona(rf.ganador)) : 'Se acumula', rf.proxima ? 'Próxima: ' + rifaDia(rf.proxima) : 'Rifa de ' + mesMin(rf.mes), 'ficha-n'));
+      if (rf.sorteo) out.push(ficha(act, 'La rifa', rf.gane ? '¡Ganaste!' : rf.ganador ? 'Ganó ' + e(nombrePersona(rf.ganador)) : sinDueno(rf).replace('s', 'S'), rf.proxima ? 'Próxima: ' + rifaDia(rf.proxima) : 'Rifa de ' + mesMin(rf.mes), 'ficha-n'));
       else if (rf.numero) out.push(ficha(act, 'La rifa', rf.numero, rf.esHoy ? 'Tu número, <b>juega hoy</b>' : rf.paso ? 'Esperando el resultado' : 'Tu número, ' + rifaDia(rf.fecha), 'ficha-r'));
       else out.push(ficha(act, 'La rifa', rifaDia(rf.fecha).replace(/^./, x => x.toUpperCase()), rf.paso ? 'Esperando el resultado' : hay ? 'Ver los números' : 'Números el 1 de ' + mesMin(rf.mes), 'ficha-n'));
     }

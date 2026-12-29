@@ -1357,7 +1357,8 @@ button.f-fila{cursor:pointer}button.f-fila:active{opacity:.7}
    Reglas CON FECHA (SUPUESTOS hasta hablar con la administradora):
      gasto, cuotaRifa valores fijos por persona al mes (Juan, 23 dic 2026). De lo entregado salen primero los gastos,
                       después la rifa, y lo que queda es el AHORRO NETO: lo único que cuenta para el porcentaje.
-     bote de la rifa  si nadie tiene el número, se acumula para el mes siguiente. Nunca se reparte.
+     bote de la rifa  si nadie tiene el número, se acumula para el mes siguiente. Si termina el año sin ganador, se reparte entre quienes pusieron,
+                      según cuánto puso cada uno (Juan y la administradora, 29 dic 2026): el año nuevo empieza de cero.
      inversiones      ganancia en proporción a lo ahorrado. base 'saldo' = lo ahorrado al salir la plata;
                       'dias' = promedio de lo ahorrado mientras estuvo invertida (cuenta el día en que cada uno pagó).
      intereses        de préstamos: en partes iguales entre quienes tenían ahorro cuando salió la plata (Juan, 29 dic 2026).
@@ -1965,7 +1966,7 @@ button.f-fila{cursor:pointer}button.f-fila:active{opacity:.7}
       rifa, lugar, rifaSola: () => !!st.rifas,   // la nube la sortea, la juega y dice quién ganó
       // Lo único que se le muestra a la familia sin ser de nadie: el premio acumulado de la rifa que sigue.
       paraTodos: () => { const l = Object.keys(st.rifas || {}).sort().filter(m => !st.rifas[m].sorteo && m >= mesHoy()), mes = l[0] || mesHoy(); const recap = {};   // lo que cada quien ahorró y ganó cada año: la base entrega el total y, a cada persona, solo lo suyo (supabase/mi_recap.sql)
-        st.personas.forEach(p => { const de = y => (recap[y] = recap[y] || {})[p.id] = recap[y][p.id] || [0, 0, 0, 0, 0]; select.ahorros(p.id).forEach(x => { de(x.anio)[0] = x.total; }); select.gananciasDe(p.id).forEach(x => { const v = de(x.anio); ['inversion', 'primada', 'interes', 'calendarios'].forEach((k, i) => { v[i + 1] = x.de[k] || 0; }); }); });
+        st.personas.forEach(p => { const de = y => (recap[y] = recap[y] || {})[p.id] = recap[y][p.id] || [0, 0, 0, 0, 0]; select.ahorros(p.id).forEach(x => { de(x.anio)[0] = x.total; }); select.gananciasDe(p.id).forEach(x => { const v = de(x.anio); ['inversion', 'primada', 'interes'].forEach((k, i) => { v[i + 1] = x.de[k] || 0; }); v[4] = (x.de.calendarios || 0) + (x.de.rifa || 0); }); });
         return { rifa: { mes, monto: Math.max(0, rifa(mes).bote) }, recap }; },
       cuentas, mesHoy, mesAhorro, arranque: () => st.arranque, admin: () => o.admin || '', inicio: () => st.inicio, personas: () => st.personas, hoy: () => st.hoy, reglas: () => Fondo.vigente(st.reglas, mesHoy()),
       rigeDesde: () => { const h = mesHoy(), u = st.movs.filter(m => m.tipo === 'aporte').map(mesDe).sort().pop(); return u && u >= h ? sigue(u) : h; },   // después del último mes que alguien ya pagó
@@ -2064,7 +2065,7 @@ button.f-fila{cursor:pointer}button.f-fila:active{opacity:.7}
         return { origen, porAnio: select.gananciasDe(id), inicial: r.inicial[id] || 0, inicio: r.inicial[id] && st.inicio ? st.inicio.mes : null, adelanto: select.adelanto(id), entrego: e.entrego, gasto: e.gasto, rifaPuesta: e.rifa, retirado: (r.inicial[id] || 0) + e.entrego - e.gasto - e.rifa - (r.ahorro[id] || 0), parte: r.parteDe(id), personaId: id, nombre: select.nombre(id), ahorro: r.ahorro[id] || 0, ganado: g, cobrado: r.cobrado[id] || 0, tiene: select.tiene(id), premios: r.premiosDe(id), prestamos: select.prestamos().filter(p => p.personaId === id && p.total > 0), rifa: select.miRifa(id), hoy: st.hoy,
           movimientos: st.movs.filter(m => m.personaId === id && (m.tipo === 'aporte' || m.tipo === 'retiro')).sort((a, b) => b.fecha.localeCompare(a.fecha)) }; },
       // Lo que alguien ganó cada año y de dónde: el historial y lo que se reparte acá. Del año más nuevo al más viejo; un año sin nada no sale.
-      gananciasDe: id => { const a = {}, de = y => a[y] = a[y] || { inversion: 0, primada: 0, interes: 0, calendarios: 0 };
+      gananciasDe: id => { const a = {}, de = y => a[y] = a[y] || { inversion: 0, primada: 0, interes: 0, calendarios: 0, rifa: 0 };
         Object.keys(st.historial || {}).forEach(y => { const h = st.historial[y][id]; if (h) Object.keys(de(y)).forEach(k => { a[y][k] += h[k] || 0; }); });
         cuentas().repartos.forEach(x => { if (x.partes[id]) de(x.fecha.slice(0, 4))[x.tipo] += x.partes[id]; });
         return Object.keys(a).sort().reverse().map(y => ({ anio: y, de: a[y], total: Object.values(a[y]).reduce((t, v) => t + v, 0) })).filter(x => Object.values(x.de).some(v => v)); },
@@ -2293,11 +2294,12 @@ button.f-fila{cursor:pointer}button.f-fila:active{opacity:.7}
   const menos = v => (v ? '−' : '') + $(v), dia = x => new Date(x.fecha + 'T12:00:00Z').toLocaleDateString('es-CO', { weekday: 'long', timeZone: 'UTC' }) + ' ' + Number(x.fecha.slice(8));
   const rifaTxt = (S, x) => x.pagada ? 'Ganó ' + e(S.nombre(x.gano)) : x.sorteo ? (x.ganador ? 'Ganó ' + e(S.nombre(x.ganador)) : 'Sin ganador') : x.hay ? 'Juega el ' + dia(x) : 'Sin números';
   // El número de la lotería con las dos cifras que cuentan encendidas.
-  const salio = (x, quien) => `<div class="f-salio" aria-label="Salió el ${x.sorteo.numero}"><span>${x.sorteo.numero.slice(0, 2)}</span><b>${x.salio}</b></div><p class="f-prueba f-junto">${quien ? `Ganó ${e(quien)}` : 'Sin ganador: se acumula'} · Lotería de Medellín, ${dm(x.sorteo.fecha)}</p>`;
+  const sinDueno = x => x.mes.slice(5) === '12' ? 'se reparte' : 'se acumula';   // en diciembre termina el año
+  const salio = (x, quien) => `<div class="f-salio" aria-label="Salió el ${x.sorteo.numero}"><span>${x.sorteo.numero.slice(0, 2)}</span><b>${x.salio}</b></div><p class="f-prueba f-junto">${quien ? `Ganó ${e(quien)}` : 'Sin ganador: ' + sinDueno(x)} · Lotería de Medellín, ${dm(x.sorteo.fecha)}</p>`;
   const bolas = (l, t) => l.length ? `<div class="f-sub">${t || 'Los números'}</div><div class="f-bolas">${l.map(x => `<div class="f-bola ${x.gano ? 'gano' : ''}"><b>${x.numero}</b><span>${x.tuyo ? 'Vos' : e(x.nombre)}</span></div>`).join('')}</div>` : '';
   // La tarjeta de cada ahorrador. El día de la rifa va de primera; el resto del mes, debajo de su ahorro.
   const suRifa = x => !x.numero && !x.sorteo ? '' : `<button class="mom f-rifa" ${abrir('numeros')}><span class="mom-rot">${x.sorteo ? (x.ganaste ? '¡Ganaste la rifa!' : `Rifa de ${mn(x.mes)}`) : x.esHoy ? 'Hoy juega la rifa' : 'Tu número de la rifa'}</span>
-    ${x.sorteo ? `<div class="f-salio"><span>${x.sorteo.numero.slice(0, 2)}</span><b>${x.salio}</b></div>` : `<span class="f-mi">${x.numero}</span>`}<span class="hero-mes">${x.sorteo ? (x.ganaste ? 'Salió tu número' : `${x.ganador ? 'Ganó ' + e(x.ganador) : 'Sin ganador: se acumula'}${x.numero ? ' · tenías el ' + x.numero : ''}`) : x.esHoy ? 'Lotería de Medellín, 11 p. m.' : x.yaPaso ? 'Esperando el resultado' : `Juega el ${dia(x)} con la Lotería de Medellín`}</span></button>`;
+    ${x.sorteo ? `<div class="f-salio"><span>${x.sorteo.numero.slice(0, 2)}</span><b>${x.salio}</b></div>` : `<span class="f-mi">${x.numero}</span>`}<span class="hero-mes">${x.sorteo ? (x.ganaste ? 'Salió tu número' : `${x.ganador ? 'Ganó ' + e(x.ganador) : 'Sin ganador: ' + sinDueno(x)}${x.numero ? ' · tenías el ' + x.numero : ''}`) : x.esHoy ? 'Lotería de Medellín, 11 p. m.' : x.yaPaso ? 'Esperando el resultado' : `Juega el ${dia(x)} con la Lotería de Medellín`}</span></button>`;
   const tasaTxt = p => p.tasa ? `${p.tasa.toLocaleString('es-CO')} % al mes` : 'Sin interés';
   const cuotaTxt = c => c.cuantas > 1 ? `${c.cuantas} cuotas atrasadas` : c.atrasada ? `${c.capital ? 'Cuota atrasada' : 'Intereses atrasados'} desde el ${dm(c.fecha)}` : c.capital ? `Cuota del ${dm(c.fecha)}` : `Intereses al ${dm(c.fecha)}`;
   // Los meses que debe, en un renglón.
@@ -2318,7 +2320,7 @@ button.f-fila{cursor:pointer}button.f-fila:active{opacity:.7}
     return `${marca(e(r.nombre))}${dia1 ? suRifa(x) : ''}<div class="g-yo"><span class="f-lab">Tu saldo</span><span class="f-num">${$(r.tiene)}</span><span class="f-barra" aria-hidden="true"><i class="li" style="flex:${Math.max(0, r.ahorro) || 1}"></i>${g > 0 ? `<i class="pr" style="flex:${g}"></i>` : ''}</span><span class="g-dos"><span><i class="f-dot li"></i>Ahorro acumulado<b>${$(r.ahorro)}</b></span><span><i class="f-dot pr"></i>Ganancias<b>${$(g)}</b></span></span></div>
       ${anio(r.movimientos, r.hoy, null, null, r.inicio)}${hasta(r)}${dia1 || !x.numero ? '' : `<button class="g-num" ${abrir('numeros')}><span class="f-id"><span class="f-n">Tu número de la rifa</span><span class="f-s">Juega el ${dia(x)}</span></span><b>${x.numero}</b></button>`}${deuda(r)}<button class="btn ghost g-ver" ${abrir('cuenta')}>Ver extracto</button>`; };
   // Las ganancias a la vista: cada punto vale lo mismo y su color dice de dónde salió. Nunca más de 300.
-  const FUENTE = { inversion: 'Inversiones', primada: 'Primadas', interes: 'Préstamos', calendarios: 'Calendarios' };
+  const FUENTE = { inversion: 'Inversiones', primada: 'Primadas', interes: 'Préstamos', calendarios: 'Calendarios', rifa: 'Rifa' };
   // De dónde salió: una cuenta, de mayor a menor. Sin dibujos: la única cifra en color es el total.
   const ganoEn = (g, tu) => `${g.total < 0 ? (tu ? 'Perdiste' : 'Perdió') : tu ? 'Ganaste' : 'Ganó'} en ${g.anio}`, vienen = de => Object.keys(FUENTE).filter(k => de[k]).sort((a, b) => de[b] - de[a]), conSigno = v => (v < 0 ? '−' : '') + $(Math.abs(v));
   const fuentes = de => { const l = vienen(de); return l.length === 1 ? `<p class="gv-u">Todo de ${FUENTE[l[0]].toLowerCase()}</p>` : `<div class="gv-l">${l.map(k => `<div class="gv-r"><span>${FUENTE[k]}</span><b class="${de[k] < 0 ? 'mal' : ''}">${conSigno(de[k])}</b></div>`).join('')}</div>`; };

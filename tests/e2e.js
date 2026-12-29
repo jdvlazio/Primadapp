@@ -1771,7 +1771,7 @@ section('La rifa: ficha, tarjeta grande y hoja');
   pon('r0', { fecha: mas(-1) }); check('Sin resultado: esperando', /Esperando el resultado/.test(mom()));
   pon('r0', { fecha: mas(-1), sorteo: { numero: '8305', fecha: mas(-1) } }); check('Ganó otro', /8305/.test(mom()) && /Ganó Beto <b> · tenías el 47/.test(mom()));
   pon('r0', { fecha: mas(-1), sorteo: { numero: '8347', fecha: mas(-1) } }); check('Gané', /¡Ganaste la rifa!/.test(mom()));
-  pon('r0', { fecha: mas(-1), sorteo: { numero: '8399', fecha: mas(-1) } }); check('Nadie', /Sin ganador: se acumula/.test(mom()) && !/tenías/.test(mom()));
+  pon('r0', { fecha: mas(-1), sorteo: { numero: '8399', fecha: mas(-1) } }); check('Nadie: se acumula y en diciembre se reparte', (/-12$/.test(st().rifas[0].id) ? /Sin ganador: se reparte/ : /Sin ganador: se acumula/).test(mom()) && !/tenías/.test(mom()));
   pon('r0', { fecha: mas(-5), sorteo: { numero: '8305', fecha: mas(-5) } }); check('Días después vuelve a la ficha', !!f() && /Ganó Beto/.test(f().textContent) && !/8305/.test(mom()));
   A.replaceState(antes); Object.assign(ui, uiAntes); irHome();
 }
