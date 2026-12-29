@@ -609,11 +609,11 @@ for (const an of [320, 390]) test(`N61 — ${an}: las ganancias de una persona, 
   });
   await page.setViewportSize({ width: an, height: 844 }); await page.goto('fondo.html'); await page.waitForFunction(() => window.__fondo && __fondo.select.gananciasDe('a1').length === 2);
   const total = () => page.evaluate(() => __fondo.select.cuentas().total); expect(await total()).toBe(600000);
-  await page.click('.ficha[data-a=gente]'); await page.click('.g-lista [data-p=b1]'); await expect(page.locator('.sheet [data-a=ahorro]')).toHaveCount(0); await page.click('[data-f=cerrar]'); await page.waitForTimeout(400);
-  await page.click('.g-lista [data-p=a1]'); await page.click('.sheet [data-a=ahorro]');
-  await expect(page.locator('h1')).toHaveText('Tu ahorro'); await expect(page.locator('.gv-t')).toHaveText('Perdiste en 2025'); await expect(page.locator('.gv-r b.mal')).toHaveText('−$20.000');
+  await page.click('.ficha[data-a=gente]'); await page.click('.g-lista [data-p=b1]'); await expect(page.locator('h1')).toHaveText('Beto'); await expect(page.locator('.gv')).toHaveCount(0); await page.waitForTimeout(400); await page.locator('.topbar-back').click(); await page.waitForTimeout(400);
+  await page.click('.g-lista [data-p=a1]');
+  await expect(page.locator('h1')).toHaveText('Ana'); await expect(page.locator('.gv .f-fila')).toHaveText(/Perd(ió|iste) en 2025\s*\$15\.000/); await expect(page.locator('.gv-n')).toHaveClass(/mal/); await expect(page.locator('.gv-r b.mal')).toHaveText('−$20.000');
   await page.waitForTimeout(400); await page.getByRole('button', { name: '2024' }).click(); await expect(page.locator('.gv-n')).toHaveText('$132.000');
-  await expect(page.locator('.gv-r')).toHaveText([/Inversiones\s*\$90\.000/, /Primadas\s*\$30\.000/, /Calendarios\s*\$12\.000/]); await expect(page.locator('.gv-d')).toContainText('$500.000');
+  await expect(page.locator('.gv-r')).toHaveText([/Inversiones\s*\$90\.000/, /Primadas\s*\$30\.000/, /Calendarios\s*\$12\.000/]); await expect(page.locator('#cuerpo .f-num')).toHaveText('$500.000');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('#cuerpo button')].every(x => x.getBoundingClientRect().height >= 44))).toBe(true);
   // Un celular con la versión anterior guarda sin el historial: acá no se pierde y vuelve a subir.
   await page.evaluate(() => { const d = JSON.parse(JSON.stringify(__n.datos)); delete d.historial; d.cuando = 'y'; __n.datos = d; __n.rev++; });
@@ -648,4 +648,38 @@ for (const an of [320, 390]) test(`N62 — ${an}: anotar ahorro, retiro y pago d
   await expect(sh.locator('[data-k=monto]')).toHaveValue(/40\.000/); await expect(sh.locator('.f-chip.on')).toContainText('Intereses'); await ancho(); await sh.getByText('Guardar', { exact: true }).click(); await w();
   expect(await page.evaluate(() => { const p = __fondo.select.prestamo('p1'); return [p.debe, p.interes]; })).toEqual([1000000, 0]);
   await page.waitForFunction(() => __n.datos.movs.length >= 6, null, { timeout: 9000 });   // y todo quedó en la nube
+});
+
+// Administración sin repetir: atrasados en el inicio, una pantalla por persona, el extracto que cuadra con ella, los meses con nombres y los saldos iniciales en un renglón. Todo inventado; hoy es 28 de marzo de 2027.
+for (const an of [320, 390]) test(`N63 — ${an}: cada dato una vez, y el extracto dice lo mismo que la pantalla de la persona`, async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2027-03-28T15:00:00-05:00'));
+  const G = [['a1', 'Ana'], ['b1', 'Beto'], ['c1', 'Caro'], ['d1', 'Dani']];
+  await page.route(/supabase\.co/i, r => /personas/.test(r.request().url()) ? r.fulfill({ json: G.map(([id, nombre]) => ({ id, nombre, estado: 'ahorrador', oculta: false })), headers: { 'access-control-allow-origin': '*' } }) : r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: '' }));
+  await page.addInitScript(() => {
+    const ini = (id, monto) => ({ id: 'i' + id, tipo: 'inicial', personaId: id, fecha: '2027-01-01', monto });
+    const datos = { v: 1, cuando: 'x', personas: [], movs: [ini('a1', 5000000), ini('b1', 1000000), ini('c1', 700000), ini('d1', 300000), { id: 'v1', tipo: 'inversion', fecha: '2027-02-10', monto: 2000000, nota: 'Virtual', vence: '2027-03-10' }], inicio: { mes: '2027-01', fecha: '2027-01-01' }, arranque: null, reglas: [{ desde: '2000-01', gasto: 4000, cuotaRifa: 6000, tasa: 2, base: 'saldo' }], alias: {}, numeros: {}, sorteos: {}, cuadre: null, bases: {}, hasta: { a1: '2027-01', b1: '2027-03', c1: '2027-02', d1: '2027-01' },
+      historial: { 2026: { a1: { inversion: 40000, primada: 30000, interes: 20000, calendarios: 10000 } } } };
+    const n = window.__n = { rev: 1, datos }; window.__nube = { auth: { getSession: async () => ({ data: { session: {} } }) }, from: () => ({ select: () => ({ eq: () => ({ single: async () => ({ data: JSON.parse(JSON.stringify(n)) }) }) }) }), rpc: async (f, x) => { if (f === 'is_admin') return { data: true }; if (x.p_rev !== n.rev) return { data: null }; n.rev++; n.datos = x.p_datos; return { data: n.rev }; } };
+  });
+  const w = () => page.waitForTimeout(450), sh = page.locator('.sheet'), ancho = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.sheet *')].every(x => x.getBoundingClientRect().right <= innerWidth + 1))).toBe(true);
+  await page.setViewportSize({ width: an, height: 844 }); await page.goto('fondo.html'); await page.waitForFunction(() => window.__fondo && __fondo.select.tiene('a1') > 0);
+  // Inicio: atrasado es quien debe un mes que ya terminó (Ana y Dani deben febrero; Caro, solo marzo, que no ha terminado).
+  await expect(page.locator('.ficha[data-a=gente]')).toContainText('2 atrasados'); await expect(page.locator('.ficha[data-a=fondo]')).toContainText('Falta cuadrarlo'); await expect(page.locator('.ficha[data-a=inversiones]')).toContainText('1 en curso'); await ancho();
+  // Una pantalla por persona.
+  await page.click('.ficha[data-a=gente]'); await w(); await page.click('.g-lista [data-p=a1]'); await w();
+  await expect(sh).toHaveCount(0); await expect(page.locator('h1')).toHaveText('Ana'); await expect(page.locator('#cuerpo')).toContainText('Faltan feb y mar'); await expect(page.locator('.gv-n')).toHaveText('$100.000');
+  await expect(page.locator('.gv-r')).toHaveText([/Inversiones/, /Primadas/, /Préstamos/, /Calendarios/]); await expect(page.locator('.g-links button')).toHaveText(['Extracto', 'Retiro', 'Prestar']); await ancho();
+  // El extracto: sin renglones en cero y con las mismas ganancias; la imagen que se manda, igual.
+  await page.locator('.g-links [data-a=cuenta]').click(); await w(); await expect(sh.locator('.f-num')).toHaveText('$5.000.000'); await expect(sh).toContainText('$100.000'); await expect(sh).not.toContainText(/\$0(?!\d)/); await ancho();
+  const img = await page.evaluate(() => { const d = document.createElement('div'); d.innerHTML = FondoView.imagen(__fondo.select.resumen('a1')); return d.textContent; }); expect(img).toContain('$100.000'); expect(img).toContain('ya trae estas ganancias'); expect(img).not.toMatch(/\$0(?!\d)/);
+  await sh.locator('[data-f=cerrar]').click(); await w(); await page.locator('.topbar-back').click(); await w();
+  // Por mes: con nombres, y desde ahí se anota.
+  await page.getByText('Ver por mes').click(); await w(); await expect(sh).toContainText('Ahorros que faltan'); await expect(sh.locator('.f-fila').nth(0)).toContainText(/Marzo\s*Ana, Caro y Dani\s*3/); await expect(sh.locator('.f-fila').nth(1)).toContainText(/Febrero\s*Ana y Dani\s*2/); await ancho();
+  await sh.locator('[data-mes="2027-02"]').click(); await w(); await expect(sh.locator('button', { hasText: 'Anotar' })).toHaveCount(2); await sh.locator('button', { hasText: 'Dani' }).click(); await w();
+  await sh.locator('[data-k=monto]').fill('50000'); await sh.getByText('Guardar', { exact: true }).click(); await w(); if (await sh.count()) { await sh.locator('[data-f=cerrar]').click(); await w(); }
+  expect(await page.evaluate(() => __fondo.select.debe('d1').includes('2027-02'))).toBe(false);
+  // Movimientos: los cuatro saldos con los que se empezó son un renglón, el más viejo, y al tocarlo se corrigen.
+  await page.locator('.topbar-back').click(); await w(); await page.click('.ficha[data-a=fondo]'); await w(); await page.getByText('Movimientos').click(); await w();
+  await expect(page.locator('#cuerpo .f-fila', { hasText: 'Saldos iniciales' })).toHaveCount(1); await expect(page.locator('#cuerpo .f-fila').last()).toContainText('$7.000.000'); await ancho();
+  await page.locator('#cuerpo .f-fila').last().click(); await w(); await expect(sh).toContainText('Saldos iniciales'); await expect(sh).toContainText('Dani');
 });

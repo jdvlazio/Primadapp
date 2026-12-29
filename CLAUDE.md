@@ -325,9 +325,10 @@ El JS vive en módulos separados. **Respetar la separación es la regla #1.**
 - **ADMINISTRACIÓN (Juan, 28 dic 2026; `pestanas` en la Vista, `fondo.html`).** Pestañas **Primadas | Administración** bajo la cabecera del inicio, **solo para admins con sesión**; para los demás el inicio es el de siempre.
   `fondo.html` es una página aparte que se basta sola (sus módulos van adentro) y repite la misma tira en el mismo sitio. Sin sesión de admin no muestra nada. Lo anotado vive en `fondo_prueba` (solo admins), se guarda también en el celular y se junta
   si los dos anotan a la vez. ⚠️ Cifras reales y nombres de quien debe, nunca en el código: el repo es público. Cada persona todavía no ve lo suyo.
-  - **Tu ahorro (`suAhorro`, `gananciasDe`):** Ahorradores → la persona → "Ganó en 2026": cuánto ganó y de dónde, de mayor a menor. Es una cuenta, no un gráfico (Juan descartó barras y puntos). Lo de antes de empezar en la app va en
-    `historial[año][persona]`, **solo para mostrar**: ya está dentro de los saldos y ninguna cuenta lo lee. Las cifras viven en la base, nunca en el código. Por ahora solo la ven los admins; no se abre a cada quien hasta confirmar
-    correos y que la base entregue solo lo propio.
+  - **Una persona, UNA pantalla (`persona`, `gananciasDe`):** Ahorradores → la persona: saldo, si está al día, "Anotar ahorro", cuánto ganó y de dónde (de mayor a menor), y al pie Extracto · Retiro · Prestar. Es una cuenta, no un gráfico (Juan descartó barras y puntos). Lo de antes de empezar en la app va en
+    `historial[año][persona]`, **solo para mostrar**: ya está dentro de los saldos y ninguna cuenta lo lee (el extracto y su imagen lo dicen: el saldo inicial ya lo trae). Las cifras viven en la base, nunca en el código. Por ahora solo la ven los admins; no se
+    abre a cada quien hasta confirmar correos y que la base entregue solo lo propio.
+  - **Cada dato una vez:** las fichas del inicio dicen el estado en un renglón ("2 atrasados": deben un mes que ya terminó, `conAtraso`); el extracto no trae renglones en cero; "Ahorros que faltan" nombra a quién le falta cada mes (`quienesFaltan`); en Movimientos los saldos iniciales son un renglón.
   - **Anotar en pocos toques:** ahorro y retiro empiezan por la persona ("¿Quién entregó?", con lo que le falta; "¿Quién retira?", con lo que tiene). Los meses que debe vienen marcados y, al guardar un ahorro, se vuelve a la lista. El pago de un
     préstamo propone los intereses. La fecha y lo que casi nunca cambia van en un renglón con "Cambiar" (`fecha()`, `.g-uso`): los campos siguen ahí, escondidos, y se guardan igual. Lo prueba N62.
 - **Identidad de la primada (TODO editable en Configurar, commitQuiet):** **Nombre** (por defecto = suma de TODOS
