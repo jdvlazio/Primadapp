@@ -801,8 +801,8 @@ Solo las ve quien administra. Tira de `--paper-2` con 4px de aire y radio 14; do
 `fondo.html`: al pasar de una a otra nada salta (lo mide N60).
 
 ## 7.0.c · La pantalla de cada persona (`.gv-*`, `fondo.html`, 28 dic 2026)
-El saldo manda (la cifra grande). Lo ganado es un renglón, "Ganó en 2026", con su cifra en ámbar, y debajo una línea por fuente en `--ink-soft`, de mayor a menor. Sin gráfico: cuatro cifras se leen mejor escritas (Juan descartó barras y puntos). Con una sola fuente
-se dice en una frase; una pérdida va en `--alert`; con varios años, el año se elige arriba.
+El saldo manda (la cifra grande). Debajo, un renglón con cómo va (`.g-sub`) y dos filas: "Ahorró en 2026" y "Ganó en 2026" (en ámbar). De dónde salió lo ganado se abre en el extracto. Sin gráfico: las cifras se leen mejor escritas
+(Juan descartó barras y puntos). Una pérdida va en `--alert`; con varios años, el año se elige arriba.
 
 **Hojas de Administración (29 dic 2026):** los meses en una rejilla pareja (`.g-meses`); lo que queda ahorrado, un renglón sin caja (`.g-queda`); quitar es una línea en `--ink-soft` (`.f-quitar`), sin rojo, porque se deshace desde el aviso (`.toast.con`, botón de 44px, 6 s). En listas, quien ya entregó lleva ✓ teal pegado al nombre (`.g-ya`, 16px); el resumen de arriba es un renglón de 44px en `--ink-soft` (`.g-van`); los enlaces del pie, `.g-links.g-pie` a 24px.
 
