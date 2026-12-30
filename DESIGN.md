@@ -449,6 +449,7 @@ en ámbar, **Pagar**. 3. **teDeben**: monto, **Ver quiénes** (y **Poner mi llav
 5. **entrega**: "Falta entregar al Tesorero" (solo de la última). 6. **proxima**: con día, **Voy / No voy** (al responder los botones no cambian de sitio ni de ancho).
 7. **ultima**. El día de la **rifa** y el siguiente, ella va después de 1. Toda la tarjeta se toca (`.hero-card::after`); los botones van encima.
 
+**Impar:** la última ocupa el ancho en UN renglón (`.ficha.ancha`, 64px): título y aclaración a la izquierda, cifra a la derecha.
 **Fichas** (`.ficha`, 2×2, mínimo 118px): título, UN dato a 25px y una aclaración. Primadas · La rifa (si hay) · Tus ganancias
 (solo quien entró a un reparto) · Por cobrar. Si quedan impares, la última ocupa el renglón.
 En Primadas lo grande es **de quién es la próxima** (sin próxima, o si ya es la tarjeta: cuántas hay, "Ver todas"); al entrar rifa, La próxima y Todas las primadas se volvieron una.
@@ -529,14 +530,14 @@ descartan 300 ms. Las identidades del modelo no cambian: solo cambió qué se mu
 
 ### 2.11.2 · Apuntar una ronda (✅ CANÓNICO · dic 2026)
 
-Link sobre la lista de asistentes (`open-ronda` → `rondaSheet`): **varios productos, cada uno para los suyos**. Se toca un producto y a su gente, otro
+En la fiesta, botón lleno pegado abajo (`.ronda-fija`, sticky con degradado; tapa el aire de `.app-scroll` para que no asome la lista) y descansa al final de ella; después, link sobre la lista de asistentes (`open-ronda` → `rondaSheet`): **varios productos, cada uno para los suyos**. Se toca un producto y a su gente, otro
 y a la suya. Lo elegido va en una marca SOBRE el botón (`.ronda-m`: `×2` en el producto, sus emojis en la persona): el botón no crece y nada se corre. Productos y gente van en una rejilla de dos columnas iguales, con "pagó" a la derecha; un nombre largo baja de renglón. Nada viene marcado; el botón fijo al
 pie dice exactamente lo que va a pasar ("Apuntar 5 Club Colombia") y está apagado hasta tener ambos. La ficha por persona no cambia.
 Los productos van en el orden del catálogo. Los `:hover` de chips viven bajo `@media(hover:hover)`: en táctil el
 hover se queda pegado y un chip sin marcar parecía marcado.
 Arriba, si ya hubo una en esa primada, **"Otra igual"** (`.ronda-otra`: `.btn.ghost` con los nombres debajo) marca lo mismo sin apuntarlo.
 
-**Lo último** (`open-ultimo` → `ultimoSheet`, a la derecha del mismo renglón; con la cuenta cerrada no sale: no hay nada que deshacer): cada consumo en UN renglón de 48px: nombre y emoji (único por primada; sin emoji, el nombre del producto), la hora a la derecha y "por vos" si lo apuntaste vos (el admin ve debajo quién fue), y la flecha de deshacer (`undo-2`, teal, 22px, toque de 44) en su La hora va sin "p. m." (28 dic 2026); solo en la mañana dice "a. m.".
+**Lo último** (`open-ultimo` → `ultimoSheet`, a la derecha de "Asistentes" en la fiesta y del renglón de la ronda después; con la cuenta cerrada no sale: no hay nada que deshacer): cada consumo en UN renglón de 48px: nombre y emoji (único por primada; sin emoji, el nombre del producto), la hora a la derecha y "por vos" si lo apuntaste vos (el admin ve debajo quién fue), y la flecha de deshacer (`undo-2`, teal, 22px, toque de 44) en su La hora va sin "p. m." (28 dic 2026); solo en la mañana dice "a. m.".
 fila. La lista queda fija mientras se ve: lo deshecho se tacha y ofrece "Rehacer"; lo que llega de otro celular se ofrece arriba ("Ver 2 nuevos").
 
 ### 2.11.3 · La próxima y Tus ganancias (✅ CANÓNICO · dic 2026)

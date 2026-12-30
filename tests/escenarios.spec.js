@@ -197,7 +197,7 @@ test('N13 — con el nombre pegado, abrir a otro no mueve la fila tocada', async
   const saltos = await ev(page, async () => {
     const sc = document.querySelector('.app-scroll'), ids = [...document.querySelectorAll('.asis-fila')].map(f => f.dataset.pid), mal = [], f = id => document.querySelector(`.asis-fila[data-pid="${id}"]`), dos = () => new Promise(r => setTimeout(r, 380));
     const abierta = id => f(id).getAttribute('aria-expanded') === 'true';
-    for (const [a, b] of [[4, 5], [2, 3], [5, 7]]) { if (!ids[b]) continue;
+    for (const [a, b] of [[4, 5], [3, 4], [5, 7]]) { if (!ids[b]) continue;
       if (!abierta(ids[a])) { f(ids[a]).click(); await dos(); }
       const alto = f(ids[a]).parentElement.offsetTop + f(ids[a]).parentElement.offsetHeight; sc.scrollTop = alto - 450; await dos();
       const y = f(ids[b]).getBoundingClientRect().top; if (y < 60 || y > 600) { mal.push(['fuera', a, b, y]); continue; }
@@ -838,4 +838,31 @@ for (const an of [390, 320]) test(`N70 — ${an}: cobrar primero, los asistentes
   // 5. Cuánto pagaste en el año, y los años anteriores debajo.
   await ev(page, i => { const A = window.Store.actions, q = A.createPrimada({ principalId: i[0], mesContable: '2020-05', fecha: '2020-05-04', asistentes: [i[1]] }); A.setPagado(q, i[1], true); }, ids);
   await ver({ view: 'home', yo: ids[1], overlay: 'cuenta', cuentaPid: ids[1] }); await w(); await expect(page.locator('.sheet-title')).toHaveText('Pagaste en 2020'); await expect(page.locator('.sheet .grp-head')).toContainText('2019'); await expect(page.locator('.cuenta-ya')).toHaveCount(2); await expect(page.locator('.cobrar-nota')).toHaveText('en 1 primada'); await cabe();
+});
+for (const an of [390, 320]) test(`N71 — ${an}: en la fiesta, la ronda a mano y la cuenta sin repetir a la gente; la ganancia abre las estadísticas`, async ({ page }) => {
+  await page.setViewportSize({ width: an, height: 844 }); await abrirApp(page); const { p, ids } = await sembrar(page), w = (n = 450) => page.waitForTimeout(n);
+  const cabe = async () => expect(await ev(page, () => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('#topbar *, #screen *, .sheet *')].every(x => x.getBoundingClientRect().right <= innerWidth + 1))).toBe(true);
+  // Hoy es la fiesta, con quince personas y varios productos.
+  await ev(page, p => { const A = window.Store.actions, S = window.Store.select, pr = S.state().primadas.find(x => x.id === p); pr.fecha = window.Util.diaDeFiesta(); pr.mesContable = pr.fecha.slice(0, 7);
+    for (let i = 0; i < 12; i++) A.addAsistencia(p, A.addPersona({ nombre: 'Persona ' + String.fromCharCode(65 + i), estado: 'invitado' })); ['Club', 'Costeñita', 'Agua', 'Ron'].forEach(n => A.addProducto(p, { nombre: n, costoNeto: 1000, precioVenta: 2500 })); }, p);
+  await entrarDetalle(page, p); await w();
+  const bt = page.locator('.ronda-fija .btn'), caja = async l => l.evaluate(x => { const r = x.getBoundingClientRect(); return { a: r.top, b: r.bottom }; });
+  // 2. El botón, siempre a mano, y nada asoma debajo; "Lo último" junto al título.
+  await expect(page.locator('.asis-tit')).toHaveText(/Asistentes 15\s*Lo último/); await expect(page.locator('[data-act="open-ronda"]')).toHaveCount(1); await expect(page.locator('[data-act="toggle-asis-panel"]')).toHaveCount(0);
+  const quieto = await caja(bt); expect(quieto.b).toBeLessThanOrEqual(844); expect(quieto.b).toBeGreaterThan(790); expect((await caja(page.locator('.ronda-fija'))).b).toBeGreaterThanOrEqual(843.5); await cabe();
+  await ev(page, () => { document.querySelector('.app-scroll').scrollTop = 120; }); expect((await caja(bt)).a).toBeCloseTo(quieto.a, 0);
+  // Alguien de abajo: sus productos quedan por encima del botón, y se puede apuntar el último.
+  const f = page.locator('.asis-fila', { hasText: 'Persona F' }); await f.click(); await w(1200); const mas = page.locator('.asis.on [data-act="item-plus"]').last(); expect((await caja(mas)).b).toBeLessThanOrEqual((await caja(bt)).a + 1);
+  await mas.click(); await w(); await expect(page.locator('.asis.on .asis-sub')).toHaveText(/×1/); await expect(page.locator('.asis-list')).not.toContainText('Invitado');   // 3
+  await bt.click(); await w(); await expect(page.locator('.sheet.ronda')).toBeVisible(); await page.goBack(); await w();
+  // 1. La cuenta va en…, sin la gente otra vez; y a quien paga antes de irse se le marca y se le deshace desde su nombre.
+  await page.click('[data-act="toggle-balance-panel"]'); await w(); const bal = page.locator('.balance-panel'); await expect(bal).toContainText('La cuenta va en'); await expect(bal.locator('.bal-persona, [data-act="toggle-pagado"]')).toHaveCount(0); await expect(bal.locator('[data-act="compartir-informe"]')).toHaveCount(1); await cabe();
+  const pago = () => ev(page, ([p, i]) => window.Store.select.state().primadas.find(x => x.id === p).asistencias.find(a => a.personaId === i).pagado, [p, ids[2]]);
+  await page.click(`.asis-fila[data-pid="${ids[2]}"]`); await w(1200); await page.click('.asis.on [data-act="open-pagar"]'); await w(); await page.click('[data-act="marcar-pagado"]'); await w(); expect(await pago()).toBe(true); await page.goBack(); await w();
+  await page.click('.asis.on [data-act="set-no-pagado"]'); await w(); expect(await pago()).toBe(false);
+  // Al otro día, el cobro con sus círculos.
+  await ev(page, p => { window.Store.select.state().primadas.find(x => x.id === p).fecha = '2019-05-04'; window.Store.actions.seleccionarPrimada(p); }, p); await w(); await expect(page.locator('.bal-lista .bal-persona')).toHaveCount(15); await expect(page.locator('.ronda-fija')).toHaveCount(0);
+  // 4. Una sola puerta a las estadísticas: la ganancia.
+  await ev(page, p => window.Store.actions.cerrarPrimada(p), p); await ev(page, () => { window.Controller._ui.view = 'primadas'; window.View.render(window.Store.select.state(), window.Controller._ui); }); await w();
+  const g = page.locator('[data-act="open-stats"]').first(); await expect(g).toHaveText(/^\$[\d.]+ de ganancia$/); expect((await g.boundingBox()).height).toBeGreaterThanOrEqual(43.5); await cabe(); await g.click(); await w(); await expect(page.locator('.sheet-title')).toContainText('Estadísticas');
 });

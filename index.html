@@ -46,7 +46,7 @@
 <meta name="apple-mobile-web-app-title" content="Primadapp">
 <!-- build de ESTE HTML (sellado por scripts/stamp-sw.js). Verdad de tierra de qué versión corre:
      el check de versión compara version.json contra ESTO (no contra localStorage, que podía mentir). -->
-<meta name="build" content="20261230-110055-c73e4ae">
+<meta name="build" content="20261230-112204-a076a5a">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -208,6 +208,10 @@
   .asis-toggle .icon{width:18px;height:18px}
   .asis-ronda{display:flex;justify-content:space-between}.asis-ronda .add-link+.add-link,.asis-ronda span+.add-link{padding-right:0}
   .asis-add{display:flex;margin-bottom:var(--space-4)}
+  .asis-tit{display:flex;align-items:center;justify-content:space-between;min-height:var(--tap-row)}.asis-tit h2{margin:0;font-size:18px;font-weight:700;letter-spacing:-.01em}.asis-tit .add-link{padding-right:0}
+  /* Apuntar una ronda, pegado abajo mientras se ve la lista. El degradado no recibe toques. El `bottom` negativo tapa el aire de .app-scroll: si no, asoma la lista debajo. */
+  .ronda-fija{position:sticky;bottom:calc(var(--space-4)*-1);z-index:3;padding:var(--space-5) 0 max(env(safe-area-inset-bottom),var(--space-4));background:linear-gradient(transparent,var(--paper) var(--space-5));pointer-events:none}
+  .ronda-fija .btn{width:100%;pointer-events:auto}
   /* enlace de acción en texto (sin caja): teal, con su ícono */
   /* POR COBRAR (hoja): el total y una fila por persona con su círculo. */
   .cobrar-card{margin-top:var(--space-3)}
@@ -328,11 +332,11 @@
   .mom-entrega .yo-monto{color:var(--accent)}
   .adm-t{display:flex;gap:var(--space-1);padding:var(--space-1);margin:0 0 var(--space-4);border-radius:14px;background:var(--paper-2)}.adm-t a{flex:1;min-width:0;min-height:var(--tap-input);display:flex;align-items:center;justify-content:center;border-radius:10px;font-size:14px;font-weight:700;color:var(--ink-soft);text-decoration:none}.adm-t [aria-current]{background:var(--accent);color:var(--accent-ink)}
   .fichas{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-3)}
-  .ficha:last-child:nth-child(odd){grid-column:1/-1}   /* impar: la última ocupa el ancho, sin hueco */
   .ficha{display:flex;flex-direction:column;align-items:flex-start;min-width:0;min-height:118px;padding:var(--space-3);background:var(--paper-2);border:none;border-radius:var(--radius-lg);cursor:pointer;text-align:left;color:var(--ink);font-family:inherit}
   .ficha:last-child:nth-child(odd){grid-column:1/-1}   /* con tres, la última ocupa el renglón: sin hueco */
   .ficha-t,.ficha-s{font-size:14px;color:var(--ink-soft);line-height:1.3;overflow-wrap:anywhere}
   .ficha-t{font-weight:700}
+  .ficha.ancha{display:grid;grid-template-columns:1fr auto;align-content:center;align-items:center;column-gap:var(--space-3);min-height:64px}.ancha .ficha-v{grid-column:2;grid-row:1/3;margin:0;padding:0}
   .ficha-v{margin-top:auto;padding-top:var(--space-2);max-width:100%;font-size:min(25px,calc((50vw - 54px)/(var(--n,9)*.55)));   /* un monto largo se achica: nunca se sale */
     font-weight:700;letter-spacing:-.03em;line-height:1.2;font-variant-numeric:tabular-nums}
   .ficha-n{padding-top:var(--space-1);font-size:clamp(16px,4.87vw,19px);line-height:1.12;letter-spacing:-.02em;overflow-wrap:anywhere}   /* de quién es: un solo tamaño para todos los nombres, nunca se corta */
@@ -357,7 +361,7 @@
   .prims-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);min-height:var(--tap-input)}
   .prims-head h2{margin:0;font-size:22px;font-weight:700;letter-spacing:-.02em}
   .prims-stats{display:inline-flex;align-items:center;gap:2px;min-height:var(--tap-input);padding:0;background:transparent;border:none;cursor:pointer;color:var(--accent);font-family:inherit;font-size:14px;font-weight:700}
-  .prims-ir{display:flex;gap:var(--space-4)}
+  .prims-ir{display:flex;gap:var(--space-4)}.prims-gan{display:flex;flex-wrap:wrap;align-items:center;column-gap:var(--space-1);margin-top:calc(var(--space-2)*-1)}
   .prims .hist-fila{min-height:60px}
   .prims .hist-name{overflow-wrap:anywhere}
   .prims .hist-fila.una{min-height:var(--tap-row)}.una .hist-id{display:block}.una .hist-id .hist-sub{white-space:nowrap}.una .hist-gan .hist-mes{display:block;font-size:16px;font-weight:400}
@@ -469,6 +473,7 @@
   .menu-item .icon{width:18px;height:18px;margin:0}
 
   .toast{position:fixed;left:50%;bottom:calc(var(--space-5) + max(env(safe-area-inset-bottom), 20px));transform:translateX(-50%) translateY(20px);background:var(--paper-2);color:var(--ink);padding:var(--space-3) var(--space-4);border-radius:var(--radius-xl);font-size:12px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .2s, transform .2s;z-index:1200;box-shadow:0 10px 30px -12px rgba(0,0,0,.5);width:max-content;max-width:calc(100vw - 32px);text-align:center}   /* con left:50% el ancho se encogía a media pantalla: un aviso con nombre largo salía en 3 líneas */
+  .toast.over-pie{bottom:calc(76px + max(env(safe-area-inset-bottom),20px))}
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
   .toast.ok{background:var(--pos-bg);color:var(--pos)}   /* confirmación POSITIVA (pago saldado) — tokens existentes */
   /* registro de ERROR: validaciones y fallos. Antes TODO salía en el mismo chip gris — el éxito, el error y
@@ -1206,24 +1211,24 @@
 
   <!-- SDK de Supabase (UMD → window.supabase): copia fija DENTRO del repo. Por CDN, si no cargaba, el celular quedaba
        sin nube y sin avisar (27 dic 2026). -->
-  <script src="js/supabase-2.121.0.js?v=20261230-110055-c73e4ae"></script>
+  <script src="js/supabase-2.121.0.js?v=20261230-112204-a076a5a"></script>
 
   <!-- Orden de carga: config → util → api → auth → store → recap → view → controller -->
   <!-- ?v=__BUILD__ lo estampa scripts/stamp-sw.js (hook pre-commit), sincronizado con CACHE_VERSION.
        En iOS WKWebView el HTML recarga fresco pero el .js puede servirse del HTTP cache si la URL no
        cambia; el ?v= fuerza una URL distinta por build → cada deploy trae el código nuevo. -->
-  <script src="js/config.js?v=20261230-110055-c73e4ae"></script>
-  <script src="js/util.js?v=20261230-110055-c73e4ae"></script>
-  <script src="js/emojis.js?v=20261230-110055-c73e4ae"></script>
-  <script src="js/api.js?v=20261230-110055-c73e4ae"></script>
-  <script src="js/auth.js?v=20261230-110055-c73e4ae"></script>
-  <script src="js/store.js?v=20261230-110055-c73e4ae"></script>
-  <script src="js/avisos.js?v=20261230-110055-c73e4ae"></script>
-  <script src="js/recap.js?v=20261230-110055-c73e4ae"></script>
-  <script src="js/recap-video.js?v=20261230-110055-c73e4ae"></script>
-  <script src="js/reloj-puente.js?v=20261230-110055-c73e4ae"></script>
-  <script src="js/view.js?v=20261230-110055-c73e4ae"></script>
-  <script src="js/controller.js?v=20261230-110055-c73e4ae"></script>
+  <script src="js/config.js?v=20261230-112204-a076a5a"></script>
+  <script src="js/util.js?v=20261230-112204-a076a5a"></script>
+  <script src="js/emojis.js?v=20261230-112204-a076a5a"></script>
+  <script src="js/api.js?v=20261230-112204-a076a5a"></script>
+  <script src="js/auth.js?v=20261230-112204-a076a5a"></script>
+  <script src="js/store.js?v=20261230-112204-a076a5a"></script>
+  <script src="js/avisos.js?v=20261230-112204-a076a5a"></script>
+  <script src="js/recap.js?v=20261230-112204-a076a5a"></script>
+  <script src="js/recap-video.js?v=20261230-112204-a076a5a"></script>
+  <script src="js/reloj-puente.js?v=20261230-112204-a076a5a"></script>
+  <script src="js/view.js?v=20261230-112204-a076a5a"></script>
+  <script src="js/controller.js?v=20261230-112204-a076a5a"></script>
 
   <!-- PWA + propagación de versión (modelo de Otrofestiv) — fuerza la versión nueva en iOS SIN
        depender solo del SW (WKWebView lo termina entre sesiones, su controllerchange es flaky).

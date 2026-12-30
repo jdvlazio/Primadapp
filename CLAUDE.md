@@ -287,7 +287,7 @@ El JS vive en módulos separados. **Respetar la separación es la regla #1.**
     la entrega al Tesorero · la próxima · la última. Sale de las FECHAS (`enVivo`, `proxima`, `ultima`, `porHacer`), no de cuál se abrió última.
   - **Primada en curso + elegiste quién sos** → la tarjeta abre tu ficha (`mostrarFicha`). El anfitrión ve la lista.
   - **Fichas:** Primadas (la próxima y, con un toque, todas) → pantalla **Primadas** · La rifa → su hoja · Tu ahorro (o Tus ganancias) → su hoja · Por cobrar → hoja con los círculos (**solo si hay algo por cobrar**; una ficha impar al final ocupa todo el ancho; 30 dic 2026).
-- **PRIMADAS (`ui.view='primadas'`)**: todas, por año, con estadísticas y recap de cada año; una primada, un renglón, sin cuánta gente fue (28 dic 2026). Una primada abierta desde ahí vuelve ahí
+- **PRIMADAS (`ui.view='primadas'`)**: todas, por año, con el recap de cada uno; **la ganancia del año es el botón de sus estadísticas** (`.prims-gan`); una primada, un renglón, sin cuánta gente fue (28 dic 2026). Una primada abierta desde ahí vuelve ahí
   (`ui.desdePrimadas`; "atrás" también: `nivelUi`). Cada pantalla conserva su scroll.
   - **Topbar del home:** **"+" Nueva primada** (ÚNICO punto de creación → wizard) · **tus iniciales = Perfil** (sin entrar, lleva a entrar). Nada más arriba.
   - **Sin "···" en las filas (Juan, 27 dic 2026):** Reabrir vive al pie del Balance; **Eliminar**, en Configurar › Nombre y fecha ("Fecha y lugar" si no ha pasado; solo admins, con confirmación). ⚠️ Nada que borre en la lista ni en la primera pantalla.
@@ -308,6 +308,9 @@ El JS vive en módulos separados. **Respetar la separación es la regla #1.**
     cierra esa noche y al otro día lo que toca es cobrar; sin día o el mismo día sigue siendo fiesta en curso). Reusa `balancePrimada()` (resumen ejecutivo, state-aware).
   - **PASADA LA FIESTA, LA PÁGINA ES EL COBRO (30 dic 2026; `esCobro`):** sin los títulos "Asistentes" y "Balance": arranca en "Por cobrar"; la lista viva va al final, en la línea
     "Asistentes N", para corregir un consumo. El chip de Balance solo existe durante la fiesta o en una primada incompleta.
+  - **EN PLENA FIESTA (`enFiesta`: abierta y todavía no en cobro; Juan, 30 dic 2026)** la página es la lista: título "Asistentes 12" sin flecha, "Lo último" a su derecha y **"Apuntar una ronda" pegado abajo** (`rondaPie`; `altoPie` hace que los
+    productos de una ficha queden por encima). El Balance dice "La cuenta va en $X · 12 personas", SIN la lista ni los círculos: repetía a la gente de arriba. Quien paga antes de irse, desde su nombre › Pagar (ahí mismo se deshace). Al otro día, el cobro.
+    Bajo el nombre solo va lo que lleva cada quien: "Invitado" se lee en Configurar y en la cuenta que se comparte.
   - **Balance = EL COBRO PRIMERO (DESIGN.md §2.11.1.a; dic 2026, revierte "héroe Ganancia"):** titular **Por cobrar $X** +
     "5 de 15 ya pagaron" · Enviar cuenta · 🔑 Bre-B (solo con deuda) · **una fila por persona** · **"Ganancia y reparto"**
     en una línea plegada (Cover · Margen · Reembolso a {Anfitrión} · Sobrante · quiénes reciben, anfitrión marcado). Solo se
@@ -837,7 +840,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   Si es de este mes, pide el día: sin él no se sabe si marcar gente o preguntar.
 - **CINCO MEJORAS DE UX (dic 2026, aprobadas por el PM con antes/después).** Detalle visual en DESIGN.md.
   - **Cobrar primero:** ver Balance arriba.
-  - **Apuntar una ronda:** `rondaSheet` (link sobre la lista de asistentes) → **mezclada** (26 dic 2026): cada producto para los suyos (`ui.ronda.sel` = `persona|producto`; gente y productos FIJOS desde que se abre, `fija`) →
+  - **Apuntar una ronda:** `rondaSheet` (botón fijo abajo en la fiesta; al corregir después, link sobre la lista) → **mezclada** (26 dic 2026): cada producto para los suyos (`ui.ronda.sel` = `persona|producto`; gente y productos FIJOS desde que se abre, `fija`) →
     `Store.actions.apuntarRonda(primadaId, prodId, personaIds)` (1 fila por persona, ignora repetidos y no asistentes, nada si
     está cerrada; devuelve cuántos). 5 personas: de 10 toques + 7 scrolls a 8 toques. La ficha por persona no cambia.
     **"Otra igual"** (23 dic 2026) deja marcada la ronda anterior, con su mezcla, de esa primada (`ui.rondaUlt`, no se guarda) para revisar y apuntar; **"Todos/Ninguno"**.

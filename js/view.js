@@ -592,18 +592,18 @@
   }
 
   // QUÉ LLEVA CADA QUIEN (dic 2026): el renglón de abajo del nombre repetía "Ahorrador" en casi todos; ahora dice lo que
-  // pidió. Se nombra la excepción (Invitado, Anfitrión). Siempre UN renglón, en el orden del catálogo: apuntar no cambia el alto.
+  // pidió. Solo se nombra al Anfitrión: Invitado se lee en Configurar y en la cuenta que se comparte. Siempre UN renglón, en el orden del catálogo: apuntar no cambia el alto.
   function subFila(p, a, esPrin) {
-    const cons = S().resumenConsumoDe(p, a), inv = a.estadoEnEseMomento !== 'ahorrador';
+    const cons = S().resumenConsumoDe(p, a);
     if (!cons.length) {   // sin consumos, dice de dónde sale su monto
-      if (esPrin) return (inv ? rolTag(a.estadoEnEseMomento) : '') + '<span class="rol-tag">Anfitrión</span>';
+      if (esPrin) return '<span class="rol-tag">Anfitrión</span>';
       const q = a.rol !== 'asistente' ? 'organiza' : S().coverDe(p, a) ? 'solo cover' : 'sin cover';
-      return `<span class="rol-tag">${inv ? 'Invitado · ' + q : cap(q)}</span>`;
+      return `<span class="rol-tag">${cap(q)}</span>`;
     }
-    // Lo que entra en 320px sin cortar una cantidad: 4 emojis (2 si además dice Anfitrión o Invitado); un nombre ocupa por dos.
-    const peso = x => conEmoji(x.prod) ? 1 : 2, tope = inv || esPrin ? 2 : 4, ver = [];
-    let van = 0; for (const x of cons) { if (ver.length && van + peso(x) > (ver.length === cons.length - 1 ? tope : tope - (inv || esPrin ? 0 : 1))) break; ver.push(x); van += peso(x); }
-    return (esPrin ? '<span class="rol-tag">Anfitrión</span>' : inv ? rolTag(a.estadoEnEseMomento) : '')
+    // Lo que entra en 320px sin cortar una cantidad: 4 emojis (2 si además dice Anfitrión); un nombre ocupa por dos.
+    const peso = x => conEmoji(x.prod) ? 1 : 2, tope = esPrin ? 2 : 4, ver = [];
+    let van = 0; for (const x of cons) { if (ver.length && van + peso(x) > (ver.length === cons.length - 1 ? tope : tope - (esPrin ? 0 : 1))) break; ver.push(x); van += peso(x); }
+    return (esPrin ? '<span class="rol-tag">Anfitrión</span>' : '')
       + ver.map(({ prod, cantidad }) => conEmoji(prod) ? `<span class="asis-q">${e(prod.emoji)} ×${cantidad}</span>` : `<span class="asis-q nom"><span>${e(prod.nombre)}</span> ×${cantidad}</span>`).join('')
       + (cons.length > ver.length ? `<span class="asis-q mas">+${cons.length - ver.length}</span>` : '');
   }
@@ -705,7 +705,13 @@
     if (p.estado === 'cerrada') return '';
     return `<button class="add-link" data-act="open-add-asis">${icon('plus-circle')}Agregar</button>`;
   }
-  // Va ARRIBA de la lista: con 16 personas, al pie quedaba a dos pantallas de distancia en plena fiesta.
+  // EN PLENA FIESTA: abierta, con anfitrión y todavía sin cobrar. Acá se apunta; el cobro (nombre por nombre) es de después.
+  function enFiesta(p) { return !!p && p.estado === 'abierta' && !S().porVenir(p) && !S().primadaIncompleta(p) && !S().enCobro(p); }
+  // La ronda es lo que más se usa esa noche: queda pegada abajo mientras se ve la lista y descansa al final de ella, antes del Balance.
+  function rondaPie(p) {
+    return p.asistencias.length > 1 && p.productos.length ? `<div class="ronda-fija"><button class="btn" data-act="open-ronda">${icon('users')}Apuntar una ronda</button></div>` : '';
+  }
+  // Fuera de la fiesta (se corrige algo al cobrar) va ARRIBA de la lista, en un renglón con "Lo último".
   function rondaLink(p) {
     if (p.estado === 'cerrada') return '';   // cerrada no se apunta ni se deshace nada
     const ronda = p.asistencias.length > 1 && p.productos.length;
@@ -874,6 +880,7 @@
     return S().faseCobro(p);
   }
   function asisAbierto(p, ui) {
+    if (enFiesta(p)) return true;   // la lista es la página: no hay qué plegar
     if (ui && ui.asisOpen != null) return !!ui.asisOpen;
     return !faseCobro(p);
   }
@@ -953,11 +960,12 @@
 
   function asisCuerpo(p, ui) {
     const picker = pickerAsistentes(p, ui);
-    return `${rondaLink(p)}<div class="asis-list">
+    const fiesta = enFiesta(p);
+    return `${fiesta ? '' : rondaLink(p)}<div class="asis-list">
           ${p.asistencias.length
             ? S().asistenciasLista(p).map(a => asistenteFilaViva(p, a, ui)).join('')   // abierta: alfabético ESTABLE (no salta al apuntar); cerrada: por total
             : '<div class="empty-soft">Nadie todavía. Agregá a quien llegue.</div>'}
-        </div>${picker ? `<div class="asis-add">${picker}</div>` : ''}`;
+        </div>${picker ? `<div class="asis-add">${picker}</div>` : ''}${fiesta ? rondaPie(p) : ''}`;
   }
   function primadaDetalle(p, ui) {
     // CTA contextual para CERRAR (P5 lote visual): NO vive en Configuración. Aparece como banner arriba
@@ -970,7 +978,8 @@
     // ASISTENTES = acordeón SIMÉTRICO al Balance: título a la izquierda, flecha a la derecha. Que todos
     // pagaron lo dice el Balance, no se repite acá. El "+ Agregar" vive en el cuerpo.
     const abierto = asisAbierto(p, ui);
-    const chip = `<button class="asis-toggle ${abierto ? 'on' : ''}" data-act="toggle-asis-panel" aria-expanded="${abierto ? 'true' : 'false'}">
+    const chip = enFiesta(p) ? `<div class="asis-tit"><h2>Asistentes ${p.asistencias.length}</h2>${(p.consumos || []).length ? '<button class="add-link" data-act="open-ultimo">Lo último</button>' : ''}</div>`
+      : `<button class="asis-toggle ${abierto ? 'on' : ''}" data-act="toggle-asis-panel" aria-expanded="${abierto ? 'true' : 'false'}">
         <span>Asistentes ${p.asistencias.length}</span>${icon(abierto ? 'chevron-down' : 'chevron-right')}
       </button>`;
     const body = abierto ? asisCuerpo(p, ui) : '';
@@ -1266,7 +1275,8 @@
   // LAS FICHAS: un dato y a dónde lleva. Lo que ya dice la tarjeta grande no se repite.
   function fichas(m, ui) {
     const sel = S(), pid = yoId(ui), prox = sel.proxima(), grande = m ? m.tipo : '';
-    const ficha = (act, t, v, sub, cls) => `<button class="ficha" ${act}><span class="ficha-t">${t}</span><span class="ficha-v${cls ? ' ' + cls : ''}" style="--n:${String(v).length}">${v}</span><span class="ficha-s">${sub}</span></button>`;
+    // Impar: la última ocupa el ancho y, si es una cifra, va en un renglón (título a la izquierda, cifra a la derecha).
+    const ficha = (act, t, v, sub, cls) => (sola) => `<button class="ficha${sola && !cls ? ' ancha' : ''}" ${act}><span class="ficha-t">${t}</span><span class="ficha-v${cls ? ' ' + cls : ''}" style="--n:${String(v).length}">${v}</span><span class="ficha-s">${sub}</span></button>`;
     // PRIMADAS: la que viene (DE QUIÉN es, no solo el mes) y un toque a todas, con la próxima arriba. Son la misma ficha
     // desde que entró la rifa: una quinta ficha volvía a llenar el inicio.
     const cuantas = sel.state().primadas.length, out = [];
@@ -1288,7 +1298,7 @@
     const deudas = sel.deudasPendientes().filter(x => grande !== 'teDeben' || x.primada.organizadorPrincipalId !== pid), t = deudas.reduce((n, x) => n + x.saldo, 0);
     const n = new Set(deudas.flatMap(x => x.deudores.map(d => d.personaId))).size;
     if (t > 0) out.push(ficha('data-act="open-cobrar"', grande === 'teDeben' ? 'Por cobrar de otras' : 'Por cobrar', $peso(t), `${n} ${n === 1 ? 'persona' : 'personas'}`));   // sin nada por cobrar no sale: abría una hoja vacía
-    return `<div class="fichas">${out.join('')}</div>`;
+    return `<div class="fichas">${out.map((f, i) => f(out.length % 2 === 1 && i === out.length - 1)).join('')}</div>`;
   }
 
   /* TODAS LAS PRIMADAS (`ui.view='primadas'`): año por año, la más nueva arriba. Es donde viven el recap, las estadísticas de
@@ -1301,8 +1311,10 @@
     // La cifra del año es la MISMA de Estadísticas (solo cerradas) y dice cuál falta: eran dos ganancias distintas para un mismo año.
     return `<div class="prims">${sel.primadasPorAnio().map(g => {
       const suma = g.primadas.filter(p => p.estado === 'cerrada').reduce((t, p) => t + sel.ganancia(p), 0), sin = sel.sinCerrar(g.anio).filter(p => !faltanDe(p)), rec = sel.recapGuardado(g.anio);
-      return `<section class="prims-anio"><div class="prims-head"><h2>${e(g.anio)}</h2><div class="prims-ir">${rec ? `<button class="prims-stats prims-recap" data-act="open-recap" data-id="${e(g.anio)}" aria-label="Recap de ${e(g.anio)}">Recap${icon('chevron-right', 'sm')}</button>` : ''}${conStats.includes(g.anio) ? `<button class="prims-stats" data-act="open-stats" data-anio="${e(g.anio)}">Estadísticas${icon('chevron-right', 'sm')}</button>` : ''}</div></div>
-        ${suma > 0 || sin.length ? `<div class="hist-sub">${[suma > 0 ? $peso(suma) + ' de ganancia' : '', sin.length ? (suma > 0 ? 'falta' : 'Falta') + ' cerrar ' + (sin.length === 1 ? 'la ' + (sin[0].fecha ? 'del ' : 'de ') + e(cuandoDe(sin[0])) : sin.length) : ''].filter(Boolean).join(' · ')}</div>` : ''}
+      // La cifra ES la puerta de las estadísticas: decía lo mismo que su botón.
+      const puerta = conStats.includes(g.anio) ? `<button class="prims-stats" data-act="open-stats" data-anio="${e(g.anio)}" aria-label="Estadísticas de ${e(g.anio)}">${suma > 0 ? $peso(suma) + ' de ganancia' : 'Estadísticas'}${icon('chevron-right', 'sm')}</button>` : '';
+      return `<section class="prims-anio"><div class="prims-head"><h2>${e(g.anio)}</h2><div class="prims-ir">${rec ? `<button class="prims-stats prims-recap" data-act="open-recap" data-id="${e(g.anio)}" aria-label="Recap de ${e(g.anio)}">Recap${icon('chevron-right', 'sm')}</button>` : ''}</div></div>
+        ${puerta || sin.length ? `<div class="hist-sub prims-gan">${[puerta, sin.length ? (puerta ? 'falta' : 'Falta') + ' cerrar ' + (sin.length === 1 ? 'la ' + (sin[0].fecha ? 'del ' : 'de ') + e(cuandoDe(sin[0])) : sin.length) : ''].filter(Boolean).join(' · ')}</div>` : ''}
         <div class="hist-list">${g.primadas.map(p => historialFila(p, ui)).join('')}</div></section>`;
     }).join('')}${eliminadasLista(ui)}</div>`;
   }
@@ -1601,7 +1613,8 @@
     const infc = pc ? S().informePrincipal(pc) : null;
     let kv = '';
     if (infc && !infc.incompleta) {
-      if (infc.saldoPendiente > 0)        kv = `<span class="bt-kv pend">· Por cobrar ${$peso(infc.saldoPendiente)}</span>`;
+      if (infc.saldoPendiente > 0 && enFiesta(pc)) kv = `<span class="bt-kv">· Va en ${$peso(infc.recaudadoTeorico)}</span>`;
+      else if (infc.saldoPendiente > 0)   kv = `<span class="bt-kv pend">· Por cobrar ${$peso(infc.saldoPendiente)}</span>`;
       else if (pc.estado === 'cerrada')   kv = `<span class="bt-kv ok">· Ganancia ${$peso(S().ganancia(pc))}</span>`;
       else if (infc.recaudadoTeorico > 0) kv = `<span class="bt-kv ok">· ✓ Todo cobrado</span>`;
     }
@@ -1741,8 +1754,11 @@
     } else {
       const ent = sel.entregaDe(p);
       const debe = inf.saldoPendiente > 0, hueco = !!(ui && ui.pagoReciente) && terceros.length > 0;   // solo tras marcar acá; al volver a entrar ya no hace falta
+      const fiesta = enFiesta(p), van = p.asistencias.length;
       const head = `<div class="bal-hero${terceros.length ? '' : ' solo'}">
-          ${debe
+          ${fiesta && (debe || !terceros.length)
+            ? `<div class="bal-label">La cuenta va en<span>${pagaron ? `${pagaron} ya ${pagaron === 1 ? 'pagó' : 'pagaron'}` : `${van} ${van === 1 ? 'persona' : 'personas'}`}</span></div><div class="bal-amount">${$peso(inf.recaudadoTeorico)}</div>`
+            : debe
             ? `<div class="bal-label">Por cobrar<span>${pagaron} de ${terceros.length} ya ${pagaron === 1 ? 'pagó' : 'pagaron'}</span></div><div class="bal-amount por-cobrar">${$peso(inf.saldoPendiente)}</div>`
             : `<div class="bal-cobro-ok">${icon('check')}Todo cobrado</div>`}
           ${ent ? entregaFila(ent, inf) : ''}
@@ -1768,7 +1784,7 @@
         const ab = !!(ui && ui.pagosOpen), mio = fuiYo(p, ui), cu = !!(ui && ui.cuentaAnfOpen);
         return `${mio ? cierreMio(p, mio, enviar) : cuentaCierre(p, ui, enviar)}<div class="cierre-mas">${mio && ui.admin ? lineaPlegada('toggle-cuenta-anf', cu, 'Cuenta de ' + e(nombrePersona(p.organizadorPrincipalId)), '') + (cu ? cuentaCierre(p, ui) : '') : ''}${lineaPlegada('toggle-pagos', ab, `Asistentes ${p.asistencias.length}`, 'Todos pagaron')}${ab ? `<div class="bal-lista">${lista}</div>` : ''}${gananciaReparto(p, ui, inf)}</div>`;
       } else cobro = `${head}${enviar || ''}${breBLine}
-        <div class="bal-lista">${lista}</div>`;
+        ${fiesta ? '' : `<div class="bal-lista">${lista}</div>`}`;   // en la fiesta esa gente y esos montos ya están arriba; quien paga antes de irse, desde su nombre
     }
     const as = asisAbierto(p, ui);
     const gente = esCobro(p) ? `<button class="bal-gan" data-act="toggle-asis-panel" aria-expanded="${as ? 'true' : 'false'}"><span class="bal-gan-id"><span class="bal-gan-t">Asistentes</span></span>
@@ -2213,6 +2229,7 @@
     // Con una hoja abierta el toast SUBE: si no, cae encima del botón al que se refiere (medido: 39 de sus
     // 41px de alto superpuestos con "Siguiente" del wizard). Se calcula al mostrarlo, no con :has() (soporte).
     els.toast.classList.toggle('over-sheet', !!(els.overlay && !els.overlay.hidden));
+    els.toast.classList.toggle('over-pie', !!document.querySelector('.ronda-fija'));   // no tapa el botón de la ronda
     els.toast.classList.add('show');
     clearTimeout(toastTimer); toastTimer = setTimeout(() => els.toast.classList.remove('show'), 2400);
   }
@@ -2507,11 +2524,13 @@
 
   // Al abrir a alguien de ABAJO en la lista, sus productos quedaban fuera de la pantalla y había que buscarlos. Sube lo
   // justo para verlos (sin perder de vista la fila tocada). Devuelve cuánto dura, para no aceptar consumos mientras se mueve.
+  // Lo que tapa abajo el botón de la ronda: los productos se muestran por encima.
+  function altoPie() { const x = document.querySelector('.ronda-fija'); return x ? x.offsetHeight : 0; }
   function subirFicha(personaId) {
     const sc = document.querySelector('.app-scroll'), fila = document.querySelector(`.asis-fila[data-pid="${e(personaId)}"]`);
     if (!sc || !fila || fila.getAttribute('aria-expanded') !== 'true') return 0;
     const caja = fila.closest('.asis-item') || fila.parentElement, r = sc.getBoundingClientRect();
-    const sobra = caja.getBoundingClientRect().bottom + 8 - r.bottom, techo = aireArriba(fila, sc);
+    const sobra = caja.getBoundingClientRect().bottom + 8 - r.bottom + altoPie(), techo = aireArriba(fila, sc);
     const mover = Math.min(sobra, techo);
     if (mover < 8) return 0;
     const quieto = root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -2524,7 +2543,7 @@
     const sc = document.querySelector('.app-scroll'), fila = document.querySelector(`.asis-fila[data-pid="${e(personaId)}"]`);
     if (!sc || !fila) return;
     const caja = fila.closest('.asis-item') || fila.parentElement, r = sc.getBoundingClientRect();
-    if (caja.getBoundingClientRect().bottom > r.bottom) sc.scrollTop += aireArriba(fila, sc);
+    if (caja.getBoundingClientRect().bottom > r.bottom - altoPie()) sc.scrollTop += aireArriba(fila, sc);
   }
   // Tras un cambio que altera lo de ARRIBA, devuelve el nodo tocado a donde estaba bajo el dedo. Devuelve lo que
   // no se pudo compensar (sin scroll disponible) para que el controller descarte un segundo toque accidental.

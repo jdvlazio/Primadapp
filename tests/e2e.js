@@ -118,6 +118,13 @@ function abrirConfigPersona(pid) { abrirConfig('asistentes'); click(`[data-act="
 function balanceVisible() { return /class="(balance-panel|cierre)"/.test(q('#screen').innerHTML); }   // terminada: su cuenta, sin panel que plegar
 function abrirBalance() { if (!balanceVisible()) click('[data-act="toggle-balance-panel"]'); }
 function cerrarBalance() { if (balanceVisible() && q('[data-act="toggle-balance-panel"]')) click('[data-act="toggle-balance-panel"]'); }   // en cobro o terminada no hay qué plegar
+// Al otro día de la fiesta (en cobro): ahí vive la lista por persona con sus círculos. `volver` la deja en la fecha que tenía.
+const _fechas = {};
+function alCobrar(id, volver) {
+  const p = Store.select.state().primadas.find(x => x.id === id), d = new Date(window.Util.diaDeFiesta() + 'T12:00:00'); d.setDate(d.getDate() - 1);
+  if (!volver) { _fechas[id] = p.fecha; p.fecha = d.toLocaleDateString('en-CA'); } else p.fecha = _fechas[id];
+  Store.actions.seleccionarPrimada(Store.select.state().activePrimadaId);
+}
 // Ajustes GLOBALES = pantalla PLANA (⚙ del home): Personas · Cover · Legal · Versión · Cuenta, sin tabs.
 function abrirGear() {
   irHome();
@@ -332,8 +339,8 @@ click(`[data-act="item-plus"][data-pid="${beto.id}"][data-prod="cerveza"]`);   /
 { const sub = pid => q(`.asis-fila[data-pid="${pid}"] .asis-sub`).textContent.replace(/\s+/g, ' ');
   check('Fila: dice lo que lleva (×2)', /×2/.test(sub(beto.id)), sub(beto.id));
   const pr = Store.select.activePrimada();
-  for (const a of pr.asistencias.filter(a => !Store.select.consumoDe(pr, a))) { const inv = a.estadoEnEseMomento === 'invitado', t = sub(a.personaId).trim();
-    check('Fila sin consumos: dice de dónde sale su monto', a.rol === 'principal' ? /Anfitrión$/.test(t) : t === (inv ? 'Invitado · ' : '') + (s => inv ? s : s[0].toUpperCase() + s.slice(1))(a.rol !== 'asistente' ? 'organiza' : Store.select.totalAsistencia(pr, a) ? 'solo cover' : 'sin cover'), t); } }
+  for (const a of pr.asistencias.filter(a => !Store.select.consumoDe(pr, a))) { const t = sub(a.personaId).trim();
+    check('Fila sin consumos: dice de dónde sale su monto', a.rol === 'principal' ? /Anfitrión$/.test(t) : t === (a.rol !== 'asistente' ? 'Organiza' : Store.select.totalAsistencia(pr, a) ? 'Solo cover' : 'Sin cover'), t); } }
 // Lo último apuntado: reemplaza al ⓘ por persona; quita ESA fila y la deja a la vista para rehacerla.
 { const pr = () => Store.select.state().primadas.find(x => x.id === Store.select.state().activePrimadaId), ui = window.Controller._ui;
   check('Ya no hay ⓘ por persona', !q('[data-act="toggle-auditoria"]'));
@@ -374,8 +381,9 @@ abrirBalance();
 check('Balance visible al desplegar el panel (héroe Ganancia)', /Ganancia/.test(q('#screen').innerHTML));
 // El resumen se ve COMPLETO al abrir (SIN acordeón interno, sin segundo toque): héroe + KPI + composición.
 check('Balance: cifra héroe (.bal-amount) visible', !!q('.bal-amount'));
-check('Balance ABRE con el cobro: el primer número es "Por cobrar", no la ganancia',
-  /Por cobrar/.test(q('.bal-hero .bal-label').textContent) && !!q('.bal-hero .bal-amount.por-cobrar'));
+check('Balance EN LA FIESTA: "La cuenta va en" y cuánta gente, sin la lista ni los círculos',
+  /La cuenta va en/.test(q('.bal-hero .bal-label').textContent) && !q('.bal-hero .por-cobrar') && !q('.balance-panel .bal-persona') && !q('.balance-panel [data-act="toggle-pagado"]')
+  && q('.bal-amount').textContent === window.Util.peso(Store.select.informePrincipal(prm()).recaudadoTeorico));
 check('Balance: "Ganancia y reparto" plegada en una línea, con el monto a la vista',
   q('.bal-gan').getAttribute('aria-expanded') === 'false' && q('.bal-gan-v').textContent === window.Util.peso(Store.select.ganancia(prm()))
   && !/<span>Margen<\/span>/.test(q('#screen').innerHTML));
@@ -435,6 +443,7 @@ eq('Entrega al Tesorero = ganancia', inf.entregaTesorero, Store.select.ganancia(
 eq('Parte igual a la única ahorradora (Ana) = ganancia', Store.select.parteIgual(prm()), 2000);
 eq('Sobrante indivisible = 0', Store.select.sobranteFondo(prm()), 0);
 Store.actions.setBreBPersona(ana.id, 'ana@bre-b');   // el anfitrión tiene llave → los deudores la verán en el cobro
+alCobrar(prm().id);   // al otro día: la lista con círculos es del cobro
 abrirBalance();
 const cuerpo = q('#screen').innerHTML;
 // COBRO PRIMERO (dic 2026): titular = Por cobrar $7.000 · cuántos pagaron · llave · una fila por persona.
@@ -461,6 +470,7 @@ check('Resumen sin "Ganancia" repetida, sin "Recaudo teórico/de terceros/del pr
   && !/de terceros/.test(cuerpo) && !/del principal/.test(cuerpo) && !/Recuperás/.test(cuerpo));
 check('Balance: ni "Cuenta en curso" ni "provisional"', !/Cuenta en curso|provisional/i.test(cuerpo));
 cerrarBalance();   // volver a operar (no contaminar tests siguientes)
+alCobrar(prm().id, true);
 cerrarBalance();
 
 /* ---------- 7b. Informe compartible (template PNG) ---------- */
@@ -593,7 +603,7 @@ const infCons = window.View.informeTemplateHTML(prm());
 // El anfitrión va en el Cobro como ✓ saldado (consumo en mano), marcado "Anfitrión", con su total visible.
 check('Informe: el anfitrión (Ana) en el Cobro = ✓ + "Anfitrión" + su total',
   new RegExp('informe-nom">' + ana.nombre + '</span><span class="informe-anf">Anfitrión[^]*?informe-ck"><svg[^]*?informe-total ok">' + window.Util.peso(totAna).replace(/[$.]/g, '\\$&')).test(infCons));
-abrirBalance();
+alCobrar(prm().id); abrirBalance();
 const balCons = q('.balance-panel').innerHTML;
 check('Balance: el anfitrión (Ana) en el cobro = .bal-row.saldada + "Anfitrión" + su total',
   new RegExp('bal-row saldada[^]*' + ana.nombre + ' <span class="bal-rep-anf">Anfitrión').test(balCons)
@@ -602,7 +612,7 @@ check('Balance: el anfitrión (Ana) en el cobro = .bal-row.saldada + "Anfitrión
 // 48px por fuera de la columna de todos los demás.
 check('Balance: el anfitrión reserva la columna del check, vacía (.asis-pay-sp)',
   !q(`.balance-panel .bal-pay[data-pid="${ana.id}"]`) && !!q('.balance-panel .bal-persona .asis-pay-sp'));
-cerrarBalance();
+cerrarBalance(); alCobrar(prm().id, true);
 Store.actions.changeItem(prm().id, ana.id, 'cerveza', -1);   // restaurar: Ana vuelve a total 0 (para el resto del flujo)
 check('Restaurado: Ana (anfitrión) vuelve a total 0', Store.select.totalAsistencia(prm(), anaAsis()) === 0);
 
@@ -642,7 +652,7 @@ click(`[data-act="open-pagar"][data-pid="${beto.id}"]`);
 click(`[data-act="marcar-pagado"][data-pid="${beto.id}"]`);   // paga el ÚLTIMO → saldo 0
 click('[data-act="close-overlay"]');
 eq('Saldo pendiente = 0 tras pagar al último', Store.select.informePrincipal(prm()).saldoPendiente, 0);
-check('Auto: Asistentes se COLAPSÓ (lista oculta, ficha sin "Pagar")', !asisVisible() && !q(`[data-act="open-pagar"][data-pid="${beto.id}"]`));
+check('Auto: la ficha se cierra (en la fiesta la lista sigue: es la página)', asisVisible() && !q('.asis.on') && !q(`[data-act="open-pagar"][data-pid="${beto.id}"]`));
 check('Auto: el toggle de Asistentes no repite que todos pagaron (lo dice el Balance)', !q('.asis-toggle-ok') && !q('.asis-hint'));
 check('Auto: el Balance se DESPLEGÓ solo (panel visible)', balanceVisible());
 // restaurar para el resto del flujo: Beto vuelve a deber, ambos acordeones a estado de operación
@@ -1236,7 +1246,7 @@ Store.actions.changeItem(idO, ordVera, 'brownie', +1);   // paga MÁS (saldado m
 Store.actions.changeItem(idO, ordUri, 'cerveza', +1); Store.actions.changeItem(idO, ordUri, 'cerveza', +1);  // paga MENOS (saldado menor)
 Store.actions.setPagado(idO, ordVera, true);   // Vera y Uri saldan; Zoe y Yago quedan debiendo
 Store.actions.setPagado(idO, ordUri, true);
-Store.actions.seleccionarPrimada(idO); entrarDetalle(idO); abrirBalance();
+Store.actions.seleccionarPrimada(idO); alCobrar(idO); entrarDetalle(idO); abrirBalance();
 const bal = q('.balance-panel').innerHTML;   // SOLO el Balance (los nombres también salen en Consumos, arriba)
 const iZoe = bal.indexOf('Zoe'), iYago = bal.indexOf('Yago'), iVera = bal.indexOf('Vera'), iUri = bal.indexOf('Uri');
 check('Cobro: los cuatro presentes (deudores y saldados en UNA sola lista)',
@@ -1260,7 +1270,7 @@ check('Chulear un pago NO reordena la lista (mismas personas, mismo orden)',
   && antesDePagar.every((n, i) => n.replace(/^✓?\s*/, '') === despuesDePagar[i].replace(/^✓?\s*/, '')));
 check('…y Zoe sigue en la MISMA posición, ahora como saldada', despuesDePagar[0].includes('Zoe'));
 Store.actions.setPagado(idO, ordZoe, false);         // restaurar
-cerrarBalance();
+cerrarBalance(); alCobrar(idO, true);
 
 /* ---------- 18. Estadísticas en el HOME (tarjeta colapsable, solo cerradas) ---------- */
 section('Estadísticas de cada año, desde Primadas');
@@ -1598,14 +1608,14 @@ section('Balance abierto: el orden no cambia aunque otro celular apunte');
   const pr = A.createPrimada({ principalId: anf, organizadores: [anf], asistentes: ids, productos: [{ nombre: 'Ron', emoji: '🥃', costoNeto: 1000, precioVenta: 5000 }] });
   A.seleccionarPrimada(pr); const prod = S.activePrimada().productos[0].id;
   ids.forEach((id, i) => { for (let k = 0; k < 4 - i; k++) A.changeItem(pr, id, prod, +1); });
-  Object.assign(ui, { view: 'detalle', overlay: null, balanceOpen: true, balOrden: null }); A.seleccionarPrimada(pr);
+  alCobrar(pr); Object.assign(ui, { view: 'detalle', overlay: null, balanceOpen: true, balOrden: null }); A.seleccionarPrimada(pr);
   const orden = () => qa('.bal-linea [data-act="toggle-recibo"]').map(n => n.dataset.pid).join();
   const antes = orden(), ultimo = ids[3];
   const remoto = (op, i) => A.applyRemoteConsumo(pr, op === 'INSERT' ? { op, consumo: { id: 'rem' + i, personaId: ultimo, productoId: prod, cantidad: 1 } } : { op, id: 'rem' + i });
   for (let i = 0; i < 9; i++) remoto('INSERT', i);
   check('Un consumo de otro celular cambia la cifra pero no el orden', antes.split(',').length >= 4 && orden() === antes);
-  click('[data-act="toggle-balance-panel"]'); click('[data-act="toggle-balance-panel"]');
-  eq('Al cerrar y abrir el Balance se ordena por monto', orden().split(',')[0], ultimo);
+  irHome(); entrarDetalle(pr);
+  eq('Al salir y volver a entrar, el Balance se ordena por monto', orden().split(',')[0], ultimo);
   Object.assign(ui, { view: 'home', balanceOpen: null, balOrden: null }); A.replaceState(previo);
 }
 
