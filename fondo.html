@@ -1972,7 +1972,12 @@ button.f-fila{cursor:pointer}button.f-fila:active{opacity:.7}
       // Lo único que se le muestra a la familia sin ser de nadie: el premio acumulado de la rifa que sigue.
       paraTodos: () => { const l = Object.keys(st.rifas || {}).sort().filter(m => !st.rifas[m].sorteo && m >= mesHoy()), mes = l[0] || mesHoy(); const recap = {};   // lo que cada quien ahorró y ganó cada año: la base entrega el total y, a cada persona, solo lo suyo (supabase/mi_recap.sql)
         st.personas.forEach(p => { const de = y => (recap[y] = recap[y] || {})[p.id] = recap[y][p.id] || [0, 0, 0, 0, 0]; select.ahorros(p.id).forEach(x => { de(x.anio)[0] = x.total; }); select.gananciasDe(p.id).forEach(x => { const v = de(x.anio); ['inversion', 'primada', 'interes'].forEach((k, i) => { v[i + 1] = x.de[k] || 0; }); v[4] = (x.de.calendarios || 0) + (x.de.rifa || 0); }); });
-        return { rifa: { mes, monto: Math.max(0, rifa(mes).bote) }, recap }; },
+        const suyo = {}; st.personas.forEach(p => { const s = select.suyo(p.id); if (s) suyo[p.id] = s; });
+        return { rifa: { mes, monto: Math.max(0, rifa(mes).bote) }, recap, suyo }; },
+      // Lo que cada quien ve en "Tu ahorro": cuánto tiene, qué ahorró cada mes y qué retiró cada año. Lo que traía sale de la resta, así la suma siempre cierra. null = nunca ahorró.
+      suyo: id => { const M = {}, R = {}, mas = (o, k, v) => { if (v) o[k] = (o[k] || 0) + v; }, H = st.historial || {}, C = cuentas(); ((st.costumbre || {})[id] || []).forEach(x => mas(M, x[0], x[2])); Object.keys(C.meses).forEach(k => { const x = C.meses[k][id]; if (x && x.entrego) mas(M, k, x.ahorro); });
+        Object.keys(H).forEach(y => { const h = H[y][id]; if (h && h.retiro > 0) mas(R, y, h.retiro); }); st.movs.forEach(m => { if (m.tipo === 'retiro' && m.personaId === id) mas(R, m.fecha.slice(0, 4), m.monto); });
+        const t = select.tiene(id); return t || Object.keys(M).length ? { tiene: t, meses: Object.keys(M).sort().map(k => [k, M[k]]), retiro: R } : null; },
       cuentas, mesHoy, mesAhorro, arranque: () => st.arranque, admin: () => o.admin || '', inicio: () => st.inicio, personas: () => st.personas, hoy: () => st.hoy, reglas: () => Fondo.vigente(st.reglas, mesHoy()),
       rigeDesde: () => { const h = mesHoy(), u = st.movs.filter(m => m.tipo === 'aporte').map(mesDe).sort().pop(); return u && u >= h ? sigue(u) : h; },   // después del último mes que alguien ya pagó
       // Administración y rifa se deciden en la primera primada del año y rigen desde enero, aunque alguien ya haya entregado ese mes.

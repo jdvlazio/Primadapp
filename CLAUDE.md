@@ -284,7 +284,7 @@ El JS vive en módulos separados. **Respetar la separación es la regla #1.**
   - **La tarjeta cambia sola** (`select.momento(yo, recapVisto)`), lo primero que aplique: la primada en curso · la rifa (su día y el siguiente) · lo que debés · lo que te deben · el recap sin ver ·
     la entrega al Tesorero · la próxima · la última. Sale de las FECHAS (`enVivo`, `proxima`, `ultima`, `porHacer`), no de cuál se abrió última.
   - **Primada en curso + elegiste quién sos** → la tarjeta abre tu ficha (`mostrarFicha`). El anfitrión ve la lista.
-  - **Fichas:** Primadas (la próxima y, con un toque, todas) → pantalla **Primadas** · La rifa → su hoja · Tus ganancias → su hoja · Por cobrar → hoja con los círculos.
+  - **Fichas:** Primadas (la próxima y, con un toque, todas) → pantalla **Primadas** · La rifa → su hoja · Tu ahorro (o Tus ganancias) → su hoja · Por cobrar → hoja con los círculos.
 - **PRIMADAS (`ui.view='primadas'`)**: todas, por año, con estadísticas y recap de cada año; una primada, un renglón, sin cuánta gente fue (28 dic 2026). Una primada abierta desde ahí vuelve ahí
   (`ui.desdePrimadas`; "atrás" también: `nivelUi`). Cada pantalla conserva su scroll.
   - **Topbar del home:** **"+" Nueva primada** (ÚNICO punto de creación → wizard) · **tus iniciales = Perfil** (sin entrar, lleva a entrar). Nada más arriba.
@@ -795,6 +795,8 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   cerrar y la ganancia del fondo (`select.gananciasDe`; año más reciente con algo; estado de ENTONCES).
   **Con la sesión y el correo confirmado** (29 dic 2026; `gananTodo`, `ui.ahorro`) suma todo: Inversiones, Primadas (se abre), Rifa y calendarios, Préstamos, y la ganancia de todos. Lo da `mi_recap` (`yo.de`), solo lo propio,
   y no se guarda en el celular. Lo de las primadas sale siempre de la app. Mientras llega dice "…"; si no llega en 4 s, solo las primadas, como a los demás.
+- **TU AHORRO (Juan, 30 dic 2026; `miAhorro`, `ahorroSheet`).** Para quien ahorra y tiene el correo confirmado, la ficha y la hoja "Tus ganancias" pasan a "Tu ahorro": cuánto tiene y de dónde sale (Traías + Ahorraste + Ganaste − Retiraste). Los meses y
+  las ganancias se abren adentro, uno a la vez. Lo da `mi_recap` (`mio`, de `publico.suyo`, que arma la Administración): solo lo propio, y no se guarda en el celular. Lo que traía sale de la resta; si no cierra o está dañado, queda "Tus ganancias". A los demás no les cambia nada.
 - **YA NO PARTICIPA (`Persona.oculta`, Juan, 23 dic 2026).** Para quien dejó de venir (exparejas de primos): nunca se borra a nadie. Sale de las listas
   para ELEGIR gente (`select.personasVigentes`: anfitrión, organizadores, asistentes, "Igual que", "¿Quién sos?") y de "Sin responder". El recap, sus
   primadas, las cuentas y las estadísticas quedan idénticos; el "¿Quién sos?" del recap sí la muestra. Se cambia en Perfil › Personas (pregunta antes); quedan en "Ya no participan".

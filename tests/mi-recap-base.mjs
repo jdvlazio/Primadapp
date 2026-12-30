@@ -21,5 +21,10 @@ x = await mi(4); ok('confirmado que no ahorra: el total, sin lo suyo', x['2026']
 for (const malo of [{ a: [1, 2] }, { a: 'x' }, { a: ['x', 0, 0, 0, 0] }, {}, 7, null, { a: [1.5, 0, 0, 0, 0] }]) { await pon({ publico: { recap: { 2026: { a: [5, 1, 0, 0, 0] }, 2027: malo } } }); x = await mi(1); ok('un año dañado no sale: ' + JSON.stringify(malo), x && x['2026'].ahorrado === 5 && !x['2027']); }
 for (const d of [{}, { publico: null }, { publico: { recap: [1] } }, { publico: { recap: 'x' } }]) { await pon(d); ok('sin resumen, nada: ' + JSON.stringify(d), await mi(1) === null); }
 await db.exec('delete from fondo_prueba'); ok('sin documento, nada', await mi(1) === null);
+// Tu ahorro: lo propio y de nadie más
+const S = { a: { tiene: 900, meses: [['2026-01', 100]], retiro: { 2026: 7 } }, b: { tiene: 555444, meses: [], retiro: {} } }, R = { 2026: { a: [100, 1, 0, 0, 0] } };
+await pon({ publico: { recap: R, suyo: S } }); x = await mi(1); ok('lo suyo', JSON.stringify(x.mio) === JSON.stringify({ id: 'a', tiene: 900, meses: [['2026-01', 100]], retiro: { 2026: 7 } }) || (x.mio && x.mio.id === 'a' && x.mio.tiene === 900 && x.mio.retiro['2026'] === 7)); ok('nada de otro', !JSON.stringify(x).includes('555444'));
+ok('sin confirmar, tampoco', await mi(2) === null); ok('sin entrar, tampoco', /permission denied/.test(await mi(0))); x = await mi(4); ok('quien no ahorra no recibe ahorro', x && !('mio' in x) && x['2026'].yo === null);
+for (const m of [null, 7, 'x', [], {}, { tiene: 'x', meses: [], retiro: {} }, { tiene: 1, meses: {}, retiro: {} }, { tiene: 1, meses: [] }]) { await pon({ publico: { recap: R, suyo: { a: m } } }); x = await mi(1); ok('dañado no sale: ' + JSON.stringify(m), x && !('mio' in x) && x['2026'].ahorrado === 100); }
 if (process.argv[3]) { await pon({ publico: JSON.parse(readFileSync(process.argv[3], 'utf8')) }); await db.query('update profiles set persona_id = $1 where user_id = $2', [process.argv[4], uid(1)]); console.log('SALE ' + JSON.stringify(await mi(1))); }
 console.log(`mi-recap-base: ${si} bien, ${no} mal`); process.exit(no ? 1 : 0);

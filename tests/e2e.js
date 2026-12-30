@@ -1747,6 +1747,17 @@ section('Tus ganancias: una ficha del inicio');
   check('Las primadas, plegadas', !q('.gan-det')); click('[data-act="toggle-gan-primadas"]'); check('…y un toque las abre', !!q('.gan-det') && q('[data-act="toggle-gan-primadas"]').getAttribute('aria-expanded') === 'true'); click('[data-act="close-overlay"]');
   ui.ahorro = ah('otra', [100, 0, 30, 5]); como(g); check('Lo del ahorro de otra persona nunca se muestra', fic().includes(P(tot)) && !fic().includes(P(tot + 135)), fic());
   ui.ahorro = ah(g, [0, 5, 0, 0]); como(g); check('Si solo hay primadas, todo como antes', fic().includes(P(tot)));
+  // Tu ahorro: la suma siempre cierra, y solo sale lo de uno.
+  const mio = (o, pid) => ({ 2020: { ahorrado: 9, gano: 900000, personas: [g], yo: { id: pid || g, ahorrado: 9, gano: tot + 135, de: [100, tot, 30, 5] } }, mio: Object.assign({ id: pid || g, tiene: 500000, meses: [['2019-12', 9], ['2020-01', 70000], ['2020-03', 30000]], retiro: { 2020: 20000 } }, o) });
+  ui.ahorro = mio(); como(g); check('La ficha dice cuánto tiene y cuánto ganó', fic().includes('Tu ahorro' + P(500000)) && fic().includes(P(tot + 135)), fic());
+  click('[data-act="open-ganancias"]'); t = q('#overlay').textContent;
+  check('Traía + ahorró + ganó − retiró = tiene', t.includes('Traías de 2019' + P(500000 - 100000 - tot - 135 + 20000)) && t.includes('Ahorraste en 2020' + P(100000)) && t.includes('Ganaste en 2020' + P(tot + 135)) && t.includes('Retiraste−' + P(20000)) && t.includes('Ganancia de todos' + P(900000)), t);
+  check('El detalle, plegado', !q('.gan-det')); click('[data-act="toggle-ahorro"][data-k="meses"]'); t = q('.gan-det').textContent;
+  check('Mes por mes, con los vacíos dichos', t.startsWith('Diciembre') && t.includes('Marzo' + P(30000)) && t.includes('FebreroSin ahorro') && q('.gan-det').children.length === 12, t);
+  click('[data-act="toggle-ahorro"][data-k="gano"]'); t = q('.gan-det').textContent; check('De dónde salió la ganancia; uno abierto a la vez', qa('.gan-det').length === 1 && t.includes('Inversiones' + P(100)) && t.includes('Primadas' + P(tot)), t);
+  click('[data-act="toggle-gan-primadas"]'); check('Y cada primada adentro', qa('.gan-det').length === 2); click('[data-act="close-overlay"]');
+  click('[data-act="open-ganancias"]'); check('Al volver a entrar, plegado', !q('.gan-det')); click('[data-act="close-overlay"]');
+  for (const [n, o, pid] of [['de otra persona', {}, 'otra'], ['que no cierra', { tiene: 5 }], ['sin cifra', { tiene: null }], ['sin meses', { meses: 'x' }]]) { ui.ahorro = mio(o, pid); como(g); check('Un ahorro ' + n + ' no se muestra', /Tus ganancias/.test(fic()) && !fic().includes(P(500000)), fic()); }
   ui.ahorro = null; ui.yo = '-';
 }
 

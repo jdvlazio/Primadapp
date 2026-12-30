@@ -788,6 +788,7 @@
         rerender(); return;
       }
       case 'toggle-cuenta-anf': ui.cuentaAnfOpen = !ui.cuentaAnfOpen; rerender(); return;
+      case 'toggle-ahorro': ui.ahorroAb = ui.ahorroAb === b.dataset.k ? null : b.dataset.k; rerender(); return;
       case 'toggle-gan-primadas': ui.ganPrimadas = !ui.ganPrimadas; rerender(); return;
       case 'toggle-pagos': ui.pagosOpen = !ui.pagosOpen; rerender(); return;
       case 'toggle-rifa-reglas': ui.rifaReglas = !ui.rifaReglas; rerender(); return;
@@ -1229,7 +1230,7 @@
       case 'open-recap':    pedirRecap(id); return;
       case 'recap-general': { const an = ui.recapTras; ui.overlay = null; abrirRecap(an, null); return; }
       case 'open-rifa': ui.overlay = 'rifa'; ui.rifaMes = null; ui.rifaReglas = false; rerender(); return;
-      case 'open-ganancias': ui.ganPrimadas = false; ui.overlay = 'ganancias'; rerender(); return;
+      case 'open-ganancias': ui.ganPrimadas = false; ui.ahorroAb = null; ui.overlay = 'ganancias'; rerender(); return;
       case 'open-yo':       if (backendOn() && !sesionActiva) { pedirLogin(b, act); return; } ui.yoDesde = ui.overlay === 'ajustes'; ui.overlay = 'yo'; rerender(); return;
       case 'set-yo':        { const an = ui.recapTras; if (an) { ui.overlay = null; abrirRecap(an, pid); }
         else if (backendOn() && !b.closest('.yo-card')) preguntar({ t: `¿Sos ${nomDe(pid, 'esta persona')}?`, txt: 'Tu correo queda con ese nombre.', si: 'Sí, soy ' + nomDe(pid, 'esta persona') }, () => elegirYo(pid, b));

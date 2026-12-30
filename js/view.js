@@ -1285,8 +1285,9 @@
       else if (rf.numero) out.push(ficha(act, 'La rifa', rf.numero, rf.esHoy ? 'Tu número, <b>juega hoy</b>' : rf.paso ? 'Esperando el resultado' : 'Tu número, ' + rifaDia(rf.fecha), 'ficha-r'));
       else out.push(ficha(act, 'La rifa', rifaDia(rf.fecha).replace(/^./, x => x.toUpperCase()), rf.paso ? 'Esperando el resultado' : hay ? 'Ver los números' : 'Números el 1 de ' + mesMin(rf.mes), 'ficha-n'));
     }
-    const g = pid && sel.gananciasDe(pid);
-    if (g) { const x = gananTodo(g, pid, ui); out.push(ficha('data-act="open-ganancias"', 'Tus ganancias', x === '…' ? x : $peso(x ? x.total : g.total), 'en ' + e(g.anio))); }
+    const g = pid && sel.gananciasDe(pid), mio = pid && miAhorro(pid, ui);
+    if (mio) out.push(ficha('data-act="open-ganancias"', 'Tu ahorro', $peso(mio.tiene), mio.gano > 0 ? `Ganaste ${$peso(mio.gano)}` : ''));
+    else if (g) { const x = gananTodo(g, pid, ui); out.push(ficha('data-act="open-ganancias"', x === '…' && (sel.persona(pid) || {}).estado === 'ahorrador' ? 'Tu ahorro' : 'Tus ganancias', x === '…' ? x : $peso(x ? x.total : g.total), 'en ' + e(g.anio))); }
     // Si la tarjeta ya dice "Te deben", acá va solo lo de otras primadas; y si no hay, no sale.
     const deudas = sel.deudasPendientes().filter(x => grande !== 'teDeben' || x.primada.organizadorPrincipalId !== pid), t = deudas.reduce((n, x) => n + x.saldo, 0);
     const n = new Set(deudas.flatMap(x => x.deudores.map(d => d.personaId))).size;
@@ -1404,17 +1405,47 @@
     const filas = [['Inversiones', de[0]], ['Primadas', g.total], ['Rifa y calendarios', de[3]], ['Préstamos', de[2]]].filter(f => f[1]);
     return filas.some(f => f[0] !== 'Primadas') ? { total: filas.reduce((t, f) => t + f[1], 0), filas, todos: Number.isSafeInteger(x.gano) ? x.gano : null } : null;
   }
+  // TU AHORRO: lo que cada quien tiene y de dónde sale, en una suma que cierra: traías + ahorraste + ganaste − retiraste. Solo lo propio: lo entrega la
+  // base a su dueño con el correo confirmado (mi_recap). null = no ahorra, o todavía no se sabe: queda "Tus ganancias".
+  function miAhorro(pid, ui) {
+    const T = ui && ui.ahorro, m = T && T.mio, n = Number.isSafeInteger; if (!m || m.id !== pid || !n(m.tiene) || !Array.isArray(m.meses)) return null;
+    const meses = m.meses.filter(x => Array.isArray(x) && /^\d{4}-(0[1-9]|1[0-2])$/.test(x[0]) && n(x[1])), R = m.retiro || {}, suyo = y => T[y] && T[y].yo && T[y].yo.id === pid && n(T[y].yo.gano) ? T[y].yo : null;
+    const anio = [...new Set(meses.map(x => x[0].slice(0, 4)).concat(Object.keys(T).filter(suyo), Object.keys(R)))].filter(y => /^\d{4}$/.test(y)).sort().pop(); if (!anio) return null;
+    const del = meses.filter(x => x[0].slice(0, 4) === anio), ahorro = del.reduce((t, x) => t + x[1], 0), gano = suyo(anio) ? suyo(anio).gano : 0, retiro = n(R[anio]) ? R[anio] : 0, traia = m.tiene - ahorro - gano + retiro;
+    if (traia < 0) return null;   // algo no cuadra: mejor solo las ganancias que una suma mala
+    // Los meses que ya pasaron salen todos: el que está vacío dice "Sin ahorro". El de hoy, solo si ya ahorró.
+    const de = {}; del.forEach(x => { de[x[0]] = (de[x[0]] || 0) + x[1]; }); const hoy = Util.mesDeFiesta();
+    const lista = Array.from({ length: 12 }, (_, i) => anio + '-' + String(i + 1).padStart(2, '0')).filter(k => de[k] || k < hoy).reverse().map(k => [k, de[k] || 0]);
+    return { anio, tiene: m.tiene, ahorro, gano, retiro, traia, meses: lista };
+  }
+  // Cada primada con lo que le tocó (la abierta, "Al cerrar"), detrás de un toque en "Primadas".
+  const ganFila = (t, sub, v, cls) => `<div class="cfg-fila gan-fila"><span class="gan-id"><span class="cfg-t">${e(t)}</span>${sub ? ` <span class="cfg-s">${e(sub)}</span>` : ''}</span><span class="cfg-v ${cls || ''}">${v}</span></div>`;
+  const primadasDet = g => g.faltan.map(p => ganFila(enLista(p), cuandoDe(p), 'Al cerrar')).join('') + g.filas.map(x => ganFila(enLista(x.primada), cuandoDe(x.primada), $peso(x.monto))).join('');
+  const primadasFila = (v, prims, ui) => { const ab = !!ui.ganPrimadas; return `<button class="cfg-fila gan-fila gan-ab" data-act="toggle-gan-primadas" aria-expanded="${ab}"><span class="gan-id"><span class="cfg-t">Primadas</span>${icon(ab ? 'chevron-down' : 'chevron-right', 'sm')}</span><span class="cfg-v">${$peso(v)}</span></button>${ab ? `<div class="gan-det">${prims}</div>` : ''}`; };
+  function ahorroSheet(a, pid, ui) {
+    const fila = (t, v, cls) => ganFila(t, '', v, cls);
+    const abre = (k, t, v, det) => { const ab = ui.ahorroAb === k; return `<button class="cfg-fila gan-fila gan-ab" data-act="toggle-ahorro" data-k="${k}" aria-expanded="${ab}"><span class="gan-id"><span class="cfg-t">${t}</span>${icon(ab ? 'chevron-down' : 'chevron-right', 'sm')}</span><span class="cfg-v">${v}</span></button>${ab ? `<div class="gan-det">${det()}</div>` : ''}`; };
+    const x = ui.ahorro[a.anio] || {}, q = x.yo && Array.isArray(x.yo.de) ? x.yo.de : [], de = [['Inversiones', q[0]], ['Primadas', q[1]], ['Rifa y calendarios', q[3]], ['Préstamos', q[2]]];
+    const g = S().gananciasDe(pid), prims = g && g.anio === a.anio ? primadasDet(g) : '';
+    const meses = () => a.meses.map(([m, v]) => fila(mesMin(m).replace(/^./, c => c.toUpperCase()), v ? $peso(v) : 'Sin ahorro')).join('');
+    return `<div class="sheet"><div class="sheet-head"><div class="sheet-title">Tu ahorro</div><button class="gear" data-act="close-overlay" aria-label="Cerrar">${icon('x')}</button></div><div class="sheet-body">
+      <div class="cobrar-hero gan-tot"><div class="cobrar-tot ya">${$peso(a.tiene)}</div></div>
+      <div class="cfg-lista">${a.traia ? fila('Traías de ' + (a.anio - 1), $peso(a.traia)) : ''}${abre('meses', 'Ahorraste en ' + a.anio, $peso(a.ahorro), meses)}${!a.gano ? '' : !de.some(f => f[1]) ? fila('Ganaste en ' + a.anio, $peso(a.gano)) : abre('gano', 'Ganaste en ' + a.anio, $peso(a.gano), () => de.filter(f => f[1]).map(f => f[0] === 'Primadas' && prims ? primadasFila(f[1], prims, ui) : fila(f[0], $peso(f[1]))).join(''))}${a.retiro ? fila('Retiraste', '−' + $peso(a.retiro)) : ''}</div>
+      ${Number.isSafeInteger(x.gano) ? `<div class="cfg-lista gan-todos">${fila('Ganancia de todos', $peso(x.gano), 'ac')}</div>` : ''}
+    </div></div>`;
+  }
   function gananciasSheet(state, ui) {
-    const pid = yoId(ui), g = pid && S().gananciasDe(pid);
+    const pid = yoId(ui), a = pid && miAhorro(pid, ui); if (a) return ahorroSheet(a, pid, ui);
+    const g = pid && S().gananciasDe(pid);
     const head = t => `<div class="sheet-head"><div class="sheet-title">${t}</div>
       <button class="gear" data-act="close-overlay" aria-label="Cerrar">${icon('x')}</button></div>`;
     if (!g) return `<div class="sheet">${head('Tus ganancias')}<div class="empty-soft">Todavía no hay primadas cerradas con tu parte</div></div>`;
-    const fila = (t, sub, v, cls) => `<div class="cfg-fila gan-fila"><span class="gan-id"><span class="cfg-t">${e(t)}</span>${sub ? ` <span class="cfg-s">${e(sub)}</span>` : ''}</span><span class="cfg-v ${cls || ''}">${v}</span></div>`;
-    const st = S().estadisticas(g.anio), todo = gananTodo(g, pid, ui), prims = g.faltan.map(p => fila(enLista(p), cuandoDe(p), 'Al cerrar')).join('') + g.filas.map(x => fila(enLista(x.primada), cuandoDe(x.primada), $peso(x.monto))).join('');
-    if (todo && todo !== '…') { const ab = !!ui.ganPrimadas;
+    const fila = ganFila;
+    const st = S().estadisticas(g.anio), todo = gananTodo(g, pid, ui), prims = primadasDet(g);
+    if (todo && todo !== '…') {
       return `<div class="sheet">${head('Tus ganancias ' + e(g.anio))}<div class="sheet-body">
       <div class="cobrar-hero gan-tot"><div class="cobrar-tot ya">${$peso(todo.total)}</div></div>
-      <div class="cfg-lista">${todo.filas.map(([t, v]) => t !== 'Primadas' ? fila(t, '', $peso(v)) : `<button class="cfg-fila gan-fila gan-ab" data-act="toggle-gan-primadas" aria-expanded="${ab}"><span class="gan-id"><span class="cfg-t">Primadas</span>${icon(ab ? 'chevron-down' : 'chevron-right', 'sm')}</span><span class="cfg-v">${$peso(v)}</span></button>${ab ? `<div class="gan-det">${prims}</div>` : ''}`).join('')}</div>
+      <div class="cfg-lista">${todo.filas.map(([t, v]) => t !== 'Primadas' ? fila(t, '', $peso(v)) : primadasFila(v, prims, ui)).join('')}</div>
       ${todo.todos ? `<div class="cfg-lista gan-todos">${fila('Ganancia de todos', '', $peso(todo.todos), 'ac')}</div>` : ''}
     </div></div>`; }
     return `<div class="sheet">${head('Tus ganancias ' + e(g.anio))}<div class="sheet-body">
