@@ -591,19 +591,21 @@
   // "Auto-coordinación, no bloqueo": solo informa quién está y quién apunta. Re-suscribe al cambiar de
   // primada o cuando se conoce mi nombre (tras login). Sin client (local/tests) → noop.
   let presencia = null, presenciaKey = null, apuntandoTimer = null;
-  function miNombre() { return miEmail ? String(miEmail).split('@')[0] : 'alguien'; }
+  const miPid = () => sesionActiva && ui.yo && Store.select.persona(ui.yo) ? ui.yo : null;   // se dice QUIÉN es, nunca su correo; sin elegirlo no se lo menciona
   function sincronizarPresencia() {
     if (!(root.Api && root.Api.subscribePresence)) return;
     // Presencia VIVE dentro del detalle: en el home no hay primada "abierta operando" → desuscribir.
     const p = (ui.view === 'detalle') ? Store.select.activePrimada() : null;
     const id = p ? p.id : null;
-    const key = id ? (id + '|' + miNombre()) : null;
+    const key = id ? (id + '|' + miPid()) : null;
     if (key === presenciaKey) return;                 // misma primada + mismo nombre → nada que hacer
     if (presencia) { try { presencia.unsubscribe(); } catch (e) {} presencia = null; }
     presenciaKey = key;
     if (!id) { if (ui.presentes && ui.presentes.length) { ui.presentes = []; } return; }
-    presencia = root.Api.subscribePresence(id, { nombre: miNombre(), apuntando: 0 }, (lista, ownKey) => {
-      ui.presentes = (lista || []).filter(m => m._key !== ownKey);
+    presencia = root.Api.subscribePresence(id, { pid: miPid(), apuntando: 0 }, (lista, ownKey) => {
+      const uno = {}; (lista || []).forEach(m => { if (m._key !== ownKey && m.pid && m.pid !== ui.yo && !(uno[m.pid] && uno[m.pid].apuntando > (m.apuntando || 0))) uno[m.pid] = m; });   // con dos celulares, una vez
+      const antes = JSON.stringify(ui.presentes || []); ui.presentes = Object.values(uno).map(m => ({ pid: m.pid, apuntando: m.apuntando || 0 }));
+      if (JSON.stringify(ui.presentes) === antes) return;
       rerender({ remoto: true });
     });
   }

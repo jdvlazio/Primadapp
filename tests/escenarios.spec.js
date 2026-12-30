@@ -255,7 +255,7 @@ test('N21 — "Al día" abre lo que ya pagaste, con su detalle, y "atrás" lo ci
   await abrirApp(page); const { p, ids } = await sembrar(page, { Ana: 'Maximiliana Montenegro' });
   await ev(page, i => { window.Controller._ui.yo = i; window.Store.actions.seleccionarPrimada(window.Store.select.state().primadas[0].id); }, ids[1]); await irHome(page); await page.waitForTimeout(400);
   const b = page.locator('button.yo-aldia'); expect((await b.boundingBox()).height).toBeGreaterThanOrEqual(44); await b.click();
-  await expect(page.locator('.cuenta-ok')).toContainText('Todo pagado'); await page.waitForTimeout(400);
+  await expect(page.locator('#overlay .sheet-title')).toHaveText(/^Pagaste en \d{4}$/); await expect(page.locator('.cobrar-tot.ya')).toHaveText(await page.locator('.cuenta-ya-n').first().textContent()); await expect(page.locator('.cuenta-ok')).toHaveCount(0); await page.waitForTimeout(400);
   const f = page.locator(`[data-act="cuenta-detalle"][data-id="${p}"]`); await f.click(); await expect(page.locator('.pagar-desglose')).toContainText('Poker');
   expect(await ev(page, () => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await page.goBack(); await expect(page.locator('#overlay')).toBeHidden();
@@ -530,7 +530,7 @@ for (const an of [320, 390]) test(`N56 — ${an}: precios a todo el ancho, la qu
   const c = await ev(page, () => { const b = [...document.querySelectorAll('.cita-acc .add-link')].map(x => x.getBoundingClientRect()), f = document.querySelector('.cita-acc').getBoundingClientRect(); return { n: b.length, junta: b.length === 2 && b[0].top === b[1].top, dentro: b.every(x => x.left >= f.left - 9 && x.right <= f.right + 9), alto: Math.min(...b.map(x => x.height)) }; });
   expect(c.n).toBe(2); expect(c.dentro).toBe(true); expect(c.alto).toBeGreaterThanOrEqual(36); if (an === 390) expect(c.junta).toBe(true);
 });
-for (const an of [320, 390]) test(`N57 — ${an}: Ahorrador e Invitado centrados, "Código" normal, el acta con borde y "Todo cobrado" una vez`, async ({ page }) => {
+for (const an of [320, 390]) test(`N57 — ${an}: Ahorrador e Invitado centrados, "Código" normal, el acta con borde y sin ficha de cobro vacía`, async ({ page }) => {
   await page.route(/supabase/i, r => r.abort()); await page.setViewportSize({ width: an, height: 844 }); await abrirApp(page); const { p, ids } = await sembrar(page); const w = () => page.waitForTimeout(450);
   const ver = ui => ev(page, ui => { Object.assign(window.Controller._ui, ui); window.View.render(window.Store.select.state(), window.Controller._ui); }, ui);
   await ver({ view: 'home', admin: true, overlay: 'ajustes', perfilSec: 'personas', editPersonaId: ids[1] }); await w();
@@ -541,7 +541,7 @@ for (const an of [320, 390]) test(`N57 — ${an}: Ahorrador e Invitado centrados
   await ev(page, p => { const S = window.Store; S.actions.seleccionarPrimada(p); const x = S.select.activePrimada(); x.asistencias.forEach(a => { a.pagado = true; }); x.estado = 'cerrada'; }, p);
   await ver({ overlay: null, view: 'detalle', balanceOpen: true }); await w();
   const cta = page.locator('[data-act="compartir-informe"]'); await expect(cta).toHaveText('Compartir acta'); expect(await cta.evaluate(b => getComputedStyle(b).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
-  await ver({ view: 'home' }); await w(); const f = page.locator('[data-act="open-cobrar"]'); await expect(f).toHaveText('Por cobrarTodo cobrado'); await expect(f).not.toContainText('$0');
+  await ver({ view: 'home' }); await w(); await expect(page.locator('[data-act="open-cobrar"]')).toHaveCount(0); await expect(page.locator('.ficha').first()).toBeVisible();
 });
 test('N58 — el acta: nada cortado, dos renglones iguales por persona y las cifras en la misma línea', async ({ page }) => {
   await page.route(/supabase/i, r => r.abort()); await page.setViewportSize({ width: 390, height: 844 }); await abrirApp(page); const { p } = await sembrar(page);
@@ -813,4 +813,29 @@ for (const an of [390, 320]) test(`N68 · administración: lo que la base no dej
   await page.evaluate(() => __fondo.actions.anotar({ tipo: 'aporte', personaId: 'a1', fecha: new Date().toISOString().slice(0, 10), monto: 100000 })); await expect(page.locator('#donde')).toContainText('Lo último no cuadra y no se subió', { timeout: 9000 });
   // Se cuentan solo los envíos de lo anotado: al abrir, la app también sube sola el resumen para todos (a los 3 s), y ese es otro envío.
   await expect.poll(() => page.evaluate(() => __n.intentos)).toBe(1); await page.waitForTimeout(7000); expect(await page.evaluate(() => __n.intentos)).toBe(1); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+for (const an of [390, 320]) test(`N70 — ${an}: cobrar primero, los asistentes una vez, quién está acá sin mover nada, sin ficha vacía y cuánto pagaste`, async ({ page }) => {
+  await page.setViewportSize({ width: an, height: 844 }); await abrirApp(page); const { p, ids } = await sembrar(page), w = () => page.waitForTimeout(450);
+  const cabe = async () => expect(await ev(page, () => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('#topbar *, #screen *, .sheet *')].every(x => x.getBoundingClientRect().right <= innerWidth + 1))).toBe(true);
+  const ver = ui => ev(page, ui => { Object.assign(window.Controller._ui, ui); window.View.render(window.Store.select.state(), window.Controller._ui); }, ui);
+  // Quien no debe nada también cuenta como asistente.
+  const cero = await ev(page, p => { const A = window.Store.actions, x = A.addPersona({ nombre: 'Cero', estado: 'invitado' }); A.addAsistencia(p, x); A.toggleCoverExonerado(p, x); return x; }, p);
+  await entrarDetalle(page, p); await w();
+  // 1. Lo primero es la plata; los asistentes, al final, y ahí se sigue corrigiendo.
+  await expect(page.locator('[data-act="toggle-balance-panel"]')).toHaveCount(0); await expect(page.locator('#screen .bal-hero')).toContainText('Por cobrar');
+  const y = s => page.locator(s).first().evaluate(b => b.getBoundingClientRect().top); expect(await y('.bal-hero')).toBeLessThan(200); expect(await y('.bal-lista')).toBeLessThan(await y('[data-act="toggle-asis-panel"]')); await cabe();
+  await page.click('[data-act="toggle-asis-panel"]'); await w(); await page.click(`.asis-fila[data-pid="${ids[2]}"]`); await page.waitForTimeout(800); await expect(page.locator('.asis.on [data-act="item-plus"]').first()).toBeVisible(); await cabe();
+  await page.locator('.asis.on [data-act="item-plus"]').first().click(); await w(); expect(await ev(page, ([p, c]) => window.Store.select.state().primadas.find(x => x.id === p).consumos.filter(x => x.personaId === c).length, [p, ids[2]])).toBe(3);
+  await page.click('[data-act="toggle-asis-panel"]'); await w();
+  // 3. Aparecer o irse no corre nada; solo gente del directorio, sin repetir "alguien".
+  const t0 = await y('.bal-hero'); await ver({ presentes: [{ pid: ids[1], apuntando: 0 }, { nombre: 'alguien', apuntando: 0 }] }); await expect(page.locator('.presencia')).toHaveText('Beto está acá'); expect(await y('.bal-hero')).toBe(t0); await cabe();
+  await ver({ presentes: ids.map(pid => ({ pid, apuntando: 0 })) }); await expect(page.locator('.presencia')).toHaveText('Ana y 2 más están acá'); expect(await y('.bal-hero')).toBe(t0); await cabe(); await ver({ presentes: [] }); await expect(page.locator('.presencia')).toHaveCount(0);
+  // 2. Al volver, ya terminada: una sola línea de asistentes, con todos.
+  await page.click(`.bal-pay[data-pid="${ids[2]}"]`); await w(); await irHome(page); await w();
+  await expect(page.locator('[data-act="open-cobrar"]')).toHaveCount(0); await cabe();   // 4
+  await entrarDetalle(page, p); await w(); await expect(page.locator('.cierre-mas .bal-gan')).toHaveCount(2); await page.locator('.cierre-mas .bal-gan', { hasText: 'Asistentes 4' }).click(); await w();
+  await expect(page.locator('.bal-lista .bal-persona')).toHaveCount(4); await expect(page.locator('.bal-lista .bal-persona').last()).toContainText('Cero'); await page.click(`[data-act="toggle-recibo"][data-pid="${cero}"]`); await w(); await cabe();
+  // 5. Cuánto pagaste en el año, y los años anteriores debajo.
+  await ev(page, i => { const A = window.Store.actions, q = A.createPrimada({ principalId: i[0], mesContable: '2020-05', fecha: '2020-05-04', asistentes: [i[1]] }); A.setPagado(q, i[1], true); }, ids);
+  await ver({ view: 'home', yo: ids[1], overlay: 'cuenta', cuentaPid: ids[1] }); await w(); await expect(page.locator('.sheet-title')).toHaveText('Pagaste en 2020'); await expect(page.locator('.sheet .grp-head')).toContainText('2019'); await expect(page.locator('.cuenta-ya')).toHaveCount(2); await expect(page.locator('.cobrar-nota')).toHaveText('en 1 primada'); await cabe();
 });

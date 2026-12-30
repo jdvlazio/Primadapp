@@ -286,7 +286,7 @@ El JS vive en módulos separados. **Respetar la separación es la regla #1.**
   - **La tarjeta cambia sola** (`select.momento(yo, recapVisto)`), lo primero que aplique: la primada en curso · la rifa (su día y el siguiente) · lo que debés · lo que te deben · el recap sin ver ·
     la entrega al Tesorero · la próxima · la última. Sale de las FECHAS (`enVivo`, `proxima`, `ultima`, `porHacer`), no de cuál se abrió última.
   - **Primada en curso + elegiste quién sos** → la tarjeta abre tu ficha (`mostrarFicha`). El anfitrión ve la lista.
-  - **Fichas:** Primadas (la próxima y, con un toque, todas) → pantalla **Primadas** · La rifa → su hoja · Tu ahorro (o Tus ganancias) → su hoja · Por cobrar → hoja con los círculos.
+  - **Fichas:** Primadas (la próxima y, con un toque, todas) → pantalla **Primadas** · La rifa → su hoja · Tu ahorro (o Tus ganancias) → su hoja · Por cobrar → hoja con los círculos (**solo si hay algo por cobrar**; una ficha impar al final ocupa todo el ancho; 30 dic 2026).
 - **PRIMADAS (`ui.view='primadas'`)**: todas, por año, con estadísticas y recap de cada año; una primada, un renglón, sin cuánta gente fue (28 dic 2026). Una primada abierta desde ahí vuelve ahí
   (`ui.desdePrimadas`; "atrás" también: `nivelUi`). Cada pantalla conserva su scroll.
   - **Topbar del home:** **"+" Nueva primada** (ÚNICO punto de creación → wizard) · **tus iniciales = Perfil** (sin entrar, lleva a entrar). Nada más arriba.
@@ -306,6 +306,8 @@ El JS vive en módulos separados. **Respetar la separación es la regla #1.**
     **"Balance ›/⌄"** lo despliega/colapsa (`toggle-balance-panel`, `ui.balanceOpen`). Default por FASE (`faseCobro`): en curso =
     colapsado; CERRADA **o abierta con su día YA PASADO** = desplegado y Asistentes plegado (oct 2026: casi nunca se
     cierra esa noche y al otro día lo que toca es cobrar; sin día o el mismo día sigue siendo fiesta en curso). Reusa `balancePrimada()` (resumen ejecutivo, state-aware).
+  - **PASADA LA FIESTA, LA PÁGINA ES EL COBRO (30 dic 2026; `esCobro`):** sin los títulos "Asistentes" y "Balance": arranca en "Por cobrar"; la lista viva va al final, en la línea
+    "Asistentes N", para corregir un consumo. El chip de Balance solo existe durante la fiesta o en una primada incompleta.
   - **Balance = EL COBRO PRIMERO (DESIGN.md §2.11.1.a; dic 2026, revierte "héroe Ganancia"):** titular **Por cobrar $X** +
     "5 de 15 ya pagaron" · Enviar cuenta · 🔑 Bre-B (solo con deuda) · **una fila por persona** · **"Ganancia y reparto"**
     en una línea plegada (Cover · Margen · Reembolso a {Anfitrión} · Sobrante · quiénes reciben, anfitrión marcado). Solo se
@@ -315,7 +317,7 @@ El JS vive en módulos separados. **Respetar la separación es la regla #1.**
     (`toggle-recibo`, `ui.recibos`), nunca marca. El anfitrión está auto-saldado: sin check, con la columna vacía reservada
     (`.asis-pay-sp`). Pago reversible de un toque, avisa con la cifra.
     **Primada terminada** (cerrada y cobrada; Juan, 28 dic 2026, a Caro no le quedó claro cuánto entregar; `cuentaCierre`, `select.cuentaAnfitrion`): **Te pagaron − Entregás = Te queda**, con lo que son plata que de verdad pasó por sus
-    manos (⚠️ "Reembolso" y "Ganancia" no sumaban lo recibido: faltaba lo que consumió). Pagos, Reparto y Asistentes, plegados. Al marcar el ÚLTIMO pago en el celular de quien organizó sube esa cuenta en una hoja (`cierre`); la lista de atrás no cambia
+    manos (⚠️ "Reembolso" y "Ganancia" no sumaban lo recibido: faltaba lo que consumió). "Asistentes N · Todos pagaron" (todos, con su pago y su recibo) y Reparto, plegados; la gente sale UNA vez. Al marcar el ÚLTIMO pago en el celular de quien organizó sube esa cuenta en una hoja (`cierre`); la lista de atrás no cambia
     mientras el Balance siga abierto desde que alguien debía. En su inicio la entrega va antes que el recap sin ver.
     **Quien fue y no organizó ve lo suyo** (`cierreMio`, 29 dic 2026): "Te tocan $X" · Ganancia · Entre ahorradores · Tu consumo; un invitado, la ganancia y su consumo. Los admins tienen "Cuenta de {Anfitrión}" a un toque.
     ⚠️ **ORDEN ESTABLE:** UNA lista por **total DESCENDENTE**, que no depende de si pagó. Agrupar por estado de pago hacía
@@ -325,7 +327,7 @@ El JS vive en módulos separados. **Respetar la separación es la regla #1.**
     La sección de consumo se sigue llamando "Asistentes" en las dos fases. Bre-B va en Balance Y en el informe PNG, solo con
     deuda y llave (`pago.breB`, respaldo en la persona). Cerrar no detiene los pagos (INV#4). El auto-abono del principal
     sigue en el modelo (`real+pendiente=teórico`), solo no se pinta.
-  - **Presencia** ("X está apuntando") y el **indicador offline** viven DENTRO del detalle (se desuscriben en el home).
+  - **Presencia** ("Paulis está acá" / "apuntando…"; `presenciaTexto`) va en el renglón de "‹ Inicio": aparecer no mueve nada. Se publica el id de la persona elegida, nunca el correo; quien no la eligió no se menciona. Ella y el **indicador offline** viven DENTRO del detalle (se desuscriben en el home).
 - **PERFIL (Juan, 26 dic 2026; `ajustesSheet`, `ui.perfilSec`)** = la única puerta a lo propio y a lo del grupo: el título es tu nombre (sin elegirlo, "Perfil"; el correo va al lado de "Cerrar sesión"); Llave Bre-B, Avisos y Letra más
   grande (interruptores), Cerrar sesión. **"La Primada" (Personas · Cover) solo la ven admins y editores.** Al pie, chico: Privacidad, Borrar mi cuenta (Apple lo exige) y la versión, dicha como fecha ("del 28 dic, 6:36 a. m.", `versionLegible`).
   ⚠️ No sumar cosas sueltas acá: una fila por cosa, y lo que tiene detalle vive un toque adentro (con su "atrás"). Reemplazó Ajustes, el engranaje y el botón de salir.
@@ -862,7 +864,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
     ronda a quien ya pagó lo NOMBRA en el aviso (no lo vuelve a poner en deuda: eso lo decide el anfitrión).
 - **ANTES DE ENVIAR LA CUENTA (Juan, 26 dic 2026; `select.sinApuntar`):** con la fiesta pasada y la cuenta abierta, encima del botón dice "Sin nada apuntado: Pilar y Rosa" (sin el anfitrión ni quien ya pagó). Solo informa. ⚠️ Conserva su alto al marcar pagos (`.sin-ap`).
 - **COPIAR EL MONTO** (`copiar-monto`): quien paga copia la llave y el número pelado (31500), uno por primada si debe en varias.
-- **LO QUE YA PAGASTE (Juan, 26 dic 2026; `select.pagadasDe`):** "Al día" en el saludo es un botón que abre tu cuenta con lo pagado en cada primada; tocar una muestra el detalle. No suma nada al inicio.
+- **LO QUE YA PAGASTE (Juan, 26 dic 2026; `select.pagadasDe`):** "Al día" en el saludo es un botón que abre "Pagaste en {año}": el total, en cuántas primadas y cada una (los años anteriores, debajo); tocar una muestra el detalle. No suma nada al inicio.
 - **LA CUENTA DE CADA PERSONA (oct 2026).** "Por cobrar" del home es la lista **por persona**
   (`deudoresPorPersona`) → hoja `cuenta` (`cuentaDe`): lo que debe en cada primada, la llave Bre-B del anfitrión de
   CADA una, "Ya pagué" por primada y "Enviar cuenta de cobro", que manda una IMAGEN de esa cuenta como la del informe (`shareCuenta`, `cuentaTemplateHTML`; Juan,

@@ -974,21 +974,17 @@
         <span>Asistentes ${p.asistencias.length}</span>${icon(abierto ? 'chevron-down' : 'chevron-right')}
       </button>`;
     const body = abierto ? asisCuerpo(p, ui) : '';
-    return `${citaHoy(p, ui)}${cerrarCTA}${presenciaLinea(ui)}<div class="asis-dock">${chip}${body}</div>`;
+    return `${citaHoy(p, ui)}${cerrarCTA}<div class="asis-dock">${chip}${body}</div>`;
   }
 
-  // PRESENCE (Fase C): línea DISCRETA con quién más está en la primada; si alguien apuntó hace poco
-  // (<4s) lo marca "apuntando…". Auto-coordinación, NO bloqueo. ui.presentes = los OTROS (sin mí).
-  function presenciaLinea(ui) {
-    const otros = (ui && ui.presentes) || [];
+  // QUIÉN MÁS ESTÁ EN LA PRIMADA (o apuntó hace menos de 4 s). Va en el renglón de "‹ Inicio", que siempre está: aparecer o irse no mueve
+  // nada. Solo gente del directorio: quien no ha dicho quién es no se menciona. Auto-coordinación, NO bloqueo.
+  function presenciaTexto(ui) {
+    const otros = ((ui && ui.presentes) || []).filter(o => S().persona(o.pid));
     if (!otros.length) return '';
-    let ahora = 0; try { ahora = Date.now(); } catch (e) {}
-    const apuntando = otros.filter(o => o.apuntando && (ahora - o.apuntando < 4000)).map(o => o.nombre);
-    const nombres = otros.map(o => o.nombre);
-    const txt = apuntando.length
-      ? `${apuntando.join(', ')} apuntando…`
-      : `${nombres.join(', ')} ${nombres.length > 1 ? 'están' : 'está'} acá`;
-    return `<div class="presencia ${apuntando.length ? 'apuntando' : ''}">${icon(apuntando.length ? 'edit' : 'eye', 'sm')}<span>${e(txt)}</span></div>`;
+    const apuntan = otros.filter(o => o.apuntando && (Date.now() - o.apuntando < 4000)), n = (apuntan.length ? apuntan : otros).map(o => nombrePersona(o.pid));
+    const dos = n.join(' y '), quien = n.length === 1 ? n[0] : n.length === 2 && dos.length <= 18 ? dos : `${n[0]} y ${n.length - 1} más`;
+    return `<span class="presencia">${e(quien)} ${apuntan.length ? 'apuntando…' : n.length > 1 ? 'están acá' : 'está acá'}</span>`;
   }
 
   // Gestión de productos PROPIOS de la primada (overlay Configurar). CLON del componente de Personas:
@@ -1108,7 +1104,7 @@
     const inc = S().primadaIncompleta(p) ? ' ' + badge('sin anfitrión', 'warn') : '';
     // El día va debajo, una sola vez: en la que viene lo dice la tarjeta "Viernes 23 de enero".
     const dia = p.fecha && p.fecha === Util.diaDeFiesta() ? (p.hora ? conHora('Hoy', p) : 'Hoy, ' + rifaDiaLargo(p.fecha)) : p.fecha ? (S().preguntaVas(p) ? '' : rifaDiaLargo(p.fecha) + (String(p.fecha).slice(0, 4) !== Util.diaDeFiesta().slice(0, 4) ? ' de ' + String(p.fecha).slice(0, 4) : '')) : `${Util.monthName(p.mesContable)}, sin día`;
-    return `<button class="topbar-back" data-act="volver-home" aria-label="Volver a ${ui.desdePrimadas ? 'primadas' : 'inicio'}">${icon('chevron-left')}<span>${ui.desdePrimadas ? 'Primadas' : 'Inicio'}</span></button>
+    return `<button class="topbar-back" data-act="volver-home" aria-label="Volver a ${ui.desdePrimadas ? 'primadas' : 'inicio'}">${icon('chevron-left')}<span>${ui.desdePrimadas ? 'Primadas' : 'Inicio'}</span></button>${presenciaTexto(ui)}
       <button class="topbar-name topbar-name-btn" data-act="open-config-primada" aria-label="Configurar ${e(enLista(p))}${inc ? ', sin anfitrión' : ''}"><span class="topbar-name-row"><span class="topbar-name-txt">${e(enLista(p))}</span>${icon('chevron-right', 'sm')}</span>${dia ? `<span class="topbar-dia">${e(dia)}</span>` : ''}${inc}</button>`;
   }
 
@@ -1288,10 +1284,10 @@
     const g = pid && sel.gananciasDe(pid), mio = pid && miAhorro(pid, ui);
     if (mio) out.push(ficha('data-act="open-ganancias"', 'Tu ahorro', $peso(mio.tiene), mio.gano > 0 ? `Ganaste ${$peso(mio.gano)}` : ''));
     else if (g) { const x = gananTodo(g, pid, ui); out.push(ficha('data-act="open-ganancias"', x === '…' && (sel.persona(pid) || {}).estado === 'ahorrador' ? 'Tu ahorro' : 'Tus ganancias', x === '…' ? x : $peso(x ? x.total : g.total), 'en ' + e(g.anio))); }
-    // Si la tarjeta ya dice "Te deben", acá va solo lo de otras primadas; y si no hay, no sale.
+    // Si la tarjeta ya dice "Te deben", acá va solo lo de otras primadas.
     const deudas = sel.deudasPendientes().filter(x => grande !== 'teDeben' || x.primada.organizadorPrincipalId !== pid), t = deudas.reduce((n, x) => n + x.saldo, 0);
     const n = new Set(deudas.flatMap(x => x.deudores.map(d => d.personaId))).size;
-    if (t > 0 || grande !== 'teDeben') out.push(ficha('data-act="open-cobrar"', grande === 'teDeben' ? 'Por cobrar de otras' : 'Por cobrar', t > 0 ? $peso(t) : grande === 'vivo' ? 'Nada' : 'Todo cobrado', t > 0 ? `${n} ${n === 1 ? 'persona' : 'personas'}` : grande === 'vivo' ? 'De las anteriores' : '', t > 0 || grande === 'vivo' ? '' : 'ficha-n'));
+    if (t > 0) out.push(ficha('data-act="open-cobrar"', grande === 'teDeben' ? 'Por cobrar de otras' : 'Por cobrar', $peso(t), `${n} ${n === 1 ? 'persona' : 'personas'}`));   // sin nada por cobrar no sale: abría una hoja vacía
     return `<div class="fichas">${out.join('')}</div>`;
   }
 
@@ -1514,9 +1510,16 @@
     const fijas = paga ? [] : ui.cuentaFijo || [], enSitio = id => { const p = state.primadas.find(x => x.id === id), a = p && asisDe(p, pid); return a && a.pagado ? { primada: p, asistencia: a, saldo: 0 } : null; };
     const filas = fijas.length ? fijas.map(id => deuda.find(x => x.primada.id === id) || enSitio(id)).filter(Boolean).concat(deuda.filter(x => !fijas.includes(x.primada.id))) : deuda;
     const pagadas = paga && !filas.length ? S().pagadasDe(pid) : [];
-    if (pagadas.length) return `<div class="sheet full">${head(yoId(ui) === pid ? 'Tu cuenta' : e(per.nombre))}<div class="sheet-body"><div class="cuenta-ok">${icon('check')}${state.primadas.some(p => p.estado === 'abierta' && !S().porVenir(p) && p.asistencias.some(a => a.personaId === pid && S().saldoDe(p, a) > 0)) ? 'No tenés pagos pendientes de primadas anteriores' : 'Todo pagado'}</div>
-      ${pagadas.map(({ primada: p, asistencia: a, total }) => { const ab = ui.cuentaAbierta === p.id; return `<button class="cuenta-ya" data-act="cuenta-detalle" data-id="${e(p.id)}" aria-expanded="${ab}">
-        <span class="cuenta-ya-id"><b>${e(enLista(p))}</b> <span class="cfg-s">${e(p.fecha ? Util.diaMes(p.fecha) : Util.monthName(p.mesContable))}</span></span><span class="cuenta-ya-n">${$peso(total)}</span>${icon(ab ? 'chevron-down' : 'chevron-right', 'sm')}</button>${ab ? desgloseHTML(p, a, 'bal-row', 'pagar-desglose') : ''}`; }).join('')}</div></div>`;
+    if (pagadas.length) {
+      const hoyDebe = state.primadas.some(p => p.estado === 'abierta' && !S().porVenir(p) && p.asistencias.some(a => a.personaId === pid && S().saldoDe(p, a) > 0));
+      const anios = [...new Set(pagadas.map(x => S().anioContable(x.primada)))], del = an => pagadas.filter(x => S().anioContable(x.primada) === an), suma = an => $peso(del(an).reduce((t, x) => t + x.total, 0));
+      const fila = ({ primada: p, asistencia: a, total }) => { const ab = ui.cuentaAbierta === p.id; return `<button class="cuenta-ya" data-act="cuenta-detalle" data-id="${e(p.id)}" aria-expanded="${ab}">
+        <span class="cuenta-ya-id"><b>${e(enLista(p))}</b> <span class="cfg-s">${e(p.fecha ? Util.diaMes(p.fecha) : Util.monthName(p.mesContable))}</span></span><span class="cuenta-ya-n">${$peso(total)}</span>${icon(ab ? 'chevron-down' : 'chevron-right', 'sm')}</button>${ab ? desgloseHTML(p, a, 'bal-row', 'pagar-desglose') : ''}`; };
+      // El año más reciente manda; los anteriores, debajo, con su total.
+      return `<div class="sheet full">${head('Pagaste en ' + e(anios[0]))}<div class="sheet-body"><div class="cobrar-hero gan-tot"><div class="cobrar-tot ya">${suma(anios[0])}</div><div class="cobrar-nota"><span>en ${del(anios[0]).length} ${del(anios[0]).length === 1 ? 'primada' : 'primadas'}</span></div></div>
+      ${hoyDebe ? '<div class="cuenta-ok">No tenés pagos pendientes de primadas anteriores</div>' : ''}
+      ${anios.map((an, i) => `${i ? `<div class="grp-head"><span class="grp-titulo">${e(an)} <span class="grp-n">${suma(an)}</span></span></div>` : ''}${del(an).map(fila).join('')}`).join('')}</div></div>`;
+    }
     if (!filas.length) return `<div class="sheet">${head(yoId(ui) === pid ? 'Tu cuenta' : paga ? e(per.nombre) : 'Cuenta de ' + e(per.nombre))}<div class="sheet-body"><div class="cuenta-ok">${icon('check')}${paga ? 'No tenés pagos pendientes de primadas anteriores' : 'Todo cobrado'}</div></div></div>`;
     const total = filas.reduce((t, x) => t + x.saldo, 0);
     const pagoCirc = (p, saldo) => `<button class="asis-pay cuenta-pay${saldo ? '' : ' on'}" data-act="cuenta-pagado" data-pid="${e(pid)}" data-id="${e(p.id)}" data-estado="${saldo ? 'debe' : 'ya'}" aria-pressed="${saldo ? 'false' : 'true'}"><span>Ya pagó</span><span class="circ">${saldo ? '' : icon('check', 'sm')}</span></button>`;
@@ -1575,14 +1578,20 @@
      que importa); CERRADA = desplegado (el Balance es el documento final). Reusa balancePrimada() tal cual.
      ============================================================ */
   // ¿El panel de Balance está desplegado? null = default por estado (cerrada→sí, abierta→no); bool = manual.
+  // COBRAR PRIMERO (30 dic 2026): pasada la fiesta y con algo por cobrar, la página ES el cobro: sin "Asistentes" ni "Balance" que
+  // plegar antes de la plata. Los asistentes quedan al final, por si hay que corregir un consumo.
+  function esCobro(p) {
+    return !!p && !S().porVenir(p) && faseCobro(p) && !S().primadaIncompleta(p) && p.asistencias.some(a => !S().esPrincipal(p, a) && S().totalAsistencia(p, a) > 0);
+  }
   function balanceAbierto(p, ui) {
+    if (esCobro(p)) return true;
     if (ui && ui.balanceOpen != null) return !!ui.balanceOpen;
     return faseCobro(p);
   }
   function detalleBody(state, ui) {
     const activa = S().activePrimada();
     if (!activa) return homeBody(state, ui);
-    if (S().porVenir(activa)) return presenciaLinea(ui) + porVenirBody(activa, ui);
+    if (S().porVenir(activa)) return porVenirBody(activa, ui);
     const abierto = balanceAbierto(activa, ui);
     // El chip lleva el DATO CLAVE (DESIGN §0: el elemento de arriba comunica el número; el detalle vive dentro).
     // Con deuda → "· Por cobrar $X" (ámbar), abierta O cerrada (cerrar no la esconde: es plata que aún falta);
@@ -1626,7 +1635,8 @@
       ? `<div class="cerrar-zona"><button class="cerrar-link" data-act="reabrir-primada" data-id="${e(activa.id)}">${icon('rotate-ccw')}Reabrir la cuenta</button></div>`
       : `<div class="cerrar-zona"><button class="cerrar-link" data-act="cerrar-primada" data-id="${e(activa.id)}">${icon('check')}Cerrar la cuenta</button></div>`;
     // Terminada: sin "Balance" que desplegar; la cuenta de quien organizó es la página.
-    if (terminada(activa, ui, infc)) return `${citaHoy(activa, ui)}${presenciaLinea(ui)}${balancePrimada(activa, ui, enviar)}${cerrar}`;
+    if (terminada(activa, ui, infc)) return `${citaHoy(activa, ui)}${balancePrimada(activa, ui, enviar)}${cerrar}`;
+    if (esCobro(activa)) return `${citaHoy(activa, ui)}<div class="balance-panel">${balancePrimada(activa, ui, enviar)}${cerrar}</div>${pedirDia(activa)}`;
     const panel = abierto ? `<div class="balance-panel">${balancePrimada(activa, ui, enviar)}${cerrar}</div>` : '';
     return `${primadaDetalle(activa, ui)}<div class="balance-dock">${chip}${abierto ? '' : enviar}${panel}</div>${pedirDia(activa)}`;
   }
@@ -1714,10 +1724,12 @@
     // que NO depende de si pagó—. Agrupar por estado de pago hacía MIGRAR a la persona al chulearla: tres toques
     // en el mismo punto marcaron a TRES personas distintas. Pagar solo cambia la tinta. ══
     const orden = (ui && ui.balOrden && ui.balOrden.id === p.id) ? ui.balOrden.pids : ordenBalance(p);
+    // Terminada, la lista es la de TODOS los asistentes: quien no debía nada va al final, así la cifra de la línea cuadra con lo que abre.
+    const fin = terminada(p, ui, inf), sitio = x => { const i = orden.indexOf(x.a.personaId); return i < 0 ? orden.length : i; };
     const filas = (completa ? (p.asistencias || []) : [])
       .map(a => ({ a, total: sel.totalAsistencia(p, a), anf: sel.esPrincipal(p, a) }))
-      .filter(x => orden.includes(x.a.personaId))
-      .sort((x, y) => orden.indexOf(x.a.personaId) - orden.indexOf(y.a.personaId));
+      .filter(x => fin || orden.includes(x.a.personaId))
+      .sort((x, y) => sitio(x) - sitio(y));
     const terceros = filas.filter(x => !x.anf && x.total > 0);
     const pagaron = terceros.filter(x => x.a.pagado).length;
 
@@ -1752,14 +1764,16 @@
           ${abierto ? desgloseHTML(p, a, 'bal-row', 'bal-desglose') : ''}
         </div>`;
       }).join('');
-      if (terminada(p, ui, inf)) {
-        const ab = !!(ui && ui.pagosOpen), as = asisAbierto(p, ui), mio = fuiYo(p, ui), cu = !!(ui && ui.cuentaAnfOpen);
-        return `${mio ? cierreMio(p, mio, enviar) : cuentaCierre(p, ui, enviar)}<div class="cierre-mas">${mio && ui.admin ? lineaPlegada('toggle-cuenta-anf', cu, 'Cuenta de ' + e(nombrePersona(p.organizadorPrincipalId)), '') + (cu ? cuentaCierre(p, ui) : '') : ''}${lineaPlegada('toggle-pagos', ab, 'Pagos', 'Todos pagaron')}${ab ? `<div class="bal-lista">${lista}</div>` : ''}${gananciaReparto(p, ui, inf)}
-          ${lineaPlegada('toggle-asis-panel', as, 'Asistentes', p.asistencias.length)}${as ? asisCuerpo(p, ui) : ''}</div>`;
+      if (fin) {
+        const ab = !!(ui && ui.pagosOpen), mio = fuiYo(p, ui), cu = !!(ui && ui.cuentaAnfOpen);
+        return `${mio ? cierreMio(p, mio, enviar) : cuentaCierre(p, ui, enviar)}<div class="cierre-mas">${mio && ui.admin ? lineaPlegada('toggle-cuenta-anf', cu, 'Cuenta de ' + e(nombrePersona(p.organizadorPrincipalId)), '') + (cu ? cuentaCierre(p, ui) : '') : ''}${lineaPlegada('toggle-pagos', ab, `Asistentes ${p.asistencias.length}`, 'Todos pagaron')}${ab ? `<div class="bal-lista">${lista}</div>` : ''}${gananciaReparto(p, ui, inf)}</div>`;
       } else cobro = `${head}${enviar || ''}${breBLine}
         <div class="bal-lista">${lista}</div>`;
     }
-    return `<div class="bal-cuerpo">${cobro}${gananciaReparto(p, ui, inf)}</div>`;
+    const as = asisAbierto(p, ui);
+    const gente = esCobro(p) ? `<button class="bal-gan" data-act="toggle-asis-panel" aria-expanded="${as ? 'true' : 'false'}"><span class="bal-gan-id"><span class="bal-gan-t">Asistentes</span></span>
+        <span class="cfg-v">${p.asistencias.length}</span><span class="acc-caret${as ? ' open' : ''}">${icon('chevron-down')}</span></button>${as ? asisCuerpo(p, ui) : ''}` : '';
+    return `<div class="bal-cuerpo">${cobro}${gananciaReparto(p, ui, inf)}${gente}</div>`;
   }
 
   // "Ganancia y reparto": lo del Tesorero, en UNA línea que se despliega. Default: abierta solo si la primada ya

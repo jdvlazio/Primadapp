@@ -546,7 +546,7 @@ la pregunta "¿vas?" no repite el día. El mismo día, "Hoy" y la hora van en el
   opción contraria a la derecha. Grupos con `.grp-head`; la gente sin responder va como texto corrido, no como filas. Sin montos.
 - **Tus ganancias:** una ficha del inicio. En la hoja la única cifra grande es el total; cada primada, un renglón (nombre, fecha chica al lado, cifra) y la abierta dice "Al cerrar". Con el correo confirmado, cuatro renglones (Inversiones, Primadas ›, Rifa y calendarios, Préstamos) y, aparte, "Ganancia de todos"; las primadas se abren ahí mismo.
 - **Tu ahorro** (quien ahorra, con el correo confirmado): ficha con lo que tiene y "Ganaste $X". En la hoja, el total grande en teal y debajo la suma en renglones: Traías de 2025 · Ahorraste en 2026 › · Ganaste en 2026 › · Retiraste −$X (solo si hubo). Un mes vacío dice "Sin ahorro".
-- **Por cobrar** sin deudas dice "Todo cobrado" una sola vez, en la ficha y en la hoja; nada debajo.
+- **Por cobrar** sin deudas no sale en el inicio (30 dic 2026); si la hoja quedó abierta, dice "Todo cobrado" una sola vez. Una ficha impar al final ocupa las dos columnas.
 
 ### 2.12 · Pago BINARIO — "Pagar" + hoja con la llave Bre-B (✅ CANÓNICO)
 

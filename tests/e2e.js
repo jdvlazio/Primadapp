@@ -117,7 +117,7 @@ function abrirConfigPersona(pid) { abrirConfig('asistentes'); click(`[data-act="
 // despliega/colapsa. balanceVisible() = el panel (con Ganancia/Recaudo) está renderizado.
 function balanceVisible() { return /class="(balance-panel|cierre)"/.test(q('#screen').innerHTML); }   // terminada: su cuenta, sin panel que plegar
 function abrirBalance() { if (!balanceVisible()) click('[data-act="toggle-balance-panel"]'); }
-function cerrarBalance() { if (balanceVisible() && !q('.cierre')) click('[data-act="toggle-balance-panel"]'); }
+function cerrarBalance() { if (balanceVisible() && q('[data-act="toggle-balance-panel"]')) click('[data-act="toggle-balance-panel"]'); }   // en cobro o terminada no hay qué plegar
 // Ajustes GLOBALES = pantalla PLANA (⚙ del home): Personas · Cover · Legal · Versión · Cuenta, sin tabs.
 function abrirGear() {
   irHome();
@@ -765,7 +765,7 @@ section('Pago saldado: check en Consumos; el Balance muestra solo quién DEBE (e
 // se quitó de la fila (decisión del PM, sep 2026) — pagar pasa mirando el BALANCE, no durante el consumo.
 cerrarBalance(); activar(beto.id);
 check('Consumos: la fila NO lleva check de pago (cobrar no se hace acá)',
-  !q(`[data-act="toggle-pagado"][data-pid="${beto.id}"]`) && !q('.asis-list [data-act="toggle-pagado"]'));
+  !!q(`.asis-list .asis-fila[data-pid="${beto.id}"]`) && !q('.asis-list [data-act="toggle-pagado"]'));
 check('Consumos: el saldado SÍ se ve, con chulo inline (.asis-check)',
   /asis-check/.test(q('#screen').querySelector(`[data-act="activar-asis"][data-pid="${beto.id}"]`).innerHTML));
 check('Consumos: la fila saldada lleva .asis-fila-id.saldado con ✓',
@@ -836,7 +836,7 @@ eq('Primada cerrada vía CTA', prm().estado, 'cerrada');
 check('Terminada → la cuenta de quien organizó, a la vista', !!q('.cierre') && /le entrega al Tesorero/.test(q('.cierre .bal-label').textContent) && !q('[data-act="toggle-balance-panel"]'));
 { const c = Store.select.cuentaAnfitrion(prm()), $ = window.Util.peso, f = qa('.cierre-fila b').map(x => x.textContent);
   check('Le pagaron − entrega = le queda, con las cifras de la primada', f[0] === $(c.recibe) && f[1] === '− ' + $(c.entrega) && f[2] === $(Math.abs(c.queda)) && c.recibe - c.entrega === c.queda); }
-check('Asistentes sigue ahí, en su línea', /Asistentes/.test(q('.cierre-mas').textContent) && !!q('.cierre-mas [data-act="toggle-asis-panel"]'));
+check('Terminada: los asistentes, una sola vez, con su pago', new RegExp('Asistentes ' + prm().asistencias.length + 'Todos pagaron').test(q('.cierre-mas').textContent) && !q('[data-act="toggle-asis-panel"]') && !/Pagos/.test(q('.cierre-mas').textContent));
 check('Si no sos quien organizó, no se te ofrece "Ya entregué"', !q('[data-act="toggle-entrega"]'));
 // STATE-AWARE en CERRADA (documento final): SIN nota provisional; UN solo héroe = Ganancia, tono NEUTRO
 // (ya no hay 2º héroe "Por cobrar"/"Entregado al Tesorero"). Nadie debe → sin bloque de cobro.
@@ -863,7 +863,7 @@ check('Cerrada: el pie del Balance ofrece "Reabrir la cuenta"',
   Store.actions.setPagado(pid0, beto.id, true);           // restaurar: sin deuda
   check('Hoja: al saldar la última, la fila sigue con ✓ y dice "Todo cobrado"', /Todo cobrado/.test(q('.cobrar-tot').textContent) && !!q('.cobrar-pay.on'));
   click('[data-act="close-overlay"]');
-  check('Inicio: sin deuda, la ficha dice "Todo cobrado"', /Todo cobrado/.test(ficha()) && !/Nada/.test(ficha()));
+  check('Inicio: sin deuda, la ficha no sale', !q('.ficha[data-act="open-cobrar"]') && qa('.ficha').length > 0);
   irPrimadas();
   Store.actions.setPagado(pid0, beto.id, false);
   check('Primadas: la fila dice cuánto falta', /^faltan \$[\d.]+$/.test(q(`.hist-fila[data-id="${pid0}"] .hist-gan`).textContent.replace(/\s/g, ' ').replace('$ ', '$')));
@@ -876,9 +876,9 @@ check('Cerrada: el pie del Balance ofrece "Reabrir la cuenta"',
   abrirBalance();
 }
 check('Terminada: la ganancia manda; pagos, reparto y asistentes en líneas plegadas',
-  q('.bal-amount').textContent === window.Util.peso(Store.select.ganancia(prm())) && !q('.bal-lista') && !q('.bal-gan-det') && qa('.bal-gan').length === 3);
+  q('.bal-amount').textContent === window.Util.peso(Store.select.ganancia(prm())) && !q('.bal-lista') && !q('.bal-gan-det') && qa('.bal-gan').length === 2);
 click('[data-act="toggle-ganancia"]'); check('El reparto se abre con un toque', /Reciben/.test(q('.bal-gan-det').textContent)); click('[data-act="toggle-ganancia"]');
-click('[data-act="toggle-pagos"]'); check('Los pagos también, con sus círculos', !!q(`.bal-lista .bal-pay.on[data-pid="${beto.id}"]`));
+click('[data-act="toggle-pagos"]'); check('Los asistentes también: todos, con sus círculos', !!q(`.bal-lista .bal-pay.on[data-pid="${beto.id}"]`) && qa('.bal-lista .bal-persona').length === prm().asistencias.length);
 Store.actions.setPagado(prm().id, beto.id, false); check('Si alguien vuelve a deber, manda Por cobrar', !!q('.bal-amount.por-cobrar') && !q('[data-act="toggle-pagos"]'));
 Store.actions.setPagado(prm().id, beto.id, true); check('…y mientras siga abierto la lista no se esconde bajo el dedo', !!q('.bal-lista') && /Todo cobrado/.test(q('#screen').textContent));
 irHome(); entrarDetalle(prm().id); abrirBalance(); check('Al volver a entrar, otra vez el resultado', !!q('[data-act="toggle-pagos"]') && !q('.bal-lista'));
