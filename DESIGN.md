@@ -813,7 +813,7 @@ Instrument Sans, márgenes de 28px. Un punto = una persona, y los mismos puntos 
 **Los puntos nunca se tocan ni cruzan el título** (medido cuadro por cuadro) y **ningún nombre se corta**: baja la letra. Con
 `prefers-reduced-motion` no hay movimiento.
 
-**El video** (`.rv`, 1080×1920): la misma pantalla, centrada. Mientras se arma: "Armando el video…", barra teal y "Cancelar"; listo: el video, **Compartir** y Cerrar.
+**El video** (`.rv`, 1080×1920): la misma pantalla, centrada, entre 160 y 1800 px de alto y sin barras de avance (se manda por WhatsApp). Mientras se arma: "Armando el video…", barra teal y "Cancelar"; listo: el video, **Compartir** y Cerrar.
 
 ---
 

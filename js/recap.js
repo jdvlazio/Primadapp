@@ -132,7 +132,7 @@
       const plata = root.Util.peso, gA = F.personas.slice().sort((a, b) => nom(a).localeCompare(nom(b), 'es')), n = gA.length, suma = de => de.reduce((t, x) => t + x[1], 0);
       const ix = id => { const k = gente.indexOf(id); return k < 0 ? total - 1 - gA.indexOf(id) : k; };
       // La copa: todos lo más separados posible dentro de un círculo, en espejo, y con el hueco de abajo para el tronco. Se lee por renglones, en orden alfabético.
-      const X = 195, CY = 402, RA = 133, SUELO = 716, copa = (() => {
+      const X = 195, CY = 342, RA = 125, SUELO = 622, copa = (() => {
         let mejor = null;
         for (const eje of n % 2 ? [1, 3] : [0, 2]) for (let v = 0, k = (n - eje) / 2; k >= 0 && v < 14; v++) {
           const p = []; for (let i = 0; i < k; i++) { const r = Math.sqrt((i + .7) / k), a = v * .45 + i * 2.39996; p.push([Math.abs(r * Math.cos(a)) + .05, r * Math.sin(a)]); }
@@ -156,6 +156,7 @@
       // El viento: mueve más lo que está más alto, y se calma antes de cambiar de pantalla.
       const aire = (t, dura, x, y, k) => { const f = sua(tramo(t, 3.4, 1.4)) * (1 - sua(tramo(t, dura - 1.1, 1))), a = Math.sin((t - 3.4) * 1.9), h = Math.max(0, (SUELO - y) / 450); return [f * (8 * Math.pow(h, 1.7) * a + h * 1.3 * Math.sin(t * 2.7 + k * 1.9)), f * ((x - X) * .022 * a + h * 1.1 * Math.cos(t * 2.3 + k * 2.3))]; };
       const arbol = (s, dura, mio) => {
+        s.querySelectorAll('.pl').forEach(t => cabe(t, 48, 334));
         const caja = s.querySelector('.arb'), d = copa.d, nombres = copa.q.filter(([id]) => !mio || id === mio), grande = d * 1.28;
         caja.innerHTML = nombres.map(([id, x, y]) => `<div class="gr up" style="left:${x - d / 2}px;top:${y - 12}px;width:${d}px"><span>${esc(nom(id))}</span></div>`).join('');
         const T = [...caja.querySelectorAll('span')]; let g = mio ? 21 : 17; T.forEach(z => { cabe(z, g, mio ? grande - 14 : d - 12); g = Math.min(g, parseFloat(z.style.fontSize)); }); T.forEach(z => { z.style.fontSize = g + 'px'; });
@@ -188,8 +189,10 @@
         nombres.forEach(([id], m) => { const p = personas.find(q => q.id === id), b = mio ? .75 : brota(p) + .85; mover(caja.children[m], t => { const [vx, vy] = t > 99 ? [0, 0] : aire(t, dura, p.x, p.y, p.k), v = sale(tramo(t, b, .4)); return { transform: `translate(${vx.toFixed(2)}px,${vy.toFixed(2)}px) scale(${(.6 + .4 * v).toFixed(3)})`, opacity: v }; }); });
       };
       if (suma(F.de) > 0) {
-        pon(TEAL, NOCHE, NOCHE, NOCHE, 8500, `<h1 class="up">Lo que<br>sembramos<br>juntos creció.</h1><div class="arb"></div>` + pie(`Ahorramos ${plata(F.ahorrado)}<br>y nos dio ${plata(suma(F.de))} más.`, 3), s => arbol(s, 8.5));
-        const f = F.yo; if (f && gA.includes(f.id) && f.ahorrado > 0) pon(BOSQUE, CLARO, TEAL, AMBAR, 7500, `<h1 class="up">${esc(nom(f.id))},<br>una parte la<br>sembraste vos.</h1><div class="arb yo"></div>` + pie(`Este año ahorraste ${plata(f.ahorrado)}` + (suma(f.de) > 0 ? `<br>y te dio ${plata(suma(f.de))} más.` : '.'), 1), s => arbol(s, 7.5, f.id));
+        // La plata, bien grande (Juan, 30 dic 2026): se tiene que leer sin buscarla.
+        const cifras = (a, x, b, y, d) => `<div class="ab" style="bottom:42px"><p class="p up" style="--d:${d}">${a}</p><h1 class="pl up" style="--d:${d}">${plata(x)}</h1>` + (y > 0 ? `<p class="p up" style="--d:${d + .5};margin-top:8px">${b}</p><h1 class="pl up" style="--d:${d + .5}">${plata(y)}</h1>` : '') + '</div>';
+        pon(TEAL, NOCHE, NOCHE, NOCHE, 8500, `<h1 class="up" style="font-size:38px">Lo que sembramos<br>juntos creció.</h1><div class="arb"></div>` + cifras('Ahorramos', F.ahorrado, 'y además nos dio', suma(F.de), 2.8), s => arbol(s, 8.5));
+        const f = F.yo; if (f && gA.includes(f.id) && f.ahorrado > 0) pon(BOSQUE, CLARO, TEAL, AMBAR, 7500, `<h1 class="up" style="font-size:38px">Una parte la<br>sembraste vos.</h1><div class="arb yo"></div>` + cifras('Este año ahorraste', f.ahorrado, 'y además te dio', suma(f.de), 1), s => arbol(s, 7.5, f.id));
       }
     }
     /* La próxima: quienes la organizan, en grande; los demás, chiquitos debajo. Estas posiciones son también el arranque del cierre. */

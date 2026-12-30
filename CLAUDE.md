@@ -130,6 +130,8 @@ alrededor de cada primada mensual, no a diario.
 > debe ser `https://jdvlazio.github.io/Primadapp/` (no la raíz). Para probar: pedir código con un correo NUEVO
 > (sirve un alias `tucorreo+loquesea@gmail.com`) — un correo ya existente NO ejerce esta ruta.
 >
+> **REMITENTE PROPIO (30 dic 2026):** los códigos salen de `hola@primada.app` por Resend (SMTP en Supabase › Authentication › Emails; clave `primadapp-codigos`, solo para enviar). 30 por hora, ajustable en Rate Limits; 100 al día, compartidos con otro proyecto. Cambiarlo exige la cuenta dueña.
+>
 > **EL CÓDIGO SE SUGIERE EN EL TECLADO (22 dic 2026, confirmado por Juan en iPhone; Android sin probar).** Las dos plantillas llevan el
 > asunto `{{ .Token }} es tu código de Primadapp` y el mismo cuerpo. **No quitar el código del asunto:** con el anterior ("Tu código de acceso —
 > La Primada") Juan pidió esta mejora, y el número se ve además en la notificación. El campo necesita `autocomplete="one-time-code"` y no ser `type=number`.
@@ -905,6 +907,7 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
 - **EL ÁRBOL DEL RECAP (Juan, 29 dic 2026; `supabase/mi_recap.sql`, `fondoDelRecap`).** "Lo que sembramos juntos creció": lo que ahorró y ganó el grupo y, en otra pantalla, lo propio. Solo lo recibe quien entró con un
   correo que un admin confirmó: sin entrar o sin confirmar, el recap sale sin árbol. La base entrega el total, quiénes ahorraron y las cifras de quien pregunta, nunca las de otro. No se guarda en el celular y el video nunca lleva lo personal.
   Las cifras las deja la Administración al guardar (`paraTodos().recap`); si faltan, no hay árbol. El dibujo es definitivo: no rediseñarlo.
+  La plata va grande a los lados del tronco (30 dic 2026). El video se comparte por WhatsApp, no en historias: el contenido usa de 160 a 1800 px de alto y no lleva barras de avance.
 - **PIDIÓ DESPUÉS DE PAGAR (dic 2026).** La línea del pago pasa a "Ya había pagado · Vuelve a deber" (`ui.pagadoCon`: con cuánto
   vio pagada la cuenta este celular; no es dato y se olvida al recargar). No cambia el pago sola ni mueve nada; tocarla devuelve la cuenta ENTERA a deuda (todo o nada).
 - **ESTADÍSTICAS DICEN QUÉ FALTA (`select.sinCerrar(anio)`, dic 2026):** solo suman las cerradas; una línea ("Sin contar Ana y Caro, 19 dic") nombra la que ya pasó,

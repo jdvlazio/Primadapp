@@ -5,7 +5,9 @@
    ============================================================ */
 (function (root) {
   'use strict';
-  const W = 1080, H = 1920, FPS = 30, Z = H / 844, X0 = (W - 390 * Z) / 2;
+  // Los celulares tapan una franja arriba y otra abajo: todo lo que se lee va entre 160 y 1800 (de 1920). Se comparte por WhatsApp, no en historias.
+  // La pantalla mide 390 x 844; lo escrito va de 38 ("Primadapp") a 800 (el pie). El color de fondo sí llega a los bordes.
+  const W = 1080, H = 1920, FPS = 30, ARRIBA = 160, ABAJO = 1800, Z = (ABAJO - ARRIBA) / (800 - 38), X0 = (W - 390 * Z) / 2, Y0 = ARRIBA - 38 * Z;
 
   /* ---- reloj propio: los temporizadores y las animaciones solo avanzan cuando se pide ---- */
   function crearReloj() {
@@ -23,7 +25,7 @@
   /* ---- copiar la pantalla al lienzo ---- */
   const mat = t => (!t || t === 'none') ? null : (t.match(/^matrix\((.+)\)/) || [, '1,0,0,1,0,0'])[1].split(',').map(Number);
   function crearPintor(el, cx) {
-    const ap = el.querySelector('.ap'), D = [...el.querySelectorAll('.d')], S = [...el.querySelectorAll('.s')], bars = [...el.querySelectorAll('.bars i')], mk = el.querySelector('.mk');
+    const ap = el.querySelector('.ap'), D = [...el.querySelectorAll('.d')], S = [...el.querySelectorAll('.s')], mk = el.querySelector('.mk');
     const med = document.createElement('canvas').getContext('2d');
     let clave = '', arbol = null, marca = null;
     const MUEVE = n => n.classList.contains('up') || n.classList.contains('ry') || (n.parentElement && n.parentElement.classList.contains('ry')) || (n.tagName === 'I' && n.parentElement.tagName === 'SPAN');
@@ -77,12 +79,10 @@
       if (!marca) marca = nodo(mk, 0, 0);
       if (k !== clave) { clave = k; arbol = medir(s); }
       cx.setTransform(1, 0, 0, 1, 0, 0); cx.globalAlpha = 1; cx.fillStyle = cs.backgroundColor; cx.fillRect(0, 0, W, H);
-      cx.setTransform(Z, 0, 0, Z, X0, 0); cx.textBaseline = 'alphabetic'; if ('fontKerning' in cx) cx.fontKerning = 'none';
+      cx.setTransform(Z, 0, 0, Z, X0, Y0); cx.textBaseline = 'alphabetic'; if ('fontKerning' in cx) cx.fontKerning = 'none';
       dibuja(arbol, 1, 'antes');
       for (const d of D) { const c = getComputedStyle(d), a = +c.opacity, q = mat(c.transform); if (a < .004 || !q) continue; cx.globalAlpha = a; cx.fillStyle = c.backgroundColor; cx.beginPath(); cx.arc(q[4], q[5], 20 * Math.abs(q[0]), 0, 7); cx.fill(); }
       dibuja(arbol, 1, 'encima');
-      const an = (334 - 5 * (bars.length - 1)) / bars.length; cx.fillStyle = cs.color;
-      bars.forEach((b, i) => { const x = 28 + i * (an + 5), q = mat(getComputedStyle(b, '::after').transform), l = q ? q[0] : 1; cx.globalAlpha = .28; caja(x, 18, an, 3, 1.5); cx.fill(); if (l > .001) { cx.globalAlpha = 1; caja(x, 18, an * l, 3, 1.5); cx.fill(); } });
       dibuja(marca, 1);
     };
   }
