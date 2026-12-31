@@ -1,10 +1,12 @@
 // Una nube de mentira para probar los relojes de punta a punta: mismas direcciones que Supabase, Postgres en memoria.
 // Uso: node tests/reloj-nube.mjs <node_modules con pglite> <puerto>. Las direcciones /_/… manejan la prueba (corte, vencer, sql…).
 import http from 'http';
-import { base, sembrar, ANA } from './reloj-apoyo.mjs';
-const [, , mods, puerto] = process.argv, { db, como, enviar } = await base(mods);
+import { base, sembrar, sembrarFondo, ANA } from './reloj-apoyo.mjs';
+const [, , mods, puerto] = process.argv; globalThis.Deno = { env: { get: k => k === 'SUPABASE_URL' ? 'http://127.0.0.1:' + puerto : 'publica' } };
+const { atender } = await import('../supabase/functions/reloj-fondo/index.ts');
+const { db, como, enviar } = await base(mods);
 const d = new Date(Date.now() - 6 * 36e5), hoy = [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
-await sembrar(db, hoy);
+await sembrar(db, hoy); await sembrarFondo(db, hoy, process.env.PAPEL || 'miembro');
 let n = 0, corte = '', vivas = [], renuevan = [];
 const cuentas = {};
 function sesion() {
@@ -37,6 +39,7 @@ http.createServer((q, s) => {
         if (c === 'corte') corte = x;
         if (c === 'vencer' || c === 'echar') vivas = [];
         if (c === 'echar') renuevan = [];
+        if (c === 'fondo') await sembrarFondo(db, hoy, x || 'admin');
         return da(200, c === 'sql' ? (await db.query(x)).rows : c === 'cuentas' ? cuentas : {});
       }
       if (corte === 'todo') return q.socket.destroy();
@@ -56,8 +59,16 @@ http.createServer((q, s) => {
         if (corte === 'respuesta') return q.socket.destroy();
         return r.startsWith('ERROR') ? da(r.endsWith('42501') ? 401 : 400, { code: r.slice(6) }) : da(200, r);
       }
+      if (P === '/functions/v1/reloj-fondo') {   // la función de verdad, contra esta misma nube
+        const r = await atender(new Request('http://x', { method: q.method, headers: { authorization: q.headers.authorization || '' }, body: b }));
+        if (corte === 'respuesta') return q.socket.destroy();
+        return da(r.status, await r.json());
+      }
+      if (P === '/rest/v1/rpc/is_admin') return da(200, (await como(uid, 'select is_admin() r'))[0].r);
+      if (P === '/rest/v1/rpc/fondo_cruce') return da(200, (await como(uid, 'select fondo_cruce() r'))[0].r);
+      if (P === '/rest/v1/rpc/fondo_prueba_guardar') { const j = JSON.parse(b); return da(200, (await como(uid, 'select fondo_prueba_guardar($1,$2) r', [j.p_rev, JSON.stringify(j.p_datos)]))[0].r); }
       const tabla = P.replace('/rest/v1/', '');
-      if (q.method === 'GET' && ['personas', 'primadas', 'consumos'].includes(tabla)) return da(200, await como(uid, ...consulta(u, tabla)));
+      if (q.method === 'GET' && ['personas', 'primadas', 'consumos', 'rifas', 'rifas_juegan', 'fondo_prueba'].includes(tabla)) return da(200, await como(uid, ...consulta(u, tabla)));
       da(404, {});
     } catch (e) { da(400, { message: e.message }); }
   });

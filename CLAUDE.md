@@ -910,6 +910,9 @@ intacta (sin filetes de color ni degradados en tarjetas). Íconos Lucide (`piggy
   nube: `reloj_enviar` (`supabase/reloj.sql`: cada envío entra entero o no entra, y repetirlo no duplica) y la función `watch-auth`, que le da al reloj un pase de un solo uso
   para la cuenta que está abierta en el teléfono. **Nunca se comparte la sesión del teléfono.** En Wear OS se entra solo desde el teléfono (Google prohíbe pedir el usuario en el reloj).
   Las reglas de "cuál es la primada en curso" están repetidas en los relojes: si cambian acá, cambian allá (casos en `reloj/casos`).
+  **Administración en el reloj (31 dic 2026):** sin primada en curso, los admins ven Ahorro (quién falta) y Calendarios (quién debe). El reloj no hace cuentas: la función `reloj-fondo` usa los MISMOS módulos
+  de `fondo.html` y guarda con el pase de quien toca, por `fondo_prueba_guardar`. ⚠️ Si cambia `fondo.html`: `node scripts/armar-reloj-fondo.js` y volver a subir la función (`--revisar` dice si quedó vieja).
+  Pruebas: `node tests/reloj-fondo.mjs <node_modules>`. Al deshacer, la persona sigue en su sitio ("Deshaciendo…"). Préstamos, inversiones y corregir lo viejo, solo en el teléfono.
 - **RECAP DEL AÑO (dic 2026, `js/recap.js`).** Pantalla completa, para celebrar habernos juntado: sin rankings, sin comparar, sin culpa por faltar,
   la plata en UNA sola pantalla, más el árbol (abajo). Se dice "alguien nos reunió" / "organizó", nunca "puso la casa": hubo una en un escape room (Juan, 22 dic 2026). `select.recap(anio, personaId)` lo calcula todo; `recapListo` = todas las del año ya pasaron (`enCobro`), nadie tiene que
   cerrar. Entrada: la tarjeta grande desde el día siguiente a la primada de diciembre hasta el 31 de enero, o hasta el día de la primera del año nuevo
