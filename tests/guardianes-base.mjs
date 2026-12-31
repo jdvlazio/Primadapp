@@ -48,6 +48,18 @@ await db.query("delete from primadas where mes_contable >= '2027'"); x = await p
 await db.query("insert into primadas values ('n1','N','2027-01','cerrada',$1)", [JSON.stringify({ cover: { ahorrador: 5000 }, productos: [], asistencias: [{ personaId: 'p1', rol: 'asistente', estadoEnEseMomento: 'ahorrador' }], entrega: { fecha: '2027-02-01', monto: 5000 } })]);
 ok('una primada entregada cuenta en la caja', (await prob(con(d => d.movs.push({ id: 'g', tipo: 'prestamo', fecha: '2027-01-02', monto: 900000, impuesto: 3600, deudor: 'X' })))).length === 0);
 
+// ---- Calendarios: los 2027 ganan en 2026, solo lo pagado entero; la base y la app dan lo mismo ----
+const FS = await (async () => { const vm = await import('vm'), t = readFileSync(new URL('../fondo.html', import.meta.url), 'utf8'), c = { console, setTimeout, clearTimeout, Intl }; c.window = c; vm.createContext(c); vm.runInContext(readFileSync(new URL('../js/util.js', import.meta.url), 'utf8') + ';window.Util=Util', c);
+  for (const s of t.split(/<script[^>]*>/).slice(1).map(x => x.split('</script>')[0])) if (/root\.(Fondo|Rifa|FondoStore) =/.test(s)) try { vm.runInContext(s, c); } catch (e) {} return c.FondoStore; })();
+const gentes = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p9'].filter(k => app[k] != null); let malC = 0, conAlgo = 0; await db.exec('begin; delete from consumos; delete from primadas');   // sin primadas de por medio: así los 200 casos son rápidos
+for (let k = 0; k < 200; k++) { const d = con(q => { Object.values(q.historial[2026]).forEach(v => { v.primada = 0; }); }), pedidos = {}; for (let i = 0; i < az(9); i++) { const pared = az(4), escritorio = az(3) + (pared ? 0 : 1), v = pared * 35000 + escritorio * 30000; pedidos[(az(5) ? '2027' : '2026') + '-f' + i] = { pared, escritorio, pago: az(3) ? { fecha: '2026-12-31', monto: az(4) ? v : v - 5000 } : null }; }
+  d.calendarios = { familias: [{ id: 'f', nombre: 'F', gente: [] }], precios: { 2027: { pared: 35000, escritorio: 30000, costo: { pared: 27500, escritorio: 21200 }, reparte: gentes } }, pedidos }; d.personas = gentes.map(id => ({ id, nombre: id })); d.reglas = [{ desde: '2000-01', gasto: 4000, cuotaRifa: 6000, tasa: 2, base: 'saldo' }]; d.hoy = '2027-01-05';
+  const st = FS.crear(d), P = st.select.paraTodos(), a = st.select.calendarios().deja, b = (await db.query('select * from fondo_calendarios($1)', [JSON.stringify(d)])).rows[0]; d.publico = { recap: P.recap }; if (a.ya > 0) conAlgo++;
+  if ((b ? +b.gana : 0) !== a.ya || (b ? +b.parte : 0) !== a.parteYa || (b && b.anio !== '2026') || (await prob(d)).length || st.select.cuentas().diferencia !== 0) { if (malC++ < 3) console.log(k, a.ya, b, JSON.stringify([P.recap[2026], d.historial[2026].p1, st.select.gananciasDe("p1"), st.select.cuentas().repartos])); }
+  if (a.parteYa) { d.publico.recap[2026][gentes[0]][4]++; if ((await prob(d)).length !== 1) malC++; } }
+await db.exec('rollback'); ok('calendarios: la base y la app reparten igual, el fondo cuadra y un peso de más se nota', malC === 0 && conAlgo > 100, [malC, conAlgo]);
+x = await prob(con(d => { d.calendarios = { pedidos: { '2027-a': { pared: 0, escritorio: 0, pago: { fecha: '2026-12-31', monto: 5 } }, '2027-b': { pared: -1, escritorio: 0, pago: null } } }; })); ok('un pedido imposible no entra', x.length === 2 && x.every(p => p.que === 'calendario'), x);
+
 // ---- El candado ----
 const pon = d => db.query('update fondo_prueba set datos = $1, rev = rev + 1 where id = 1', [JSON.stringify(d)]).then(() => 'si', e => e.message);
 ok('entra lo que cuadra', await pon(bien()) === 'si'); const malo = con(d => { d.historial[2026].p2.primada += 26660; });

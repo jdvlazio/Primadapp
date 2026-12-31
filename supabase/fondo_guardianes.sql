@@ -36,6 +36,17 @@ language sql stable set search_path = '' as $$
   from g
 $$;
 
+-- Calendarios: los de un año se venden el año anterior y su ganancia es de ESE año (los 2027 ganan en 2026). La misma cuenta que FondoStore (`deja`):
+-- cuenta el pedido pagado entero, en partes iguales entre `reparte`; lo indivisible queda en el fondo.
+create or replace function public.fondo_calendarios(d jsonb) returns table (anio text, gana bigint, parte bigint, personas jsonb)
+language sql stable set search_path = '' as $$
+  with a as (select key as y, value as p from jsonb_each(case when jsonb_typeof(d -> 'calendarios' -> 'precios') = 'object' then d -> 'calendarios' -> 'precios' else '{}'::jsonb end) where key ~ '^\d{4}$' and jsonb_typeof(value -> 'costo') = 'object' and jsonb_typeof(value -> 'reparte') = 'array' and jsonb_array_length(value -> 'reparte') > 0),
+  q as (select a.y, a.p, v, public.fondo_num(v -> 'pared') as n, public.fondo_num(v -> 'escritorio') as m from a, jsonb_each(case when jsonb_typeof(d -> 'calendarios' -> 'pedidos') = 'object' then d -> 'calendarios' -> 'pedidos' else '{}'::jsonb end) t(k, v) where k like a.y || '-%'),
+  t as (select y, p, sum(n * (public.fondo_num(p -> 'pared') - public.fondo_num(p -> 'costo' -> 'pared')) + m * (public.fondo_num(p -> 'escritorio') - public.fondo_num(p -> 'costo' -> 'escritorio'))) as g
+    from q where n + m > 0 and jsonb_typeof(v -> 'pago') = 'object' and public.fondo_num(v -> 'pago' -> 'monto') >= n * public.fondo_num(p -> 'pared') + m * public.fondo_num(p -> 'escritorio') group by y, p)
+  select (y::int - 1)::text, g::bigint, floor(g / jsonb_array_length(p -> 'reparte'))::bigint, p -> 'reparte' from t where g > 0
+$$;
+
 -- Lo que no cuadra en lo anotado. clave = una sola por problema (con ella el candado sabe si ya estaba).
 create or replace function public.fondo_problemas(d jsonb) returns table (clave text, que jsonb)
 language plpgsql stable set search_path = '' as $$
@@ -56,23 +67,29 @@ begin
     select 'resumen:' || h.key || ':' || x.key, jsonb_build_object('que', 'resumen', 'anio', h.key, 'personaId', x.key)
     from jsonb_each(hist) h, jsonb_each(case when jsonb_typeof(h.value) = 'object' then h.value else '{}'::jsonb end) x, lateral (select d -> 'publico' -> 'recap' -> h.key -> x.key as v) z
     where h.key < left(ini, 4) and jsonb_typeof(z.v) = 'array' and (public.fondo_num(z.v -> 1), public.fondo_num(z.v -> 2), public.fondo_num(z.v -> 3), public.fondo_num(z.v -> 4))
-      is distinct from (public.fondo_num(x.value -> 'inversion'), public.fondo_num(x.value -> 'primada'), public.fondo_num(x.value -> 'interes'), public.fondo_num(x.value -> 'calendarios') + public.fondo_num(x.value -> 'rifa'));
+      is distinct from (public.fondo_num(x.value -> 'inversion'), public.fondo_num(x.value -> 'primada'), public.fondo_num(x.value -> 'interes'), public.fondo_num(x.value -> 'calendarios') + public.fondo_num(x.value -> 'rifa')
+        + coalesce((select sum(c.parte) from public.fondo_calendarios(d) c where c.anio = h.key and c.personas ? x.key), 0));
   -- Movimientos imposibles: repetidos, sin fecha o con un valor que no es plata, de alguien que no existe, o que cuelgan de otro que no está.
   return query
     with m as (select v, v ->> 'id' as id, v ->> 'tipo' as tipo, row_number() over (partition by v ->> 'id' order by o) as n from jsonb_array_elements(d -> 'movs') with ordinality t(v, o))
     select 'mov:' || coalesce(m.id, '') || ':' || p.por, jsonb_build_object('que', 'mov', 'id', m.id, 'por', p.por) from m, lateral (select case
       when m.id is null or m.n > 1 then 'repetido'
-      when m.tipo = 'primada' then 'a-mano'
+      when m.tipo in ('primada', 'calendarios') then 'a-mano'
       when coalesce(m.v ->> 'fecha', '') !~ '^\d{4}-(0[1-9]|1[0-2])-([0-2]\d|3[01])$' then 'fecha'
       when jsonb_typeof(m.v -> 'monto') is distinct from 'number' or m.v ->> 'monto' !~ '^\d{1,12}$' then 'monto'
       when m.v ->> 'personaId' is not null and not exists (select 1 from public.personas q where q.id = m.v ->> 'personaId') then 'persona'
       when m.tipo in ('pago', 'abono', 'cierre', 'rendimiento') and not exists (select 1 from m b where b.id = m.v ->> 'ref') then 'origen' end as por) p where p.por is not null;
+  -- Un pedido de calendarios imposible: cantidades o pagos que no son números, o un pago sin nada pedido.
+  return query
+    select 'calendario:' || k, jsonb_build_object('que', 'calendario', 'id', k) from jsonb_each(case when jsonb_typeof(d -> 'calendarios' -> 'pedidos') = 'object' then d -> 'calendarios' -> 'pedidos' else '{}'::jsonb end) t(k, v)
+    where coalesce(v ->> 'pared', '0') !~ '^\d{1,2}$' or coalesce(v ->> 'escritorio', '0') !~ '^\d{1,2}$' or (jsonb_typeof(v -> 'pago') = 'object' and (coalesce(v -> 'pago' ->> 'monto', '') !~ '^\d{1,9}$' or public.fondo_num(v -> 'pared') + public.fondo_num(v -> 'escritorio') = 0));
   -- No puede haber salido más plata de la que entró.
   return query
     select 'caja', jsonb_build_object('que', 'caja', 'monto', s.v) from (select
       coalesce((select sum(case when v ->> 'tipo' in ('retiro', 'rifa', 'gasto', 'inversion', 'prestamo') then -public.fondo_num(v -> 'monto') - case when v ->> 'tipo' = 'prestamo' then public.fondo_num(v -> 'impuesto') else 0 end
         else public.fondo_num(v -> 'monto') + public.fondo_num(v -> 'interes') end) from jsonb_array_elements(d -> 'movs') v where v ->> 'tipo' <> 'primada'), 0)
-      + coalesce((select sum(r.monto) from public.primadas_reparto() r where r.mes >= ini and r.entrega is not null), 0) as v) s where s.v < 0;
+      + coalesce((select sum(r.monto) from public.primadas_reparto() r where r.mes >= ini and r.entrega is not null), 0)
+      + coalesce((select sum(c.gana) from public.fondo_calendarios(d) c), 0) as v) s where s.v < 0;
 end $$;
 
 -- EL CANDADO. Está en la tabla y no en la función de guardar: así también frena una carga hecha desde el panel.
@@ -104,7 +121,7 @@ begin
 exception when others then return 'revisar';
 end $$;
 
-revoke all on function public.primadas_reparto(), public.fondo_problemas(jsonb), public.fondo_candado(), public.fondo_cruce(), public.fondo_vigia(), public.fondo_num(jsonb) from public, anon, authenticated;
+revoke all on function public.primadas_reparto(), public.fondo_problemas(jsonb), public.fondo_calendarios(jsonb), public.fondo_candado(), public.fondo_cruce(), public.fondo_vigia(), public.fondo_num(jsonb) from public, anon, authenticated;
 grant execute on function public.fondo_cruce() to authenticated;
 grant execute on function public.fondo_vigia() to anon, authenticated;
 commit;
