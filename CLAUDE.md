@@ -357,6 +357,9 @@ El JS vive en módulos separados. **Respetar la separación es la regla #1.**
 - **QUE LAS CUENTAS CUADREN SOLAS (Juan, 29 dic 2026; `supabase/fondo_guardianes.sql`).** En febrero alguien que no ahorraba quedó en el reparto porque esa cifra se copió del Excel. Desde entonces:
   - **Un solo origen:** lo que gana cada quien en una primada lo dice la primada (`primadas_reparto`, las mismas fórmulas de `Store.select`). ⚠️ Nunca volver a escribirlo a mano en el fondo. Desde 2027 entra al marcar la entrega al Tesorero.
   - **Cruce:** al abrir Administración se comparan (`fondo_cruce`, solo admins). Si algo difiere, un renglón dice de quién y por cuánto, y "Corregir" toma lo de las primadas. Si todo cuadra no sale nada.
+  - **CALENDARIOS (Juan, 31 dic 2026; `select.calendarios`, `calendario`, `pagarCalendario`).** Toda la familia, por rama: quién pidió, quién pagó y quién debe. Pared $35.000, escritorio $30.000. Ficha en el inicio de Administración mientras falte
+    cobrar; después queda en Fondo. Cada toque se guarda solo. Lo pagado es una cifra: quien pide otro después de pagar debe solo ese. ⚠️ Los nombres viven en la base (`calendarios` del documento del fondo), nunca en el código: el repo es público.
+    Es solo el cobro: ninguna cuenta del fondo lo lee ni reparte su ganancia. Dos celulares se juntan pedido por pedido.
   - **Candado:** la base no guarda un cambio que deje un problema NUEVO (`no-cuadra`), venga de donde venga. Uno que ya estaba no frena el ahorro del mes.
   - **Vigía:** el keep-alive pregunta `fondo_vigia()` (solo responde "bien" o "revisar", sin cifras) y queda en rojo si algo no cuadra.
   - **Banco:** una vez al mes la tarjeta pregunta cuánto hay; cede el turno si ese día alguien suele entregar. "Mañana" la aplaza en ese celular.
