@@ -31,6 +31,9 @@ w.addEventListener('load', async () => {
     for (const p of S.select.state().personas) { const h = w.document.createElement('div'); h.innerHTML = w.View.cuentaTemplateHTML(p.id); ok('la cuenta en imagen', !h.querySelector('.pwn')); }
     for (const p of S.select.state().primadas) { const h = w.document.createElement('div'); h.innerHTML = w.View.informeTemplateHTML(p); ok('el informe', !h.querySelector('.pwn')); }
   }
+  // Estadísticas nombra la primada que falta cerrar (ese nombre salía sin limpiar).
+  { S.actions.replaceState(base()); const vieja = S.select.state().primadas.find(p => S.select.sinCerrar(S.select.anioContable(p)).length === 1); ok('hay un año con una sola sin cerrar', !!vieja);
+    if (vieja) { w.View.render(S.select.state(), { ...uiBase, view: 'primadas', overlay: 'stats', statsAnio: S.select.anioContable(vieja) }); ok('dice cuál falta', /Sin contar/.test(w.document.querySelector('#overlay').textContent)); mira('estadísticas con una sin cerrar'); } }
   // Con clics de verdad: se toca cada control de cada pantalla
   S.actions.replaceState(base()); const vistos = new Set();
   for (let v = 0; v < 260; v++) { const b = [...w.document.querySelectorAll('[data-act]')].find(x => !vistos.has(x.dataset.act)) || [...w.document.querySelectorAll('[data-act^="open"],[data-act="entrar-primada"],[data-act^="close"],[data-act="volver-home"]')][v % 7]; if (!b) break; vistos.add(b.dataset.act); b.dispatchEvent(new w.MouseEvent('click', { bubbles: true })); await new Promise(r => setTimeout(r, 2)); if (w.document.querySelector('.pwn')) { ok('tocando ' + b.dataset.act, false); break; } }

@@ -1144,7 +1144,7 @@
   function estadisticasBody(st, faltan) {
     // La cifra solo cuenta cerradas: sin decir cuáles faltan, el año parece peor de lo que fue.
     const f = faltan || [];
-    const sinSumar = f.length ? `<div class="bal-note">Sin contar ${f.length === 1 ? `${enLista(f[0])}, ${e(cuandoDe(f[0]))}` : `${f.length} primadas por cerrar`}</div>` : '';
+    const sinSumar = f.length ? `<div class="bal-note">Sin contar ${f.length === 1 ? `${e(enLista(f[0]))}, ${e(cuandoDe(f[0]))}` : `${f.length} primadas por cerrar`}</div>` : '';
     const heroe = `<div class="bal-hero">
         <div class="bal-label">Ganancia</div>
         <div class="bal-amount entregado">${$peso(st.ganancia)}</div>
@@ -1311,10 +1311,11 @@
     // La cifra del año es la MISMA de Estadísticas (solo cerradas) y dice cuál falta: eran dos ganancias distintas para un mismo año.
     return `<div class="prims">${sel.primadasPorAnio().map(g => {
       const suma = g.primadas.filter(p => p.estado === 'cerrada').reduce((t, p) => t + sel.ganancia(p), 0), sin = sel.sinCerrar(g.anio).filter(p => !faltanDe(p)), rec = sel.recapGuardado(g.anio);
-      // La cifra ES la puerta de las estadísticas: decía lo mismo que su botón.
-      const puerta = conStats.includes(g.anio) ? `<button class="prims-stats" data-act="open-stats" data-anio="${e(g.anio)}" aria-label="Estadísticas de ${e(g.anio)}">${suma > 0 ? $peso(suma) + ' de ganancia' : 'Estadísticas'}${icon('chevron-right', 'sm')}</button>` : '';
-      return `<section class="prims-anio"><div class="prims-head"><h2>${e(g.anio)}</h2><div class="prims-ir">${rec ? `<button class="prims-stats prims-recap" data-act="open-recap" data-id="${e(g.anio)}" aria-label="Recap de ${e(g.anio)}">Recap${icon('chevron-right', 'sm')}</button>` : ''}</div></div>
-        ${puerta || sin.length ? `<div class="hist-sub prims-gan">${[puerta, sin.length ? (puerta ? 'falta' : 'Falta') + ' cerrar ' + (sin.length === 1 ? 'la ' + (sin[0].fecha ? 'del ' : 'de ') + e(cuandoDe(sin[0])) : sin.length) : ''].filter(Boolean).join(' · ')}</div>` : ''}
+      // Estadísticas se llama por su nombre (Juan, 31 dic 2026): cuando la puerta era solo la cifra, parecía que las habíamos quitado.
+      const ir = (act, clase, t, attr) => `<button class="prims-stats${clase}" data-act="${act}" ${attr} aria-label="${t} de ${e(g.anio)}">${t}${icon('chevron-right', 'sm')}</button>`;
+      const gano = suma > 0 ? $peso(suma) + ' de ganancia' : '';
+      return `<section class="prims-anio"><div class="prims-head"><h2>${e(g.anio)}</h2><div class="prims-ir">${conStats.includes(g.anio) ? ir('open-stats', '', 'Estadísticas', `data-anio="${e(g.anio)}"`) : ''}${rec ? ir('open-recap', ' prims-recap', 'Recap', `data-id="${e(g.anio)}"`) : ''}</div></div>
+        ${gano || sin.length ? `<div class="hist-sub prims-gan">${[gano, sin.length ? (gano ? 'falta' : 'Falta') + ' cerrar ' + (sin.length === 1 ? 'la ' + (sin[0].fecha ? 'del ' : 'de ') + e(cuandoDe(sin[0])) : sin.length) : ''].filter(Boolean).join(' · ')}</div>` : ''}
         <div class="hist-list">${g.primadas.map(p => historialFila(p, ui)).join('')}</div></section>`;
     }).join('')}${eliminadasLista(ui)}</div>`;
   }

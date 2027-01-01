@@ -46,7 +46,7 @@
 <meta name="apple-mobile-web-app-title" content="Primadapp">
 <!-- build de ESTE HTML (sellado por scripts/stamp-sw.js). Verdad de tierra de qué versión corre:
      el check de versión compara version.json contra ESTO (no contra localStorage, que podía mentir). -->
-<meta name="build" content="20261231-123904-6c712b9">
+<meta name="build" content="20261231-220332-ee88370">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -361,7 +361,7 @@
   .prims-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);min-height:var(--tap-input)}
   .prims-head h2{margin:0;font-size:22px;font-weight:700;letter-spacing:-.02em}
   .prims-stats{display:inline-flex;align-items:center;gap:2px;min-height:var(--tap-input);padding:0;background:transparent;border:none;cursor:pointer;color:var(--accent);font-family:inherit;font-size:14px;font-weight:700}
-  .prims-ir{display:flex;gap:var(--space-4)}.prims-gan{display:flex;flex-wrap:wrap;align-items:center;column-gap:var(--space-1);margin-top:calc(var(--space-2)*-1)}
+  .prims-ir{display:flex;gap:var(--space-4)}.prims-gan{display:flex;flex-wrap:wrap;align-items:center;column-gap:var(--space-1);margin:calc(var(--space-2)*-1) 0 var(--space-2)}
   .prims .hist-fila{min-height:60px}
   .prims .hist-name{overflow-wrap:anywhere}
   .prims .hist-fila.una{min-height:var(--tap-row)}.una .hist-id{display:block}.una .hist-id .hist-sub{white-space:nowrap}.una .hist-gan .hist-mes{display:block;font-size:16px;font-weight:400}
@@ -1211,24 +1211,24 @@
 
   <!-- SDK de Supabase (UMD → window.supabase): copia fija DENTRO del repo. Por CDN, si no cargaba, el celular quedaba
        sin nube y sin avisar (27 dic 2026). -->
-  <script src="js/supabase-2.121.0.js?v=20261231-123904-6c712b9"></script>
+  <script src="js/supabase-2.121.0.js?v=20261231-220332-ee88370"></script>
 
   <!-- Orden de carga: config → util → api → auth → store → recap → view → controller -->
   <!-- ?v=__BUILD__ lo estampa scripts/stamp-sw.js (hook pre-commit), sincronizado con CACHE_VERSION.
        En iOS WKWebView el HTML recarga fresco pero el .js puede servirse del HTTP cache si la URL no
        cambia; el ?v= fuerza una URL distinta por build → cada deploy trae el código nuevo. -->
-  <script src="js/config.js?v=20261231-123904-6c712b9"></script>
-  <script src="js/util.js?v=20261231-123904-6c712b9"></script>
-  <script src="js/emojis.js?v=20261231-123904-6c712b9"></script>
-  <script src="js/api.js?v=20261231-123904-6c712b9"></script>
-  <script src="js/auth.js?v=20261231-123904-6c712b9"></script>
-  <script src="js/store.js?v=20261231-123904-6c712b9"></script>
-  <script src="js/avisos.js?v=20261231-123904-6c712b9"></script>
-  <script src="js/recap.js?v=20261231-123904-6c712b9"></script>
-  <script src="js/recap-video.js?v=20261231-123904-6c712b9"></script>
-  <script src="js/reloj-puente.js?v=20261231-123904-6c712b9"></script>
-  <script src="js/view.js?v=20261231-123904-6c712b9"></script>
-  <script src="js/controller.js?v=20261231-123904-6c712b9"></script>
+  <script src="js/config.js?v=20261231-220332-ee88370"></script>
+  <script src="js/util.js?v=20261231-220332-ee88370"></script>
+  <script src="js/emojis.js?v=20261231-220332-ee88370"></script>
+  <script src="js/api.js?v=20261231-220332-ee88370"></script>
+  <script src="js/auth.js?v=20261231-220332-ee88370"></script>
+  <script src="js/store.js?v=20261231-220332-ee88370"></script>
+  <script src="js/avisos.js?v=20261231-220332-ee88370"></script>
+  <script src="js/recap.js?v=20261231-220332-ee88370"></script>
+  <script src="js/recap-video.js?v=20261231-220332-ee88370"></script>
+  <script src="js/reloj-puente.js?v=20261231-220332-ee88370"></script>
+  <script src="js/view.js?v=20261231-220332-ee88370"></script>
+  <script src="js/controller.js?v=20261231-220332-ee88370"></script>
 
   <!-- PWA + propagación de versión (modelo de Otrofestiv) — fuerza la versión nueva en iOS SIN
        depender solo del SW (WKWebView lo termina entre sesiones, su controllerchange es flaky).

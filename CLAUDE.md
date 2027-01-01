@@ -287,7 +287,7 @@ El JS vive en módulos separados. **Respetar la separación es la regla #1.**
     la entrega al Tesorero · la próxima · la última. Sale de las FECHAS (`enVivo`, `proxima`, `ultima`, `porHacer`), no de cuál se abrió última.
   - **Primada en curso + elegiste quién sos** → la tarjeta abre tu ficha (`mostrarFicha`). El anfitrión ve la lista.
   - **Fichas:** Primadas (la próxima y, con un toque, todas) → pantalla **Primadas** · La rifa → su hoja · Tu ahorro (o Tus ganancias) → su hoja · Por cobrar → hoja con los círculos (**solo si hay algo por cobrar**; una ficha impar al final ocupa todo el ancho; 30 dic 2026).
-- **PRIMADAS (`ui.view='primadas'`)**: todas, por año, con el recap de cada uno; **la ganancia del año es el botón de sus estadísticas** (`.prims-gan`); una primada, un renglón, sin cuánta gente fue (28 dic 2026). Una primada abierta desde ahí vuelve ahí
+- **PRIMADAS (`ui.view='primadas'`)**: todas, por año; al lado del año, **Estadísticas ›** y **Recap ›** por su nombre, y debajo la ganancia como texto (Juan, 31 dic 2026: con la cifra de botón parecía que se habían quitado); una primada, un renglón, sin cuánta gente fue (28 dic 2026). Una primada abierta desde ahí vuelve ahí
   (`ui.desdePrimadas`; "atrás" también: `nivelUi`). Cada pantalla conserva su scroll.
   - **Topbar del home:** **"+" Nueva primada** (ÚNICO punto de creación → wizard) · **tus iniciales = Perfil** (sin entrar, lleva a entrar). Nada más arriba.
   - **Sin "···" en las filas (Juan, 27 dic 2026):** Reabrir vive al pie del Balance; **Eliminar**, en Configurar › Nombre y fecha ("Fecha y lugar" si no ha pasado; solo admins, con confirmación). ⚠️ Nada que borre en la lista ni en la primera pantalla.

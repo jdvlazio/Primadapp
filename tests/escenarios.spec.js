@@ -810,7 +810,7 @@ for (const an of [390, 320]) test(`N68 · administración: lo que la base no dej
   await page.addInitScript(() => { const datos = { v: 1, cuando: 'x', personas: [], movs: [{ id: 'ia1', tipo: 'inicial', personaId: 'a1', fecha: '2026-01-01', monto: 1000000 }], inicio: { mes: '2026-01', fecha: '2026-01-01' }, arranque: null, reglas: [{ desde: '2000-01', gasto: 4000, cuotaRifa: 6000, tasa: 2, base: 'saldo' }], hasta: { a1: '2030-01' }, alias: {}, numeros: {}, sorteos: {}, cuadre: null }, n = window.__n = { rev: 1, datos, intentos: 0 };
     window.__nube = { auth: { getSession: async () => ({ data: { session: {} } }) }, from: () => ({ select: () => ({ eq: () => ({ single: async () => ({ data: JSON.parse(JSON.stringify({ rev: n.rev, datos: n.datos })) }) }) }) }), rpc: async (f, x) => { if (f === 'is_admin') return { data: true }; if (f !== 'fondo_prueba_guardar') return { data: null }; if (x.p_datos.movs.length > 1) n.intentos++; return { error: { message: 'no-cuadra: mov:x:monto' } }; } }; });
   await page.setViewportSize({ width: an, height: 844 }); await page.goto('fondo.html'); await page.waitForFunction(() => window.__fondo && __fondo.select.tiene('a1') > 0); await page.waitForTimeout(500);
-  await page.evaluate(() => __fondo.actions.anotar({ tipo: 'aporte', personaId: 'a1', fecha: new Date().toISOString().slice(0, 10), monto: 100000 })); await expect(page.locator('#donde')).toContainText('Lo último no cuadra y no se subió', { timeout: 9000 });
+  await page.evaluate(() => __fondo.actions.anotar({ tipo: 'aporte', personaId: 'a1', fecha: new Date().toLocaleDateString('sv'), monto: 100000 })); await expect(page.locator('#donde')).toContainText('Lo último no cuadra y no se subió', { timeout: 9000 });
   // Se cuentan solo los envíos de lo anotado: al abrir, la app también sube sola el resumen para todos (a los 3 s), y ese es otro envío.
   await expect.poll(() => page.evaluate(() => __n.intentos)).toBe(1); await page.waitForTimeout(7000); expect(await page.evaluate(() => __n.intentos)).toBe(1); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
@@ -862,9 +862,9 @@ for (const an of [390, 320]) test(`N71 — ${an}: en la fiesta, la ronda a mano 
   await page.click('.asis.on [data-act="set-no-pagado"]'); await w(); expect(await pago()).toBe(false);
   // Al otro día, el cobro con sus círculos.
   await ev(page, p => { window.Store.select.state().primadas.find(x => x.id === p).fecha = '2019-05-04'; window.Store.actions.seleccionarPrimada(p); }, p); await w(); await expect(page.locator('.bal-lista .bal-persona')).toHaveCount(15); await expect(page.locator('.ronda-fija')).toHaveCount(0);
-  // 4. Una sola puerta a las estadísticas: la ganancia.
+  // 4. Una sola puerta a las estadísticas, con su nombre; la ganancia es texto.
   await ev(page, p => window.Store.actions.cerrarPrimada(p), p); await ev(page, () => { window.Controller._ui.view = 'primadas'; window.View.render(window.Store.select.state(), window.Controller._ui); }); await w();
-  const g = page.locator('[data-act="open-stats"]').first(); await expect(g).toHaveText(/^\$[\d.]+ de ganancia$/); expect((await g.boundingBox()).height).toBeGreaterThanOrEqual(43.5); await cabe(); await g.click(); await w(); await expect(page.locator('.sheet-title')).toContainText('Estadísticas');
+  const g = page.locator('[data-act="open-stats"]').first(); await expect(g).toHaveText('Estadísticas'); await expect(page.locator('.prims-gan').first()).toHaveText(/^\$[\d.]+ de ganancia/); expect((await g.boundingBox()).height).toBeGreaterThanOrEqual(43.5); await cabe(); await g.click(); await w(); await expect(page.locator('.sheet-title')).toContainText('Estadísticas');
 });
 
 for (const an of [390, 320]) test(`N72 — ${an}: calendarios por familia, quién pidió, quién pagó y quién debe; dos celulares no se pisan`, async ({ page }) => {
